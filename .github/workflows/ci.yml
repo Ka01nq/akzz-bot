@@ -15,8 +15,10 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - name: Periksa identitas commit
         run: |
+          set -euo pipefail
           expected='OktzO|oktznih@outlook.com|OktzO|oktznih@outlook.com'
-          bad=$(git log --format='%an|%ae|%cn|%ce' HEAD | sort -u | grep -v -F -x "$expected" || true)
+          ids=$(git log --format='%an|%ae|%cn|%ce' HEAD)
+          bad=$(printf '%s\n' "$ids" | grep -v -F -x "$expected" || true)
           if [ -n "$bad" ]; then
             echo "Identitas commit tidak diizinkan: $bad"
             exit 1
