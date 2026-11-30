@@ -358,38 +358,40 @@ pub(crate) fn akses_entries(ctx: &Ctx, canonical: &str, legacy: &[&str]) -> Vec<
     {
         return out;
     }
-    let file = match canonical {
-        "premiumUsers" => "database/premium.json",
-        "partnerUsers" => "database/partner.json",
+    let files: &[&str] = match canonical {
+        "premiumUsers" => &["database/main/premium.json", "database/premium.json"],
+        "partnerUsers" => &["database/main/partner.json", "database/partner.json"],
         _ => return out,
     };
-    let Ok(teks) = ctx.berkas.baca_teks(file) else {
-        return out;
-    };
-    let Ok(root) = serde_json::from_str::<serde_json::Value>(&teks) else {
-        return out;
-    };
-    let nama = file
-        .rsplit('/')
-        .next()
-        .unwrap_or(file)
-        .trim_end_matches(".json");
-    let arr = root
-        .as_array()
-        .or_else(|| root.get(nama).and_then(serde_json::Value::as_array))
-        .or_else(|| root.get("premium").and_then(serde_json::Value::as_array))
-        .or_else(|| root.get("partner").and_then(serde_json::Value::as_array))
-        .or_else(|| root.get("partners").and_then(serde_json::Value::as_array));
-    if let Some(arr) = arr {
-        for v in arr {
-            let id = oktz_wa::bot::status_id(v);
-            let dup = out.contains(v)
-                || id.as_ref().is_some_and(|id| {
-                    out.iter()
-                        .any(|e| oktz_wa::bot::status_id(e).as_ref() == Some(id))
-                });
-            if !dup {
-                out.push(v.clone());
+    for file in files {
+        let Ok(teks) = ctx.berkas.baca_teks(file) else {
+            continue;
+        };
+        let Ok(root) = serde_json::from_str::<serde_json::Value>(&teks) else {
+            continue;
+        };
+        let nama = file
+            .rsplit('/')
+            .next()
+            .unwrap_or(file)
+            .trim_end_matches(".json");
+        let arr = root
+            .as_array()
+            .or_else(|| root.get(nama).and_then(serde_json::Value::as_array))
+            .or_else(|| root.get("premium").and_then(serde_json::Value::as_array))
+            .or_else(|| root.get("partner").and_then(serde_json::Value::as_array))
+            .or_else(|| root.get("partners").and_then(serde_json::Value::as_array));
+        if let Some(arr) = arr {
+            for v in arr {
+                let id = oktz_wa::bot::status_id(v);
+                let dup = out.contains(v)
+                    || id.as_ref().is_some_and(|id| {
+                        out.iter()
+                            .any(|e| oktz_wa::bot::status_id(e).as_ref() == Some(id))
+                    });
+                if !dup {
+                    out.push(v.clone());
+                }
             }
         }
     }
@@ -406,6 +408,10 @@ pub(crate) fn akses_aktif(entries: &[serde_json::Value], now: i64) -> Vec<serde_
 
 pub(crate) fn akses_id(v: &serde_json::Value) -> Option<String> {
     oktz_wa::bot::status_id(v)
+}
+
+pub(crate) fn id_dari_target(value: &str) -> String {
+    oktz_wa::bot::status_id(&serde_json::Value::String(value.to_string())).unwrap_or_default()
 }
 
 /// `Object.entries(map).filter(([, v]) => v.length > 0)` untuk peta roster-ish
@@ -4954,6 +4960,24 @@ mod tests_roster_state {
         assert_eq!(
             akses_entries(&ctx, "premiumUsers", &["premium"]),
             vec![serde_json::json!("6285")]
+        );
+    }
+
+    #[test]
+    fn akses_entries_file_database_main_digabung() {
+        use oktz_plugin_api::berkas::{Berkas as _, BerkasPalsu};
+        let berkas = BerkasPalsu::baru();
+        berkas
+            .tulis_teks("database/main/premium.json", r#"{"premium":["6286"]}"#)
+            .unwrap();
+        let ctx = Ctx {
+            settings: serde_json::json!({}),
+            berkas: std::sync::Arc::new(berkas),
+            ..Default::default()
+        };
+        assert_eq!(
+            akses_entries(&ctx, "premiumUsers", &["premium"]),
+            vec![serde_json::json!("6286")]
         );
     }
 

@@ -89,26 +89,26 @@ pub fn cekpartner(ctx: Ctx) -> Reply {
     };
 
     let now = now_ms();
-    let expired = info.get("expired").and_then(serde_json::Value::as_i64);
+    let expired_field = info.get("expired").filter(|v| !v.is_null());
+    let expired = expired_field.and_then(serde_json::Value::as_i64);
     let remaining = days_between(expired, now);
+    let expired_label =
+        expired_field.map_or_else(|| "Permanen".to_string(), |v| format_date(Some(v)));
+    let sisa_label = if expired.is_none() {
+        "Permanen".to_string()
+    } else if remaining > 0 {
+        format!("{remaining} hari")
+    } else {
+        "⚠️ Expired".to_string()
+    };
 
     let mut txt = String::from("🤝 *DETAIL PARTNER*\n\n");
     txt.push_str(&format!("👤 User: @{number}\n"));
     txt.push_str(&format!("📛 Nama: *{}*\n", name_of(&info)));
     txt.push_str(&format!("📅 Mulai: *{}*\n", added_at(&info)));
-    txt.push_str(&format!(
-        "⏳ Expired: *{}*\n",
-        format_date(info.get("expired"))
-    ));
+    txt.push_str(&format!("⏳ Expired: *{}*\n", expired_label));
     txt.push_str(&format!("🗓️ Durasi: *{} hari*\n", total_days(&info)));
-    txt.push_str(&format!(
-        "📊 Sisa: *{}*\n",
-        if remaining > 0 {
-            format!("{remaining} hari")
-        } else {
-            "⚠️ Expired".to_string()
-        }
-    ));
+    txt.push_str(&format!("📊 Sisa: *{}*\n", sisa_label));
 
     let user = if ctx.sender == jid {
         (!ctx.user_data.is_null()).then_some(&ctx.user_data)
@@ -269,7 +269,7 @@ mod tests {
     }
 
     #[test]
-    fn an_entry_without_a_name_or_start_date_uses_the_js_fallbacks() {
+    fn an_entry_without_expired_is_permanent() {
         let ctx = Ctx {
             settings: serde_json::json!({"partner": [{"id": "628111"}]}),
             ..base()
@@ -277,7 +277,8 @@ mod tests {
         let (text, _) = text_of(&run(ctx.clone()));
         assert!(text.contains("📛 Nama: *Unknown*"), "{text}");
         assert!(text.contains("📅 Mulai: *Unknown*"), "{text}");
-        assert!(text.contains("⏳ Expired: *Invalid Date*"), "{text}");
+        assert!(text.contains("⏳ Expired: *Permanen*"), "{text}");
+        assert!(text.contains("📊 Sisa: *Permanen*"), "{text}");
         assert!(text.contains("🗓️ Durasi: *? hari*"), "{text}");
     }
 

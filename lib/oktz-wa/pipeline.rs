@@ -4395,10 +4395,16 @@ impl Pipeline {
     }
 
     fn sweep_expired_status(&self, now_ms: i64) {
-        let prev = self
-            .last_sweep_ms
-            .swap(now_ms, std::sync::atomic::Ordering::AcqRel);
+        use std::sync::atomic::Ordering;
+        let prev = self.last_sweep_ms.load(Ordering::Acquire);
         if prev != 0 && now_ms.saturating_sub(prev) < 60_000 {
+            return;
+        }
+        if self
+            .last_sweep_ms
+            .compare_exchange(prev, now_ms, Ordering::AcqRel, Ordering::Acquire)
+            .is_err()
+        {
             return;
         }
 
@@ -4425,6 +4431,46 @@ impl Pipeline {
                 partner_expired.push(id);
             }
         }
+
+        let canonical_premium = settings
+            .get("premiumUsers")
+            .and_then(Value::as_array)
+            .is_some();
+        let canonical_partner = settings
+            .get("partnerUsers")
+            .and_then(Value::as_array)
+            .is_some();
+        if (!canonical_premium || !canonical_partner)
+            && let Some(dir) = self.ctx.path.parent()
+        {
+            let mut gabung = |out: &mut Vec<Value>, entries: Vec<Value>| {
+                for v in entries {
+                    if !crate::bot::status_is_active(&v, now_ms) {
+                        continue;
+                    }
+                    let dup = crate::bot::status_id(&v).is_some_and(|id| {
+                        out.iter()
+                            .any(|e| crate::bot::status_id(e).as_ref() == Some(&id))
+                    });
+                    if !dup {
+                        out.push(v);
+                    }
+                }
+            };
+            if !canonical_premium {
+                gabung(
+                    &mut premium_active,
+                    crate::bot::status_file_entries(dir, "premium.json"),
+                );
+            }
+            if !canonical_partner {
+                gabung(
+                    &mut partner_active,
+                    crate::bot::status_file_entries(dir, "partner.json"),
+                );
+            }
+        }
+
         if premium_expired.is_empty() && partner_expired.is_empty() {
             return;
         }
@@ -9179,6 +9225,43 @@ mod tests {
         let before = p.ctx().read().all().clone();
         p.sweep_expired_status(2);
         assert_eq!(p.ctx().read().all(), &before);
+    }
+
+    #[test]
+    fn sweep_tidak_starve_pada_trafik_padat() {
+        let (p, _s) = pipeline_with(r#"{"settings":{"premiumUsers":[]}}"#, Identity::default());
+        for t in (1_000..60_000).step_by(1_000) {
+            p.sweep_expired_status(t);
+        }
+        p.ctx()
+            .apply(
+                &[Mutation::SetSetting {
+                    key: "premiumUsers".into(),
+                    value: json!([{"id": "6281", "expired": 1}]),
+                }],
+                59_000,
+            )
+            .unwrap();
+        p.sweep_expired_status(61_000);
+        assert_eq!(p.ctx().read().all()["settings"]["premiumUsers"], json!([]));
+    }
+
+    #[test]
+    fn sweep_menjaga_entri_file_saat_kanonik_absen() {
+        let (p, _s) = pipeline_with(
+            r#"{"settings":{"premium":[{"id":"6281","expired":1}]}}"#,
+            Identity::default(),
+        );
+        let dir = p.ctx().path.parent().expect("settings punya induk");
+        let file = dir.join("premium.json");
+        std::fs::write(&file, r#"{"premium":["6282"]}"#).unwrap();
+        p.sweep_expired_status(2);
+        assert_eq!(
+            p.ctx().read().all()["settings"]["premiumUsers"],
+            json!(["6282"])
+        );
+        assert!(p.identity().is_premium("6282@s.whatsapp.net"));
+        let _ = std::fs::remove_file(file);
     }
 
     #[test]

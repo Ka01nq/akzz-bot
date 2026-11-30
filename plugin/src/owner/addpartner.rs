@@ -2,7 +2,7 @@
 
 use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
 
-use crate::common::{akses_aktif, akses_entries, akses_id, now_ms, parse_int};
+use crate::common::{akses_aktif, akses_entries, akses_id, id_dari_target, now_ms, parse_int};
 use oktz_wa::bot::status_expired;
 
 const DAY_MS: i64 = 24 * 60 * 60 * 1000;
@@ -41,15 +41,13 @@ fn extract_target(ctx: &Ctx) -> Option<String> {
     digits_10_to_15(text.trim()).map(|d| format!("{d}@s.whatsapp.net"))
 }
 
-/// `target.replace(/@.+/g, '')`, lalu `'62' + num.slice(1)` kalau awalan
-/// `08` — `slice(1)` membuang SATU karakter, jadi `0812…` → `62812…`.
+/// Nomor JID ternormalisasi sama seperti gate; JID tanpa digit dibiarkan.
 fn to_number(jid: &str) -> String {
-    let num: String = jid.chars().take_while(|c| *c != '@').collect();
-    if num.starts_with("08") {
-        format!("62{}", &num[1..])
-    } else {
-        num
+    let id = id_dari_target(jid);
+    if !id.is_empty() {
+        return id;
     }
+    jid.chars().take_while(|c| *c != '@').collect()
 }
 
 /// `m.args.find(a => /^\d+$/.test(a) && a.length <= 4)`.
@@ -83,13 +81,12 @@ fn partner_entries(ctx: &Ctx) -> Vec<serde_json::Value> {
     )
 }
 
-pub(crate) fn partners(ctx: &Ctx) -> Vec<(String, i64)> {
+pub(crate) fn partners(ctx: &Ctx) -> Vec<(String, Option<i64>)> {
     partner_entries(ctx)
         .iter()
         .filter_map(|v| {
             let id = akses_id(v)?;
-            let expired = status_expired(v).unwrap_or(0);
-            Some((id, expired))
+            Some((id, status_expired(v)))
         })
         .collect()
 }
@@ -121,20 +118,24 @@ pub fn addpartner(ctx: Ctx) -> Reply {
             let mut txt = String::from("🤝 *DAFTAR PARTNER*\n\n");
             let mut mentions = Vec::new();
             for (i, (id, expired)) in list.iter().enumerate() {
-                // `Math.ceil((expired - now) / DAY_MS)` — pembulatan ke atas,
-                // jadi 1 ms sebelum kedaluwarsa masih "1d", bukan "0d".
-                let remaining = (*expired - now).div_euclid(DAY_MS)
-                    + i64::from((*expired - now).rem_euclid(DAY_MS) > 0);
-                txt.push_str(&format!(
-                    "{}. @{id} — {} ({})\n",
-                    i + 1,
-                    crate::common::date_long(*expired),
-                    if *expired > now {
-                        format!("{remaining}d")
-                    } else {
-                        "Expired".to_string()
-                    }
-                ));
+                if let Some(expired) = expired {
+                    // `Math.ceil((expired - now) / DAY_MS)` — pembulatan ke atas,
+                    // jadi 1 ms sebelum kedaluwarsa masih "1d", bukan "0d".
+                    let remaining = (*expired - now).div_euclid(DAY_MS)
+                        + i64::from((*expired - now).rem_euclid(DAY_MS) > 0);
+                    txt.push_str(&format!(
+                        "{}. @{id} — {} ({})\n",
+                        i + 1,
+                        crate::common::date_long(*expired),
+                        if *expired > now {
+                            format!("{remaining}d")
+                        } else {
+                            "Expired".to_string()
+                        }
+                    ));
+                } else {
+                    txt.push_str(&format!("{}. @{id} — Permanen\n", i + 1));
+                }
                 mentions.push(format!("{id}@s.whatsapp.net"));
             }
             txt.push_str(&format!("\nTotal: *{}* partner", list.len()));
@@ -162,10 +163,16 @@ pub fn addpartner(ctx: Ctx) -> Reply {
                 text: format!("✅ Berhasil menghapus @{number} dari partner"),
                 mentions: vec![target],
             }
-            .with_mutation(Mutation::SetSetting {
-                key: "partnerUsers".into(),
-                value: serde_json::Value::Array(remaining),
-            })
+            .mutating(vec![
+                Mutation::SetSetting {
+                    key: "partnerUsers".into(),
+                    value: serde_json::Value::Array(remaining),
+                },
+                Mutation::SetUser {
+                    jid: format!("{number}@s.whatsapp.net"),
+                    data: serde_json::json!({"isPartner": false}),
+                },
+            ])
         }
         _ => {
             let target = match extract_target(&ctx) {
@@ -177,15 +184,20 @@ pub fn addpartner(ctx: Ctx) -> Reply {
             let days = days_arg(&ctx);
             let mut list = partner_entries(&ctx);
 
-            let renewed = list
+            let lama = list
                 .iter()
-                .any(|v| akses_id(v).as_deref() == Some(number.as_str()));
-            let base = list
-                .iter()
-                .find(|v| akses_id(v).as_deref() == Some(number.as_str()))
-                .and_then(status_expired)
-                .unwrap_or(now);
-            let new_expired = base.saturating_add(days.saturating_mul(DAY_MS));
+                .find(|v| akses_id(v).as_deref() == Some(number.as_str()));
+            let renewed = lama.is_some();
+            let durasi = days.saturating_mul(DAY_MS);
+            let new_expired = match lama.and_then(status_expired) {
+                None if renewed => serde_json::Value::Null,
+                Some(base) if base > now => serde_json::json!(base.saturating_add(durasi)),
+                _ => serde_json::json!(now.saturating_add(durasi)),
+            };
+            let expired_label = new_expired
+                .as_i64()
+                .map(crate::common::date_long)
+                .unwrap_or_else(|| "Permanen".to_string());
             if renewed {
                 list.retain(|v| akses_id(v).as_deref() != Some(number.as_str()));
             }
@@ -204,7 +216,7 @@ pub fn addpartner(ctx: Ctx) -> Reply {
                         "menambahkan"
                     },
                     number,
-                    crate::common::date_long(new_expired)
+                    expired_label
                 ),
                 mentions: vec![target],
             }
@@ -243,14 +255,15 @@ mod tests {
     }
 
     fn written(r: &Reply) -> Vec<Value> {
-        assert_eq!(r.mutations().len(), 1);
-        match &r.mutations()[0] {
-            Mutation::SetSetting { key, value } => {
-                assert_eq!(key, "partnerUsers");
-                value.as_array().expect("harus array").clone()
-            }
-            other => panic!("harus SetSetting, dapat {other:?}"),
-        }
+        r.mutations()
+            .iter()
+            .find_map(|m| match m {
+                Mutation::SetSetting { key, value } if key == "partnerUsers" => {
+                    value.as_array().cloned()
+                }
+                _ => None,
+            })
+            .expect("harus ada SetSetting partnerUsers")
     }
 
     #[test]
@@ -350,6 +363,18 @@ mod tests {
     }
 
     #[test]
+    fn listpartner_menampilkan_permanen() {
+        let settings = serde_json::json!({"partnerUsers": [
+            {"id": "6284444444444", "expired": null, "addedAt": 1}
+        ]});
+        let r = run("listpartner", "", settings, None);
+        let t = text_of(&r);
+        assert!(t.contains("Permanen"), "{t}");
+        assert!(!t.contains("Expired"), "{t}");
+        assert!(!t.contains("Invalid Date"), "{t}");
+    }
+
+    #[test]
     fn renew_dari_expired_mulai_dari_now() {
         let settings = serde_json::json!({"partnerUsers": [
             {"id": "6281234567890", "expired": 1}
@@ -361,6 +386,15 @@ mod tests {
         let dur = 2 * DAY_MS;
         assert!(exp >= before + dur, "{exp} < {}", before + dur);
         assert!(exp <= after + dur, "{exp} > {}", after + dur);
+    }
+
+    #[test]
+    fn renew_partner_permanen_tetap_permanen() {
+        let settings = serde_json::json!({"partnerUsers": [
+            {"id": "6281234567890", "expired": null, "addedAt": 1}
+        ]});
+        let r = run("addpartner", "6281234567890 2", settings, None);
+        assert_eq!(written(&r)[0]["expired"], Value::Null);
     }
 
     #[test]
@@ -378,6 +412,12 @@ mod tests {
             Some("628777@s.whatsapp.net"),
         );
         assert_eq!(written(&r)[0]["id"], serde_json::json!("628777"));
+    }
+
+    #[test]
+    fn to_number_membuang_sufiks_device() {
+        assert_eq!(to_number("628999:3@s.whatsapp.net"), "628999");
+        assert_eq!(to_number("0812:5@s.whatsapp.net"), "62812");
     }
 
     #[test]
@@ -410,6 +450,21 @@ mod tests {
         assert_eq!(list.len(), 1);
         assert_eq!(list[0]["id"], serde_json::json!("628999000000"));
         assert!(text_of(&r).contains("✅ Berhasil menghapus @6281234567890"));
+    }
+
+    #[test]
+    fn deleting_also_disables_the_partner_flag() {
+        let future = now_ms() + DAY_MS;
+        let existing = serde_json::json!({ "partnerUsers": [
+            { "id": "6281234567890", "expired": future }
+        ]});
+        let r = run("delpartner", "6281234567890", existing, None);
+        assert!(r.mutations().iter().any(|m| matches!(
+            m,
+            Mutation::SetUser { jid, data }
+                if jid == "6281234567890@s.whatsapp.net"
+                    && data == &serde_json::json!({"isPartner": false})
+        )));
     }
 
     #[test]

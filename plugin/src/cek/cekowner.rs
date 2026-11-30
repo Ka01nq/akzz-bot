@@ -2,7 +2,7 @@
 
 use oktz_plugin_api::{Ctx, Reply, plugin};
 
-use crate::common::{akses_aktif, akses_entries, akses_id, joined_strings, now_ms};
+use crate::common::{akses_aktif, akses_entries, akses_id, id_dari_target, joined_strings, now_ms};
 
 /// `Number.prototype.toLocaleString('id-ID')` untuk bilangan bulat.
 pub(crate) fn thousands_id(n: i64) -> String {
@@ -24,18 +24,11 @@ pub(crate) fn resolve_target(ctx: &Ctx) -> (String, String) {
     } else if let Some(m) = ctx.mentioned.first() {
         m.clone()
     } else if let Some(a) = ctx.args.first() {
-        format!(
-            "{}@s.whatsapp.net",
-            a.chars().filter(char::is_ascii_digit).collect::<String>()
-        )
+        format!("{}@s.whatsapp.net", id_dari_target(a))
     } else {
         ctx.sender.clone()
     };
-    (jid.clone(), jid_number_of(&jid))
-}
-
-fn jid_number_of(jid: &str) -> String {
-    jid.chars().filter(char::is_ascii_digit).collect::<String>()
+    (jid.clone(), id_dari_target(&jid))
 }
 
 /// `targetNumber.startsWith('0') → '62' + slice(1)`.
@@ -47,8 +40,7 @@ pub(crate) fn normalize(mut number: String) -> String {
 }
 
 fn gate_number_eq(value: &str, number: &str) -> bool {
-    let digits: String = value.chars().filter(char::is_ascii_digit).collect();
-    normalize(digits) == number
+    id_dari_target(value) == number
 }
 
 fn active_ids(ctx: &Ctx, canonical: &str, legacy: &[&str]) -> Vec<String> {
@@ -272,6 +264,34 @@ mod tests {
             ("628333@s.whatsapp.net".to_string(), "628333".to_string()),
             "argumen jadi JID"
         );
+    }
+
+    #[test]
+    fn resolve_target_membuang_sufiks_device() {
+        let mut ctx = base();
+        ctx.mentioned = vec!["628999:3@s.whatsapp.net".into()];
+        assert_eq!(
+            resolve_target(&ctx),
+            ("628999:3@s.whatsapp.net".to_string(), "628999".to_string())
+        );
+        ctx.mentioned = vec!["0812:5@s.whatsapp.net".into()];
+        assert_eq!(resolve_target(&ctx).1, "62812");
+    }
+
+    #[test]
+    fn resolve_target_argumen_jid_device_dinormalisasi() {
+        let mut ctx = base();
+        ctx.args = vec!["628999:3@s.whatsapp.net".into()];
+        assert_eq!(
+            resolve_target(&ctx),
+            ("628999@s.whatsapp.net".to_string(), "628999".to_string())
+        );
+    }
+
+    #[test]
+    fn gate_number_eq_menerima_sumber_owner_device() {
+        assert!(gate_number_eq("628111:5@s.whatsapp.net", "628111"));
+        assert!(gate_number_eq("0812:5@s.whatsapp.net", "62812"));
     }
 
     #[test]

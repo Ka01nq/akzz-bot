@@ -1,6 +1,6 @@
 //! Kelola premium users (tambah / hapus / daftar).
 
-use crate::common::{akses_aktif, akses_entries, akses_id, now_ms};
+use crate::common::{akses_aktif, akses_entries, akses_id, id_dari_target, now_ms};
 use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
 use oktz_wa::bot::status_expired;
 use serde_json::Value;
@@ -20,8 +20,8 @@ pub(crate) fn format_tanggal(ms: i64) -> String {
     crate::common::date_long(ms)
 }
 
-/// `extractTarget(m)` — quoted.sender, mentioned[0],
-/// args[0]; ambil digit saja, kosong kalau tidak ada.
+/// `extractTarget(m)` — quoted.sender, mentioned[0], args[0];
+/// nomor dinormalisasi sama seperti gate (device dan `@` dibuang).
 pub(crate) fn ekstrak_target(
     quoted_sender: Option<&str>,
     mentioned: &[String],
@@ -32,17 +32,17 @@ pub(crate) fn ekstrak_target(
         .chain(mentioned.first().map(String::as_str))
         .chain(args.first().map(String::as_str))
     {
-        let digits: String = s.chars().filter(|c| c.is_ascii_digit()).collect();
-        if !digits.is_empty() {
-            return digits;
+        let id = id_dari_target(s);
+        if !id.is_empty() {
+            return id;
         }
     }
     String::new()
 }
 
-/// `toMentionJid(value)` — digit → `628xxx@s.whatsapp.net`.
+/// `toMentionJid(value)` — nomor ternormalisasi → `628xxx@s.whatsapp.net`.
 pub(crate) fn to_mention_jid(value: &str) -> Option<String> {
-    let number: String = value.chars().filter(|c| c.is_ascii_digit()).collect();
+    let number = id_dari_target(value);
     if number.is_empty() {
         None
     } else {
@@ -199,14 +199,10 @@ pub fn addprem(ctx: Ctx) -> Reply {
 fn tambah_premium(ctx: &Ctx, target_number: &str) -> Reply {
     let now = now_ms();
     let mut daftar = akses_aktif(&baca_daftar(ctx), now);
-    let sudah_ada = daftar
+    let lama = daftar
         .iter()
-        .any(|v| akses_id(v).as_deref() == Some(target_number));
-    let base = daftar
-        .iter()
-        .find(|v| akses_id(v).as_deref() == Some(target_number))
-        .and_then(status_expired)
-        .unwrap_or(now);
+        .find(|v| akses_id(v).as_deref() == Some(target_number));
+    let sudah_ada = lama.is_some();
     let durasi_args = if ctx
         .args
         .first()
@@ -217,7 +213,15 @@ fn tambah_premium(ctx: &Ctx, target_number: &str) -> Reply {
         &ctx.args[..]
     };
     let durasi = parse_durasi(durasi_args);
-    let expired = base.saturating_add(durasi.ms);
+    let expired = match lama.and_then(status_expired) {
+        None if sudah_ada => Value::Null,
+        Some(base) if base > now => serde_json::json!(base.saturating_add(durasi.ms)),
+        _ => serde_json::json!(now.saturating_add(durasi.ms)),
+    };
+    let expired_label = expired
+        .as_i64()
+        .map(crate::common::date_long)
+        .unwrap_or_else(|| "Permanen".to_string());
     if sudah_ada {
         daftar.retain(|v| akses_id(v).as_deref() != Some(target_number));
     }
@@ -244,7 +248,7 @@ fn tambah_premium(ctx: &Ctx, target_number: &str) -> Reply {
             "menambahkan"
         },
         durasi.label,
-        crate::common::date_long(expired)
+        expired_label
     ))
     .with_reaction("💎")
     .mutating(vec![
@@ -413,11 +417,11 @@ mod tests {
         );
         assert_eq!(
             ekstrak_target(None, &["628999:3@s.whatsapp.net".into()], &[]),
-            "6289993"
+            "628999"
         );
         assert_eq!(
             ekstrak_target(None, &[], &["081234567890".into()]),
-            "081234567890"
+            "6281234567890"
         );
         assert_eq!(ekstrak_target(None, &[], &[]), "");
     }
@@ -431,7 +435,11 @@ mod tests {
         assert_eq!(to_mention_jid("abc"), None);
         assert_eq!(
             to_mention_jid("628123:3@s.whatsapp.net"),
-            Some("6281233@s.whatsapp.net".to_string())
+            Some("628123@s.whatsapp.net".to_string())
+        );
+        assert_eq!(
+            to_mention_jid("08123"),
+            Some("628123@s.whatsapp.net".to_string())
         );
     }
 
@@ -530,6 +538,28 @@ mod tests {
             }
         }
         assert!(set_setting && set_user, "harus ada 2 mutasi");
+    }
+
+    #[test]
+    fn renew_premium_permanen_tetap_permanen() {
+        let mut c = ctx();
+        c.args = vec!["6281234567890".into(), "2j".into()];
+        c.settings = serde_json::json!({"premiumUsers": [
+            {"id": "6281234567890", "expired": null}
+        ]});
+        let r = addprem(c);
+        let arr = r
+            .mutations()
+            .iter()
+            .find_map(|m| match m {
+                Mutation::SetSetting { key, value } if key == "premiumUsers" => {
+                    value.as_array().cloned()
+                }
+                _ => None,
+            })
+            .expect("SetSetting premiumUsers");
+        assert_eq!(arr[0]["expired"], Value::Null);
+        assert!(teks(&r).contains("Permanen"), "{}", teks(&r));
     }
 
     #[test]

@@ -154,6 +154,21 @@ pub fn status_entries(settings: &Value, canonical: &str, legacy: &[&str]) -> Vec
     out
 }
 
+pub fn status_file_entries(dir: &std::path::Path, file: &str) -> Vec<Value> {
+    let Ok(store) = oktz_store::json_store::JsonStore::open(dir.join(file)) else {
+        return Vec::new();
+    };
+    let root = store.all();
+    let nama = file.trim_end_matches(".json");
+    let arr = root
+        .as_array()
+        .or_else(|| root.get(nama).and_then(Value::as_array))
+        .or_else(|| root.get("premium").and_then(Value::as_array))
+        .or_else(|| root.get("partner").and_then(Value::as_array))
+        .or_else(|| root.get("partners").and_then(Value::as_array));
+    arr.cloned().unwrap_or_default()
+}
+
 /// Muat identitas owner/premium/partner dari berkas sumber yang sama dengan JS.
 ///
 /// Sumber:
@@ -187,28 +202,8 @@ pub fn load_identity<I: IntoIterator<Item = String>>(
         }
     }
 
-    let mut file_premium: Vec<Value> = Vec::new();
-    let mut file_partner: Vec<Value> = Vec::new();
-    for (file, out) in [
-        ("premium.json", &mut file_premium),
-        ("partner.json", &mut file_partner),
-    ] {
-        if let Ok(store) = JsonStore::open(dir.join(file)) {
-            let root = store.all();
-            let arr = root
-                .as_array()
-                .or_else(|| {
-                    root.get(file.trim_end_matches(".json"))
-                        .and_then(Value::as_array)
-                })
-                .or_else(|| root.get("premium").and_then(Value::as_array))
-                .or_else(|| root.get("partner").and_then(Value::as_array))
-                .or_else(|| root.get("partners").and_then(Value::as_array));
-            if let Some(arr) = arr {
-                out.extend(arr.iter().cloned());
-            }
-        }
-    }
+    let file_premium = status_file_entries(dir, "premium.json");
+    let file_partner = status_file_entries(dir, "partner.json");
 
     let (premium_entries, partner_entries) = if let Ok(store) = JsonStore::open(settings) {
         let root = store.all();
