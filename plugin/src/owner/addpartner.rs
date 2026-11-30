@@ -2,7 +2,8 @@
 
 use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
 
-use crate::common::{now_ms, parse_int};
+use crate::common::{akses_aktif, akses_entries, akses_id, now_ms, parse_int};
+use oktz_wa::bot::status_expired;
 
 const DAY_MS: i64 = 24 * 60 * 60 * 1000;
 const DEFAULT_DAYS: i64 = 30;
@@ -75,15 +76,19 @@ pub(crate) const NO_TARGET: &str = "⚠️ Tag atau reply user yang ingin dihapu
 pub(crate) const NOT_PARTNER: &str = "⚠️ User tersebut bukan partner.";
 pub(crate) const EMPTY: &str = "🤝 *ᴅᴀꜰᴛᴀʀ ᴘᴀʀᴛɴᴇʀ*\n\n> Belum ada partner.";
 
-/// Daftar partner tersimpan: `settings.partnerList` — bentuk `{id, expired}`
-/// yang sama dengan entri `db.data.partner`, dipindah ke `settings` karena
-/// store terpisah tidak terjangkau dari plugin (`Keterbatasan:`, lihat modul).
+fn partner_entries(ctx: &Ctx) -> Vec<serde_json::Value> {
+    akses_aktif(
+        &akses_entries(ctx, "partnerUsers", &["partner", "partnerList"]),
+        now_ms(),
+    )
+}
+
 pub(crate) fn partners(ctx: &Ctx) -> Vec<(String, i64)> {
-    ctx.setting_list("partnerList")
+    partner_entries(ctx)
         .iter()
         .filter_map(|v| {
-            let id = v.get("id").and_then(|x| x.as_str())?.to_string();
-            let expired = v.get("expired").and_then(|x| x.as_i64()).unwrap_or(0);
+            let id = akses_id(v)?;
+            let expired = status_expired(v).unwrap_or(0);
             Some((id, expired))
         })
         .collect()
@@ -144,13 +149,13 @@ pub fn addpartner(ctx: Ctx) -> Reply {
                 None => return Reply::text(NO_TARGET),
             };
             let number = to_number(&target);
-            let remaining: Vec<serde_json::Value> = ctx
-                .setting_list("partnerList")
-                .iter()
-                .filter(|v| v.get("id").and_then(|x| x.as_str()) != Some(number.as_str()))
-                .cloned()
+            let entries = partner_entries(&ctx);
+            let before = entries.len();
+            let remaining: Vec<serde_json::Value> = entries
+                .into_iter()
+                .filter(|v| akses_id(v).as_deref() != Some(number.as_str()))
                 .collect();
-            if remaining.len() == partners(&ctx).len() {
+            if remaining.len() == before {
                 return Reply::text(NOT_PARTNER);
             }
             Reply::Text {
@@ -158,7 +163,7 @@ pub fn addpartner(ctx: Ctx) -> Reply {
                 mentions: vec![target],
             }
             .with_mutation(Mutation::SetSetting {
-                key: "partnerList".into(),
+                key: "partnerUsers".into(),
                 value: serde_json::Value::Array(remaining),
             })
         }
@@ -170,30 +175,25 @@ pub fn addpartner(ctx: Ctx) -> Reply {
             let number = to_number(&target);
             let now = now_ms();
             let days = days_arg(&ctx);
-            let existing = partners(&ctx);
+            let mut list = partner_entries(&ctx);
 
-            // `baseTime = currentExpired > now ? currentExpired: now`
-            let base = existing
-                .iter()
-                .find(|(id, _)| *id == number)
-                .map_or(now, |(_, exp)| (*exp).max(now));
-            let new_expired = base + days * DAY_MS;
-
-            let mut list: Vec<serde_json::Value> = ctx.setting_list("partnerList").to_vec();
             let renewed = list
                 .iter()
-                .any(|v| v.get("id").and_then(|x| x.as_str()) == Some(number.as_str()));
+                .any(|v| akses_id(v).as_deref() == Some(number.as_str()));
+            let base = list
+                .iter()
+                .find(|v| akses_id(v).as_deref() == Some(number.as_str()))
+                .and_then(status_expired)
+                .unwrap_or(now);
+            let new_expired = base.saturating_add(days.saturating_mul(DAY_MS));
             if renewed {
-                for v in &mut list {
-                    if v.get("id").and_then(|x| x.as_str()) == Some(number.as_str()) {
-                        v["expired"] = serde_json::json!(new_expired);
-                    }
-                }
-            } else {
-                list.push(
-                    serde_json::json!({ "id": number, "expired": new_expired, "addedAt": now }),
-                );
+                list.retain(|v| akses_id(v).as_deref() != Some(number.as_str()));
             }
+            list.push(serde_json::json!({
+                "id": number,
+                "expired": new_expired,
+                "addedAt": now,
+            }));
 
             Reply::Text {
                 text: format!(
@@ -209,7 +209,7 @@ pub fn addpartner(ctx: Ctx) -> Reply {
                 mentions: vec![target],
             }
             .with_mutation(Mutation::SetSetting {
-                key: "partnerList".into(),
+                key: "partnerUsers".into(),
                 value: serde_json::Value::Array(list),
             })
         }
@@ -246,7 +246,7 @@ mod tests {
         assert_eq!(r.mutations().len(), 1);
         match &r.mutations()[0] {
             Mutation::SetSetting { key, value } => {
-                assert_eq!(key, "partnerList");
+                assert_eq!(key, "partnerUsers");
                 value.as_array().expect("harus array").clone()
             }
             other => panic!("harus SetSetting, dapat {other:?}"),
@@ -306,6 +306,64 @@ mod tests {
     }
 
     #[test]
+    fn addpartner_menulis_partner_users() {
+        let before = now_ms();
+        let r = run("addpartner", "6281234567890 3", serde_json::json!({}), None);
+        let after = now_ms();
+        let list = written(&r);
+        assert_eq!(list.len(), 1);
+        let e = &list[0];
+        assert_eq!(e["id"], serde_json::json!("6281234567890"));
+        assert_eq!(e["addedAt"].as_i64().is_some_and(|v| v > 0), true);
+        let exp = e["expired"].as_i64().expect("expired");
+        let dur = 3 * DAY_MS;
+        assert!(exp >= before + dur, "{exp} < {}", before + dur);
+        assert!(exp <= after + dur, "{exp} > {}", after + dur);
+    }
+
+    #[test]
+    fn addpartner_migrasi_legacy() {
+        let settings = serde_json::json!({"partnerList": [
+            {"id": "6282222222222", "expired": null}
+        ]});
+        let r = run("addpartner", "6283333333333 1", settings, None);
+        let ids: Vec<String> = written(&r)
+            .iter()
+            .map(|v| {
+                v.get("id")
+                    .and_then(Value::as_str)
+                    .unwrap_or_default()
+                    .to_string()
+            })
+            .collect();
+        assert_eq!(ids, vec!["6282222222222", "6283333333333"]);
+    }
+
+    #[test]
+    fn listpartner_hanya_aktif() {
+        let settings = serde_json::json!({"partnerUsers": [
+            {"id": "6284444444444", "expired": 1}
+        ]});
+        let r = run("listpartner", "", settings, None);
+        assert_eq!(text_of(&r), EMPTY);
+        assert!(r.mutations().is_empty());
+    }
+
+    #[test]
+    fn renew_dari_expired_mulai_dari_now() {
+        let settings = serde_json::json!({"partnerUsers": [
+            {"id": "6281234567890", "expired": 1}
+        ]});
+        let before = now_ms();
+        let r = run("addpartner", "6281234567890 2", settings, None);
+        let after = now_ms();
+        let exp = written(&r)[0]["expired"].as_i64().expect("expired");
+        let dur = 2 * DAY_MS;
+        assert!(exp >= before + dur, "{exp} < {}", before + dur);
+        assert!(exp <= after + dur, "{exp} > {}", after + dur);
+    }
+
+    #[test]
     fn an_eight_prefixed_number_is_rewritten_to_sixty_two() {
         let r = run("addpartner", "081234567890", serde_json::json!({}), None);
         assert_eq!(written(&r)[0]["id"], serde_json::json!("6281234567890"));
@@ -342,9 +400,10 @@ mod tests {
 
     #[test]
     fn deleting_removes_only_the_named_partner() {
+        let future = now_ms() + DAY_MS;
         let existing = serde_json::json!({ "partnerList": [
-            { "id": "6281234567890", "expired": 1 },
-            { "id": "628999000000", "expired": 1 },
+            { "id": "6281234567890", "expired": future },
+            { "id": "628999000000", "expired": future },
         ]});
         let r = run("delpartner", "6281234567890", existing, None);
         let list = written(&r);
@@ -369,15 +428,19 @@ mod tests {
 
     #[test]
     fn listing_numbers_the_partners_and_mentions_each_one() {
+        let future = now_ms() + DAY_MS;
         let existing = serde_json::json!({ "partnerList": [
             { "id": "6281234567890", "expired": 4_000_000_000_000i64 },
-            { "id": "628999000000", "expired": 1 },
+            { "id": "628999000000", "expired": future },
         ]});
         let r = run("listpartner", "", existing, None);
         let t = text_of(&r);
         assert!(t.starts_with("🤝 *DAFTAR PARTNER*"), "{t}");
         assert!(t.contains("1. @6281234567890"), "{t}");
-        assert!(t.contains("Expired"), "expired di masa lalu: {t}");
+        assert!(
+            !t.contains("Expired"),
+            "entry expired tidak boleh tampil: {t}"
+        );
         assert!(t.contains("Total: *2* partner"), "{t}");
         match r.without_mutations() {
             Reply::Text { mentions, .. } => {
