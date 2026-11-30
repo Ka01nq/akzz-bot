@@ -236,6 +236,15 @@ pub fn biz_node() -> Node {
     NodeBuilder::new("biz").children([interactive]).build()
 }
 
+/// `biz > buttons` untuk `buttonsMessage` legacy (`messages-send.ts`
+/// `getButtonType`). `biz > interactive > native_flow` dipakai kartu native
+/// flow; memakainya untuk tombol legacy membuat klien mengabaikan tombol.
+pub fn buttons_biz_node() -> Node {
+    NodeBuilder::new("biz")
+        .children([NodeBuilder::new("buttons").build()])
+        .build()
+}
+
 /// `messageParamsJson` — `bottom_sheet`, `limited_time_offer`, dan
 /// `tap_target_configuration` (JS `menu.js:755`).
 pub fn params_bottom_sheet(
@@ -421,6 +430,30 @@ mod tests {
             vec!["628@s.whatsapp.net".to_string()]
         );
         assert!(contains(&payload(&msg), ".owner"));
+    }
+
+    #[test]
+    fn buttons_legacy_biz_node_tag_buttons() {
+        let node = buttons_biz_node();
+        assert_eq!(node.tag, "biz");
+        let children = match node.content.as_ref().expect("biz punya anak") {
+            NodeContent::Nodes(children) => children,
+            lain => panic!("anak biz harus node, bukan {lain:?}"),
+        };
+        let tags: Vec<&str> = children.iter().map(|n| n.tag.as_ref()).collect();
+        assert_eq!(tags, vec!["buttons"]);
+        assert!(node.attrs.is_empty());
+    }
+
+    #[test]
+    fn buttons_legacy_wajib_text_bukan_media() {
+        let msg = buttons_legacy_message(&Kartu::baru("body"), &[], None, None);
+        assert_eq!(
+            wacore::send::stanza_type_from_message(&msg),
+            "text",
+            "buttonsMessage wajib text seperti Baileys, bukan media tanpa mediatype"
+        );
+        assert_eq!(wacore::send::media_type_from_message(&msg), None);
     }
 
     #[test]

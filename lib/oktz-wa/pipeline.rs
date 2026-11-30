@@ -3044,7 +3044,7 @@ pub fn render_reply(
             let ci = kartu_context_info(kartu, quote);
             Ok(Some(Rendered::wire(
                 crate::cards::buttons_legacy_message(kartu, buttons, thumbnail.as_deref(), ci),
-                vec![biz_node()],
+                vec![crate::cards::buttons_biz_node()],
             )))
         }
         Reply::Interactive { kartu } => {
@@ -7709,6 +7709,12 @@ mod tests {
         assert!(r.media.is_none());
         assert!(r.card.is_none());
         assert_eq!(r.extra_nodes.len(), 1);
+        let whatsapp_rust::wacore_binary::NodeContent::Nodes(anak) =
+            r.extra_nodes[0].content.as_ref().expect("biz punya anak")
+        else {
+            panic!("anak biz harus node");
+        };
+        assert_eq!(anak[0].tag.as_ref(), "buttons");
         assert_eq!(
             m.context_info.as_option().unwrap().mentioned_jid,
             vec!["6289@s.whatsapp.net".to_string()]
