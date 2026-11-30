@@ -3036,6 +3036,9 @@ pub fn render_reply(
                 Vec::new(),
             )))
         }
+        Reply::ButtonsLegacy { .. } => Err(PipelineError::Other(
+            "render buttonsMessage belum diimplementasi".to_string(),
+        )),
         Reply::Interactive { kartu } => {
             // Header kartu boleh punya gambar/video, dan medianya harus
             // di-upload lebih dulu (JS `prepareWAMessageMedia`). Jadi kartu
