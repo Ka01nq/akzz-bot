@@ -7695,9 +7695,17 @@ mod tests {
         let reply = Reply::buttons_legacy("body")
             .with_footer("f")
             .with_legacy_button(TombolLegacy::balas_cepat("Owner", ".owner"))
-            .with_context(CardContext::new().mention("6289@s.whatsapp.net").quote_order());
+            .with_context(
+                CardContext::new()
+                    .mention("6289@s.whatsapp.net")
+                    .quote_order(),
+            );
         let r = render_reply(&reply, &target()).unwrap().unwrap();
-        let m = r.message.buttons_message.as_option().expect("buttonsMessage");
+        let m = r
+            .message
+            .buttons_message
+            .as_option()
+            .expect("buttonsMessage");
         assert!(r.media.is_none());
         assert!(r.card.is_none());
         assert_eq!(r.extra_nodes.len(), 1);
@@ -7705,7 +7713,13 @@ mod tests {
             m.context_info.as_option().unwrap().mentioned_jid,
             vec!["6289@s.whatsapp.net".to_string()]
         );
-        let quoted = m.context_info.as_option().unwrap().quoted_message.as_option().unwrap();
+        let quoted = m
+            .context_info
+            .as_option()
+            .unwrap()
+            .quoted_message
+            .as_option()
+            .unwrap();
         assert!(quoted.order_message.as_option().is_some());
         assert_eq!(m.buttons.len(), 1);
         assert_eq!(m.buttons[0].button_id.as_deref(), Some(".owner"));

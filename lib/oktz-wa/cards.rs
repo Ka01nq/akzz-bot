@@ -187,7 +187,6 @@ pub fn buttons_legacy_message(
             ))),
             buttons: tombol,
             context_info: context.into(),
-            ..Default::default()
         }),
         ..Default::default()
     }
@@ -358,13 +357,11 @@ mod tests {
         use wa::message::buttons_message::button::Type;
         use whatsapp_rust::waproto::whatsapp::__buffa::oneof::message::buttons_message::Header;
 
-        let kartu = Kartu::baru("Oktz Bot in here")
-            .footer("menu")
-            .header(
-                oktz_plugin_api::kartu::KartuHeader::baru()
-                    .judul("Oktz Bot")
-                    .subjudul("https://oktzz.xyz"),
-            );
+        let kartu = Kartu::baru("Oktz Bot in here").footer("menu").header(
+            oktz_plugin_api::kartu::KartuHeader::baru()
+                .judul("Oktz Bot")
+                .subjudul("https://oktzz.xyz"),
+        );
         let buttons = [
             TombolLegacy::alur(
                 "ᴘɪʟɪʜ ᴍᴇɴᴜ",
@@ -400,12 +397,7 @@ mod tests {
         );
         let flow = m.buttons[0].native_flow_info.as_option().unwrap();
         assert_eq!(flow.name.as_deref(), Some("single_select"));
-        assert!(
-            flow.params_json
-                .as_deref()
-                .unwrap()
-                .contains(".menu all")
-        );
+        assert!(flow.params_json.as_deref().unwrap().contains(".menu all"));
         assert_eq!(m.buttons[1].button_id.as_deref(), Some(".owner"));
         assert_eq!(
             m.buttons[1]
