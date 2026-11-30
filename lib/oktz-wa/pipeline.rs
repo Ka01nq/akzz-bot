@@ -4204,6 +4204,7 @@ pub struct Pipeline {
     subscription: Mutex<Option<Subscription>>,
     worker_tasks: Mutex<Vec<tokio::task::JoinHandle<()>>>,
     boot_ms: std::sync::atomic::AtomicI64,
+    last_sweep_ms: std::sync::atomic::AtomicI64,
     last_send: Mutex<Option<std::time::Instant>>,
     /// Exp per-pesan tertunda: jid → (exp_baru, level_lama, level_baru).
     /// Ditulis ke store oleh [`Pipeline::flush_exp`], bukan per pesan.
@@ -4258,6 +4259,7 @@ impl Pipeline {
             subscription: Mutex::new(None),
             worker_tasks: Mutex::new(Vec::new()),
             boot_ms: std::sync::atomic::AtomicI64::new(0),
+            last_sweep_ms: std::sync::atomic::AtomicI64::new(0),
             last_send: Mutex::new(None),
             exp_pending: Mutex::new(HashMap::new()),
         }
@@ -4372,17 +4374,14 @@ impl Pipeline {
     ///
     /// Dipanggil setelah mutasi `SetSetting { premiumUsers | partnerUsers }`
     /// diterapkan — `.addpremium` harus langsung berlaku pada pesan berikutnya.
-    fn refresh_identity_premium(&self, premium: Vec<String>, partner: Vec<String>) {
+    fn refresh_identity_premium(&self, premium: Vec<Value>, partner: Vec<Value>) {
         let mut id = self.identity.write().unwrap_or_else(|e| e.into_inner());
-        id.premium = premium
-            .iter()
-            .map(|s| s.trim().to_string())
-            .filter(|s| !s.is_empty())
+        let now = crate::bot::now_ms();
+        id.premium = crate::bot::status_active_ids(&premium, now)
+            .into_iter()
             .collect();
-        id.partners = partner
-            .iter()
-            .map(|s| s.trim().to_string())
-            .filter(|s| !s.is_empty())
+        id.partners = crate::bot::status_active_ids(&partner, now)
+            .into_iter()
             .collect();
         // owner & partner ikut premium (config.js: sumber premium = owner ∪ partner ∪ premium).
         let owners = id.owners.clone();
@@ -4393,6 +4392,92 @@ impl Pipeline {
         for p in partners {
             id.premium.insert(p);
         }
+    }
+
+    fn sweep_expired_status(&self, now_ms: i64) {
+        let prev = self
+            .last_sweep_ms
+            .swap(now_ms, std::sync::atomic::Ordering::AcqRel);
+        if prev != 0 && now_ms.saturating_sub(prev) < 60_000 {
+            return;
+        }
+
+        let settings = self.ctx.settings_entry();
+        let premium_entries = crate::bot::status_entries(&settings, "premiumUsers", &["premium"]);
+        let partner_entries =
+            crate::bot::status_entries(&settings, "partnerUsers", &["partner", "partnerList"]);
+
+        let mut premium_active = Vec::new();
+        let mut premium_expired = Vec::new();
+        for v in premium_entries {
+            if crate::bot::status_is_active(&v, now_ms) {
+                premium_active.push(v);
+            } else if let Some(id) = crate::bot::status_id(&v) {
+                premium_expired.push(id);
+            }
+        }
+        let mut partner_active = Vec::new();
+        let mut partner_expired = Vec::new();
+        for v in partner_entries {
+            if crate::bot::status_is_active(&v, now_ms) {
+                partner_active.push(v);
+            } else if let Some(id) = crate::bot::status_id(&v) {
+                partner_expired.push(id);
+            }
+        }
+        if premium_expired.is_empty() && partner_expired.is_empty() {
+            return;
+        }
+
+        let inherited: HashSet<String> = {
+            let id = self.identity.read().unwrap_or_else(|e| e.into_inner());
+            premium_expired
+                .iter()
+                .chain(partner_expired.iter())
+                .filter(|n| {
+                    let jid = format!("{n}@s.whatsapp.net");
+                    id.is_owner(&jid) || id.is_partner(&jid)
+                })
+                .cloned()
+                .collect()
+        };
+
+        let mut mutations = Vec::new();
+        if !premium_expired.is_empty() {
+            mutations.push(Mutation::SetSetting {
+                key: "premiumUsers".into(),
+                value: Value::Array(premium_active.clone()),
+            });
+            for n in premium_expired {
+                if inherited.contains(&n) {
+                    continue;
+                }
+                mutations.push(Mutation::SetUser {
+                    jid: format!("{n}@s.whatsapp.net"),
+                    data: serde_json::json!({"isPremium": false}),
+                });
+            }
+        }
+        if !partner_expired.is_empty() {
+            mutations.push(Mutation::SetSetting {
+                key: "partnerUsers".into(),
+                value: Value::Array(partner_active.clone()),
+            });
+            for n in partner_expired {
+                if inherited.contains(&n) {
+                    continue;
+                }
+                mutations.push(Mutation::SetUser {
+                    jid: format!("{n}@s.whatsapp.net"),
+                    data: serde_json::json!({"isPartner": false}),
+                });
+            }
+        }
+        if let Err(e) = self.ctx.apply(&mutations, now_ms) {
+            tracing::warn!(error = %e, "gagal menyapu status expired");
+            return;
+        }
+        self.refresh_identity_premium(premium_active, partner_active);
     }
 
     /// Kuota auto-work untuk fitur yang memang memakainya. Dipanggil per-fitur,
@@ -5157,6 +5242,7 @@ impl Pipeline {
             return Ok(Outcome::NoBody);
         }
 
+        self.sweep_expired_status(now_ms);
         let mut caller = self.caller_of(m);
         self.record_recent_media(m);
 
@@ -5395,17 +5481,13 @@ impl Pipeline {
                             && (key == "premiumUsers" || key == "partnerUsers")
                         {
                             let s = self.ctx.settings_entry();
-                            let arr = |k: &str| {
-                                s.get(k)
-                                    .and_then(Value::as_array)
-                                    .map(|a| {
-                                        a.iter()
-                                            .filter_map(|v| v.as_str().map(String::from))
-                                            .collect()
-                                    })
-                                    .unwrap_or_default()
+                            let entries = |k: &str, legacy: &[&str]| {
+                                crate::bot::status_entries(&s, k, legacy)
                             };
-                            self.refresh_identity_premium(arr("premiumUsers"), arr("partnerUsers"));
+                            self.refresh_identity_premium(
+                                entries("premiumUsers", &["premium"]),
+                                entries("partnerUsers", &["partner", "partnerList"]),
+                            );
                         }
                     }
                 }
@@ -5571,17 +5653,12 @@ impl Pipeline {
                         && (key == "premiumUsers" || key == "partnerUsers")
                     {
                         let s = self.ctx.settings_entry();
-                        let arr = |k: &str| {
-                            s.get(k)
-                                .and_then(Value::as_array)
-                                .map(|a| {
-                                    a.iter()
-                                        .filter_map(|v| v.as_str().map(String::from))
-                                        .collect()
-                                })
-                                .unwrap_or_default()
-                        };
-                        self.refresh_identity_premium(arr("premiumUsers"), arr("partnerUsers"));
+                        let entries =
+                            |k: &str, legacy: &[&str]| crate::bot::status_entries(&s, k, legacy);
+                        self.refresh_identity_premium(
+                            entries("premiumUsers", &["premium"]),
+                            entries("partnerUsers", &["partner", "partnerList"]),
+                        );
                     }
                 }
             }
@@ -9070,10 +9147,60 @@ mod tests {
             !p.identity().is_premium("62899@s.whatsapp.net"),
             "sebelum refresh: bukan premium"
         );
-        p.refresh_identity_premium(vec!["62899".into()], vec![]);
+        p.refresh_identity_premium(vec![json!("62899")], vec![]);
         assert!(
             p.identity().is_premium("62899@s.whatsapp.net"),
             "premium baru harus aktif tanpa restart"
+        );
+    }
+
+    #[test]
+    fn sweep_menghapus_expired_dan_mematikan_flag() {
+        let (p, _s) = pipeline_with(
+            r#"{"settings":{"premiumUsers":[{"id":"6281","expired":1}],"partnerUsers":[{"id":"6282","expired":1}],"users":{"6281":{"isPremium":true},"6282":{"isPartner":true}}}}"#,
+            Identity::default(),
+        );
+        p.sweep_expired_status(2);
+        let store = p.ctx().read();
+        assert_eq!(store.all()["settings"]["premiumUsers"], json!([]));
+        assert_eq!(store.all()["settings"]["partnerUsers"], json!([]));
+        assert_eq!(store.all()["users"]["6281"]["isPremium"], json!(false));
+        assert_eq!(store.all()["users"]["6282"]["isPartner"], json!(false));
+        assert!(!p.identity().is_premium("6281@s.whatsapp.net"));
+        assert!(!p.identity().is_partner("6282@s.whatsapp.net"));
+    }
+
+    #[test]
+    fn sweep_tanpa_expired_tidak_menulis() {
+        let (p, _s) = pipeline_with(
+            r#"{"settings":{"premiumUsers":["6281"]}}"#,
+            Identity::default(),
+        );
+        let before = p.ctx().read().all().clone();
+        p.sweep_expired_status(2);
+        assert_eq!(p.ctx().read().all(), &before);
+    }
+
+    #[test]
+    fn refresh_menolak_entri_expired() {
+        let (p, _s) = pipeline_with("{}", Identity::default());
+        p.refresh_identity_premium(vec![json!({"id": "6283", "expired": 1})], vec![]);
+        assert!(!p.identity().is_premium("6283@s.whatsapp.net"));
+    }
+
+    #[test]
+    fn owner_aktif_tetap_premium_saat_premium_direct_expired() {
+        let mut identity = Identity::default();
+        identity.owners.insert("6284".into());
+        let (p, _s) = pipeline_with(
+            r#"{"settings":{"premiumUsers":[{"id":"6284","expired":1}]},"users":{"6284":{"isPremium":true}}}"#,
+            identity,
+        );
+        p.sweep_expired_status(2);
+        assert!(p.identity().is_premium("6284@s.whatsapp.net"));
+        assert_eq!(
+            p.ctx().read().all()["users"]["6284"]["isPremium"],
+            json!(true)
         );
     }
 
