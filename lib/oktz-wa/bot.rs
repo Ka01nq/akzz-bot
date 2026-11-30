@@ -6,6 +6,7 @@ use oktz_plugin_api::UreqHttp;
 use oktz_plugin_api::berkas::BerkasNyata;
 use oktz_router::ParseOptions;
 use oktz_store::json_store::JsonStore;
+use serde_json::Value;
 use whatsapp_rust::prelude::*;
 
 use crate::creds;
@@ -90,6 +91,69 @@ pub fn identity_from_owners<I: IntoIterator<Item = String>>(owners: I) -> Identi
     }
 }
 
+pub fn now_ms() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_millis() as i64)
+}
+
+pub fn status_id(v: &Value) -> Option<String> {
+    let s = match v {
+        Value::String(s) => s.as_str(),
+        Value::Object(o) => o
+            .get("id")
+            .or_else(|| o.get("jid"))
+            .or_else(|| o.get("number"))
+            .and_then(Value::as_str)?,
+        _ => return None,
+    };
+    let s = s.split('@').next().unwrap_or(s);
+    let s = s.split(':').next().unwrap_or(s);
+    let digits: String = s.chars().filter(char::is_ascii_digit).collect();
+    if digits.is_empty() {
+        return None;
+    }
+    Some(if digits.starts_with('0') && digits.len() > 1 {
+        format!("62{}", &digits[1..])
+    } else {
+        digits
+    })
+}
+
+pub fn status_expired(v: &Value) -> Option<i64> {
+    v.as_object()?.get("expired").and_then(Value::as_i64)
+}
+
+pub fn status_is_active(v: &Value, now: i64) -> bool {
+    status_expired(v).is_none_or(|e| e > now)
+}
+
+pub fn status_active_ids(entries: &[Value], now: i64) -> Vec<String> {
+    let mut out = Vec::new();
+    for v in entries {
+        if status_is_active(v, now)
+            && let Some(id) = status_id(v)
+            && !out.contains(&id)
+        {
+            out.push(id);
+        }
+    }
+    out
+}
+
+pub fn status_entries(settings: &Value, canonical: &str, legacy: &[&str]) -> Vec<Value> {
+    if let Some(arr) = settings.get(canonical).and_then(Value::as_array) {
+        return arr.clone();
+    }
+    let mut out = Vec::new();
+    for key in legacy {
+        if let Some(arr) = settings.get(*key).and_then(Value::as_array) {
+            out.extend(arr.iter().cloned());
+        }
+    }
+    out
+}
+
 /// Muat identitas owner/premium/partner dari berkas sumber yang sama dengan JS.
 ///
 /// Sumber:
@@ -123,10 +187,11 @@ pub fn load_identity<I: IntoIterator<Item = String>>(
         }
     }
 
-    // premium.json / partner.json — bentuk objek {premium:[...]} atau array langsung.
-    for (file, set) in [
-        ("premium.json", &mut premium_set),
-        ("partner.json", &mut partner_set),
+    let mut file_premium: Vec<Value> = Vec::new();
+    let mut file_partner: Vec<Value> = Vec::new();
+    for (file, out) in [
+        ("premium.json", &mut file_premium),
+        ("partner.json", &mut file_partner),
     ] {
         if let Ok(store) = JsonStore::open(dir.join(file)) {
             let root = store.all();
@@ -134,62 +199,55 @@ pub fn load_identity<I: IntoIterator<Item = String>>(
                 .as_array()
                 .or_else(|| {
                     root.get(file.trim_end_matches(".json"))
-                        .and_then(serde_json::Value::as_array)
+                        .and_then(Value::as_array)
                 })
-                .or_else(|| root.get("premium").and_then(serde_json::Value::as_array))
-                .or_else(|| root.get("partner").and_then(serde_json::Value::as_array))
-                .or_else(|| root.get("partners").and_then(serde_json::Value::as_array));
+                .or_else(|| root.get("premium").and_then(Value::as_array))
+                .or_else(|| root.get("partner").and_then(Value::as_array))
+                .or_else(|| root.get("partners").and_then(Value::as_array));
             if let Some(arr) = arr {
-                for v in arr {
-                    if let Some(s) = v.as_str() {
-                        set.insert(s.to_string());
-                    } else if let Some(obj) = v.as_object()
-                        && let Some(s) = obj
-                            .get("jid")
-                            .or_else(|| obj.get("number"))
-                            .or_else(|| obj.get("id"))
-                            .and_then(serde_json::Value::as_str)
-                    {
-                        set.insert(s.to_string());
-                    }
-                }
+                out.extend(arr.iter().cloned());
             }
         }
     }
 
-    // settings.json
-    if let Ok(store) = JsonStore::open(settings) {
+    let (premium_entries, partner_entries) = if let Ok(store) = JsonStore::open(settings) {
         let root = store.all();
-        if let Some(arr) = root
-            .get("ownerNumbers")
-            .and_then(serde_json::Value::as_array)
-        {
+        let settings_root = root.get("settings").unwrap_or(root);
+        if let Some(arr) = settings_root.get("ownerNumbers").and_then(Value::as_array) {
             for v in arr {
                 if let Some(s) = v.as_str() {
                     owners_set.insert(s.to_string());
                 }
             }
         }
-        if let Some(arr) = root
+        let canonical_premium = settings_root
             .get("premiumUsers")
-            .and_then(serde_json::Value::as_array)
-        {
-            for v in arr {
-                if let Some(s) = v.as_str() {
-                    premium_set.insert(s.to_string());
-                }
-            }
-        }
-        if let Some(arr) = root
+            .and_then(Value::as_array)
+            .is_some();
+        let canonical_partner = settings_root
             .get("partnerUsers")
-            .and_then(serde_json::Value::as_array)
-        {
-            for v in arr {
-                if let Some(s) = v.as_str() {
-                    partner_set.insert(s.to_string());
-                }
-            }
+            .and_then(Value::as_array)
+            .is_some();
+        let mut premium = status_entries(settings_root, "premiumUsers", &["premium"]);
+        let mut partner =
+            status_entries(settings_root, "partnerUsers", &["partner", "partnerList"]);
+        if !canonical_premium {
+            premium.extend(file_premium);
         }
+        if !canonical_partner {
+            partner.extend(file_partner);
+        }
+        (premium, partner)
+    } else {
+        (file_premium, file_partner)
+    };
+
+    let now = now_ms();
+    for id in status_active_ids(&premium_entries, now) {
+        premium_set.insert(id);
+    }
+    for id in status_active_ids(&partner_entries, now) {
+        partner_set.insert(id);
     }
 
     // owner & partner ikut premium (sama seperti config.js)
@@ -1620,6 +1678,62 @@ mod tests {
         assert!(
             !id.is_premium("6281@s.whatsapp.net") && !id.is_admin("6281@s.whatsapp.net"),
             "premium/admin tidak punya sumber di Config — harus kosong, bukan menebak"
+        );
+    }
+
+    #[test]
+    fn load_identity_memfilter_expired_dari_settings_bersarang() {
+        use serde_json::json;
+        let p = tmpfile("premium-expired");
+        std::fs::write(
+            &p,
+            json!({"settings":{"premiumUsers":["6281",{"id":"6282","expired":1}]}}).to_string(),
+        )
+        .unwrap();
+        let id = load_identity(&p, std::iter::empty::<String>());
+        assert!(id.is_premium("6281@s.whatsapp.net"));
+        assert!(!id.is_premium("6282@s.whatsapp.net"));
+        let _ = std::fs::remove_file(&p);
+    }
+
+    #[test]
+    fn canonical_kosong_menekan_legacy() {
+        use serde_json::json;
+        let p = tmpfile("canonical-kosong");
+        std::fs::write(
+            &p,
+            json!({"settings":{"premiumUsers":[],"premium":["6283"]}}).to_string(),
+        )
+        .unwrap();
+        let id = load_identity(&p, std::iter::empty::<String>());
+        assert!(!id.is_premium("6283@s.whatsapp.net"));
+        let _ = std::fs::remove_file(&p);
+    }
+
+    #[test]
+    fn legacy_dipakai_bila_kanonik_absen() {
+        use serde_json::json;
+        let p = tmpfile("legacy-partner");
+        std::fs::write(
+            &p,
+            json!({"settings":{"partnerList":[{"id":"6284","expired":null}]}}).to_string(),
+        )
+        .unwrap();
+        let id = load_identity(&p, std::iter::empty::<String>());
+        assert!(id.is_partner("6284@s.whatsapp.net"));
+        let _ = std::fs::remove_file(&p);
+    }
+
+    #[test]
+    fn status_id_menormalkan_jid_device() {
+        use serde_json::json;
+        assert_eq!(
+            status_id(&json!("628999:3@s.whatsapp.net")),
+            Some("628999".to_string())
+        );
+        assert_eq!(
+            status_id(&json!("0812@s.whatsapp.net")),
+            Some("62812".to_string())
         );
     }
 
