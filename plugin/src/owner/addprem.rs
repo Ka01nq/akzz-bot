@@ -1,16 +1,8 @@
 //! Kelola premium users (tambah / hapus / daftar).
-//!
-//! `Keterbatasan:` versi awal tulis state lewat `getDatabase()` (`db.data.premium`,
-//! `db.getUser`/`db.setUser`, `db.updateExp`, `db.updateKoin`, `db.save()`) serta
-//! `jadibotId`/`isJadibot` — tidak ada di `Ctx`, dan tidak ada `Mutation` untuk array
-//! `db.data.premium`. Oleh karena itu hanya cabang validasi + teks help yang
-//! diimplementasikan; operasi tulis (add/del/list jadibot maupun reguler) diakhiri dengan
-//! `error_template` dan reaksi `☢`, pola yang sama seperti `swm.rs` / `delpanel.rs`. Saat
-//! store premium + jadibot tersedia di `Ctx`, tambahkan `pub mod addprem;` di
-//! `src/owner/mod.rs` secara manual (mod.rs milik plugin lain — dilarang menyentuh per
-//! brief).
 
+use crate::common::{akses_aktif, akses_entries, akses_id, now_ms};
 use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use oktz_wa::bot::status_expired;
 use serde_json::Value;
 
 /// Energi default yang dipakai versi awal saat mempromosikan user ke premium
@@ -60,7 +52,6 @@ pub(crate) fn to_mention_jid(value: &str) -> Option<String> {
 
 /// Hasil pemrosesan argumen durasi.
 pub(crate) struct Durasi {
-    #[allow(dead_code)] // durasi ms hanya dibaca test; produksi butuh `label`
     pub ms: i64,
     pub label: String,
 }
@@ -206,11 +197,35 @@ pub fn addprem(ctx: Ctx) -> Reply {
 
 /// `.addprem` — tulis daftar premium + flag user.
 fn tambah_premium(ctx: &Ctx, target_number: &str) -> Reply {
-    let mut daftar = baca_daftar(ctx);
-    let sudah_ada = daftar.iter().any(|p| p == target_number);
-    if !sudah_ada {
-        daftar.push(target_number.to_string());
+    let now = now_ms();
+    let mut daftar = akses_aktif(&baca_daftar(ctx), now);
+    let sudah_ada = daftar
+        .iter()
+        .any(|v| akses_id(v).as_deref() == Some(target_number));
+    let base = daftar
+        .iter()
+        .find(|v| akses_id(v).as_deref() == Some(target_number))
+        .and_then(status_expired)
+        .unwrap_or(now);
+    let durasi_args = if ctx
+        .args
+        .first()
+        .is_some_and(|a| a.chars().filter(|c| c.is_ascii_digit()).count() >= 10)
+    {
+        &ctx.args[1..]
+    } else {
+        &ctx.args[..]
+    };
+    let durasi = parse_durasi(durasi_args);
+    let expired = base.saturating_add(durasi.ms);
+    if sudah_ada {
+        daftar.retain(|v| akses_id(v).as_deref() != Some(target_number));
     }
+    daftar.push(serde_json::json!({
+        "id": target_number,
+        "expired": expired,
+        "addedAt": now,
+    }));
 
     // `user.energi === -1` tidak ditimpa.
     let energi_sekarang = user_entry(ctx, target_number)
@@ -222,13 +237,14 @@ fn tambah_premium(ctx: &Ctx, target_number: &str) -> Reply {
     }
 
     Reply::text(format!(
-        "✅ Berhasil {} premium *{target_number}* selama *{}*",
+        "✅ Berhasil {} premium *{target_number}* selama *{}* (berlaku hingga {})",
         if sudah_ada {
             "memperpanjang"
         } else {
             "menambahkan"
         },
-        parse_durasi(&ctx.args).label
+        durasi.label,
+        crate::common::date_long(expired)
     ))
     .with_reaction("💎")
     .mutating(vec![
@@ -245,11 +261,17 @@ fn tambah_premium(ctx: &Ctx, target_number: &str) -> Reply {
 
 /// `.delprem`.
 fn hapus_premium(ctx: &Ctx, target_number: &str) -> Reply {
-    let daftar = baca_daftar(ctx);
-    if !daftar.iter().any(|p| p == target_number) {
+    let daftar = akses_aktif(&baca_daftar(ctx), now_ms());
+    if !daftar
+        .iter()
+        .any(|v| akses_id(v).as_deref() == Some(target_number))
+    {
         return Reply::text(format!("❌ *{target_number}* bukan premium"));
     }
-    let next: Vec<String> = daftar.into_iter().filter(|p| p != target_number).collect();
+    let next: Vec<Value> = daftar
+        .into_iter()
+        .filter(|v| akses_id(v).as_deref() != Some(target_number))
+        .collect();
     Reply::text(format!(
         "✅ Berhasil menghapus *{target_number}* dari premium"
     ))
@@ -266,13 +288,9 @@ fn hapus_premium(ctx: &Ctx, target_number: &str) -> Reply {
     ])
 }
 
-/// Sumber daftar premium: `settings.premiumUsers` — salah satu sumber
-/// `config.isPremium` dan dibaca `load_identity`.
-fn baca_daftar(ctx: &Ctx) -> Vec<String> {
-    ctx.setting_list("premiumUsers")
-        .iter()
-        .filter_map(|v| v.as_str().map(String::from))
-        .collect()
+/// Sumber daftar premium: `settings.premiumUsers` dengan fallback legacy.
+fn baca_daftar(ctx: &Ctx) -> Vec<Value> {
+    akses_entries(ctx, "premiumUsers", &["premium"])
 }
 
 /// Entri `users[nomor]` dari snapshot store, tanpa mem-parse ulang file.
@@ -289,16 +307,20 @@ fn user_entry(ctx: &Ctx, nomor: &str) -> Option<Value> {
 
 /// `.listprem`.
 fn daftar_premium(ctx: &Ctx) -> Reply {
-    let daftar = baca_daftar(ctx);
+    let daftar = akses_aktif(&baca_daftar(ctx), now_ms());
     if daftar.is_empty() {
         return Reply::text(DAFTAR_KOSONG);
     }
     let mut txt = String::from("💎 *DAFTAR PREMIUM*\n\n");
     let mut mentions = Vec::new();
-    for (i, p) in daftar.iter().enumerate() {
-        let number: String = p.chars().filter(|c| c.is_ascii_digit()).collect();
+    for (i, v) in daftar.iter().enumerate() {
+        let number = akses_id(v).unwrap_or_default();
         mentions.push(to_mention_jid(&number).unwrap_or_default());
-        txt.push_str(&format!("{}. @{}\n", i + 1, number));
+        txt.push_str(&format!("{}. @{}", i + 1, number));
+        if let Some(exp) = status_expired(v) {
+            txt.push_str(&format!(" — {}", crate::common::date_long(exp)));
+        }
+        txt.push('\n');
     }
     txt.push_str(&format!("\nTotal: *{}* premium", daftar.len()));
     Reply::Text {
@@ -471,10 +493,12 @@ mod tests {
     }
 
     #[test]
-    fn nomor_valid_menulis_premium_users_dan_flag_user() {
+    fn addprem_menulis_expired() {
+        let before = crate::common::now_ms();
         let mut c = ctx();
-        c.args = vec!["6281234567890".into()];
+        c.args = vec!["6281234567890".into(), "2j".into()];
         let r = addprem(c);
+        let after = crate::common::now_ms();
         assert!(
             teks(&r).starts_with("✅ Berhasil menambahkan premium *6281234567890*"),
             "{}",
@@ -485,8 +509,17 @@ mod tests {
         for m in r.mutations() {
             match m {
                 Mutation::SetSetting { key, value } => {
-                    set_setting = key == "premiumUsers";
-                    assert_eq!(value, &serde_json::json!(["6281234567890"]));
+                    assert_eq!(key, "premiumUsers");
+                    set_setting = true;
+                    let arr = value.as_array().expect("array");
+                    assert_eq!(arr.len(), 1);
+                    let e = &arr[0];
+                    assert_eq!(e["id"], serde_json::json!("6281234567890"));
+                    let exp = e["expired"].as_i64().expect("expired");
+                    let dur = 2 * 60 * 60 * 1000;
+                    assert!(exp >= before + dur, "{exp} < {}", before + dur);
+                    assert!(exp <= after + dur, "{exp} > {}", after + dur);
+                    assert!(e["addedAt"].as_i64().unwrap_or(0) > 0);
                 }
                 Mutation::SetUser { jid, data } => {
                     set_user = jid == "6281234567890@s.whatsapp.net";
@@ -497,6 +530,53 @@ mod tests {
             }
         }
         assert!(set_setting && set_user, "harus ada 2 mutasi");
+    }
+
+    #[test]
+    fn addprem_migrasi_legacy_aktif() {
+        let mut c = ctx();
+        c.args = vec!["6283333333333".into(), "1h".into()];
+        c.settings = serde_json::json!({"premium": ["6282222222222"]});
+        let r = addprem(c);
+        let mut found = false;
+        for m in r.mutations() {
+            if let Mutation::SetSetting { key, value } = m {
+                assert_eq!(key, "premiumUsers");
+                let ids: Vec<String> = value
+                    .as_array()
+                    .expect("array")
+                    .iter()
+                    .map(|v| {
+                        v.as_str()
+                            .or_else(|| v.get("id").and_then(Value::as_str))
+                            .unwrap_or_default()
+                            .to_string()
+                    })
+                    .collect();
+                assert_eq!(ids, vec!["6282222222222", "6283333333333"]);
+                found = true;
+            }
+        }
+        assert!(found, "harus menulis premiumUsers");
+    }
+
+    #[test]
+    fn listprem_hanya_aktif() {
+        let mut c = ctx();
+        c.command = "listprem".into();
+        c.settings = serde_json::json!({"premiumUsers": [{"id":"628444","expired":1}]});
+        assert_eq!(teks(&addprem(c)), DAFTAR_KOSONG);
+    }
+
+    #[test]
+    fn delprem_expired_mengatakan_bukan_premium() {
+        let mut c = ctx();
+        c.command = "delprem".into();
+        c.args = vec!["6284444444444".into()];
+        c.settings = serde_json::json!({"premiumUsers": [{"id":"6284444444444","expired":1}]});
+        let r = addprem(c);
+        assert!(teks(&r).contains("bukan premium"), "{}", teks(&r));
+        assert!(r.mutations().is_empty());
     }
 
     #[test]
