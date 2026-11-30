@@ -1,48 +1,19 @@
-//! Detail status premium dari daftar `premium`.
-//!
-//! `Keterbatasan:` `config.isPremium/isOwner` membaca, yang tidak ada di `Ctx`. Gantinya:
-//! daftar `owner`/`partner`/`premium` dari settings. Sifatnya dipertahankan:, owner selalu
-//! dianggap premium dan partner selalu dianggap premium, jadi daftar yang-shortcut itu ikut
-//! ditiru agar plug-in ini tidak memberi jawaban lebih longgar dari versi awal.
+//! Detail status premium dari `settings.premiumUsers`.
 
 use oktz_plugin_api::{Ctx, Reply, plugin};
 
-use crate::cek::cekowner::{energi, koin, level, normalize, resolve_target, thousands_id};
+use crate::cek::cekowner::{
+    energi, is_owner_gate, is_partner_gate, is_premium_gate, koin, level, normalize,
+    resolve_target, thousands_id,
+};
 use crate::cek::cekpartner::{added_at, days_between, format_date, total_days};
-use crate::common::{joined_strings, now_ms};
+use crate::common::{akses_aktif, akses_entries, akses_id, now_ms};
+use oktz_wa::bot::status_expired;
 
-/// `config.isOwner` → hanya daftar owner.
-fn is_owner(ctx: &Ctx, number: &str) -> bool {
-    joined_strings(ctx.setting_list("owner"))
-        .iter()
-        .any(|n| n == number)
-}
-
-/// `config.isPartner` — owner otomatis partner.
-fn is_partner(ctx: &Ctx, number: &str) -> bool {
-    is_owner(ctx, number)
-        || joined_strings(ctx.setting_list("partner"))
-            .iter()
-            .any(|n| n == number)
-}
-
-/// `config.isPremium` — owner dan partner otomatis premium.
-fn is_premium(ctx: &Ctx, number: &str) -> bool {
-    is_partner(ctx, number)
-        || joined_strings(ctx.setting_list("premium"))
-            .iter()
-            .any(|n| n == number)
-}
-
-/// `db.data.premium.find(p => typeof p === 'string' ? p === n: p.id === n)`.
 fn find_premium(ctx: &Ctx, number: &str) -> Option<serde_json::Value> {
-    ctx.setting_list("premium")
-        .iter()
-        .find(|p| match p {
-            serde_json::Value::String(s) => s == number,
-            other => other.get("id").and_then(serde_json::Value::as_str) == Some(number),
-        })
-        .cloned()
+    akses_aktif(&akses_entries(ctx, "premiumUsers", &["premium"]), now_ms())
+        .into_iter()
+        .find(|p| akses_id(p).as_deref() == Some(number))
 }
 
 /// `user.exp ?? 0` dengan `toLocaleString('id-ID')`.
@@ -73,9 +44,9 @@ pub fn cekprem(ctx: Ctx) -> Reply {
     let jid = format!("{number}@s.whatsapp.net");
 
     let prem = find_premium(&ctx, &number);
-    let owner = is_owner(&ctx, &number);
+    let owner = is_owner_gate(&ctx, &number);
 
-    if prem.is_none() && !is_premium(&ctx, &number) {
+    if prem.is_none() && !is_premium_gate(&ctx, &number) {
         return Reply::Text {
             text: format!("❌ @{number} bukan premium"),
             mentions: vec![jid],
@@ -85,41 +56,43 @@ pub fn cekprem(ctx: Ctx) -> Reply {
     let mut txt = String::from("💎 *DETAIL PREMIUM*\n\n");
     txt.push_str(&format!("👤 User: @{number}\n"));
 
-    let permanent = matches!(&prem, Some(serde_json::Value::String(_)))
-        || prem
-            .as_ref()
-            .and_then(|p| p.get("expired"))
-            .is_none_or(|v| v.is_null());
+    let permanent = prem.as_ref().is_some_and(|p| match p {
+        serde_json::Value::String(_) => true,
+        other => status_expired(other).is_none(),
+    });
 
     if owner {
         txt.push_str("🏷️ Role: *👑 Owner (Permanent)*\n");
-    } else if permanent {
-        txt.push_str("🏷️ Role: *💎 Premium (Permanent)*\n");
-    } else {
-        let info = prem.as_ref().expect("dijamin Some di cabang ini");
-        let expired = info.get("expired").and_then(serde_json::Value::as_i64);
-        let remaining = days_between(expired, now_ms());
-        txt.push_str(&format!(
-            "📛 Nama: *{}*\n",
-            info.get("name")
-                .and_then(serde_json::Value::as_str)
-                .filter(|s| !s.is_empty())
-                .unwrap_or("Unknown")
-        ));
-        txt.push_str(&format!("📅 Mulai: *{}*\n", added_at(info)));
-        txt.push_str(&format!(
-            "⏳ Expired: *{}*\n",
-            format_date(info.get("expired"))
-        ));
-        txt.push_str(&format!("🗓️ Durasi: *{} hari*\n", total_days(info)));
-        txt.push_str(&format!(
-            "📊 Sisa: *{}*\n",
-            if remaining > 0 {
-                format!("{remaining} hari")
-            } else {
-                "⚠️ Expired".to_string()
-            }
-        ));
+    } else if let Some(info) = prem.as_ref() {
+        if permanent {
+            txt.push_str("🏷️ Role: *💎 Premium (Permanent)*\n");
+        } else {
+            let expired = info.get("expired").and_then(serde_json::Value::as_i64);
+            let remaining = days_between(expired, now_ms());
+            txt.push_str(&format!(
+                "📛 Nama: *{}*\n",
+                info.get("name")
+                    .and_then(serde_json::Value::as_str)
+                    .filter(|s| !s.is_empty())
+                    .unwrap_or("Unknown")
+            ));
+            txt.push_str(&format!("📅 Mulai: *{}*\n", added_at(info)));
+            txt.push_str(&format!(
+                "⏳ Expired: *{}*\n",
+                format_date(info.get("expired"))
+            ));
+            txt.push_str(&format!("🗓️ Durasi: *{} hari*\n", total_days(info)));
+            txt.push_str(&format!(
+                "📊 Sisa: *{}*\n",
+                if remaining > 0 {
+                    format!("{remaining} hari")
+                } else {
+                    "⚠️ Expired".to_string()
+                }
+            ));
+        }
+    } else if is_partner_gate(&ctx, &number) {
+        txt.push_str("🏷️ Role: *💎 Premium (via Partner)*\n");
     }
 
     let user = if ctx.sender == jid {
@@ -224,6 +197,33 @@ mod tests {
     }
 
     #[test]
+    fn cekprem_memakai_kanonik() {
+        let future = now_ms() + 86_400_000;
+        let ctx = ctx_with(
+            serde_json::json!({"premiumUsers": [{"id": "628111", "expired": future}]}),
+            serde_json::json!({}),
+        );
+        let (text, _) = text_of(&run(ctx));
+        assert!(text.starts_with("💎 *DETAIL PREMIUM*\n\n"), "{text}");
+        assert!(!text.contains("bukan premium"), "{text}");
+    }
+
+    #[test]
+    fn cekprem_expired_tetap_premium_lewat_partner() {
+        let future = now_ms() + 86_400_000;
+        let ctx = ctx_with(
+            serde_json::json!({
+                "premiumUsers": [{"id": "628111", "expired": 1}],
+                "partnerUsers": [{"id": "628111", "expired": future}]
+            }),
+            serde_json::json!({}),
+        );
+        let (text, _) = text_of(&run(ctx));
+        assert!(text.starts_with("💎 *DETAIL PREMIUM*\n\n"), "{text}");
+        assert!(text.contains("via Partner"), "{text}");
+    }
+
+    #[test]
     fn a_bare_string_entry_is_reported_as_permanent() {
         let ctx = ctx_with(
             serde_json::json!({ "premium": ["628111"] }),
@@ -277,7 +277,7 @@ mod tests {
         // `isConfigOwner` diperiksa sebelum `premData`, dan owner selalu
         // lolos guard walau tidak ada di daftar premium.
         let ctx = ctx_with(
-            serde_json::json!({ "owner": ["628111"] }),
+            serde_json::json!({ "ownerNumbers": ["628111"] }),
             serde_json::json!({}),
         );
         let (text, _) = text_of(&run(ctx.clone()));
@@ -287,12 +287,16 @@ mod tests {
 
     #[test]
     fn a_partner_is_premium_without_being_in_the_premium_list() {
+        let future = now_ms() + 86_400_000;
         let ctx = ctx_with(
-            serde_json::json!({ "partner": ["628111"] }),
+            serde_json::json!({ "partnerUsers": [{"id": "628111", "expired": future}] }),
             serde_json::json!({}),
         );
         let (text, _) = text_of(&run(ctx.clone()));
-        assert!(text.contains("🏷️ Role: *💎 Premium (Permanent)*"), "{text}");
+        assert!(
+            text.contains("🏷️ Role: *💎 Premium (via Partner)*"),
+            "{text}"
+        );
     }
 
     #[test]

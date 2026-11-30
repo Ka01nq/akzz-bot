@@ -1,13 +1,9 @@
-//! Detail status partner dari daftar `partner`.
-//!
-//! `Keterbatasan:` `db.data.partner` adalah store top-level, bukan `db.data.settings`.
-//! `Ctx` hanya membawa settings, jadi daftarnya dibaca dari `ctx.setting_list("partner")` —
-//! sama seperti `owner/delpartner.rs`.
+//! Detail status partner dari `settings.partnerUsers`.
 
 use oktz_plugin_api::{Ctx, Reply, plugin};
 
 use crate::cek::cekowner::{energi, koin, normalize, resolve_target};
-use crate::common::{date_long, now_ms};
+use crate::common::{akses_aktif, akses_entries, akses_id, date_long, now_ms};
 
 const DAY_MS: f64 = 1000.0 * 60.0 * 60.0 * 24.0;
 
@@ -78,11 +74,12 @@ pub fn cekpartner(ctx: Ctx) -> Reply {
     let number = normalize(raw);
     let jid = format!("{number}@s.whatsapp.net");
 
-    let info = ctx
-        .setting_list("partner")
-        .iter()
-        .find(|p| p.get("id").and_then(serde_json::Value::as_str) == Some(number.as_str()))
-        .cloned();
+    let info = akses_aktif(
+        &akses_entries(&ctx, "partnerUsers", &["partner", "partnerList"]),
+        now_ms(),
+    )
+    .into_iter()
+    .find(|p| akses_id(p).as_deref() == Some(number.as_str()));
 
     let Some(info) = info else {
         return Reply::Text {
@@ -207,6 +204,32 @@ mod tests {
     }
 
     #[test]
+    fn cekpartner_memakai_kanonik() {
+        let future = now_ms() + 86_400_000;
+        let ctx = Ctx {
+            settings: serde_json::json!({
+                "partnerUsers": [{"id": "628111", "expired": future}]
+            }),
+            ..base()
+        };
+        let (text, _) = text_of(&run(ctx));
+        assert!(text.starts_with("🤝 *DETAIL PARTNER*\n\n"), "{text}");
+        assert!(!text.contains("bukan partner"), "{text}");
+    }
+
+    #[test]
+    fn cekpartner_expired_ditolak() {
+        let ctx = Ctx {
+            settings: serde_json::json!({
+                "partnerUsers": [{"id": "628111", "expired": 1}]
+            }),
+            ..base()
+        };
+        let (text, _) = text_of(&run(ctx));
+        assert_eq!(text, "❌ @628111 bukan partner", "{text}");
+    }
+
+    #[test]
     fn the_normal_branch_reports_the_stored_partner_detail() {
         let added = now_ms() - 10 * 86_400_000;
         let expired = now_ms() + 20 * 86_400_000;
@@ -242,7 +265,7 @@ mod tests {
             ..base()
         };
         let (text, _) = text_of(&run(ctx.clone()));
-        assert!(text.contains("📊 Sisa: *⚠️ Expired*"), "{text}");
+        assert_eq!(text, "❌ @628111 bukan partner", "{text}");
     }
 
     #[test]
@@ -260,8 +283,9 @@ mod tests {
 
     #[test]
     fn a_stored_user_appends_energi_and_koin() {
+        let future = now_ms() + 86_400_000;
         let ctx = Ctx {
-            settings: serde_json::json!({"partner": [{"id": "628111", "addedAt": 0, "expired": 0}]}),
+            settings: serde_json::json!({"partner": [{"id": "628111", "addedAt": 0, "expired": future}]}),
             user_data: serde_json::json!({"energi": -1, "koin": 2500}),
             ..base()
         };
@@ -291,9 +315,10 @@ mod tests {
 
     #[test]
     fn a_leading_zero_target_is_normalized_before_the_lookup() {
+        let future = now_ms() + 86_400_000;
         let ctx = Ctx {
             sender: "0811@s.whatsapp.net".into(),
-            settings: serde_json::json!({"partner": [{"id": "62811", "addedAt": 0, "expired": 0}]}),
+            settings: serde_json::json!({"partner": [{"id": "62811", "addedAt": 0, "expired": future}]}),
             ..base()
         };
         let (text, mentions) = text_of(&run(ctx.clone()));

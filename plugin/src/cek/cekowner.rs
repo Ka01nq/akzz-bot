@@ -1,13 +1,8 @@
 //! Role owner/partner/premium + ringkasan store.
-//!
-//! `Keterbatasan:` `config.isOwner/isPartner/isPremium` membaca, yang tidak ada di `Ctx`.
-//! Yang dipakai sebagai gantinya adalah daftar `owner`/`partner`/`premium` dari settings —
-//! satu-satunya sumber yang memang membaca store, dan itu juga yang ditulis `owner/*`
-//! plugin. Owner list sendiri tidak terlihat di sini.
 
 use oktz_plugin_api::{Ctx, Reply, plugin};
 
-use crate::common::joined_strings;
+use crate::common::{akses_aktif, akses_entries, akses_id, joined_strings, now_ms};
 
 /// `Number.prototype.toLocaleString('id-ID')` untuk bilangan bulat.
 pub(crate) fn thousands_id(n: i64) -> String {
@@ -49,6 +44,44 @@ pub(crate) fn normalize(mut number: String) -> String {
         number = format!("62{rest}");
     }
     number
+}
+
+fn gate_number_eq(value: &str, number: &str) -> bool {
+    let digits: String = value.chars().filter(char::is_ascii_digit).collect();
+    normalize(digits) == number
+}
+
+fn active_ids(ctx: &Ctx, canonical: &str, legacy: &[&str]) -> Vec<String> {
+    akses_aktif(&akses_entries(ctx, canonical, legacy), now_ms())
+        .iter()
+        .filter_map(akses_id)
+        .collect()
+}
+
+pub(crate) fn is_owner_gate(ctx: &Ctx, number: &str) -> bool {
+    ctx.config()
+        .owner
+        .number
+        .iter()
+        .any(|n| gate_number_eq(n, number))
+        || ctx.db_owners.iter().any(|n| gate_number_eq(n, number))
+        || joined_strings(ctx.setting_list("ownerNumbers"))
+            .iter()
+            .any(|n| gate_number_eq(n, number))
+}
+
+pub(crate) fn is_partner_gate(ctx: &Ctx, number: &str) -> bool {
+    is_owner_gate(ctx, number)
+        || active_ids(ctx, "partnerUsers", &["partner", "partnerList"])
+            .iter()
+            .any(|n| n == number)
+}
+
+pub(crate) fn is_premium_gate(ctx: &Ctx, number: &str) -> bool {
+    is_partner_gate(ctx, number)
+        || active_ids(ctx, "premiumUsers", &["premium"])
+            .iter()
+            .any(|n| n == number)
 }
 
 /// `user.energi === -1 ? '∞': (user.energi ?? 0)`.
@@ -93,18 +126,14 @@ pub fn cekowner(ctx: Ctx) -> Reply {
     let (target_jid, raw_number) = resolve_target(&ctx);
     let number = normalize(raw_number);
 
-    let owners = joined_strings(ctx.setting_list("owner"));
-    let partners = joined_strings(ctx.setting_list("partner"));
-    let premiums = joined_strings(ctx.setting_list("premium"));
-
     let mut roles = Vec::new();
-    if owners.contains(&number) {
+    if is_owner_gate(&ctx, &number) {
         roles.push("👑 Owner");
     }
-    if partners.contains(&number) {
+    if is_partner_gate(&ctx, &number) {
         roles.push("🤝 Partner");
     }
-    if premiums.contains(&number) {
+    if is_premium_gate(&ctx, &number) {
         roles.push("💎 Premium");
     }
     if roles.is_empty() {
@@ -116,7 +145,7 @@ pub fn cekowner(ctx: Ctx) -> Reply {
     txt.push_str(&format!("🏷️ Role: *{}*\n", roles.join(" • ")));
     txt.push_str(&format!(
         "📊 Owner DB: *{}*\n",
-        if owners.contains(&number) {
+        if ctx.db_owners.iter().any(|n| gate_number_eq(n, &number)) {
             "Ya"
         } else {
             "Tidak"
@@ -150,10 +179,11 @@ pub fn cekowner(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::common::date_long;
+    use crate::common::{date_long, now_ms};
     use oktz_plugin_api::QuotedKind;
     use oktz_plugin_api::QuotedMessage;
     use serde_json::Value;
+    use std::sync::Arc;
 
     const ME: &str = "628111@s.whatsapp.net";
 
@@ -253,13 +283,55 @@ mod tests {
     }
 
     #[test]
+    fn cekowner_mengenali_owner_dari_config_db_dan_setting() {
+        let mut ctx = base();
+        ctx.config = Arc::new(oktz_core::config::Runtime {
+            owner: oktz_core::config::Owner {
+                number: vec!["628111".into()],
+                ..Default::default()
+            },
+            ..Default::default()
+        });
+        let (text, _) = text_of(&run(ctx));
+        assert!(text.contains("🏷️ Role: *👑 Owner"), "{text}");
+        assert!(text.contains("📊 Owner DB: *Tidak*"), "{text}");
+
+        let mut ctx = base();
+        ctx.db_owners = vec!["628111@s.whatsapp.net".into()];
+        let (text, _) = text_of(&run(ctx));
+        assert!(text.contains("🏷️ Role: *👑 Owner"), "{text}");
+        assert!(text.contains("📊 Owner DB: *Ya*"), "{text}");
+
+        let ctx = Ctx {
+            settings: serde_json::json!({"ownerNumbers": ["628111"]}),
+            ..base()
+        };
+        let (text, _) = text_of(&run(ctx));
+        assert!(text.contains("🏷️ Role: *👑 Owner"), "{text}");
+        assert!(text.contains("📊 Owner DB: *Tidak*"), "{text}");
+    }
+
+    #[test]
+    fn cekowner_tidak_mengenali_settings_owner_lama() {
+        let ctx = Ctx {
+            settings: serde_json::json!({"owner": ["628111"]}),
+            ..base()
+        };
+        let (text, _) = text_of(&run(ctx));
+        assert!(text.contains("🏷️ Role: *👤 Free User*"), "{text}");
+        assert!(text.contains("📊 Owner DB: *Tidak*"), "{text}");
+    }
+
+    #[test]
     fn the_normal_branch_lists_every_role_the_number_holds() {
+        let future = now_ms() + 86_400_000;
         let ctx = Ctx {
             mentioned: vec!["628111@s.whatsapp.net".into()],
+            db_owners: vec!["628111".into()],
             settings: serde_json::json!({
-                "owner": ["628111"],
-                "partner": ["628111"],
-                "premium": ["628111"]
+                "ownerNumbers": ["628111"],
+                "partnerUsers": [{"id":"628111","expired":future}],
+                "premiumUsers": [{"id":"628111","expired":future}]
             }),
             ..base()
         };
