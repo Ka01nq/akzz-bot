@@ -262,6 +262,14 @@ pub enum Reply {
     /// tombol native-flow, `messageParamsJson`, dan mention. Pipeline yang
     /// memetakan ke proto dan mengirim; plugin cukup menyusun modelnya.
     Interactive { kartu: Box<crate::kartu::Kartu> },
+    /// Kartu `buttonsMessage` legacy — dua tombol legacy dirender WA sejajar,
+    /// tidak seperti `single_select` native flow yang memakan satu baris penuh.
+    /// `Kartu` dipakai ulang untuk body/footer/header/mention/quote_order.
+    ButtonsLegacy {
+        kartu: Box<crate::kartu::Kartu>,
+        buttons: Vec<crate::kartu::TombolLegacy>,
+        thumbnail: Option<Vec<u8>>,
+    },
     /// Tabel AI (WA `richResponseMessage`) — padanan `sock.sendTable` JS
     /// (`src/lib/socket.js:1298`).
     Tabel { tabel: crate::tabel::Tabel },
@@ -400,9 +408,32 @@ impl Reply {
         }
     }
 
+    pub fn buttons_legacy(body: impl Into<String>) -> Self {
+        Self::ButtonsLegacy {
+            kartu: Box::new(crate::kartu::Kartu::baru(body)),
+            buttons: Vec::new(),
+            thumbnail: None,
+        }
+    }
+
+    /// Tombol legacy masuk wire `buttonsMessage.buttons` (urutan kiri→kanan).
+    pub fn with_legacy_button(mut self, button: crate::kartu::TombolLegacy) -> Self {
+        if let Self::ButtonsLegacy { buttons, .. } = &mut self {
+            buttons.push(button);
+        }
+        self
+    }
+
+    pub fn with_legacy_thumbnail(mut self, thumbnail: Vec<u8>) -> Self {
+        if let Self::ButtonsLegacy { thumbnail: t, .. } = &mut self {
+            *t = Some(thumbnail);
+        }
+        self
+    }
+
     /// `footer` pada kartu interaktif (JS `sendMessage({ footer })`).
     pub fn with_footer(mut self, footer: impl Into<String>) -> Self {
-        if let Self::Interactive { kartu } = &mut self {
+        if let Self::Interactive { kartu } | Self::ButtonsLegacy { kartu, .. } = &mut self {
             kartu.footer = Some(footer.into());
         }
         self
@@ -423,7 +454,7 @@ impl Reply {
     where
         H: Into<crate::kartu::KartuHeader>,
     {
-        if let Self::Interactive { kartu } = &mut self {
+        if let Self::Interactive { kartu } | Self::ButtonsLegacy { kartu, .. } = &mut self {
             kartu.header = Some(header.into());
         }
         self
@@ -472,7 +503,7 @@ impl Reply {
 
     /// Kompatibilitas lama: `contextInfo` kartu.
     pub fn with_context(mut self, context: CardContext) -> Self {
-        if let Self::Interactive { kartu } = &mut self {
+        if let Self::Interactive { kartu } | Self::ButtonsLegacy { kartu, .. } = &mut self {
             kartu.mentions = context.mentioned.clone();
             if context.is_forwarded {
                 kartu.forwarded = true;
@@ -877,6 +908,7 @@ impl Reply {
             | Self::Audio { .. }
             | Self::Document { .. }
             | Self::Interactive { .. }
+            | Self::ButtonsLegacy { .. }
             | Self::Tabel { .. }
             | Self::TabelV2 { .. }
             | Self::TabelList { .. }
@@ -960,7 +992,9 @@ impl Reply {
             Self::Image { caption, .. } => Some(caption),
             Self::Video { caption, .. } => Some(caption),
             Self::Document { caption, .. } => Some(caption),
-            Self::Interactive { kartu } => Some(kartu.body.as_str()),
+            Self::Interactive { kartu } | Self::ButtonsLegacy { kartu, .. } => {
+                Some(kartu.body.as_str())
+            }
             // Teks kartu preview-link (caption `.play`).
             Self::Preview { text, .. } => Some(text),
             // Tabel AI tidak punya teks polos — isinya cuma baris tabel.
@@ -2128,6 +2162,30 @@ impl Default for Ctx {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::kartu::TombolLegacy;
+
+    #[test]
+    fn buttons_legacy_membawa_kartu_tombol_dan_thumbnail() {
+        let r = Reply::buttons_legacy("Oktz Bot in here")
+            .with_footer("f")
+            .with_legacy_button(TombolLegacy::balas_cepat("Owner", ".owner"))
+            .with_legacy_thumbnail(vec![1, 2]);
+        let Reply::ButtonsLegacy {
+            kartu,
+            buttons,
+            thumbnail,
+        } = &r
+        else {
+            panic!("harus Reply::ButtonsLegacy");
+        };
+        assert!(!r.is_none());
+        assert_eq!(r.text_body(), Some("Oktz Bot in here"));
+        assert_eq!(kartu.body, "Oktz Bot in here");
+        assert_eq!(kartu.footer.as_deref(), Some("f"));
+        assert_eq!(buttons.len(), 1);
+        assert_eq!(buttons[0].button_id, ".owner");
+        assert_eq!(thumbnail.as_deref(), Some(&[1u8, 2][..]));
+    }
 
     #[test]
     fn config_default_kosong_supaya_test_tidak_bocor_api_key() {
