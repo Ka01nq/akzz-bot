@@ -104,9 +104,6 @@ pub fn stanza_type_from_message(msg: &wa::Message) -> &'static str {
         || msg.edited_message.is_set()
         || msg.pin_in_chat_message.is_set()
         || msg.interactive_message.is_set()
-        // Baileys `getMessageType`: `buttonsMessage` tidak masuk getMediaType,
-        // jadi stanza-nya `text`; penanda tombol ada di node `biz > buttons`.
-        || msg.buttons_message.is_set()
         || msg.template_button_reply_message.is_set()
         || msg.request_phone_number_message.is_set()
         || msg.enc_comment_message.is_set()

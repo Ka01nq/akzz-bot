@@ -225,39 +225,6 @@ impl Tombol {
     }
 }
 
-/// Tombol `buttonsMessage` legacy — `buttonId`, `buttonText`, dan
-/// `nativeFlowInfo` opsional. Dipakai menu Rubby supaya dua tombol tampil
-/// sejajar; `interactiveMessage` native flow merender `single_select` lebar penuh.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct TombolLegacy {
-    pub display_text: String,
-    pub button_id: String,
-    pub flow: Option<(AksiTombol, Params)>,
-}
-
-impl TombolLegacy {
-    pub fn balas_cepat(display_text: impl Into<String>, button_id: impl Into<String>) -> Self {
-        Self {
-            display_text: display_text.into(),
-            button_id: button_id.into(),
-            flow: None,
-        }
-    }
-
-    pub fn alur(
-        display_text: impl Into<String>,
-        button_id: impl Into<String>,
-        aksi: AksiTombol,
-        params: Value,
-    ) -> Self {
-        Self {
-            display_text: display_text.into(),
-            button_id: button_id.into(),
-            flow: Some((aksi, Params::baru(params))),
-        }
-    }
-}
-
 /// Satu baris di dalam `single_select`. Field yang tidak diisi dilewati dari
 /// `buttonParamsJson` — bentuk akhir sudah ditentukan WA, bukan kita.
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
@@ -564,29 +531,6 @@ mod tests {
             Some(AksiTombol::BalasanCepat)
         );
         assert_eq!(AksiTombol::from_name("cta_misterius"), None);
-    }
-
-    #[test]
-    fn tombol_legacy_menyimpan_flow_dan_balas_cepat() {
-        let alur = TombolLegacy::alur(
-            "ᴘɪʟɪʜ ᴍᴇɴᴜ",
-            "menu",
-            AksiTombol::PilihSatuan,
-            serde_json::json!({"title": "x"}),
-        );
-        assert_eq!(alur.display_text, "ᴘɪʟɪʜ ᴍᴇɴᴜ");
-        assert_eq!(alur.button_id, "menu");
-        assert_eq!(
-            alur.flow,
-            Some((
-                AksiTombol::PilihSatuan,
-                Params::baru(serde_json::json!({"title": "x"}))
-            ))
-        );
-        let balas = TombolLegacy::balas_cepat("👑 Owner", ".owner");
-        assert_eq!(balas.display_text, "👑 Owner");
-        assert_eq!(balas.button_id, ".owner");
-        assert!(balas.flow.is_none());
     }
 
     #[test]

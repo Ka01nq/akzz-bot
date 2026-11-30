@@ -19,7 +19,7 @@ use oktz_plugin_api::registry::{
     CardContext, CardHeader, CardList, CardLocation, CardQuote, CardRow, CardSection,
     InteractiveButton, MediaSource,
 };
-use oktz_plugin_api::{AksiTombol, Ctx, Reply, TombolLegacy, all_plugins, plugin};
+use oktz_plugin_api::{Ctx, Reply, all_plugins, plugin};
 use serde_json::json;
 
 use crate::common::{jakarta_parts, now_ms, pad2};
@@ -1278,26 +1278,35 @@ fn varian_rubby(ctx: &Ctx) -> Reply {
     )
     .icon("DEFAULT");
 
-    let mut reply = Reply::buttons_legacy(format!("{nama_bot} in here"))
+    let header = CardHeader::new().subtitle(bot.info.website.clone());
+    let mut reply = Reply::interactive(format!("{nama_bot} in here"))
         .with_footer(footer)
-        .with_header(
-            CardHeader::new()
-                .title(nama_bot.clone())
-                .subtitle(bot.info.website.clone()),
-        )
-        .with_legacy_button(TombolLegacy::alur(
-            sc("pilih menu"),
-            "menu",
-            AksiTombol::PilihSatuan,
-            serde_json::to_value(&list).unwrap_or_default(),
-        ))
-        .with_legacy_button(TombolLegacy::balas_cepat(
+        .with_button_card(InteractiveButton::select(&list))
+        .with_button_card(InteractiveButton::quick_reply(
             format!("👑 {}", sc("Owner")),
             format!("{pref}owner"),
         ))
+        .with_params(json!({
+            "limited_time_offer": {
+                "text": oktz_core::env::Env::get_or("OKTZ_LTO_TEXT", "Oktz Bots"),
+                "url": oktz_core::env::Env::get_or(
+                    "OKTZ_LTO_URL",
+                    "https://oktz.qzz.io",
+                ),
+                "copy_code": format!(
+                    "Kode {} | {nama_bot}",
+                    oktz_core::env::Env::get_or("OKTZ_LTO_CODE", "Oktz")
+                ),
+                "expiration_time": now_ms() + 1_000_000,
+            }
+        }))
         .with_context(CardContext::new().mention(ctx.sender.clone()).quote_order());
-    if let Some(byte) = thumbnail(ctx, "foto") {
-        reply = reply.with_legacy_thumbnail(byte);
+    if let Some(aset) = ctx.config().assets.get("foto")
+        && ctx.berkas().ada(aset)
+    {
+        reply = reply.with_header_card(header.image(MediaSource::path(aset)));
+    } else {
+        reply = reply.with_header(header);
     }
     reply
 }
@@ -1343,7 +1352,6 @@ pub fn menu(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::AksiTombol;
     use oktz_plugin_api::config::Runtime;
 
     fn ctx() -> Ctx {
@@ -1486,13 +1494,8 @@ mod tests {
         c.settings = json!({ "menuVariant": 16 });
         c.args = vec![];
         let r = menu(c);
-        let Reply::ButtonsLegacy {
-            kartu,
-            buttons,
-            thumbnail,
-        } = r.without_mutations()
-        else {
-            panic!("varian 16 harus buttonsMessage legacy");
+        let Reply::Interactive { kartu } = r.without_mutations() else {
+            panic!("varian 16 harus kartu interaktif");
         };
         // Body = "{bot} in here" (Rubby `setBody`), isi menu di footer.
         assert_eq!(kartu.body, "Oktz Bot in here");
@@ -1500,68 +1503,41 @@ mod tests {
         assert!(footer.contains("ꜱᴇʟᴀᴍᴀᴛ"), "{footer}"); // smallcaps greeting
         assert!(footer.contains("ᴏᴋᴛᴢ"), "{footer}"); // smallcaps "Oktz"
         assert!(footer.contains(".menu"), "{footer}");
-        // Dua tombol legacy: daftar menu di kiri, Owner di kanan.
-        assert_eq!(buttons.len(), 2);
-        assert_eq!(buttons[0].display_text, "ᴘɪʟɪʜ ᴍᴇɴᴜ");
-        assert_eq!(buttons[0].button_id, "menu");
-        let Some((aksi, params)) = &buttons[0].flow else {
-            panic!("tombol pertama harus membuka daftar kategori");
-        };
-        assert_eq!(*aksi, AksiTombol::PilihSatuan);
-        let rows = params.nilai()["sections"][0]["rows"].as_array().unwrap();
-        assert_eq!(rows[0]["id"], ".menu all");
-        assert!(rows.iter().any(|r| r["id"] == ".menu main"));
-        assert_eq!(buttons[1].display_text, "👑 ᴏᴡɴᴇʀ");
-        assert_eq!(buttons[1].button_id, ".owner");
-        assert!(buttons[1].flow.is_none());
+        // Tombol: single_select kategori + quick Owner.
+        assert_eq!(kartu.buttons.len(), 2);
+        assert_eq!(kartu.buttons[0].name, "single_select");
+        assert_eq!(kartu.buttons[1].name, "quick_reply");
         assert!(
             kartu.quote_order,
             "menu Rubby selalu mengutip orderMessage akun resmi"
         );
         assert!(!kartu.quote, "tidak mengutip pesan pemicu");
-        assert!(
-            kartu.params.is_none(),
-            "limited_time_offer tidak ada di buttonsMessage"
+        let params = kartu.params.as_ref().expect("params").nilai();
+        assert_eq!(params["limited_time_offer"]["text"], "Oktz Bots");
+        assert_eq!(params["limited_time_offer"]["url"], "https://oktz.qzz.io");
+        assert_eq!(
+            params["limited_time_offer"]["copy_code"],
+            "Kode Oktz | Oktz Bot"
         );
+        assert!(
+            params["limited_time_offer"]["expiration_time"]
+                .as_i64()
+                .is_some(),
+            "expiration_time harus angka"
+        );
+        // Baris pertama = semua menu (`.menu all`), berikutnya per kategori.
+        let rows = kartu.buttons[0].params.nilai()["sections"][0]["rows"]
+            .as_array()
+            .unwrap();
+        assert_eq!(rows[0]["id"], ".menu all");
+        assert!(rows.iter().any(|r| r["id"] == ".menu main"));
+        // Header memuat subtitle website, tanpa judul "Oktz Bot" berdiri sendiri.
         let header = kartu
             .header
             .as_ref()
             .expect("varian rubby harus punya header");
-        assert_eq!(header.title.as_deref(), Some("Oktz Bot"));
+        assert!(header.title.is_none());
         assert_eq!(header.subtitle.as_deref(), Some("https://oktzz.xyz"));
-        assert!(thumbnail.is_none());
-    }
-
-    #[test]
-    fn varian_rubby_tanpa_aset_tetap_kartu() {
-        let mut c = ctx();
-        c.settings = json!({ "menuVariant": 16 });
-        assert!(!c.config().assets.0.contains_key("foto"));
-        let r = menu(c);
-        let Reply::ButtonsLegacy {
-            buttons, thumbnail, ..
-        } = r.without_mutations()
-        else {
-            panic!("varian 16 harus buttonsMessage legacy");
-        };
-        assert!(thumbnail.is_none());
-        assert_eq!(buttons.len(), 2);
-        assert_eq!(buttons[0].button_id, "menu");
-        assert_eq!(buttons[1].button_id, ".owner");
-    }
-
-    #[test]
-    fn varian_rubby_non_owner_tetap_menampilkan_owner() {
-        let mut c = ctx();
-        c.settings = json!({ "menuVariant": 16 });
-        c.is_owner = false;
-        let r = menu(c);
-        let Reply::ButtonsLegacy { buttons, .. } = r.without_mutations() else {
-            panic!("varian 16 harus buttonsMessage legacy");
-        };
-        let params = buttons[0].flow.as_ref().expect("flow").1.nilai();
-        let rows = params["sections"][0]["rows"].as_array().unwrap();
-        assert!(rows.iter().any(|r| r["id"] == ".menu owner"));
     }
 
     #[test]
@@ -1570,8 +1546,8 @@ mod tests {
         c.settings = json!({ "menuVariant": 16 });
         c.args = vec!["tools".to_string()];
         let r = menu(c);
-        let Reply::ButtonsLegacy { kartu, .. } = r.without_mutations() else {
-            panic!("varian 16 harus buttonsMessage legacy");
+        let Reply::Interactive { kartu } = r.without_mutations() else {
+            panic!("varian 16 harus kartu interaktif");
         };
         let footer = kartu.footer.as_deref().unwrap_or_default();
         assert!(footer.contains("ꜱᴇʟᴀᴍᴀᴛ"), "{footer}");
@@ -1585,8 +1561,8 @@ mod tests {
         c.settings = json!({ "menuVariant": 16 });
         c.args = vec!["all".to_string()];
         let r = menu(c);
-        let Reply::ButtonsLegacy { kartu, .. } = r.without_mutations() else {
-            panic!("varian 16 harus buttonsMessage legacy");
+        let Reply::Interactive { kartu } = r.without_mutations() else {
+            panic!("varian 16 harus kartu interaktif");
         };
         let footer = kartu.footer.as_deref().unwrap_or_default();
         assert!(footer.contains("ᴛᴏᴛᴀʟ"), "{footer}");

@@ -18,11 +18,10 @@
 //! Model kartyanya ada di `oktz-plugin-api::kartu` (supaya plugin bisa
 //! menyusunnya); file ini hanya menerjemahkan model itu ke proto WA.
 
-use oktz_plugin_api::kartu::{Kartu, Tombol, TombolLegacy};
+use oktz_plugin_api::kartu::{Kartu, Tombol};
 use serde_json::Value;
 use whatsapp_rust::prelude::*;
 use whatsapp_rust::waproto::buffa::MessageField;
-use whatsapp_rust::waproto::whatsapp::__buffa::oneof::message::buttons_message::Header as ButtonsHeader;
 use whatsapp_rust::waproto::whatsapp::__buffa::oneof::message::interactive_message::InteractiveMessage as ImOneof;
 use whatsapp_rust::{NodeBuilder, wacore_binary::Node};
 
@@ -130,68 +129,6 @@ pub fn kartu_to_message(
     }
 }
 
-/// `ButtonV2` Rubby: `buttonsMessage` dengan tombol legacy. Dua tombol
-/// dirender WA sejajar, dan `nativeFlowInfo` pada tombol pertama membuka
-/// daftar `single_select` tanpa mengubah bentuk kartu.
-pub fn buttons_legacy_message(
-    kartu: &Kartu,
-    buttons: &[TombolLegacy],
-    thumbnail: Option<&[u8]>,
-    context: Option<wa::ContextInfo>,
-) -> wa::Message {
-    use wa::message::buttons_message::{
-        HeaderType,
-        button::{ButtonText, NativeFlowInfo, Type as ButtonType},
-    };
-
-    let (judul, alamat) = match &kartu.header {
-        Some(h) => (
-            h.title.clone().unwrap_or_default(),
-            h.subtitle.clone().unwrap_or_default(),
-        ),
-        None => (String::new(), String::new()),
-    };
-    let tombol = buttons
-        .iter()
-        .map(|b| wa::message::buttons_message::Button {
-            button_id: Some(b.button_id.clone()),
-            button_text: MessageField::some(ButtonText {
-                display_text: Some(b.display_text.clone()),
-            }),
-            r#type: Some(ButtonType::RESPONSE),
-            native_flow_info: b
-                .flow
-                .as_ref()
-                .map(|(aksi, params)| NativeFlowInfo {
-                    name: Some(aksi.as_str().to_string()),
-                    params_json: Some(params.json()),
-                })
-                .into(),
-        })
-        .collect();
-
-    wa::Message {
-        buttons_message: MessageField::some(wa::message::ButtonsMessage {
-            content_text: Some(kartu.body.clone()),
-            footer_text: kartu.footer.clone(),
-            header_type: Some(HeaderType::LOCATION),
-            header: Some(ButtonsHeader::LocationMessage(Box::new(
-                wa::message::LocationMessage {
-                    degrees_latitude: Some(0.0),
-                    degrees_longitude: Some(0.0),
-                    name: Some(judul),
-                    address: Some(alamat),
-                    jpeg_thumbnail: thumbnail.map(|b| b.to_vec()),
-                    ..Default::default()
-                },
-            ))),
-            buttons: tombol,
-            context_info: context.into(),
-        }),
-        ..Default::default()
-    }
-}
-
 /// Kartu teks tanpa tombol (`oktz --kind card`). Kartu dengan tombol
 /// dibangun lewat [`kartu_to_message`].
 pub fn build_card(body: &str, footer: Option<&str>) -> wa::Message {
@@ -236,15 +173,6 @@ pub fn biz_node() -> Node {
     NodeBuilder::new("biz").children([interactive]).build()
 }
 
-/// `biz > buttons` untuk `buttonsMessage` legacy (`messages-send.ts`
-/// `getButtonType`). `biz > interactive > native_flow` dipakai kartu native
-/// flow; memakainya untuk tombol legacy membuat klien mengabaikan tombol.
-pub fn buttons_biz_node() -> Node {
-    NodeBuilder::new("biz")
-        .children([NodeBuilder::new("buttons").build()])
-        .build()
-}
-
 /// `messageParamsJson` — `bottom_sheet`, `limited_time_offer`, dan
 /// `tap_target_configuration` (JS `menu.js:755`).
 pub fn params_bottom_sheet(
@@ -264,7 +192,7 @@ pub fn params_bottom_sheet(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::kartu::{AksiTombol, Bagian, Baris, Daftar, TombolLegacy};
+    use oktz_plugin_api::kartu::{Bagian, Baris, Daftar};
     use serde_json::json;
     use whatsapp_rust::wacore_binary::NodeContent;
     use whatsapp_rust::waproto::buffa::Message as _;
@@ -358,120 +286,6 @@ mod tests {
             .expect("wajib ada messageContextInfo");
         assert_eq!(mci.device_list_metadata_version, Some(2));
         assert!(mci.device_list_metadata.as_option().is_some());
-    }
-
-    #[test]
-    fn buttons_legacy_wire_memiliki_dua_tombol_dan_header_location() {
-        use wa::message::buttons_message::HeaderType;
-        use wa::message::buttons_message::button::Type;
-        use whatsapp_rust::waproto::whatsapp::__buffa::oneof::message::buttons_message::Header;
-
-        let kartu = Kartu::baru("Oktz Bot in here").footer("menu").header(
-            oktz_plugin_api::kartu::KartuHeader::baru()
-                .judul("Oktz Bot")
-                .subjudul("https://oktzz.xyz"),
-        );
-        let buttons = [
-            TombolLegacy::alur(
-                "ᴘɪʟɪʜ ᴍᴇɴᴜ",
-                "menu",
-                AksiTombol::PilihSatuan,
-                json!({
-                    "title": "ᴅᴀꜰᴛᴀʀ ᴍᴇɴᴜ",
-                    "sections": [{"rows": [{"id": ".menu all"}]}]
-                }),
-            ),
-            TombolLegacy::balas_cepat("👑 ᴏᴡɴᴇʀ", ".owner"),
-        ];
-        let context = wa::ContextInfo {
-            mentioned_jid: vec!["628@s.whatsapp.net".to_string()],
-            ..Default::default()
-        };
-        let msg = buttons_legacy_message(&kartu, &buttons, Some(&[1, 2, 3]), Some(context));
-        let m = msg.buttons_message.as_option().expect("buttonsMessage");
-
-        assert_eq!(m.content_text.as_deref(), Some("Oktz Bot in here"));
-        assert_eq!(m.footer_text.as_deref(), Some("menu"));
-        assert_eq!(m.buttons.len(), 2);
-        assert_eq!(m.buttons[0].r#type, Some(Type::RESPONSE));
-        assert_eq!(m.buttons[0].button_id.as_deref(), Some("menu"));
-        assert_eq!(
-            m.buttons[0]
-                .button_text
-                .as_option()
-                .unwrap()
-                .display_text
-                .as_deref(),
-            Some("ᴘɪʟɪʜ ᴍᴇɴᴜ")
-        );
-        let flow = m.buttons[0].native_flow_info.as_option().unwrap();
-        assert_eq!(flow.name.as_deref(), Some("single_select"));
-        assert!(flow.params_json.as_deref().unwrap().contains(".menu all"));
-        assert_eq!(m.buttons[1].button_id.as_deref(), Some(".owner"));
-        assert_eq!(
-            m.buttons[1]
-                .button_text
-                .as_option()
-                .unwrap()
-                .display_text
-                .as_deref(),
-            Some("👑 ᴏᴡɴᴇʀ")
-        );
-        assert!(m.buttons[1].native_flow_info.as_option().is_none());
-        assert_eq!(m.header_type, Some(HeaderType::LOCATION));
-        let Header::LocationMessage(loc) = m.header.as_ref().unwrap() else {
-            panic!("header harus locationMessage");
-        };
-        assert_eq!(loc.name.as_deref(), Some("Oktz Bot"));
-        assert_eq!(loc.address.as_deref(), Some("https://oktzz.xyz"));
-        assert_eq!(loc.jpeg_thumbnail.as_deref(), Some(&[1u8, 2, 3][..]));
-        assert_eq!(
-            m.context_info.as_option().unwrap().mentioned_jid,
-            vec!["628@s.whatsapp.net".to_string()]
-        );
-        assert!(contains(&payload(&msg), ".owner"));
-    }
-
-    #[test]
-    fn buttons_legacy_biz_node_tag_buttons() {
-        let node = buttons_biz_node();
-        assert_eq!(node.tag, "biz");
-        let children = match node.content.as_ref().expect("biz punya anak") {
-            NodeContent::Nodes(children) => children,
-            lain => panic!("anak biz harus node, bukan {lain:?}"),
-        };
-        let tags: Vec<&str> = children.iter().map(|n| n.tag.as_ref()).collect();
-        assert_eq!(tags, vec!["buttons"]);
-        assert!(node.attrs.is_empty());
-    }
-
-    #[test]
-    fn buttons_legacy_wajib_text_bukan_media() {
-        let msg = buttons_legacy_message(&Kartu::baru("body"), &[], None, None);
-        assert_eq!(
-            wacore::send::stanza_type_from_message(&msg),
-            "text",
-            "buttonsMessage wajib text seperti Baileys, bukan media tanpa mediatype"
-        );
-        assert_eq!(wacore::send::media_type_from_message(&msg), None);
-    }
-
-    #[test]
-    fn buttons_legacy_tanpa_thumbnail_tetap_valid() {
-        use whatsapp_rust::waproto::whatsapp::__buffa::oneof::message::buttons_message::Header;
-
-        let kartu = Kartu::baru("body");
-        let buttons = [
-            TombolLegacy::alur("pilih menu", "menu", AksiTombol::PilihSatuan, json!({})),
-            TombolLegacy::balas_cepat("Owner", ".owner"),
-        ];
-        let msg = buttons_legacy_message(&kartu, &buttons, None, None);
-        let m = msg.buttons_message.as_option().expect("buttonsMessage");
-        assert_eq!(m.buttons.len(), 2);
-        let Header::LocationMessage(loc) = m.header.as_ref().unwrap() else {
-            panic!("header harus locationMessage");
-        };
-        assert!(loc.jpeg_thumbnail.is_none());
     }
 
     #[test]

@@ -2588,7 +2588,7 @@ pub(crate) fn context_info(mentions: &[String], quote: Option<&QuoteSource>) -> 
 /// `participant` + `quotedMessage`), `menu.js:598` (mention saja). Kartu
 /// hanya mengutip pemicu kalau plugin minta (`Kartu::with_quote`), dan
 /// `quote_teks` menimpa quote pemicu dengan teks tetap.
-pub(crate) fn kartu_context_info(
+fn kartu_context_info(
     kartu: &oktz_plugin_api::kartu::Kartu,
     quote: Option<&QuoteSource>,
 ) -> Option<wa::ContextInfo> {
@@ -3034,17 +3034,6 @@ pub fn render_reply(
             Ok(Some(Rendered::wire(
                 text_message(text, &mentions_of(&[]), Some(&quote_prev)),
                 Vec::new(),
-            )))
-        }
-        Reply::ButtonsLegacy {
-            kartu,
-            buttons,
-            thumbnail,
-        } => {
-            let ci = kartu_context_info(kartu, quote);
-            Ok(Some(Rendered::wire(
-                crate::cards::buttons_legacy_message(kartu, buttons, thumbnail.as_deref(), ci),
-                vec![crate::cards::buttons_biz_node()],
             )))
         }
         Reply::Interactive { kartu } => {
@@ -6707,7 +6696,7 @@ fn preview_command(body: &str) -> String {
 mod tests {
     use super::*;
     use crate::grup_event::PesertaGrup;
-    use oktz_plugin_api::{Tombol, TombolLegacy, registry::CardContext};
+    use oktz_plugin_api::Tombol;
     use serde_json::json;
     use whatsapp_rust::types::message::MessageSource;
     use whatsapp_rust::waproto::whatsapp::__buffa::oneof::message::interactive_message::InteractiveMessage as ImOneof;
@@ -7688,47 +7677,6 @@ mod tests {
             sender: "6289@s.whatsapp.net".into(),
             ..Default::default()
         }
-    }
-
-    #[test]
-    fn buttons_legacy_menyisipkan_mention_dan_quote_order() {
-        let reply = Reply::buttons_legacy("body")
-            .with_footer("f")
-            .with_legacy_button(TombolLegacy::balas_cepat("Owner", ".owner"))
-            .with_context(
-                CardContext::new()
-                    .mention("6289@s.whatsapp.net")
-                    .quote_order(),
-            );
-        let r = render_reply(&reply, &target()).unwrap().unwrap();
-        let m = r
-            .message
-            .buttons_message
-            .as_option()
-            .expect("buttonsMessage");
-        assert!(r.media.is_none());
-        assert!(r.card.is_none());
-        assert_eq!(r.extra_nodes.len(), 1);
-        let whatsapp_rust::wacore_binary::NodeContent::Nodes(anak) =
-            r.extra_nodes[0].content.as_ref().expect("biz punya anak")
-        else {
-            panic!("anak biz harus node");
-        };
-        assert_eq!(anak[0].tag.as_ref(), "buttons");
-        assert_eq!(
-            m.context_info.as_option().unwrap().mentioned_jid,
-            vec!["6289@s.whatsapp.net".to_string()]
-        );
-        let quoted = m
-            .context_info
-            .as_option()
-            .unwrap()
-            .quoted_message
-            .as_option()
-            .unwrap();
-        assert!(quoted.order_message.as_option().is_some());
-        assert_eq!(m.buttons.len(), 1);
-        assert_eq!(m.buttons[0].button_id.as_deref(), Some(".owner"));
     }
 
     #[test]

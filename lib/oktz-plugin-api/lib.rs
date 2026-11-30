@@ -13,7 +13,7 @@ pub use ureq_http::UreqHttp;
 // `oktz-wa`, supaya plugin bisa menyusun kartu tanpa dependensi ke crate
 // yang memegang protokol WA.
 pub mod kartu;
-pub use kartu::{AksiTombol, Bagian, Baris, Daftar, Kartu, KartuHeader, Tombol, TombolLegacy};
+pub use kartu::{AksiTombol, Bagian, Baris, Daftar, Kartu, KartuHeader, Tombol};
 
 // Tabel AI (WA `richResponseMessage`) — padanan `sock.sendTable` JS.
 pub mod tabel;
