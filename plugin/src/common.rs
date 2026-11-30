@@ -8,16 +8,16 @@ macro_rules! data_plugin {
     ($fn_name:ident, $name:literal, $alias:expr, $desc:literal, $usage:literal,
      $example:literal, $data:expr) => {
         #[plugin(
-                                                            name = $name,
-                                                            alias = $alias,
-                                                            category = "fun",
-                                                            description = $desc,
-                                                            usage = $usage,
-                                                            example = $example,
-                                                            cooldown = 3,
-                                                            energi = 0,
-                                                            is_private = false
-                                                        )]
+                                                                            name = $name,
+                                                                            alias = $alias,
+                                                                            category = "fun",
+                                                                            description = $desc,
+                                                                            usage = $usage,
+                                                                            example = $example,
+                                                                            cooldown = 3,
+                                                                            energi = 0,
+                                                                            is_private = false
+                                                                        )]
         pub fn $fn_name(_ctx: Ctx) -> Reply {
             data_reply(&$data)
         }
@@ -30,16 +30,16 @@ macro_rules! tanya_plugin {
     ($fn_name:ident, $name:literal, $alias:expr, $desc:literal, $usage:literal,
      $example:literal, $answers:ident, $help:expr) => {
         #[plugin(
-                                                            name = $name,
-                                                            alias = $alias,
-                                                            category = "fun",
-                                                            description = $desc,
-                                                            usage = $usage,
-                                                            example = $example,
-                                                            cooldown = 3,
-                                                            energi = 0,
-                                                            is_private = false
-                                                        )]
+                                                                            name = $name,
+                                                                            alias = $alias,
+                                                                            category = "fun",
+                                                                            description = $desc,
+                                                                            usage = $usage,
+                                                                            example = $example,
+                                                                            cooldown = 3,
+                                                                            energi = 0,
+                                                                            is_private = false
+                                                                        )]
         pub fn $fn_name(ctx: Ctx) -> Reply {
             tanya_reply(&ctx, &$answers, $help)
         }
@@ -345,6 +345,67 @@ pub(crate) fn joined_strings(list: &[serde_json::Value]) -> Vec<String> {
             None => v.to_string(),
         })
         .collect()
+}
+
+/// Entri status dari `ctx.settings`; kanonik menang, fallback legacy digabung.
+pub(crate) fn akses_entries(ctx: &Ctx, canonical: &str, legacy: &[&str]) -> Vec<serde_json::Value> {
+    let mut out = oktz_wa::bot::status_entries(&ctx.settings, canonical, legacy);
+    if ctx
+        .settings
+        .get(canonical)
+        .and_then(serde_json::Value::as_array)
+        .is_some()
+    {
+        return out;
+    }
+    let file = match canonical {
+        "premiumUsers" => "database/premium.json",
+        "partnerUsers" => "database/partner.json",
+        _ => return out,
+    };
+    let Ok(teks) = ctx.berkas.baca_teks(file) else {
+        return out;
+    };
+    let Ok(root) = serde_json::from_str::<serde_json::Value>(&teks) else {
+        return out;
+    };
+    let nama = file
+        .rsplit('/')
+        .next()
+        .unwrap_or(file)
+        .trim_end_matches(".json");
+    let arr = root
+        .as_array()
+        .or_else(|| root.get(nama).and_then(serde_json::Value::as_array))
+        .or_else(|| root.get("premium").and_then(serde_json::Value::as_array))
+        .or_else(|| root.get("partner").and_then(serde_json::Value::as_array))
+        .or_else(|| root.get("partners").and_then(serde_json::Value::as_array));
+    if let Some(arr) = arr {
+        for v in arr {
+            let id = oktz_wa::bot::status_id(v);
+            let dup = out.contains(v)
+                || id.as_ref().is_some_and(|id| {
+                    out.iter()
+                        .any(|e| oktz_wa::bot::status_id(e).as_ref() == Some(id))
+                });
+            if !dup {
+                out.push(v.clone());
+            }
+        }
+    }
+    out
+}
+
+pub(crate) fn akses_aktif(entries: &[serde_json::Value], now: i64) -> Vec<serde_json::Value> {
+    entries
+        .iter()
+        .filter(|v| oktz_wa::bot::status_is_active(v, now))
+        .cloned()
+        .collect()
+}
+
+pub(crate) fn akses_id(v: &serde_json::Value) -> Option<String> {
+    oktz_wa::bot::status_id(v)
 }
 
 /// `Object.entries(map).filter(([, v]) => v.length > 0)` untuk peta roster-ish
@@ -4855,6 +4916,45 @@ mod tests_roster_state {
         assert_eq!(int_field(&ctx, "f"), 0);
         assert_eq!(int_field(&ctx, "tidak-ada"), 0);
         assert_eq!(int_field(&Ctx::default(), "koin"), 0);
+    }
+
+    #[test]
+    fn akses_entries_kanonik_menang() {
+        let ctx = Ctx {
+            settings: serde_json::json!({"premiumUsers": [], "premium": ["6281"]}),
+            ..Default::default()
+        };
+        assert!(akses_entries(&ctx, "premiumUsers", &["premium"]).is_empty());
+    }
+
+    #[test]
+    fn akses_entries_fallback_legacy() {
+        let ctx = Ctx {
+            settings: serde_json::json!({"premium": ["6282"]}),
+            ..Default::default()
+        };
+        assert_eq!(
+            akses_entries(&ctx, "premiumUsers", &["premium"]),
+            vec![serde_json::json!("6282")]
+        );
+    }
+
+    #[test]
+    fn akses_entries_file_legacy_digabung() {
+        use oktz_plugin_api::berkas::{Berkas as _, BerkasPalsu};
+        let berkas = BerkasPalsu::baru();
+        berkas
+            .tulis_teks("database/premium.json", r#"{"premium":["6285"]}"#)
+            .unwrap();
+        let ctx = Ctx {
+            settings: serde_json::json!({}),
+            berkas: std::sync::Arc::new(berkas),
+            ..Default::default()
+        };
+        assert_eq!(
+            akses_entries(&ctx, "premiumUsers", &["premium"]),
+            vec![serde_json::json!("6285")]
+        );
     }
 
     #[test]
