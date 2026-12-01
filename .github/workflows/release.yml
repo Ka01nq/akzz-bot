@@ -50,6 +50,7 @@ jobs:
           TAHUN=2026.11.23
           curl -fsSL -o yt-dlp-linux-x64 "https://github.com/yt-dlp/yt-dlp/releases/download/${TAHUN}/yt-dlp_linux"
           curl -fsSL -o SHA2-256SUMS "https://github.com/yt-dlp/yt-dlp/releases/download/${TAHUN}/SHA2-256SUMS"
+          # Checksum mengacu nama asli `yt-dlp_linux`; verifikasi sebelum rename.
           grep -E "  yt-dlp_linux$" SHA2-256SUMS | sha256sum -c -
           chmod +x yt-dlp-linux-x64
           ./yt-dlp-linux-x64 --version
