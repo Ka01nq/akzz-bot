@@ -31,7 +31,10 @@ pub(crate) fn ambil_neko(http: &dyn HttpGet, tipe: &str) -> Result<(String, bool
         return Err(format!("NekoBot HTTP {}", res.status));
     }
     let json = res.json().ok_or("NekoBot JSON tidak terbaca")?;
-    let success = json.get("success").and_then(|v| v.as_bool()).unwrap_or(false);
+    let success = json
+        .get("success")
+        .and_then(|v| v.as_bool())
+        .unwrap_or(false);
     let message = json
         .get("message")
         .and_then(|v| v.as_str())
@@ -91,22 +94,23 @@ fn balas(ctx: &Ctx, hasil: Result<(String, bool), String>) -> Reply {
 macro_rules! plugin_gambar {
     ($fungsi:ident, $nama:literal, $desc:literal, $usage:literal, $commands:expr, $ambil:expr) => {
         #[plugin(
-            name = $nama,
-            commands = $commands,
-            category = "nsfw",
-            description = $desc,
-            usage = $usage,
-            example = "",
-            cooldown = 5,
-            energi = 2,
-            is_enabled = true,
-            is_owner = false,
-            is_premium = true,
-            is_group = false,
-            is_private = false,
-            is_admin = false,
-            is_bot_admin = false
-        )]
+                                                                            name = $nama,
+                                                                            commands = $commands,
+                                                                            alias = [],
+                                                                            category = "nsfw",
+                                                                            description = $desc,
+                                                                            usage = $usage,
+                                                                            example = "",
+                                                                            cooldown = 5,
+                                                                            energi = 2,
+                                                                            is_enabled = true,
+                                                                            is_owner = false,
+                                                                            is_premium = true,
+                                                                            is_group = false,
+                                                                            is_private = false,
+                                                                            is_admin = false,
+                                                                            is_bot_admin = false
+                                                                        )]
         pub fn $fungsi(ctx: Ctx) -> Reply {
             balas(&ctx, ($ambil)(&*ctx.http, &ctx.command))
         }
@@ -118,7 +122,15 @@ plugin_gambar!(
     "nsfwnekobot",
     "Gambar NSFW acak (NekoBot)",
     ".ass|.hentai|.pussy|.tentacles|.thighs|.hneko|.gifs",
-    ["ass", "hentai", "pussy", "tentacles", "thighs", "hneko", "gifs"],
+    [
+        "ass",
+        "hentai",
+        "pussy",
+        "tentacles",
+        "thighs",
+        "hneko",
+        "gifs"
+    ],
     |http, command| {
         let tipe = NEKO
             .iter()
@@ -261,7 +273,12 @@ mod tests {
     fn gagal_balas_error_template() {
         let http = Arc::new(Stub::new(500, "{}"));
         let r = (oktz_plugin_api::find("ass").unwrap().handler)(ctx(http, "ass"));
-        assert!(!r.without_mutations().text_body().unwrap_or_default().is_empty());
+        assert!(
+            !r.without_mutations()
+                .text_body()
+                .unwrap_or_default()
+                .is_empty()
+        );
     }
 
     #[test]
@@ -282,12 +299,16 @@ mod tests {
                 .all(|u| u != "https://cdn.waifu.best/3.jpeg"),
             "item non-NSFW harus dibuang"
         );
-        assert!(terlihat.len() >= 2, "harus lebih dari satu item setelah 40 kali");
+        assert!(
+            terlihat.len() >= 2,
+            "harus lebih dari satu item setelah 40 kali"
+        );
     }
 
     #[test]
     fn waifu_animated_dikirim_sebagai_gif() {
-        let body = r#"{"items":[{"url":"https://cdn.waifu.best/2.png","isNsfw":true,"isAnimated":true}]}"#;
+        let body =
+            r#"{"items":[{"url":"https://cdn.waifu.best/2.png","isNsfw":true,"isAnimated":true}]}"#;
         let http = Arc::new(Stub::new(200, body));
         let r = (oktz_plugin_api::find("blowjob").unwrap().handler)(ctx(http, "blowjob"));
         assert!(matches!(
@@ -302,7 +323,16 @@ mod tests {
     #[test]
     fn semua_command_gambar_premium_dan_aktif() {
         for c in [
-            "ass", "hentai", "pussy", "tentacles", "thighs", "hneko", "gifs", "ero", "milf", "blowjob",
+            "ass",
+            "hentai",
+            "pussy",
+            "tentacles",
+            "thighs",
+            "hneko",
+            "gifs",
+            "ero",
+            "milf",
+            "blowjob",
         ] {
             let p = oktz_plugin_api::find(c).unwrap();
             assert!(p.meta.is_premium, "{c} harus premium");

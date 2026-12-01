@@ -102,11 +102,7 @@ pub(crate) fn argumen_cari(url: &str) -> Vec<String> {
 /// Jalankan biner dengan batas waktu; kembalikan stdout.
 /// stdout+stderr lewat berkas temp supaya proses tidak macet di pipe penuh.
 pub(crate) fn jalankan(biner: &Path, arg: &[String], batas: Duration) -> Result<String, String> {
-    let unik = format!(
-        "oktz-yt-run-{}-{}",
-        std::process::id(),
-        SystemNanos::get()
-    );
+    let unik = format!("oktz-yt-run-{}-{}", std::process::id(), SystemNanos::get());
     let jalur_out = std::env::temp_dir().join(format!("{unik}.out"));
     let jalur_err = std::env::temp_dir().join(format!("{unik}.err"));
     let hasil = jalankan_ke_berkas(biner, arg, batas, &jalur_out, &jalur_err);
@@ -163,10 +159,7 @@ fn jalankan_ke_berkas(
 pub(crate) fn cek_metadata(json: &str) -> Result<(), String> {
     let v: serde_json::Value =
         serde_json::from_str(json).map_err(|_| "metadata bukan JSON".to_string())?;
-    let judul = v
-        .get("title")
-        .and_then(|t| t.as_str())
-        .unwrap_or_default();
+    let judul = v.get("title").and_then(|t| t.as_str()).unwrap_or_default();
     if judul.is_empty() {
         return Err("judul kosong".into());
     }
@@ -256,7 +249,12 @@ pub(crate) fn unduh(url: &str) -> Result<(Vec<u8>, String), String> {
         Ok(m) if m.len() > 0 && m.len() <= BATAS_BYTE => {
             std::fs::read(&tujuan).map_err(|e| format!("baca unduhan: {e}"))?
         }
-        Ok(m) => return bersih(Err(format!("ukuran unduhan {} byte di luar batas", m.len()))),
+        Ok(m) => {
+            return bersih(Err(format!(
+                "ukuran unduhan {} byte di luar batas",
+                m.len()
+            )));
+        }
         Err(_) => return bersih(Err("yt-dlp tidak menulis berkas hasil".into())),
     };
     bersih(Ok((bytes, judul)))
@@ -412,7 +410,10 @@ mod tests {
     #[test]
     #[test]
     fn argumen_unduh_memuat_batas_dan_pemisah_cek() {
-        let a = argumen_unduh("https://www.xnxx.com/video-1/", Path::new("/tmp/oktz-x.mp4"));
+        let a = argumen_unduh(
+            "https://www.xnxx.com/video-1/",
+            Path::new("/tmp/oktz-x.mp4"),
+        );
         assert!(a.contains(&"25M".to_string()));
         assert!(a.contains(&"/tmp/oktz-x.mp4".to_string()));
         assert_eq!(a[a.len() - 2], "--");
@@ -512,16 +513,19 @@ mod tests {
             let http = Arc::new(Stub::teks(200, ""));
             let r = (oktz_plugin_api::find(c).unwrap().handler)(ctx_args(http, c, u));
             assert!(r.without_mutations().media_source().is_none());
-            assert!(!r.without_mutations().text_body().unwrap_or_default().is_empty());
+            assert!(
+                !r.without_mutations()
+                    .text_body()
+                    .unwrap_or_default()
+                    .is_empty()
+            );
         }
     }
 
     #[test]
     fn tanpa_argumen_balas_usage() {
         let http = Arc::new(Stub::teks(200, ""));
-        let r = (oktz_plugin_api::find("pornhub").unwrap().handler)(ctx_args(
-            http, "pornhub", "",
-        ));
+        let r = (oktz_plugin_api::find("pornhub").unwrap().handler)(ctx_args(http, "pornhub", ""));
         assert!(r.without_mutations().media_source().is_none());
         assert!(
             r.without_mutations()

@@ -118,7 +118,10 @@ mod tests {
     fn kunci_user_valid_hanya_nomor_dan_lid() {
         assert!(kunci_user_valid("628123456789"));
         assert!(kunci_user_valid("lid:123456789012345"));
-        assert!(kunci_user_valid("628123456789:5"), "suffix device = key sah");
+        assert!(
+            kunci_user_valid("628123456789:5"),
+            "suffix device = key sah"
+        );
         assert!(kunci_user_valid("lid:123456789012345:16"));
         assert!(kunci_user_valid("628123456789.0"), "suffix agent = key sah");
         assert!(kunci_user_valid("628123456789:5.0"));

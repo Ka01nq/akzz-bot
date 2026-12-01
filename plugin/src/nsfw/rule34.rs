@@ -233,8 +233,12 @@ var flashvars = {
 
     #[test]
     fn url_halaman_dan_video_divalidasi() {
-        assert!(url_halaman_valid("https://rule34video.com/video/3065157/shot-it/"));
-        assert!(url_halaman_valid("http://www.rule34video.com/videos/3065157/x/"));
+        assert!(url_halaman_valid(
+            "https://rule34video.com/video/3065157/shot-it/"
+        ));
+        assert!(url_halaman_valid(
+            "http://www.rule34video.com/videos/3065157/x/"
+        ));
         assert!(!url_halaman_valid("https://rule34video.com/tags/123/"));
         assert!(!url_halaman_valid("https://evil.com/video/1/"));
         assert!(url_video_valid(
@@ -255,7 +259,12 @@ var flashvars = {
             r.without_mutations().media_source().is_none(),
             "tidak boleh kirim media"
         );
-        assert!(!r.without_mutations().text_body().unwrap_or_default().is_empty());
+        assert!(
+            !r.without_mutations()
+                .text_body()
+                .unwrap_or_default()
+                .is_empty()
+        );
     }
 
     #[test]
@@ -275,10 +284,7 @@ var flashvars = {
             }
             other => panic!("harus Url, dapat {other:?}"),
         }
-        assert!(
-            http.seen.lock().unwrap()[0]
-                .starts_with("https://rule34video.com/video/3065157/")
-        );
+        assert!(http.seen.lock().unwrap()[0].starts_with("https://rule34video.com/video/3065157/"));
     }
 
     #[test]

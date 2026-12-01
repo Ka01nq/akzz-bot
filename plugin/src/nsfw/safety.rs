@@ -69,7 +69,10 @@ mod tests {
     fn substring_biasa_tidak_kena() {
         assert!(aman("minority report parody"));
         assert!(aman("chocolate milk"));
-        assert!(aman("Shota is not a name here") == false, "shota harus kebaca");
+        assert!(
+            aman("Shota is not a name here") == false,
+            "shota harus kebaca"
+        );
     }
 
     #[test]
@@ -79,7 +82,10 @@ mod tests {
             "https://www.pornhub.com/view_video.php?viewkey=x",
             ph
         ));
-        assert!(host_diizinkan("https://eporner.com/video-abc/", &["eporner.com"]));
+        assert!(host_diizinkan(
+            "https://eporner.com/video-abc/",
+            &["eporner.com"]
+        ));
         assert!(!host_diizinkan("https://pornhub.com@evil.com/x", ph));
         assert!(!host_diizinkan("https://pornhub.com.evil.com/x", ph));
         assert!(!host_diizinkan("https://evil.com/x", ph));
