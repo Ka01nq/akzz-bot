@@ -247,9 +247,7 @@ impl Model {
 
     fn simpan(self, ctx: &Ctx) {
         let kunci = format!("{SESI}{}", ctx.chat);
-        if let Ok(mut s) = ctx.sessions.lock() {
-            s.insert(kunci, Value::String(self.id().to_string()));
-        }
+        ctx.session_set(&kunci, Value::String(self.id().to_string()));
     }
 }
 
@@ -873,5 +871,23 @@ mod tests {
     fn offline_pakai_template_error_bawaan() {
         let r = jalankan(Stub::offline(), "hai");
         assert_eq!(teks(&r), crate::common::error_template_bawaan(".", "duck"));
+    }
+
+    #[test]
+    fn simpan_model_tunduk_pada_cap_session() {
+        let ctx = Ctx {
+            chat: "6281@s.whatsapp.net".into(),
+            sessions: oktz_plugin_api::new_session_store(),
+            ..Default::default()
+        };
+        {
+            let mut g = ctx.sessions.lock().unwrap_or_else(|e| e.into_inner());
+            for i in 0..10_000 {
+                g.insert(format!("uji:{i}"), Value::Null);
+            }
+        }
+        Model::Haiku.simpan(&ctx);
+        let jumlah = ctx.sessions.lock().unwrap_or_else(|e| e.into_inner()).len();
+        assert!(jumlah <= 10_000, "session tumbuh melewati cap: {jumlah}");
     }
 }

@@ -13,6 +13,7 @@ oktz-scraper = { path = "../lib/oktz-scraper" }
 # `#[plugin]` memancarkan `linkme::distributed_slice`, jadi crate yang memakai
 # macro WAJIB punya linkme sebagai direct dependency.
 linkme = "0.3"
+libc = "0.2"
 rand = "0.9"
 # Challenge duck.ai dijalankan sebagai JS; QuickJS di-embed (C statis), bukan proses luar.
 rquickjs = "0.14"

@@ -4,6 +4,10 @@ use oktz_plugin_api::{Ctx, Reply, plugin};
 
 const CONFESS_SESSION_PREFIX: &str = "confess:";
 
+fn kunci_confess(target_jid: &str) -> String {
+    format!("{CONFESS_SESSION_PREFIX}{target_jid}")
+}
+
 /// Teks bantuan, memakai prefix yang sedang aktif.
 fn help_text(prefix: &str) -> String {
     format!(
@@ -171,7 +175,7 @@ pub fn confess(ctx: Ctx) -> Reply {
         "targetJid": target_jid,
         "createdAt": message_id.parse::<i64>().unwrap_or(0),
     });
-    ctx.session_set(&format!("{CONFESS_SESSION_PREFIX}{message_id}"), entry);
+    ctx.session_set(&kunci_confess(&target_jid), entry);
 
     Reply::text(success_text(&target_number))
 }
@@ -185,10 +189,9 @@ pub fn confess(ctx: Ctx) -> Reply {
 /// mengikuti `ctx.chat`. Sini hanya mengonfirmasi di chat saat ini.
 #[oktz_plugin_api::answer_handler]
 pub fn confess_reply(ctx: &Ctx) -> Option<Reply> {
-    let quoted = ctx.quoted()?;
-    let quoted_id = &quoted.id;
+    ctx.quoted()?;
 
-    let key = format!("{CONFESS_SESSION_PREFIX}{quoted_id}");
+    let key = kunci_confess(&ctx.sender);
     let entry = ctx.session_get(&key)?;
 
     let target_jid = entry.get("targetJid")?.as_str()?;
@@ -346,6 +349,17 @@ mod tests {
         let h = help_text(".");
         assert!(h.contains(".confess nomor|pesan"));
         assert!(h.contains("6281234567890"));
+    }
+
+    #[test]
+    fn kunci_confess_stabil_per_target() {
+        let target = "6281234567890@s.whatsapp.net";
+        assert_eq!(kunci_confess(target), kunci_confess(target));
+        assert_ne!(
+            kunci_confess(target),
+            kunci_confess("628999@s.whatsapp.net")
+        );
+        assert_eq!(kunci_confess(target), format!("confess:{target}"));
     }
 
     /// Teks bantuan persis, dengan prefix hidup.

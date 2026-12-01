@@ -16,6 +16,7 @@ use std::time::{Duration, Instant};
 use super::safety::{host_diizinkan, terlarang};
 
 const BATAS_BYTE: u64 = 25 << 20;
+const BATAS_OUT: usize = 8 << 20;
 const BATAS_DURASI: f64 = 1200.0;
 const TIMEOUT_METADATA: Duration = Duration::from_secs(45);
 const TIMEOUT_UNDUH: Duration = Duration::from_secs(240);
@@ -102,20 +103,37 @@ pub(crate) fn argumen_cari(url: &str) -> Vec<String> {
 /// Jalankan biner dengan batas waktu; kembalikan stdout.
 /// stdout+stderr lewat berkas temp supaya proses tidak macet di pipe penuh.
 pub(crate) fn jalankan(biner: &Path, arg: &[String], batas: Duration) -> Result<String, String> {
-    let unik = format!("oktz-yt-run-{}-{}", std::process::id(), SystemNanos::get());
+    let _kunci = kunci().lock().unwrap_or_else(|e| e.into_inner());
+    let unik = format!(
+        "oktz-yt-run-{}-{}-{}",
+        std::process::id(),
+        SystemNanos::get(),
+        URUT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+    );
     let jalur_out = std::env::temp_dir().join(format!("{unik}.out"));
     let jalur_err = std::env::temp_dir().join(format!("{unik}.err"));
     let hasil = jalankan_ke_berkas(biner, arg, batas, &jalur_out, &jalur_err);
-    let keluar = std::fs::read(&jalur_out).unwrap_or_default();
-    let _galat = std::fs::read(&jalur_err).unwrap_or_default();
+    let keluar = baca_terbatas(&jalur_out);
     let _ = std::fs::remove_file(&jalur_out);
     let _ = std::fs::remove_file(&jalur_err);
     hasil?;
-    let mut keluar = keluar;
-    if keluar.len() > 8 << 20 {
-        keluar.truncate(8 << 20);
+    let keluar = keluar?;
+    Ok(String::from_utf8(keluar)
+        .unwrap_or_else(|e| String::from_utf8_lossy(e.as_bytes()).into_owned()))
+}
+
+fn baca_terbatas(jalur: &Path) -> Result<Vec<u8>, String> {
+    use std::io::Read;
+    let berkas = std::fs::File::open(jalur).map_err(|e| format!("baca output: {e}"))?;
+    let mut keluar = Vec::new();
+    berkas
+        .take(BATAS_OUT as u64 + 1)
+        .read_to_end(&mut keluar)
+        .map_err(|e| format!("baca output: {e}"))?;
+    if keluar.len() > BATAS_OUT {
+        return Err(format!("keluaran proses melebihi {BATAS_OUT} byte"));
     }
-    Ok(String::from_utf8_lossy(&keluar).into_owned())
+    Ok(keluar)
 }
 
 fn jalankan_ke_berkas(
@@ -129,31 +147,59 @@ fn jalankan_ke_berkas(
     use std::process::{Command, Stdio};
     let out = std::fs::File::create(jalur_out).map_err(|e| format!("temp out: {e}"))?;
     let err = std::fs::File::create(jalur_err).map_err(|e| format!("temp err: {e}"))?;
-    let mut anak = Command::new(biner)
+    let mut perintah = Command::new(biner);
+    perintah
         .args(arg)
         .stdin(Stdio::null())
         .stdout(Stdio::from(out))
-        .stderr(Stdio::from(err))
+        .stderr(Stdio::from(err));
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        perintah.process_group(0);
+    }
+    let mut anak = perintah
         .spawn()
         .map_err(|e| format!("gagal menjalankan {}: {e}", biner.display()))?;
     let mulai = Instant::now();
-    loop {
+    let status = loop {
         match anak.try_wait() {
-            Ok(Some(_)) => break,
+            Ok(Some(status)) => break status,
             Ok(None) => {
                 if mulai.elapsed() > batas {
-                    let _ = anak.kill();
-                    let _ = anak.wait();
+                    hentikan(&mut anak);
                     return Err("proses melewati batas waktu, dimatikan".into());
                 }
                 std::thread::sleep(Duration::from_millis(100));
             }
-            Err(e) => return Err(format!("menunggu proses: {e}")),
+            Err(e) => {
+                hentikan(&mut anak);
+                return Err(format!("menunggu proses: {e}"));
+            }
         }
-    }
-    let _ = anak.wait();
+    };
     let _ = std::io::stdout().flush();
+    if !status.success() {
+        return Err(format!("proses keluar dengan status {status}"));
+    }
     Ok(())
+}
+
+#[cfg(unix)]
+fn hentikan(anak: &mut std::process::Child) {
+    // SAFETY: child dibuat dengan process_group(0), jadi -pid menunjuk grup
+    // proses milik child itu sendiri.
+    unsafe {
+        libc::kill(-(anak.id() as libc::pid_t), libc::SIGKILL);
+    }
+    let _ = anak.kill();
+    let _ = anak.wait();
+}
+
+#[cfg(not(unix))]
+fn hentikan(anak: &mut std::process::Child) {
+    let _ = anak.kill();
+    let _ = anak.wait();
 }
 
 pub(crate) fn cek_metadata(json: &str) -> Result<(), String> {
@@ -205,6 +251,8 @@ pub(crate) fn url_cari_pornhub(q: &str) -> String {
     format!("https://www.pornhub.com/video/search?search={}", persen(q))
 }
 
+static URUT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
 struct SystemNanos;
 
 impl SystemNanos {
@@ -223,41 +271,34 @@ fn kunci() -> &'static std::sync::Mutex<()> {
 }
 
 pub(crate) fn unduh(url: &str) -> Result<(Vec<u8>, String), String> {
-    let _kunci = kunci().lock().unwrap_or_else(|e| e.into_inner());
     let biner = jalur_ytdlp().ok_or("biner yt-dlp tidak tersedia (bin/yt-dlp)")?;
+    unduh_dengan(&biner, url, &std::env::temp_dir())
+}
 
-    let meta = jalankan(&biner, &argumen_metadata(url), TIMEOUT_METADATA)?;
+fn unduh_dengan(biner: &Path, url: &str, dir: &Path) -> Result<(Vec<u8>, String), String> {
+    let meta = jalankan(biner, &argumen_metadata(url), TIMEOUT_METADATA)?;
     cek_metadata(&meta)?;
     let judul: String = serde_json::from_str::<serde_json::Value>(&meta)
         .ok()
         .and_then(|v| v.get("title").and_then(|t| t.as_str()).map(String::from))
         .unwrap_or_default();
 
-    let tujuan = std::env::temp_dir().join(format!(
-        "oktz-nsfw-{}-{}.mp4",
+    let tujuan = dir.join(format!(
+        "oktz-nsfw-{}-{}-{}.mp4",
         std::process::id(),
-        SystemNanos::get()
+        SystemNanos::get(),
+        URUT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
     ));
-    let hasil = jalankan(&biner, &argumen_unduh(url, &tujuan), TIMEOUT_UNDUH);
-    let bersih = |r: Result<(Vec<u8>, String), String>| {
-        let _ = std::fs::remove_file(&tujuan);
-        r
-    };
-    hasil?;
-    let info = std::fs::metadata(&tujuan).map_err(|e| format!("unduhan hilang: {e}"));
-    let bytes = match info {
-        Ok(m) if m.len() > 0 && m.len() <= BATAS_BYTE => {
-            std::fs::read(&tujuan).map_err(|e| format!("baca unduhan: {e}"))?
+    let hasil = jalankan(biner, &argumen_unduh(url, &tujuan), TIMEOUT_UNDUH).and_then(|_| {
+        let info = std::fs::metadata(&tujuan).map_err(|e| format!("unduhan hilang: {e}"))?;
+        if info.len() == 0 || info.len() > BATAS_BYTE {
+            return Err(format!("ukuran unduhan {} byte di luar batas", info.len()));
         }
-        Ok(m) => {
-            return bersih(Err(format!(
-                "ukuran unduhan {} byte di luar batas",
-                m.len()
-            )));
-        }
-        Err(_) => return bersih(Err("yt-dlp tidak menulis berkas hasil".into())),
-    };
-    bersih(Ok((bytes, judul)))
+        let bytes = std::fs::read(&tujuan).map_err(|e| format!("baca unduhan: {e}"))?;
+        Ok((bytes, judul))
+    });
+    let _ = std::fs::remove_file(&tujuan);
+    hasil
 }
 
 /// Jalankan yt-dlp (resolusi biner internal) untuk pencarian.
@@ -477,12 +518,109 @@ mod tests {
         );
         assert!(e.is_err());
         assert!(mulai.elapsed() < Duration::from_secs(5));
-        let sisa = std::fs::read_dir(std::env::temp_dir())
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn output_proses_di_atas_batas_ditolak() {
+        let e = jalankan(
+            Path::new("/bin/sh"),
+            &["-c".into(), "yes x | head -c 9000000".into()],
+            Duration::from_secs(5),
+        );
+        assert!(e.is_err(), "output > 8 MiB harus ditolak, bukan dipotong");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn timeout_membunuh_seluruh_grup_proses() {
+        let jalur = temp_uji("oktz-yt-grup");
+        let skrip = format!("(sleep 1; printf x > '{}') & wait", jalur.display());
+        let e = jalankan(
+            Path::new("/bin/sh"),
+            &["-c".into(), skrip],
+            Duration::from_millis(100),
+        );
+        assert!(e.is_err());
+        std::thread::sleep(Duration::from_millis(1200));
+        assert!(
+            !jalur.exists(),
+            "proses latar harus ikut mati, bukan menulis setelah timeout"
+        );
+        let _ = std::fs::remove_file(jalur);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn jalankan_menunggu_kunci_global() {
+        let kunci_uji = kunci().lock().unwrap_or_else(|e| e.into_inner());
+        let jalur = temp_uji("oktz-yt-lock");
+        let jalur_thread = jalur.clone();
+        let handle = std::thread::spawn(move || {
+            jalankan(
+                Path::new("/bin/sh"),
+                &[
+                    "-c".into(),
+                    format!("printf x > '{}'", jalur_thread.display()),
+                ],
+                Duration::from_secs(2),
+            )
+        });
+        std::thread::sleep(Duration::from_millis(150));
+        assert!(!jalur.exists(), "jalankan harus menunggu kunci global");
+        drop(kunci_uji);
+        let hasil = handle.join().unwrap();
+        assert!(hasil.is_ok(), "{hasil:?}");
+        assert!(jalur.exists());
+        let _ = std::fs::remove_file(jalur);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn unduh_gagal_tidak_meninggalkan_mp4() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let dir = temp_uji("oktz-yt-unduh");
+        std::fs::create_dir_all(&dir).unwrap();
+        let biner = dir.join("yt-dlp");
+        std::fs::write(
+            &biner,
+            "#!/bin/sh\n\
+             case \"$1\" in\n\
+               -j) printf '{\"title\":\"aman\",\"duration\":1}'; exit 0;;\n\
+             esac\n\
+             prev=\"\"\n\
+             for a in \"$@\"; do\n\
+               if [ \"$prev\" = \"-o\" ]; then printf partial > \"$a\"; fi\n\
+               prev=\"$a\"\n\
+             done\n\
+             exit 1\n",
+        )
+        .unwrap();
+        std::fs::set_permissions(&biner, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+        let hasil = unduh_dengan(
+            &biner,
+            "https://www.pornhub.com/view_video.php?viewkey=1",
+            &dir,
+        );
+        assert!(hasil.is_err(), "yt-dlp gagal harus jadi error");
+        let sisa: Vec<String> = std::fs::read_dir(&dir)
             .unwrap()
             .filter_map(|d| d.ok())
-            .filter(|d| d.file_name().to_string_lossy().starts_with("oktz-yt-run-"))
-            .count();
-        assert_eq!(sisa, 0, "berkas temp harus dihapus");
+            .map(|d| d.file_name().to_string_lossy().into_owned())
+            .filter(|n| n != "yt-dlp")
+            .collect();
+        assert!(sisa.is_empty(), "mp4 temp tertinggal: {sisa:?}");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    fn temp_uji(prefix: &str) -> PathBuf {
+        std::env::temp_dir().join(format!(
+            "{prefix}-{}-{}",
+            std::process::id(),
+            SystemNanos::get()
+        ))
     }
 
     #[test]

@@ -1441,10 +1441,10 @@ impl Ctx {
     /// `global.sessions.set(key, value)`.
     pub fn session_set(&self, key: &str, value: Value) {
         let mut g = self.sessions.lock().unwrap_or_else(|e| e.into_inner());
-        g.insert(key.to_string(), value);
-        if g.len() > 10_000 {
-            g.clear();
+        if !g.contains_key(key) {
+            batasi_sesi(&mut g);
         }
+        g.insert(key.to_string(), value);
     }
 
     /// Baca-kemudian-hapus dalam satu lock. `None` kalau key tidak ada.
@@ -1459,6 +1459,9 @@ impl Ctx {
     /// jadi closure menerima `Value::Null`.
     pub fn session_update(&self, key: &str, f: impl FnOnce(&mut Value)) {
         let mut guard = self.sessions.lock().unwrap_or_else(|e| e.into_inner());
+        if !guard.contains_key(key) {
+            batasi_sesi(&mut guard);
+        }
         let entry = guard.entry(key.to_string()).or_insert(Value::Null);
         f(entry);
     }
@@ -1646,6 +1649,19 @@ pub fn run_answer_handlers(ctx: &Ctx) -> Option<Reply> {
 /// State volatil antar-pesan. Pakai suffix `""` kalau mau menyimpan JSON
 /// utuh, bukan cuma [`Mutex`] biasa.
 pub type SessionStore = Arc<std::sync::Mutex<HashMap<String, Value>>>;
+
+const MAKS_SESI: usize = 10_000;
+
+fn batasi_sesi(g: &mut HashMap<String, Value>) {
+    if g.len() < MAKS_SESI {
+        return;
+    }
+    let buang = g.len().saturating_sub(MAKS_SESI) + 1;
+    let kunci: Vec<String> = g.keys().take(buang).cloned().collect();
+    for k in kunci {
+        g.remove(&k);
+    }
+}
 
 pub fn new_session_store() -> SessionStore {
     Arc::new(std::sync::Mutex::new(HashMap::new()))
@@ -2136,6 +2152,36 @@ mod tests {
         assert_eq!(c.config().api_keys.firefly, "");
         assert_eq!(c.config().assets.get("foto"), None);
         assert_eq!(c.config().saluran.id, "");
+    }
+
+    #[test]
+    fn session_set_penuh_tidak_menghapus_semua() {
+        let c = Ctx::default();
+        for i in 0..MAKS_SESI {
+            c.session_set(&format!("uji:{i}"), Value::Null);
+        }
+        c.session_set("uji:baru", Value::Null);
+        let g = c.sessions.lock().unwrap_or_else(|e| e.into_inner());
+        assert!(g.len() <= MAKS_SESI, "session melewati cap: {}", g.len());
+        assert!(
+            g.len() > MAKS_SESI - 10,
+            "eviction menghapus terlalu banyak"
+        );
+    }
+
+    #[test]
+    fn session_update_juga_dibatasi() {
+        let c = Ctx::default();
+        for i in 0..MAKS_SESI {
+            c.session_set(&format!("uji:{i}"), Value::Null);
+        }
+        c.session_update("uji:baru", |v| *v = Value::Bool(true));
+        let g = c.sessions.lock().unwrap_or_else(|e| e.into_inner());
+        assert!(
+            g.len() <= MAKS_SESI,
+            "session_update melewati cap: {}",
+            g.len()
+        );
     }
 
     #[test]

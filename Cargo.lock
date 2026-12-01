@@ -1667,6 +1667,7 @@ version = "0.1.0"
 dependencies = [
  "ab_glyph",
  "image",
+ "libc",
  "linkme",
  "oktz-core",
  "oktz-plugin-api",
