@@ -155,7 +155,8 @@ const ASET = process.env.OKTZ_ASET || ASET_STATIS;
 // v0.2.133 — `.nanobanana` pakai api-faa (unggah pixhost.to) + prompt bebas;
 //           `seaart::live3d` mengikuti API baru untuk semua plugin `to*`.
 // v0.2.134 — `.nanobanana` hanya untuk premium/partner/owner.
-export const VERSI_BIN = "v0.2.134";
+// v0.2.135 — 14 command NSFW premium (NekoBot/waifu.best/yt-dlp/r34vid), tanpa API key.
+export const VERSI_BIN = "v0.2.135";
 export function sha256(data) {
   return createHash("sha256").update(data).digest("hex");
 }
