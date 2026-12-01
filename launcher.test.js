@@ -17,11 +17,13 @@ import {
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { createHash } from "node:crypto";
 import { gzipSync } from "node:zlib";
 import {
   ambilAset,
   ambilVersiTerbaru,
   pasangFfmpeg,
+  pasangYtDlp,
   patutTimpaDb,
   tagDariUrl,
   tulisAtomik,
@@ -374,6 +376,39 @@ test("tulisAtomik mengganti berkas tanpa menyisakan berkas sementara", () => {
       [],
       "temp harus hilang setelah rename"
     );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("pasangYtDlp unduh aset mentah, verifikasi sha256, tulis +x", async () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "oktz-ytdlp-"));
+  try {
+    const isi = Buffer.from("#!/bin/sh\necho 2026.11.23\n");
+    const hex = createHash("sha256").update(isi).digest("hex");
+    const f = fetchPalsu((url) =>
+      url.endsWith(".sha256") ? { data: Buffer.from(`${hex}  yt-dlp-linux-x64\n`) } : { data: isi }
+    );
+    await pasangYtDlp("v9.9.9", f, dir);
+    assert.equal(readFileSync(path.join(dir, "yt-dlp"), "utf8"), isi.toString());
+    assert.notEqual(statSync(path.join(dir, "yt-dlp")).mode & 0o111, 0, "harus +x");
+    assert.equal(
+      f.panggil[0],
+      "https://github.com/OktzO/oktz-rs/releases/download/v9.9.9/yt-dlp-linux-x64"
+    );
+    assert.match(f.panggil[1], /yt-dlp-linux-x64\.sha256$/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("pasangYtDlp lewati biner yang sudah ada dan lebih dari 1 MB", async () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "oktz-ytdlp-"));
+  try {
+    writeFileSync(path.join(dir, "yt-dlp"), Buffer.alloc(2 << 20));
+    const f = fetchPalsu({ data: Buffer.from("x") });
+    await pasangYtDlp("v9.9.9", f, dir);
+    assert.equal(f.panggil.length, 0);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

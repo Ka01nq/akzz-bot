@@ -714,6 +714,70 @@ export async function pasangFfmpeg(
   }
 }
 
+// Aset yt-dlp di rilis ini: biner PyInstaller mentah (tanpa gzip, sudah
+// terkompres sendiri), 41 MB. Naikkan tag di release.yml = perbarui yt-dlp
+// tanpa rilis ulang bot; extractor situs berubah cepat. Dipasang CI dari
+// rilis resmi yt-dlp; lihat .github/workflows/release.yml.
+const ASET_YTDLP = [["yt-dlp-linux-x64", "yt-dlp"]];
+
+/**
+ * Pasang yt-dlp dari aset rilis ke bin/ (sekali per panel). Gagal unduh
+ * tidak menghentikan boot: hanya plugin video NSFW yang menurun; plugin
+ * gambar dan `r34vid` tidak memakai biner ini.
+ *
+ * @param {string|null} tag tag rilis oktz (aset ikut tag ini).
+ * @param {typeof fetch} fetchImpl
+ * @param {string} dir folder tujuan biner (default `bin/` repo).
+ */
+export async function pasangYtDlp(
+  tag = null,
+  fetchImpl = fetch,
+  dir = path.join(AKAR, "bin")
+) {
+  const sisa = ASET_YTDLP.filter(([, nama]) => !binerTerpasang(path.join(dir, nama)));
+  if (sisa.length === 0) return cekYtDlp(dir);
+  const t = tag || TAG_TERBARU || VERSI_BIN;
+  mkdirSync(dir, { recursive: true });
+  for (const [aset, nama] of sisa) {
+    try {
+      const hasil = await ambilAset(aset, t, fetchImpl);
+      if (!hasil.ok || !hasil.data || hasil.data.length === 0) {
+        throw new Error(`HTTP ${hasil.status} saat unduh ${aset}`);
+      }
+      // Checksum dari aset `.sha256` rilis (nama tanpa .gz; aset mentah,
+      // checksum mengacu byte unduhan langsung); cek gagal = pasang tetap.
+      const sah = await verifikasiChecksum(aset, t, hasil.data, fetchImpl);
+      tulisAtomik(path.join(dir, nama), hasil.data, { mode: 0o755 });
+      console.log(
+        `[launcher] ${nama} terpasang dari rilis${sah ? "" : " (checksum tidak terverifikasi)"}`
+      );
+    } catch (e) {
+      console.error(`[launcher] ${nama} tidak terpasang: ${e.message}`);
+      const tujuan = path.join(dir, nama);
+      if (!binerTerpasang(tujuan)) {
+        try {
+          rmSync(tujuan, { force: true });
+        } catch {
+          /* diabaikan */
+        }
+      }
+    }
+  }
+  cekYtDlp(dir);
+}
+
+/** Jalankan `yt-dlp --version` sekali; gagal hanya dicatat, bukan boot mati. */
+function cekYtDlp(dir) {
+  const biner = path.join(dir, "yt-dlp");
+  if (!binerTerpasang(biner)) return;
+  try {
+    execFileSync(biner, ["--version"], { timeout: 15_000, stdio: "ignore" });
+    console.log("[launcher] yt-dlp siap dipakai");
+  } catch (e) {
+    console.error(`[launcher] yt-dlp tidak bisa dijalankan: ${e.message}`);
+  }
+}
+
 if (UTAMA) await siapkanBinary();
 
 // Panel kadang menyimpan berkas tanpa bit eksekusi.
@@ -965,6 +1029,7 @@ if (UTAMA) {
 
 if (UTAMA) {
   await pasangFfmpeg();
+  await pasangYtDlp();
   if (ARGS.length > 0) {
     jalankan(ARGS);
   } else {

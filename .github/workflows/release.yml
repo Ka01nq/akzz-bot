@@ -42,6 +42,19 @@ jobs:
           rm ffmpeg
           mv ffmpeg.gz  ffmpeg-linux-x64-static.gz
           gunzip -c ffmpeg-linux-x64-static.gz  | sha256sum > ffmpeg-linux-x64-static.sha256
+      # yt-dlp statis-PyInstaller: biner mentah dari rilis resmi yt-dlp
+      # (tanpa gzip — biner PyInstaller sudah terkompres sendiri). Diverifikasi
+      # lewat SHA2-256SUMS resmi, lalu checksum sendiri dihitung untuk aset
+      # `.sha256` yang dibaca launcher.
+      - run: |
+          TAHUN=2026.11.23
+          curl -fsSL -o yt-dlp-linux-x64 "https://github.com/yt-dlp/yt-dlp/releases/download/${TAHUN}/yt-dlp_linux"
+          curl -fsSL -o SHA2-256SUMS "https://github.com/yt-dlp/yt-dlp/releases/download/${TAHUN}/SHA2-256SUMS"
+          grep -E "  yt-dlp_linux$" SHA2-256SUMS | sha256sum -c -
+          chmod +x yt-dlp-linux-x64
+          ./yt-dlp-linux-x64 --version
+          sha256sum yt-dlp-linux-x64 > yt-dlp-linux-x64.sha256
+          rm -f SHA2-256SUMS
       - uses: softprops/action-gh-release@v2
         with:
           files: |
@@ -49,4 +62,6 @@ jobs:
             oktz-linux-x64-static
             ffmpeg-linux-x64-static.gz
             ffmpeg-linux-x64-static.sha256
+            yt-dlp-linux-x64
+            yt-dlp-linux-x64.sha256
           generate_release_notes: true
