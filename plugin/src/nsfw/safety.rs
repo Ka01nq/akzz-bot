@@ -38,6 +38,10 @@ pub(crate) fn aman(teks: &str) -> bool {
     terlarang(teks).is_none()
 }
 
+pub(crate) fn url_media_diizinkan(url: &str, daftar: &[&str]) -> bool {
+    url.len() <= 2048 && url.starts_with("https://") && host_diizinkan(url, daftar)
+}
+
 pub(crate) fn host_diizinkan(url: &str, daftar: &[&str]) -> bool {
     let Some(sisa) = url
         .strip_prefix("https://")
@@ -70,6 +74,24 @@ mod tests {
         assert!(aman("minority report parody"));
         assert!(aman("chocolate milk"));
         assert!(!aman("Shota is not a name here"), "shota harus kebaca");
+    }
+
+    #[test]
+    fn url_media_wajib_https_host_resmi_dan_pendek() {
+        assert!(url_media_diizinkan(
+            "https://cdn.nekobot.xyz/a.jpg",
+            &["nekobot.xyz"]
+        ));
+        assert!(!url_media_diizinkan(
+            "http://cdn.nekobot.xyz/a.jpg",
+            &["nekobot.xyz"]
+        ));
+        assert!(!url_media_diizinkan(
+            "https://evil.com/a.jpg",
+            &["nekobot.xyz"]
+        ));
+        let panjang = format!("https://cdn.nekobot.xyz/{}", "a".repeat(3000));
+        assert!(!url_media_diizinkan(&panjang, &["nekobot.xyz"]));
     }
 
     #[test]

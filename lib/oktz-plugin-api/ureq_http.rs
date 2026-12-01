@@ -56,6 +56,19 @@ fn agent_aman(timeout_ms: Option<u64>) -> ureq::Agent {
     ureq::Agent::with_parts(cfg, DefaultConnector::default(), ResolverPublik)
 }
 
+/// Agent ureq untuk fetch media di luar handler plugin (mis. `oktz-wa`):
+/// resolver publik yang sama, tanpa timeout global karena unduhan media
+/// besar punya batas sendiri.
+pub fn agent_publik() -> ureq::Agent {
+    let cfg = ureq::Agent::config_builder()
+        .http_status_as_error(false)
+        .max_redirects(MAX_REDIRECT)
+        .max_redirects_will_error(true)
+        .proxy(None)
+        .build();
+    ureq::Agent::with_parts(cfg, DefaultConnector::default(), ResolverPublik)
+}
+
 fn alamat_publik(ip: IpAddr) -> bool {
     match ip {
         IpAddr::V4(v) => {
@@ -121,6 +134,33 @@ fn skema_diizinkan(url: &str) -> Result<(), HttpError> {
     Ok(())
 }
 
+const DNS_MAKS: usize = 8;
+
+static DNS_AKTIF: std::sync::OnceLock<std::sync::Mutex<usize>> = std::sync::OnceLock::new();
+
+struct SlotDns;
+
+impl Drop for SlotDns {
+    fn drop(&mut self) {
+        *DNS_AKTIF
+            .get_or_init(|| std::sync::Mutex::new(DNS_MAKS))
+            .lock()
+            .unwrap_or_else(|e| e.into_inner()) += 1;
+    }
+}
+
+fn slot_dns() -> Option<SlotDns> {
+    let mut g = DNS_AKTIF
+        .get_or_init(|| std::sync::Mutex::new(DNS_MAKS))
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    if *g == 0 {
+        return None;
+    }
+    *g -= 1;
+    Some(SlotDns)
+}
+
 #[derive(Debug, Default)]
 struct ResolverPublik;
 
@@ -148,8 +188,10 @@ impl Resolver for ResolverPublik {
             addr.to_socket_addrs()
                 .map_err(|_| ureq::Error::HostNotFound)?
         } else {
+            let slot = slot_dns().ok_or_else(|| ureq::Error::Timeout(timeout.reason))?;
             let (tx, rx) = mpsc::sync_channel(1);
             thread::spawn(move || {
+                let _slot = slot;
                 tx.send(addr.to_socket_addrs()).ok();
             });
             match rx.recv_timeout(*timeout.after) {
@@ -602,6 +644,15 @@ mod tests {
         for s in ["1.1.1.1", "8.8.8.8", "2606:4700:4700::1111"] {
             assert!(alamat_publik(s.parse().unwrap()), "{s} harus diizinkan");
         }
+    }
+
+    #[test]
+    fn agent_publik_menolak_alamat_pribadi() {
+        let e = agent_publik()
+            .get("http://127.0.0.1:9/rahasia")
+            .call()
+            .unwrap_err();
+        assert!(e.to_string().contains("pribadi"), "{e}");
     }
 
     #[test]

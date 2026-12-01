@@ -165,8 +165,11 @@ test("pasangFfmpeg unduh aset rilis, gunzip, tulis biner +x", async () => {
   const dir = mkdtempSync(path.join(os.tmpdir(), "oktz-ff-"));
   try {
     const isi = Buffer.from("biner uji");
+    const hex = createHash("sha256").update(isi).digest("hex");
     const f = fetchPalsu((url) =>
-      url.endsWith(".sha256") ? { ok: false, status: 404 } : { data: gzipSync(isi) }
+      url.endsWith(".sha256")
+        ? { data: Buffer.from(`${hex}  ffmpeg-linux-x64-static\n`) }
+        : { data: gzipSync(isi) }
     );
     await pasangFfmpeg("v9.9.9", f, dir);
     assert.equal(readFileSync(path.join(dir, "ffmpeg"), "utf8"), "biner uji");
@@ -200,8 +203,11 @@ test("pasangFfmpeg pasang ulang biner terpotong dan buang yang rusak", async () 
     // Sisa unduhan yang terpotong.
     writeFileSync(path.join(dir, "ffmpeg"), "a");
     const isi = Buffer.alloc(2 << 20, 7);
+    const hex = createHash("sha256").update(isi).digest("hex");
     const f = fetchPalsu((url) =>
-      url.endsWith(".sha256") ? { ok: false, status: 404 } : { data: gzipSync(isi) }
+      url.endsWith(".sha256")
+        ? { data: Buffer.from(`${hex}  ffmpeg-linux-x64-static\n`) }
+        : { data: gzipSync(isi) }
     );
     await pasangFfmpeg("v9.9.9", f, dir);
     assert.equal(readFileSync(path.join(dir, "ffmpeg")).length, isi.length, "harus dipasang ulang");
@@ -402,13 +408,48 @@ test("pasangYtDlp unduh aset mentah, verifikasi sha256, tulis +x", async () => {
   }
 });
 
+test("pasangYtDlp tolak checksum yang tidak cocok", async () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "oktz-ytdlp-"));
+  try {
+    const isi = Buffer.from("#!/bin/sh\necho palsu\n");
+    const hex = createHash("sha256").update("byte-lain").digest("hex");
+    const f = fetchPalsu((url) =>
+      url.endsWith(".sha256") ? { data: Buffer.from(`${hex}  yt-dlp-linux-x64\n`) } : { data: isi }
+    );
+    await pasangYtDlp("v9.9.9", f, dir);
+    assert.equal(existsSync(path.join(dir, "yt-dlp")), false, "checksum salah tidak boleh dipasang");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("pasangYtDlp lewati biner yang sudah ada dan lebih dari 1 MB", async () => {
   const dir = mkdtempSync(path.join(os.tmpdir(), "oktz-ytdlp-"));
   try {
-    writeFileSync(path.join(dir, "yt-dlp"), Buffer.alloc(2 << 20));
+    const isi = Buffer.concat([
+      Buffer.from("#!/bin/sh\necho 2026.11.23\n"),
+      Buffer.alloc(1 << 20, "#"),
+    ]);
+    writeFileSync(path.join(dir, "yt-dlp"), isi, { mode: 0o755 });
     const f = fetchPalsu({ data: Buffer.from("x") });
     await pasangYtDlp("v9.9.9", f, dir);
     assert.equal(f.panggil.length, 0);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("pasangYtDlp pasang ulang biner yang tidak bisa dijalankan", async () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "oktz-ytdlp-"));
+  try {
+    writeFileSync(path.join(dir, "yt-dlp"), Buffer.alloc(2 << 20), { mode: 0o644 });
+    const isi = Buffer.from("#!/bin/sh\necho 2026.11.23\n");
+    const hex = createHash("sha256").update(isi).digest("hex");
+    const f = fetchPalsu((url) =>
+      url.endsWith(".sha256") ? { data: Buffer.from(`${hex}  yt-dlp-linux-x64\n`) } : { data: isi }
+    );
+    await pasangYtDlp("v9.9.9", f, dir);
+    assert.equal(readFileSync(path.join(dir, "yt-dlp"), "utf8"), isi.toString());
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

@@ -7,6 +7,8 @@
 
 use oktz_plugin_api::{Ctx, HttpGet, MediaSource, Reply, plugin};
 
+use super::safety::url_media_diizinkan;
+
 const CAPTION: &str = "huuuu cabulllll";
 
 /// `(command, tipe API NekoBot)`.
@@ -48,7 +50,7 @@ pub(crate) fn ambil_neko(http: &dyn HttpGet, tipe: &str) -> Result<(String, bool
         .get("message")
         .and_then(|v| v.as_str())
         .unwrap_or_default();
-    if !success || !message.starts_with("http") {
+    if !success || !url_media_diizinkan(message, &["nekobot.xyz"]) {
         return Err(format!("NekoBot balasan aneh: {message}"));
     }
     Ok((
@@ -72,7 +74,7 @@ pub(crate) fn ambil_waifu(http: &dyn HttpGet, tag: &str) -> Result<(String, bool
         .iter()
         .filter(|it| it.get("isNsfw").and_then(|v| v.as_bool()).unwrap_or(false))
         .filter_map(|it| it.get("url").and_then(|v| v.as_str()))
-        .filter(|u| u.starts_with("http"))
+        .filter(|u| url_media_diizinkan(u, &["waifu.best"]))
         .collect();
     if urls.is_empty() {
         return Err("waifu.best tanpa gambar NSFW".to_string());
@@ -291,6 +293,24 @@ mod tests {
                 format!("https://nekobot.xyz/api/image?type={tipe}")
             );
         }
+    }
+
+    #[test]
+    fn url_media_dari_api_harus_host_resmi() {
+        let http = Arc::new(Stub::new(
+            200,
+            r#"{"success":true,"message":"https://evil.com/a.jpg"}"#,
+        ));
+        assert!(ambil_neko(&*http, "hentai").is_err());
+
+        let body = r#"{"items":[
+            {"url":"http://evil.com/a.jpg","isNsfw":true,"isAnimated":false},
+            {"url":"https://cdn.waifu.best/ok.jpg","isNsfw":true,"isAnimated":false}]}"#;
+        let http = Arc::new(Stub::new(200, body));
+        assert_eq!(
+            ambil_waifu(&*http, "ero").unwrap().0,
+            "https://cdn.waifu.best/ok.jpg"
+        );
     }
 
     #[test]

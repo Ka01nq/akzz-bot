@@ -202,7 +202,7 @@ fn hentikan(anak: &mut std::process::Child) {
     let _ = anak.wait();
 }
 
-pub(crate) fn cek_metadata(json: &str) -> Result<(), String> {
+pub(crate) fn cek_metadata(json: &str) -> Result<String, String> {
     let v: serde_json::Value =
         serde_json::from_str(json).map_err(|_| "metadata bukan JSON".to_string())?;
     let judul = v.get("title").and_then(|t| t.as_str()).unwrap_or_default();
@@ -214,24 +214,30 @@ pub(crate) fn cek_metadata(json: &str) -> Result<(), String> {
     {
         return Err(format!("durasi {d} dtk terlalu panjang"));
     }
-    let mut gabung = vec![judul.to_string()];
+    if let Some(k) = terlarang(judul) {
+        return Err(format!("metadata mengandung `{k}`"));
+    }
     for kunci in ["description", "uploader"] {
-        gabung.push(
-            v.get(kunci)
-                .and_then(|x| x.as_str())
-                .unwrap_or_default()
-                .to_string(),
-        );
+        if let Some(teks) = v.get(kunci).and_then(|x| x.as_str())
+            && let Some(k) = terlarang(teks)
+        {
+            return Err(format!("metadata mengandung `{k}`"));
+        }
     }
     for kunci in ["tags", "categories"] {
         if let Some(arr) = v.get(kunci).and_then(|x| x.as_array()) {
-            gabung.extend(arr.iter().filter_map(|x| x.as_str()).map(String::from));
+            for teks in arr.iter().filter_map(|x| x.as_str()) {
+                if let Some(k) = terlarang(teks) {
+                    return Err(format!("metadata mengandung `{k}`"));
+                }
+            }
         }
     }
-    if let Some(k) = terlarang(&gabung.join(" ")) {
-        return Err(format!("metadata mengandung `{k}`"));
-    }
-    Ok(())
+    Ok(judul.to_string())
+}
+
+fn batasi_judul(judul: String) -> String {
+    judul.chars().take(200).collect()
 }
 
 pub(crate) fn persen(teks: &str) -> String {
@@ -277,11 +283,7 @@ pub(crate) fn unduh(url: &str) -> Result<(Vec<u8>, String), String> {
 
 fn unduh_dengan(biner: &Path, url: &str, dir: &Path) -> Result<(Vec<u8>, String), String> {
     let meta = jalankan(biner, &argumen_metadata(url), TIMEOUT_METADATA)?;
-    cek_metadata(&meta)?;
-    let judul: String = serde_json::from_str::<serde_json::Value>(&meta)
-        .ok()
-        .and_then(|v| v.get("title").and_then(|t| t.as_str()).map(String::from))
-        .unwrap_or_default();
+    let judul = batasi_judul(cek_metadata(&meta)?);
 
     let tujuan = dir.join(format!(
         "oktz-nsfw-{}-{}-{}.mp4",
@@ -482,6 +484,12 @@ mod tests {
         let a = argumen_metadata("https://www.eporner.com/video-abc/x/");
         assert_eq!(a[a.len() - 2], "--");
         assert!(a.contains(&"-j".to_string()));
+    }
+
+    #[test]
+    fn judul_dibatasi_dua_ratus_karakter() {
+        let judul = batasi_judul("é".repeat(500));
+        assert_eq!(judul.chars().count(), 200);
     }
 
     #[test]

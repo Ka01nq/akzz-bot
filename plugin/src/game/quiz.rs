@@ -386,6 +386,7 @@ pub(crate) fn handler(cfg: &QuizGame, ctx: Ctx) -> Reply {
         });
         let mut sessions = ctx.session_get(SESSIONS_KEY).unwrap_or(json!({}));
         sessions[&ctx.chat] = session;
+        crate::common::rapikan_sesi_game(&mut sessions);
         ctx.session_set(SESSIONS_KEY, sessions);
     };
 
@@ -573,6 +574,7 @@ pub(crate) fn answer(cfg: &QuizGame, ctx: &Ctx) -> Option<Reply> {
                 let hint = progressive_hint(&answer, attempts);
                 let mut sessions = ctx.session_get(SESSIONS_KEY).unwrap_or(json!({}));
                 sessions[&ctx.chat]["attempts"] = json!(attempts);
+                crate::common::rapikan_sesi_game(&mut sessions);
                 ctx.session_set(SESSIONS_KEY, sessions);
                 return Some(
                     Reply::text(format!(

@@ -161,12 +161,15 @@ export function sha256(data) {
   return createHash("sha256").update(data).digest("hex");
 }
 export async function verifikasiChecksum(nama, tag, data, fetchImpl = fetch) {
-  try {
-    const r = await fetchImpl(urlAset(tag, `${nama}.sha256`));
-    if (!r.ok) return false;
-    const hex = Buffer.from(await r.arrayBuffer()).toString("utf8").trim().split(/\s+/)[0];
-    return hex.toLowerCase() === sha256(data).toLowerCase();
-  } catch { return false; }
+  const r = await fetchImpl(urlAset(tag, `${nama}.sha256`));
+  if (!r.ok) {
+    throw new Error(`checksum ${nama} tidak tersedia: HTTP ${r.status}`);
+  }
+  const hex = Buffer.from(await r.arrayBuffer()).toString("utf8").trim().split(/\s+/)[0];
+  if (hex.toLowerCase() !== sha256(data).toLowerCase()) {
+    throw new Error(`checksum ${nama} tidak cocok`);
+  }
+  return true;
 }
 
 /**
@@ -691,11 +694,9 @@ export async function pasangFfmpeg(
       const biner = gunzipSync(hasil.data);
       // Checksum dari aset `.sha256` rilis (nama tanpa .gz, isi sudah
       // gunzip); cek gagal = pasang tetap (log saja).
-      const sah = await verifikasiChecksum(aset.replace(/\.gz$/, ""), t, biner, fetchImpl);
+      await verifikasiChecksum(aset.replace(/\.gz$/, ""), t, biner, fetchImpl);
       tulisAtomik(path.join(dir, nama), biner, { mode: 0o755 });
-      console.log(
-        `[launcher] ${nama} terpasang dari rilis${sah ? "" : " (checksum tidak terverifikasi)"}`
-      );
+      console.log(`[launcher] ${nama} terpasang dari rilis`);
     } catch (e) {
       console.error(`[launcher] ${nama} tidak terpasang: ${e.message}`);
       console.error(
@@ -735,8 +736,21 @@ export async function pasangYtDlp(
   fetchImpl = fetch,
   dir = path.join(AKAR, "bin")
 ) {
-  const sisa = ASET_YTDLP.filter(([, nama]) => !binerTerpasang(path.join(dir, nama)));
-  if (sisa.length === 0) return cekYtDlp(dir);
+  const terpasang = ASET_YTDLP.filter(([, nama]) => binerTerpasang(path.join(dir, nama)));
+  const semuaTerpasang = terpasang.length === ASET_YTDLP.length;
+  if (semuaTerpasang && cekYtDlp(dir)) return;
+  const sisa = semuaTerpasang
+    ? ASET_YTDLP
+    : ASET_YTDLP.filter(([, nama]) => !binerTerpasang(path.join(dir, nama)));
+  if (semuaTerpasang) {
+    for (const [, nama] of terpasang) {
+      try {
+        rmSync(path.join(dir, nama), { force: true });
+      } catch {
+        /* diabaikan */
+      }
+    }
+  }
   const t = tag || TAG_TERBARU || VERSI_BIN;
   mkdirSync(dir, { recursive: true });
   for (const [aset, nama] of sisa) {
@@ -747,11 +761,9 @@ export async function pasangYtDlp(
       }
       // Checksum dari aset `.sha256` rilis (nama tanpa .gz; aset mentah,
       // checksum mengacu byte unduhan langsung); cek gagal = pasang tetap.
-      const sah = await verifikasiChecksum(aset, t, hasil.data, fetchImpl);
+      await verifikasiChecksum(aset, t, hasil.data, fetchImpl);
       tulisAtomik(path.join(dir, nama), hasil.data, { mode: 0o755 });
-      console.log(
-        `[launcher] ${nama} terpasang dari rilis${sah ? "" : " (checksum tidak terverifikasi)"}`
-      );
+      console.log(`[launcher] ${nama} terpasang dari rilis`);
     } catch (e) {
       console.error(`[launcher] ${nama} tidak terpasang: ${e.message}`);
       const tujuan = path.join(dir, nama);
@@ -770,12 +782,14 @@ export async function pasangYtDlp(
 /** Jalankan `yt-dlp --version` sekali; gagal hanya dicatat, bukan boot mati. */
 function cekYtDlp(dir) {
   const biner = path.join(dir, "yt-dlp");
-  if (!binerTerpasang(biner)) return;
+  if (!binerTerpasang(biner)) return false;
   try {
     execFileSync(biner, ["--version"], { timeout: 15_000, stdio: "ignore" });
     console.log("[launcher] yt-dlp siap dipakai");
+    return true;
   } catch (e) {
     console.error(`[launcher] yt-dlp tidak bisa dijalankan: ${e.message}`);
+    return false;
   }
 }
 

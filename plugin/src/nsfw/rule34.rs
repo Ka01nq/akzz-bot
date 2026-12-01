@@ -78,12 +78,12 @@ pub(crate) fn url_halaman_valid(url: &str) -> bool {
 }
 
 pub(crate) fn url_video_valid(url: &str) -> bool {
-    host_diizinkan(url, &["rule34video.com"])
+    url.len() <= 2048
+        && url.starts_with("https://")
+        && host_diizinkan(url, &["rule34video.com"])
         && url
             .strip_prefix("https://")
-            .or_else(|| url.strip_prefix("http://"))
-            .map(|s| s.contains("/get_file/"))
-            .unwrap_or(false)
+            .is_some_and(|s| s.contains("/get_file/"))
 }
 
 #[plugin(

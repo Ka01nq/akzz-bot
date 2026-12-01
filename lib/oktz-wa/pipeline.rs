@@ -1925,7 +1925,10 @@ impl MessageSender for ClientSender {
 /// cukup sering.
 fn http_client() -> &'static UreqHttpClient {
     static HTTP: OnceLock<UreqHttpClient> = OnceLock::new();
-    HTTP.get_or_init(|| UreqHttpClient::new().with_max_body_bytes(BATAS_UNDUHAN_MEDIA as u64))
+    HTTP.get_or_init(|| {
+        UreqHttpClient::with_agent(oktz_plugin_api::agent_publik())
+            .with_max_body_bytes(BATAS_UNDUHAN_MEDIA as u64)
+    })
 }
 
 /// Resolve [`MediaSource`] jadi byte. Satu-satunya tempat di pipeline yang
@@ -2430,6 +2433,56 @@ fn patch_preview(
 /// Opsi per jenis media, dipisah dari `build_media_message` supaya bisa diuji
 /// tanpa jaringan: `UploadResponse` itu `#[non_exhaustive]`, jadi tidak bisa
 /// dibuat dari luar crate `whatsapp-rust`.
+fn thumb_fallback() -> Option<Vec<u8>> {
+    use base64::Engine;
+    base64::engine::general_purpose::STANDARD.decode("/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEDASIAAhEBAxEB/8QAFAABAAAAAAAAAAAAAAAAAAAAAP/EABQQAQAAAAAAAAAAAAAAAAAAAAD/xAAUAQEAAAAAAAAAAAAAAAAAAAAA/8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAwDAQACEQMRAD8AvwH/2Q==").ok()
+}
+
+fn thumbnail_ffmpeg(
+    biner: &std::path::Path,
+    masukan: &std::path::Path,
+    batas: std::time::Duration,
+) -> Option<Vec<u8>> {
+    use std::io::Read;
+    let mut anak = std::process::Command::new(biner)
+        .arg("-nostdin")
+        .arg("-ss")
+        .arg("0")
+        .arg("-i")
+        .arg(masukan)
+        .args(["-vframes", "1", "-vf", "scale=32:-1", "-f", "mjpeg", "-"])
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .ok()?;
+    let mulai = Instant::now();
+    loop {
+        match anak.try_wait() {
+            Ok(Some(status)) => {
+                let mut out = Vec::new();
+                if let Some(mut stdout) = anak.stdout.take() {
+                    stdout.read_to_end(&mut out).ok()?;
+                }
+                return (status.success() && !out.is_empty()).then_some(out);
+            }
+            Ok(None) => {
+                if mulai.elapsed() >= batas {
+                    let _ = anak.kill();
+                    let _ = anak.wait();
+                    return None;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(20));
+            }
+            Err(_) => {
+                let _ = anak.kill();
+                let _ = anak.wait();
+                return None;
+            }
+        }
+    }
+}
+
 fn buat_thumbnail(data: &[u8], kind: MediaKind) -> Option<Vec<u8>> {
     match kind {
         MediaKind::Image | MediaKind::Document => {
@@ -2450,37 +2503,31 @@ fn buat_thumbnail(data: &[u8], kind: MediaKind) -> Option<Vec<u8>> {
         MediaKind::Video => {
             static SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
             let n = SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-            let tmp = format!("/tmp/oktz-thumb-{}-{}.mp4", std::process::id(), n);
-            let mut f = std::fs::File::create(&tmp).ok()?;
-            use std::io::Write;
-            f.write_all(data).ok()?;
-            drop(f);
-            let biner = oktz_plugin_api::ffmpeg::jalur_ffmpeg()
-                .unwrap_or_else(|| std::path::PathBuf::from("ffmpeg"));
-            let out = std::process::Command::new(biner)
-                .args([
-                    "-ss",
-                    "0",
-                    "-i",
-                    &tmp,
-                    "-vframes",
-                    "1",
-                    "-vf",
-                    "scale=32:-1",
-                    "-f",
-                    "mjpeg",
-                    "-",
-                ])
-                .stdout(std::process::Stdio::piped())
-                .stderr(std::process::Stdio::null())
-                .output();
-            let _ = std::fs::remove_file(&tmp);
-            match out {
-                Ok(o) if o.status.success() && !o.stdout.is_empty() => Some(o.stdout),
-                _ => {
+            let dir = std::env::temp_dir().join(format!("oktz-thumb-{}-{}", std::process::id(), n));
+            if std::fs::create_dir(&dir).is_err() {
+                return thumb_fallback();
+            }
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                let _ = std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700));
+            }
+            let tmp = dir.join("masukan.mp4");
+            let hasil = (|| -> Option<Vec<u8>> {
+                use std::io::Write;
+                let mut f = std::fs::File::create(&tmp).ok()?;
+                f.write_all(data).ok()?;
+                drop(f);
+                let biner = oktz_plugin_api::ffmpeg::jalur_ffmpeg()
+                    .unwrap_or_else(|| std::path::PathBuf::from("ffmpeg"));
+                thumbnail_ffmpeg(&biner, &tmp, std::time::Duration::from_secs(20))
+            })();
+            let _ = std::fs::remove_dir_all(&dir);
+            match hasil {
+                Some(out) => Some(out),
+                None => {
                     tracing::warn!("thumbnail video gagal, pakai fallback 1px");
-                    use base64::Engine;
-                    base64::engine::general_purpose::STANDARD.decode("/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEDASIAAhEBAxEb/8QAFAABAAAAAAAAAAAAAAAAAAAAAP/EABQQAQAAAAAAAAAAAAAAAAAAAAD/xAAUAQEAAAAAAAAAAAAAAAAAAAAA/8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAwDAQACEQMRAD8AvwH/2Q==").ok()
+                    thumb_fallback()
                 }
             }
         }
@@ -4266,6 +4313,7 @@ impl Pipeline {
     }
 
     pub const SELF_FLUSH_IDLE_TICKS: u32 = 4;
+    const EXP_PENDING_MAX: usize = 100_000;
 
     /// Task berkala exp, dipakai jalur yang tidak lewat [`Pipeline::attach`]
     /// (test/smoke).
@@ -6001,6 +6049,18 @@ impl Pipeline {
         }
     }
 
+    fn simpan_ulang_exp(
+        g: &mut HashMap<String, (i64, i64, i64)>,
+        jid: String,
+        exp: i64,
+        maks: usize,
+    ) {
+        if g.len() >= maks {
+            return;
+        }
+        g.entry(jid).or_insert((exp, 0, 0));
+    }
+
     fn exp_dari_buffer(&self, g: &HashMap<String, (i64, i64, i64)>, jid: &str) -> i64 {
         match g.get(jid) {
             Some(&(exp, _, _)) => exp,
@@ -6067,7 +6127,7 @@ impl Pipeline {
                 }
                 _ => unreachable!("semua mutasi berasal dari loop di atas"),
             }) {
-                g.entry(jid).or_insert((exp, 0, 0));
+                Self::simpan_ulang_exp(&mut g, jid, exp, Self::EXP_PENDING_MAX);
             }
         }
     }
@@ -6826,6 +6886,16 @@ mod tests {
     use whatsapp_rust::{GroupParticipant, ParticipantType};
 
     // ---------- helper ----------
+
+    #[test]
+    fn exp_pending_yang_gagal_ditulis_tidak_tumbuh_tanpa_batas() {
+        let mut g: HashMap<String, (i64, i64, i64)> = HashMap::new();
+        g.insert("a".into(), (1, 0, 0));
+        g.insert("b".into(), (2, 0, 0));
+        Pipeline::simpan_ulang_exp(&mut g, "c".into(), 3, 2);
+        assert_eq!(g.len(), 2);
+        assert!(!g.contains_key("c"));
+    }
 
     #[test]
     fn paralel_maks_terikat_8_sampai_32() {
@@ -8823,6 +8893,54 @@ mod tests {
             .unwrap();
         assert_eq!(got, b"PNG".to_vec());
         let _ = std::fs::remove_file(&p);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn thumbnail_ffmpeg_menghormati_timeout() {
+        use std::os::unix::fs::PermissionsExt;
+        let n = SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let dir = std::env::temp_dir().join(format!("oktz-thumb-uji-{n}"));
+        std::fs::create_dir_all(&dir).unwrap();
+        let biner = dir.join("ffmpeg-lambat");
+        std::fs::write(&biner, "#!/bin/sh\nsleep 5\n").unwrap();
+        std::fs::set_permissions(&biner, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let mulai = std::time::Instant::now();
+        let hasil = thumbnail_ffmpeg(
+            &biner,
+            &dir.join("masukan.mp4"),
+            std::time::Duration::from_millis(150),
+        );
+        assert!(hasil.is_none());
+        assert!(mulai.elapsed() < std::time::Duration::from_secs(2));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn thumbnail_ffmpeg_mengambil_stdout_saat_sukses() {
+        use std::os::unix::fs::PermissionsExt;
+        let n = SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let dir = std::env::temp_dir().join(format!("oktz-thumb-uji-{n}"));
+        std::fs::create_dir_all(&dir).unwrap();
+        let biner = dir.join("ffmpeg-cepat");
+        std::fs::write(&biner, "#!/bin/sh\nprintf jpeg\n").unwrap();
+        std::fs::set_permissions(&biner, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let hasil = thumbnail_ffmpeg(
+            &biner,
+            &dir.join("masukan.mp4"),
+            std::time::Duration::from_secs(2),
+        );
+        assert_eq!(hasil.as_deref(), Some(&b"jpeg"[..]));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[tokio::test]
+    async fn url_media_pribadi_ditolak_sebelum_fetch() {
+        let e = load_media(&MediaSource::url("http://127.0.0.1:9/rahasia"))
+            .await
+            .unwrap_err();
+        assert!(e.to_string().contains("pribadi"), "{e}");
     }
 
     #[tokio::test]

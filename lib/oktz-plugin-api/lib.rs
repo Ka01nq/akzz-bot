@@ -7,7 +7,7 @@ pub use store::StoreView;
 
 pub use meta::PluginMeta;
 pub use oktz_plugin_macros::{answer_handler, plugin};
-pub use ureq_http::UreqHttp;
+pub use ureq_http::{UreqHttp, agent_publik};
 
 // Model kartu interaktif (native flow). Ada di plugin-api, bukan di
 // `oktz-wa`, supaya plugin bisa menyusun kartu tanpa dependensi ke crate

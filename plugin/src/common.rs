@@ -667,6 +667,38 @@ pub(crate) fn now_ms() -> i64 {
         .map_or(0, |d| d.as_millis() as i64)
 }
 
+pub(crate) const MAKS_SESI_GAME: usize = 256;
+
+pub(crate) fn rapikan_sesi_game(sesi: &mut serde_json::Value) {
+    let Some(map) = sesi.as_object_mut() else {
+        return;
+    };
+    let batas = now_ms() - 60_000;
+    map.retain(|_, v| {
+        v.get("endTime")
+            .and_then(serde_json::Value::as_i64)
+            .is_none_or(|t| t > batas)
+    });
+    if map.len() <= MAKS_SESI_GAME {
+        return;
+    }
+    let mut urut: Vec<(String, i64)> = map
+        .iter()
+        .map(|(k, v)| {
+            (
+                k.clone(),
+                v.get("endTime")
+                    .and_then(serde_json::Value::as_i64)
+                    .unwrap_or(0),
+            )
+        })
+        .collect();
+    urut.sort_by_key(|(_, t)| *t);
+    for (k, _) in urut.into_iter().take(map.len() - MAKS_SESI_GAME) {
+        map.remove(&k);
+    }
+}
+
 /// `(tahun, bulan 1-12, hari, jam, menit, detik)` di Asia/Jakarta.
 ///
 /// Implementasi algoritma civil-calendar Howard Hinnant (`days_from_civil` /
@@ -5417,5 +5449,32 @@ pub(crate) mod uji {
             Reply::Reaction { emoji, .. } => vec![emoji.clone()],
             _ => Vec::new(),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests_sesi_game {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn sesi_game_expired_dan_berlebih_dipangkas() {
+        let now = now_ms();
+        let mut sesi = json!({
+            "basi": {"endTime": now - 120_000},
+            "aktif": {"endTime": now + 60_000},
+        });
+        for i in 0..MAKS_SESI_GAME + 10 {
+            sesi[format!("chat{i}")] = json!({ "endTime": now + i as i64 });
+        }
+        rapikan_sesi_game(&mut sesi);
+        let map = sesi.as_object().unwrap();
+        assert!(!map.contains_key("basi"), "sesi kedaluwarsa harus dibuang");
+        assert!(
+            map.len() <= MAKS_SESI_GAME,
+            "map melebihi cap: {}",
+            map.len()
+        );
+        assert!(map.contains_key("aktif"), "sesi aktif tidak boleh hilang");
     }
 }

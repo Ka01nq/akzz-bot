@@ -6,10 +6,11 @@
 use oktz_plugin_api::registry::{CardList, CardRow, CardSection, InteractiveButton};
 use oktz_plugin_api::{Ctx, MediaSource, Reply, plugin};
 
-use super::safety::{aman, terlarang};
+use super::safety::{aman, terlarang, url_media_diizinkan};
 
 const API: &str = "https://api.rule34.xxx/index.php";
 const BATAS_HASIL: usize = 10;
+const BATAS_PARSE: usize = 100;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Post {
@@ -175,16 +176,14 @@ pub(crate) fn parse_posts(body: &str) -> Result<Vec<Post>, String> {
         serde_json::from_str(body).map_err(|_| "respons rule34 bukan JSON".to_string())?;
     let arr = match v {
         serde_json::Value::Array(a) => a,
-        serde_json::Value::Object(ref o) if o.get("post").is_some() => o
-            .get("post")
-            .and_then(|p| p.as_array())
-            .cloned()
-            .unwrap_or_default(),
-        serde_json::Value::Object(_) => return Ok(Vec::new()),
+        serde_json::Value::Object(mut o) => match o.remove("post") {
+            Some(serde_json::Value::Array(a)) => a,
+            _ => return Ok(Vec::new()),
+        },
         _ => return Ok(Vec::new()),
     };
     let mut out = Vec::new();
-    for it in arr {
+    for it in arr.into_iter().take(BATAS_PARSE) {
         let Some(obj) = it.as_object() else {
             continue;
         };
@@ -195,7 +194,7 @@ pub(crate) fn parse_posts(body: &str) -> Result<Vec<Post>, String> {
             .unwrap_or_default()
             .trim()
             .to_string();
-        if id <= 0 || !file_url.starts_with("http") {
+        if id <= 0 || !url_media_diizinkan(&file_url, &["rule34.xxx", "rule34.paheal.net"]) {
             continue;
         }
         let tags = obj
@@ -233,7 +232,7 @@ pub(crate) fn pilih_caption(p: &Post) -> String {
         info.push_str(&format!("\n👤 {}", p.owner));
     }
     info.push_str(&format!("\n⭐ {}", p.score));
-    let tag_ringkas = ringkas(&p.tags.replace('_', " "), 120);
+    let tag_ringkas = ringkas(&p.tags, 120).replace('_', " ");
     if !tag_ringkas.is_empty() {
         info.push_str(&format!("\n🏷 {}", tag_ringkas));
     }
@@ -264,7 +263,20 @@ fn kredensial(ctx: &Ctx) -> Result<(String, String), String> {
     Ok((user_id, api_key))
 }
 
+fn redaksi(teks: &str) -> String {
+    teks.split('&')
+        .map(|bagian| match bagian.split_once('=') {
+            Some((k, _)) if k.ends_with("api_key") || k.ends_with("user_id") => {
+                format!("{k}=***")
+            }
+            _ => bagian.to_string(),
+        })
+        .collect::<Vec<_>>()
+        .join("&")
+}
+
 fn galat(ctx: &Ctx, detail: &str) -> Reply {
+    let detail = redaksi(detail);
     tracing::warn!(command = %ctx.command, err = %detail, "rule34.xxx gagal");
     let ringkas_err: String = detail
         .replace(['\n', '\r'], " ")
@@ -287,7 +299,9 @@ fn ambil(ctx: &Ctx, url: &str) -> Result<String, String> {
     if res.status != 200 {
         return Err(format!("HTTP {}", res.status));
     }
-    String::from_utf8(res.body.bytes().to_vec()).map_err(|_| "body bukan UTF-8".into())
+    std::str::from_utf8(res.body.bytes())
+        .map(str::to_owned)
+        .map_err(|_| "body bukan UTF-8".into())
 }
 
 fn kirim_post(ctx: &Ctx, id: i64) -> Reply {
@@ -352,7 +366,7 @@ fn cari(ctx: &Ctx, query: &str) -> Reply {
     let mut rows = Vec::new();
     for p in posts.iter().take(BATAS_HASIL) {
         let judul = format!("#{}  ⭐{}", p.id, p.score);
-        let desk = ringkas(&p.tags.replace('_', " "), 72);
+        let desk = ringkas(&p.tags, 72).replace('_', " ");
         let desk = if desk.is_empty() {
             "Pilih untuk kirim gambar".to_string()
         } else {
@@ -516,6 +530,44 @@ mod tests {
         let posts = parse_posts(body).unwrap();
         assert_eq!(posts.len(), 1);
         assert_eq!(posts[0].id, 1);
+    }
+
+    #[test]
+    fn parse_posts_hanya_https_dari_host_resmi() {
+        let body = r#"{"post":[
+          {"id":1,"file_url":"https://img.rule34.xxx/a.jpg","tags":"azur_lane","owner":"u","score":1},
+          {"id":2,"file_url":"http://img.rule34.xxx/b.jpg","tags":"azur_lane","owner":"u","score":1},
+          {"id":3,"file_url":"https://evil.com/c.jpg","tags":"azur_lane","owner":"u","score":1}
+        ]}"#;
+        let posts = parse_posts(body).unwrap();
+        assert_eq!(posts.len(), 1);
+        assert_eq!(posts[0].id, 1);
+    }
+
+    #[test]
+    fn redaksi_menyembunyikan_kredensial_di_error() {
+        let teks = "gagal https://api.rule34.xxx/?tags=x&user_id=123&api_key=rahasia";
+        let hasil = redaksi(teks);
+        assert!(!hasil.contains("rahasia"), "{hasil}");
+        assert!(!hasil.contains("123"), "{hasil}");
+        assert!(hasil.contains("user_id=***"), "{hasil}");
+    }
+
+    #[test]
+    fn tag_panjang_dipotong_sebelum_diganti() {
+        let p = Post {
+            id: 1,
+            file_url: "https://img.rule34.xxx/a.jpg".into(),
+            tags: format!("{}_ekor", "a".repeat(10_000)),
+            owner: String::new(),
+            score: 0,
+        };
+        let caption = pilih_caption(&p);
+        assert!(
+            caption.len() < 500,
+            "caption tidak dipotong: {}",
+            caption.len()
+        );
     }
 
     #[test]

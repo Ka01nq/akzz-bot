@@ -10,6 +10,8 @@
 use oktz_plugin_api::{Ctx, Mutation, Reply, answer_handler, plugin};
 use serde_json::{Value, json};
 
+use crate::common::rapikan_sesi_game;
+
 /// `createSession(..., 120000)`.
 pub(crate) const SESSION_TIMEOUT_MS: i64 = 120_000;
 
@@ -202,6 +204,7 @@ pub fn family100(ctx: Ctx) -> Reply {
             "startTime": now,
             "endTime": now + SESSION_TIMEOUT_MS,
         });
+        rapikan_sesi_game(sessions);
     });
 
     Reply::text(question_card(question))
