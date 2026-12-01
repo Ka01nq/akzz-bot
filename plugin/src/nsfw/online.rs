@@ -86,7 +86,28 @@ fn balas(ctx: &Ctx, hasil: Result<(String, bool), String>) -> Reply {
             Reply::video_gif(MediaSource::url(url), CAPTION).with_reaction("✅")
         }
         Ok((url, _)) => Reply::image(MediaSource::url(url), CAPTION).with_reaction("✅"),
-        Err(_) => Reply::text(crate::common::error_template(ctx)).with_reaction("❌"),
+        Err(e) => {
+            tracing::warn!(command = %ctx.command, err = %e, "nsfw online gagal");
+            Reply::text(format!(
+                "{}\n\n> `{}`",
+                crate::common::error_template(ctx),
+                ringkas_err(&e)
+            ))
+            .with_reaction("❌")
+        }
+    }
+}
+
+fn ringkas_err(e: &str) -> String {
+    let s = e.replace(['\n', '\r'], " ");
+    let s = s.trim();
+    const MAX: usize = 180;
+    if s.chars().count() <= MAX {
+        s.to_string()
+    } else {
+        let mut out: String = s.chars().take(MAX).collect();
+        out.push_str("...");
+        out
     }
 }
 

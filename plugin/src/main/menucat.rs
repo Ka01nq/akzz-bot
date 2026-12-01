@@ -16,7 +16,7 @@
 //! `menucatVariant` berperilaku sama di mana pun.
 
 use oktz_plugin_api::registry::{
-    CardContext, CardHeader, CardLocation, CardQuote, InteractiveButton, MediaSource, PluginEntry,
+    CardContext, CardHeader, CardLocation, CardQuote, InteractiveButton, MediaSource,
 };
 use oktz_plugin_api::{Ctx, PluginMeta, Reply, all_plugins, plugin};
 
@@ -80,6 +80,7 @@ const URUTAN_KATEGORI: &[&str] = &[
     "canvas",
     "random",
     "premium",
+    "nsfw",
     "jpm",
     "pushkontak",
     "panel",
@@ -242,18 +243,22 @@ fn emoji_kategori(kategori: &str, cadangan: &'static str) -> &'static str {
 // Koleksi kategori & command
 // --------------------------------------------------------------------------
 
-/// `getCommandsByCategory()` — nama plugin per
-/// kategori, plugin yang dimatikan dilewati.
-fn plugin_kategori(kategori: &str) -> Vec<&'static PluginEntry> {
-    let mut daftar: Vec<&'static PluginEntry> = all_plugins()
+/// `getCommandsByCategory()` — nama command aktif per kategori.
+/// Plugin bergrup (`meta.commands`) dipecah jadi command individual.
+fn plugin_kategori(kategori: &str) -> Vec<(String, &'static PluginMeta)> {
+    let mut daftar: Vec<(String, &'static PluginMeta)> = Vec::new();
+    for p in all_plugins()
         .iter()
         .copied()
         .filter(|p| p.meta.is_enabled)
         .filter(|p| p.meta.category.eq_ignore_ascii_case(kategori))
-        .collect();
-    // versi awal memakai urutan registrasi plugin; Rust tidak menjamin itu, jadi
-    // diurutkan alfabetis supaya hasilnya bisa diulang.
-    daftar.sort_by(|a, b| a.meta.name.cmp(&b.meta.name));
+    {
+        for nama in crate::common::nama_perintah(&p.meta) {
+            daftar.push((nama.to_string(), &p.meta));
+        }
+    }
+    daftar.sort_by(|a, b| a.0.cmp(&b.0));
+    daftar.dedup_by(|a, b| a.0 == b.0);
     daftar
 }
 
@@ -660,7 +665,7 @@ fn teks_semua_kategori(ctx: &Ctx, prefix: &str) -> String {
         }
         let baris: Vec<String> = perintah
             .iter()
-            .map(|p| format!("{prefix}{}{}", p.meta.name, simbol(&p.meta)))
+            .map(|(nama, meta)| format!("{prefix}{}{}", nama, simbol(meta)))
             .collect();
         teks.push_str(&kotak(
             emoji_kategori(kategori, "📋"),
@@ -726,7 +731,7 @@ pub fn menucat(ctx: Ctx) -> Reply {
 
     let baris: Vec<String> = perintah
         .iter()
-        .map(|p| format!("{prefix}{}{}", p.meta.name, simbol(&p.meta)))
+        .map(|(nama, meta)| format!("{prefix}{}{}", nama, simbol(meta)))
         .collect();
     let mut teks = kotak(
         emoji_kategori(kategori, "📁"),
@@ -1121,5 +1126,44 @@ mod tests {
                 oktz_plugin_api::find(alias).unwrap_or_else(|| panic!("alias {alias} hilang"));
             assert_eq!(found.meta.name, "menucat", "alias {alias} salah resolve");
         }
+    }
+
+    #[test]
+    fn kategori_nsfw_menampilkan_command_individual_grup() {
+        let ctx = ctx(&["nsfw"]);
+        let binding = menucat(ctx);
+        let reply = binding.tanpa_reaksi();
+        let text = match &reply {
+            Reply::Text { text, .. } => text.clone(),
+            Reply::Interactive { kartu } => format!(
+                "{}\n{}",
+                kartu.body,
+                kartu.footer.clone().unwrap_or_default()
+            ),
+            other => panic!("format tak diduga: {other:?}"),
+        };
+        for cmd in [
+            "ᴀss",
+            "ʜᴇɴᴛᴀɪ",
+            "ᴘᴜssʏ",
+            "ʙʟᴏᴡᴊᴏʙ",
+            "ᴇʀᴏ",
+            "ᴍɪʟꜰ",
+            "ʜɴᴇᴋᴏ",
+            "ʀ34ᴠɪᴅ",
+        ] {
+            assert!(
+                text.contains(cmd),
+                "{cmd} harus tampil di menucat nsfw: {text}"
+            );
+        }
+        assert!(
+            !text.contains(".nsfwnekobot"),
+            "nama grup internal tidak boleh tampil: {text}"
+        );
+        assert!(
+            !text.contains(".nsfwbest"),
+            "nama grup internal tidak boleh tampil: {text}"
+        );
     }
 }

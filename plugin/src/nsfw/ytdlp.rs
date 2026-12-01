@@ -312,8 +312,18 @@ pub fn nsfwdload(ctx: Ctx) -> Reply {
     let url = match ctx.command.as_str() {
         "pornhub" if host_diizinkan(arg, &["pornhub.com"]) => arg.to_string(),
         "pornhub" if !arg.starts_with("http") => {
-            let Ok(out) = cari(&url_cari_pornhub(arg)) else {
-                return Reply::text(crate::common::error_template(&ctx)).with_reaction("❌");
+            let out = match cari(&url_cari_pornhub(arg)) {
+                Ok(o) => o,
+                Err(e) => {
+                    tracing::warn!(command = %ctx.command, err = %e, "cari pornhub gagal");
+                    let ringkas: String = e.replace(['\n', '\r'], " ").chars().take(180).collect();
+                    return Reply::text(format!(
+                        "{}\n\n> `{}`",
+                        crate::common::error_template(&ctx),
+                        ringkas
+                    ))
+                    .with_reaction("❌");
+                }
             };
             let hasil: Vec<(String, String)> = daftar_cari(&out)
                 .into_iter()
@@ -350,7 +360,16 @@ pub fn nsfwdload(ctx: Ctx) -> Reply {
             };
             Reply::video(MediaSource::bytes(bytes), caption).with_reaction("✅")
         }
-        Err(_) => Reply::text(crate::common::error_template(&ctx)).with_reaction("❌"),
+        Err(e) => {
+            tracing::warn!(command = %ctx.command, err = %e, "yt-dlp nsfw gagal");
+            let ringkas: String = e.replace(['\n', '\r'], " ").chars().take(180).collect();
+            Reply::text(format!(
+                "{}\n\n> `{}`",
+                crate::common::error_template(&ctx),
+                ringkas
+            ))
+            .with_reaction("❌")
+        }
     }
 }
 

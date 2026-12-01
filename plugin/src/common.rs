@@ -539,6 +539,23 @@ pub(crate) fn pad_start3(n: i64) -> String {
     }
 }
 
+/// Nama command yang ditampilkan/di-invoke untuk satu plugin.
+///
+/// Plugin bergrup memakai `meta.commands` sebagai daftar command nyata;
+/// `meta.name` bisa jadi id grup internal. Kalau `commands` kosong, pakai
+/// `name`.
+pub(crate) fn nama_perintah(meta: &oktz_plugin_api::PluginMeta) -> Vec<&str> {
+    if meta.commands.is_empty() {
+        if meta.name.is_empty() {
+            Vec::new()
+        } else {
+            vec![meta.name.as_str()]
+        }
+    } else {
+        meta.commands.iter().map(String::as_str).collect()
+    }
+}
+
 /// `bar(count)` dari album husbu/waifu: 20 sel, `Math.round(count/total*20)`
 /// terisi. `total == 0` → semua kosong (versi awal short-circuit, tidak NaN).
 pub(crate) fn album_bar(count: f64, total: f64) -> String {

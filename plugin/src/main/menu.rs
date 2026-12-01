@@ -52,6 +52,7 @@ const URUTAN: &[&str] = &[
     "canvas",
     "random",
     "premium",
+    "nsfw",
     "ephoto",
     "jpm",
     "pushkontak",
@@ -221,8 +222,9 @@ pub(crate) fn kategori(ctx: &Ctx) -> Vec<(&'static str, usize)> {
 ///
 /// `getCommandsByCategory()` hanya menghitung plugin
 /// yang `isEnabled`, jadi plugin nonaktif tidak pernah masuk daftar.
-fn kategori_perintah(ctx: &Ctx) -> Vec<(&'static str, Vec<&'static str>)> {
-    let mut hitung: BTreeMap<&'static str, Vec<&'static str>> = BTreeMap::new();
+/// Menggunakan `meta.commands` bila ada (plugin bergrup), jika tidak pakai `meta.name`.
+fn kategori_perintah(ctx: &Ctx) -> Vec<(&'static str, Vec<String>)> {
+    let mut hitung: BTreeMap<&'static str, Vec<String>> = BTreeMap::new();
     for p in all_plugins() {
         if !p.meta.is_enabled {
             continue;
@@ -234,9 +236,16 @@ fn kategori_perintah(ctx: &Ctx) -> Vec<(&'static str, Vec<&'static str>)> {
         if DISEMBUNYI_MD.contains(&cat) {
             continue;
         }
-        hitung.entry(cat).or_default().push(p.meta.name.as_str());
+        let daftar = crate::common::nama_perintah(&p.meta);
+        for nama in daftar {
+            hitung.entry(cat).or_default().push(nama.to_string());
+        }
     }
-    let mut hasil: Vec<(&'static str, Vec<&'static str>)> = hitung.into_iter().collect();
+    let mut hasil: Vec<(&'static str, Vec<String>)> = hitung.into_iter().collect();
+    for (_, cmds) in &mut hasil {
+        cmds.sort();
+        cmds.dedup();
+    }
     hasil.sort_by_key(|(cat, _)| {
         URUTAN
             .iter()
@@ -1139,7 +1148,12 @@ fn varian_rubby(ctx: &Ctx) -> Reply {
             if cat.is_empty() {
                 continue;
             }
-            hitung.entry(cat).or_default().push(p.meta.name.clone());
+            for nama in crate::common::nama_perintah(&p.meta) {
+                hitung
+                    .entry(cat.clone())
+                    .or_default()
+                    .push(nama.to_string());
+            }
         }
         let mut hasil: Vec<(String, Vec<String>)> = hitung
             .into_iter()
@@ -1257,8 +1271,7 @@ fn varian_rubby(ctx: &Ctx) -> Reply {
         )
         .description(sc("tampilkan semua perintah bot")),
     ];
-    for (cat, cmds) in &cats {
-        let _ = cmds;
+    for (cat, _cmds) in &cats {
         rows.push(
             CardRow::new(
                 format!(

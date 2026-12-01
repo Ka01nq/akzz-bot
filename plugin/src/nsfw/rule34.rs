@@ -113,20 +113,36 @@ pub fn r34vid(ctx: Ctx) -> Reply {
     if !url_halaman_valid(arg) {
         return Reply::text("URL harus halaman video rule34video.com").with_reaction("❌");
     }
-    let Ok(res) = ctx.http.get(arg) else {
-        return Reply::text(crate::common::error_template(&ctx)).with_reaction("❌");
+    let res = match ctx.http.get(arg) {
+        Ok(r) => r,
+        Err(e) => return galat(&ctx, &format!("HTTP gagal: {e:?}")),
     };
     if res.status != 200 {
-        return Reply::text(crate::common::error_template(&ctx)).with_reaction("❌");
+        return galat(&ctx, &format!("HTTP {}", res.status));
     }
     let html = String::from_utf8_lossy(res.body.bytes()).into_owned();
     let Some(h) = parse_flashvars(&html) else {
-        return Reply::text(crate::common::error_template(&ctx)).with_reaction("❌");
+        return galat(&ctx, "flashvars/video_url tidak ditemukan di halaman");
     };
-    if !aman(&format!("{} {}", h.judul, h.tag)) || !url_video_valid(&h.video_url) {
-        return Reply::text(crate::common::error_template(&ctx)).with_reaction("❌");
+    if !url_video_valid(&h.video_url) {
+        return galat(&ctx, "URL video dari flashvars tidak lolos validasi host");
+    }
+    if !aman(&format!("{} {}", h.judul, h.tag)) {
+        return Reply::text("Konten ditolak oleh filter keamanan.").with_reaction("❌");
     }
     Reply::video(MediaSource::url(h.video_url), CAPTION).with_reaction("✅")
+}
+
+fn galat(ctx: &Ctx, detail: &str) -> Reply {
+    tracing::warn!(command = %ctx.command, err = %detail, "r34vid gagal");
+    let s = detail.replace(['\n', '\r'], " ");
+    let ringkas: String = s.chars().take(180).collect();
+    Reply::text(format!(
+        "{}\n\n> `{}`",
+        crate::common::error_template(ctx),
+        ringkas
+    ))
+    .with_reaction("❌")
 }
 
 #[cfg(test)]
