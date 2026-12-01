@@ -69,10 +69,7 @@ mod tests {
     fn substring_biasa_tidak_kena() {
         assert!(aman("minority report parody"));
         assert!(aman("chocolate milk"));
-        assert!(
-            aman("Shota is not a name here") == false,
-            "shota harus kebaca"
-        );
+        assert!(!aman("Shota is not a name here"), "shota harus kebaca");
     }
 
     #[test]

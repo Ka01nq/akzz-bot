@@ -163,10 +163,10 @@ pub(crate) fn cek_metadata(json: &str) -> Result<(), String> {
     if judul.is_empty() {
         return Err("judul kosong".into());
     }
-    if let Some(d) = v.get("duration").and_then(|d| d.as_f64()) {
-        if d > BATAS_DURASI {
-            return Err(format!("durasi {d} dtk terlalu panjang"));
-        }
+    if let Some(d) = v.get("duration").and_then(|d| d.as_f64())
+        && d > BATAS_DURASI
+    {
+        return Err(format!("durasi {d} dtk terlalu panjang"));
     }
     let mut gabung = vec![judul.to_string()];
     for kunci in ["description", "uploader"] {
@@ -405,9 +405,6 @@ mod tests {
         }
     }
 
-    fn argumen_unduh_memuat_batas_dan_pemisah() {}
-
-    #[test]
     #[test]
     fn argumen_unduh_memuat_batas_dan_pemisah_cek() {
         let a = argumen_unduh(

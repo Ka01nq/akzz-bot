@@ -6,7 +6,6 @@
 //! pernah masuk RAM bot.
 
 use oktz_plugin_api::{Ctx, HttpGet, MediaSource, Reply, plugin};
-use rand::Rng as _;
 
 const CAPTION: &str = "huuuu cabulllll";
 

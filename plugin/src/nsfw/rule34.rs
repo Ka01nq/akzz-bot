@@ -48,7 +48,7 @@ fn field(blok: &str, kunci: &str) -> Option<String> {
     let sisa = &blok[pos + kunci.len()..];
     let sisa = sisa.split_once(':')?.1;
     let kutip = sisa
-        .find(|c| c == '\'' || c == '"')
+        .find(['\'', '"'])
         .map(|i| (i, sisa.as_bytes()[i] as char))?;
     let isi = &sisa[kutip.0 + 1..];
     let selesai = isi.find(kutip.1)?;
