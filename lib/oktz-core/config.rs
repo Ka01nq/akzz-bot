@@ -30,6 +30,7 @@ fn daftar_env(nama: &str) -> Vec<String> {
 /// (`config.js:326-335`). Field yang kosong tidak dihapus supaya nama kuncinya
 /// masih terlihat saat debugging.
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
 pub struct ApiKeys {
     pub neoxr: String,
     pub fgsi: String,
@@ -39,6 +40,9 @@ pub struct ApiKeys {
     pub firefly: String,
     pub cuki: String,
     pub linode: String,
+    /// rule34.xxx DAPI — wajib untuk `.r34search`/`.r34show`.
+    pub rule34_user_id: String,
+    pub rule34_api_key: String,
 }
 
 impl Default for ApiKeys {
@@ -52,6 +56,8 @@ impl Default for ApiKeys {
             firefly: Env::get_or("APIKEY_FIREFLY", ""),
             cuki: Env::get_or("APIKEY_CUKI", ""),
             linode: Env::get_or("LINODE_API_TOKEN", ""),
+            rule34_user_id: Env::get_or("RULE34_USER_ID", ""),
+            rule34_api_key: Env::get_or("RULE34_API_KEY", ""),
         }
     }
 }
@@ -310,6 +316,8 @@ impl Default for Runtime {
                 firefly: String::new(),
                 cuki: String::new(),
                 linode: String::new(),
+                rule34_user_id: String::new(),
+                rule34_api_key: String::new(),
             },
         }
     }
@@ -832,6 +840,8 @@ impl Config {
             set_teks(m, "firefly", "apiKeys", &mut a.firefly)?;
             set_teks(m, "cuki", "apiKeys", &mut a.cuki)?;
             set_teks(m, "linode", "apiKeys", &mut a.linode)?;
+            set_teks(m, "rule34UserId", "apiKeys", &mut a.rule34_user_id)?;
+            set_teks(m, "rule34ApiKey", "apiKeys", &mut a.rule34_api_key)?;
         }
         Ok(())
     }

@@ -1,6 +1,6 @@
 //! Gambar NSFW tanpa API key dari NekoBot dan waifu.best.
 //!
-//! Dua plugin bergrup: `nsfwnekobot` (7 command) dan `nsfwbest` (3 command).
+//! Dua plugin bergrup: `nsfwnekobot` dan `nsfwbest`.
 //! Tipe command dipetakan ke parameter API di tabel; handler memilih URL
 //! acak dari respons, lalu mengirim `MediaSource::url` — byte gambar tidak
 //! pernah masuk RAM bot.
@@ -18,6 +18,16 @@ const NEKO: &[(&str, &str)] = &[
     ("thighs", "thigh"),
     ("hneko", "hneko"),
     ("gifs", "pgif"),
+    ("anal", "hanal"),
+    ("boobs", "hboobs"),
+    ("gonewild", "gonewild"),
+    ("hanal", "hanal"),
+    ("hass", "hass"),
+    ("hboobs", "hboobs"),
+    ("hthigh", "hthigh"),
+    ("hkitsune", "hkitsune"),
+    ("hmidriff", "hmidriff"),
+    ("yaoi", "yaoi"),
 ];
 
 /// `(command, tag waifu.best)`.
@@ -141,7 +151,7 @@ plugin_gambar!(
     nsfwnekobot,
     "nsfwnekobot",
     "Gambar NSFW acak (NekoBot)",
-    ".ass|.hentai|.pussy|.tentacles|.thighs|.hneko|.gifs",
+    ".ass|.hentai|.pussy|.tentacles|.thighs|.hneko|.gifs|.anal|.boobs|.gonewild|.hanal|.hass|.hboobs|.hthigh|.hkitsune|.hmidriff|.yaoi",
     [
         "ass",
         "hentai",
@@ -149,7 +159,17 @@ plugin_gambar!(
         "tentacles",
         "thighs",
         "hneko",
-        "gifs"
+        "gifs",
+        "anal",
+        "boobs",
+        "gonewild",
+        "hanal",
+        "hass",
+        "hboobs",
+        "hthigh",
+        "hkitsune",
+        "hmidriff",
+        "yaoi"
     ],
     |http, command| {
         let tipe = NEKO
