@@ -4645,7 +4645,7 @@ mod tests_roster_state {
     // berkas yang sama, mis. yang memakai nama sekaligus
     // alias `attp2`, atau yang mengulang
     // `leaderboard`). Tabrakan baru di luar daftar ini berarti port kita.
-    pub(crate) const JS_COLLISIONS: [&str; 49] = [
+    pub(crate) const JS_COLLISIONS: [&str; 51] = [
         "applemusic",
         "asmaulhusna",
         "attp2",
@@ -4678,11 +4678,13 @@ mod tests_roster_state {
         "mimpi",
         "ngemis",
         "noob",
+        "nsfwdload",
         "paptt",
         "pintar",
         "pro",
         "profileig",
         "qrcode",
+        "r34vid",
         "siapa",
         "smeme-animated",
         "smemevid",

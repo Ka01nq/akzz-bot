@@ -230,16 +230,188 @@ fn kunci() -> &'static std::sync::Mutex<()> {
 }
 
 pub(crate) fn unduh(url: &str) -> Result<(Vec<u8>, String), String> {
-    Err("belum diimplementasi".into())
+    let _kunci = kunci().lock().unwrap_or_else(|e| e.into_inner());
+    let biner = jalur_ytdlp().ok_or("biner yt-dlp tidak tersedia (bin/yt-dlp)")?;
+
+    let meta = jalankan(&biner, &argumen_metadata(url), TIMEOUT_METADATA)?;
+    cek_metadata(&meta)?;
+    let judul: String = serde_json::from_str::<serde_json::Value>(&meta)
+        .ok()
+        .and_then(|v| v.get("title").and_then(|t| t.as_str()).map(String::from))
+        .unwrap_or_default();
+
+    let tujuan = std::env::temp_dir().join(format!(
+        "oktz-nsfw-{}-{}.mp4",
+        std::process::id(),
+        SystemNanos::get()
+    ));
+    let hasil = jalankan(&biner, &argumen_unduh(url, &tujuan), TIMEOUT_UNDUH);
+    let bersih = |r: Result<(Vec<u8>, String), String>| {
+        let _ = std::fs::remove_file(&tujuan);
+        r
+    };
+    hasil?;
+    let info = std::fs::metadata(&tujuan).map_err(|e| format!("unduhan hilang: {e}"));
+    let bytes = match info {
+        Ok(m) if m.len() > 0 && m.len() <= BATAS_BYTE => {
+            std::fs::read(&tujuan).map_err(|e| format!("baca unduhan: {e}"))?
+        }
+        Ok(m) => return bersih(Err(format!("ukuran unduhan {} byte di luar batas", m.len()))),
+        Err(_) => return bersih(Err("yt-dlp tidak menulis berkas hasil".into())),
+    };
+    bersih(Ok((bytes, judul)))
+}
+
+/// Jalankan yt-dlp (resolusi biner internal) untuk pencarian.
+fn cari(arg: &str) -> Result<String, String> {
+    let biner = jalur_ytdlp().ok_or("biner yt-dlp tidak tersedia (bin/yt-dlp)")?;
+    jalankan(&biner, &argumen_cari(arg), TIMEOUT_METADATA)
+}
+
+pub(crate) fn daftar_cari(out: &str) -> Vec<(String, String)> {
+    out.lines()
+        .filter_map(|baris| serde_json::from_str::<serde_json::Value>(baris).ok())
+        .filter_map(|v| {
+            let judul = v.get("title").and_then(|t| t.as_str())?.to_string();
+            let url = v
+                .get("url")
+                .or_else(|| v.get("webpage_url"))
+                .and_then(|u| u.as_str())?
+                .to_string();
+            Some((judul, url))
+        })
+        .collect()
+}
+
+#[plugin(
+    name = "nsfwdload",
+    alias = ["nsfwdload"],
+    commands = ["pornhub", "xnxx", "eporner"],
+    category = "nsfw",
+    description = "Unduh video NSFW via yt-dlp",
+    usage = ".pornhub <url|query> | .xnxx <url> | .eporner <url>",
+    example = "",
+    cooldown = 15,
+    energi = 3,
+    is_enabled = true,
+    is_owner = false,
+    is_premium = true,
+    is_group = false,
+    is_private = false,
+    is_admin = false,
+    is_bot_admin = false
+)]
+pub fn nsfwdload(ctx: Ctx) -> Reply {
+    let arg = match ctx.args.first().map(|s| s.trim()) {
+        Some(a) if !a.is_empty() => a,
+        _ => {
+            return Reply::text(format!(
+                "Kirim URL atau query.\n{}pornhub <url|query>\n{}xnxx <url>\n{}eporner <url>",
+                ctx.prefix, ctx.prefix, ctx.prefix
+            ));
+        }
+    };
+    let url = match ctx.command.as_str() {
+        "pornhub" if host_diizinkan(arg, &["pornhub.com"]) => arg.to_string(),
+        "pornhub" if !arg.starts_with("http") => {
+            let Ok(out) = cari(&url_cari_pornhub(arg)) else {
+                return Reply::text(crate::common::error_template(&ctx)).with_reaction("❌");
+            };
+            let hasil: Vec<(String, String)> = daftar_cari(&out)
+                .into_iter()
+                .filter(|(judul, _)| terlarang(judul).is_none())
+                .collect();
+            if hasil.is_empty() {
+                return Reply::text("Tidak ada hasil. Kirim URL video langsung.");
+            }
+            let daftar: String = hasil
+                .iter()
+                .enumerate()
+                .map(|(i, (judul, u))| format!("{}. {}\n{}\n", i + 1, judul, u))
+                .collect();
+            return Reply::text(format!("🔞 Hasil \"{arg}\":\n{daftar}"));
+        }
+        "xnxx" if host_diizinkan(arg, &["xnxx.com", "xnxx3.com"]) => arg.to_string(),
+        "eporner" if host_diizinkan(arg, &["eporner.com"]) => arg.to_string(),
+        _ => {
+            let domain = match ctx.command.as_str() {
+                "xnxx" => "xnxx.com",
+                "eporner" => "eporner.com",
+                _ => "pornhub.com",
+            };
+            return Reply::text(format!("URL harus dari {domain}. Kirim URL video lengkap."))
+                .with_reaction("❌");
+        }
+    };
+    match unduh(&url) {
+        Ok((bytes, judul)) => {
+            let caption = if judul.is_empty() {
+                "🔞".to_string()
+            } else {
+                format!("🔞 *{judul}*")
+            };
+            Reply::video(MediaSource::bytes(bytes), caption).with_reaction("✅")
+        }
+        Err(_) => Reply::text(crate::common::error_template(&ctx)).with_reaction("❌"),
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use oktz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
     use std::path::Path;
+    use std::sync::{Arc, Mutex};
+
+    #[derive(Debug)]
+    struct Stub {
+        status: u16,
+        isi: String,
+        seen: Mutex<Vec<String>>,
+    }
+
+    impl Stub {
+        fn teks(status: u16, isi: &str) -> Self {
+            Self {
+                status,
+                isi: isi.to_string(),
+                seen: Mutex::new(Vec::new()),
+            }
+        }
+    }
+
+    impl HttpGet for Stub {
+        fn get(&self, url: &str) -> Result<HttpResponse, HttpError> {
+            self.seen.lock().unwrap().push(url.to_string());
+            Ok(HttpResponse {
+                status: self.status,
+                body: HttpBody::Bytes {
+                    data: Arc::from(self.isi.as_bytes().to_vec()),
+                    mimetype: None,
+                },
+                headers: vec![],
+            })
+        }
+        fn post_json(&self, _: &str, _: &serde_json::Value) -> Result<HttpResponse, HttpError> {
+            unreachable!("cuma GET")
+        }
+        fn post_form(&self, _: &str, _: &str) -> Result<HttpResponse, HttpError> {
+            unreachable!("cuma GET")
+        }
+        fn post_multipart(
+            &self,
+            _: &str,
+            _: &[(&str, HttpBody)],
+        ) -> Result<HttpResponse, HttpError> {
+            unreachable!("cuma GET")
+        }
+    }
+
+    fn argumen_unduh_memuat_batas_dan_pemisah() {}
 
     #[test]
-    fn argumen_unduh_memuat_batas_dan_pemisah() {
+    #[test]
+    fn argumen_unduh_memuat_batas_dan_pemisah_cek() {
         let a = argumen_unduh("https://www.xnxx.com/video-1/", Path::new("/tmp/oktz-x.mp4"));
         assert!(a.contains(&"25M".to_string()));
         assert!(a.contains(&"/tmp/oktz-x.mp4".to_string()));
@@ -306,5 +478,80 @@ mod tests {
         assert_eq!(jalur_ytdlp().as_deref(), Some(b.as_path()));
         unsafe { std::env::remove_var("OTKZ_YTDLP_PATH") };
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn daftar_cari_parse_json_per_baris() {
+        let out = concat!(
+            "{\"title\":\"A\",\"url\":\"https://www.pornhub.com/view_video.php?viewkey=1\"}\n",
+            "{\"title\":\"B\",\"url\":\"https://www.pornhub.com/view_video.php?viewkey=2\"}\n",
+            "bukan json\n"
+        );
+        assert_eq!(
+            daftar_cari(out),
+            vec![
+                (
+                    "A".to_string(),
+                    "https://www.pornhub.com/view_video.php?viewkey=1".to_string()
+                ),
+                (
+                    "B".to_string(),
+                    "https://www.pornhub.com/view_video.php?viewkey=2".to_string()
+                ),
+            ]
+        );
+    }
+
+    #[test]
+    fn domain_ditolak_sebelum_jalankan() {
+        for (c, u) in [
+            ("xnxx", "https://evil.com/video-1/x/"),
+            ("eporner", "https://evil.com/video-a/x/"),
+            ("pornhub", "https://evil.com/view_video.php?viewkey=1"),
+        ] {
+            let http = Arc::new(Stub::teks(200, ""));
+            let r = (oktz_plugin_api::find(c).unwrap().handler)(ctx_args(http, c, u));
+            assert!(r.without_mutations().media_source().is_none());
+            assert!(!r.without_mutations().text_body().unwrap_or_default().is_empty());
+        }
+    }
+
+    #[test]
+    fn tanpa_argumen_balas_usage() {
+        let http = Arc::new(Stub::teks(200, ""));
+        let r = (oktz_plugin_api::find("pornhub").unwrap().handler)(ctx_args(
+            http, "pornhub", "",
+        ));
+        assert!(r.without_mutations().media_source().is_none());
+        assert!(
+            r.without_mutations()
+                .text_body()
+                .unwrap_or_default()
+                .contains("pornhub")
+        );
+    }
+
+    #[test]
+    fn semua_command_video_premium_dan_aktif() {
+        for c in ["pornhub", "xnxx", "eporner"] {
+            let p = oktz_plugin_api::find(c).unwrap();
+            assert!(p.meta.is_premium && p.meta.is_enabled, "{c}");
+        }
+    }
+
+    fn ctx_args(http: Arc<Stub>, command: &str, arg: &str) -> Ctx {
+        let mut c = Ctx {
+            prefix: ".".into(),
+            command: command.into(),
+            sender: "628111@s.whatsapp.net".into(),
+            chat: "628111@s.whatsapp.net".into(),
+            http,
+            ..Default::default()
+        };
+        if !arg.is_empty() {
+            c.args = vec![arg.into()];
+            c.text = arg.into();
+        }
+        c
     }
 }
