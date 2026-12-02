@@ -100,6 +100,8 @@ pub fn tiktok(http: &dyn HttpGet, url: &str) -> Result<Value, HttpError> {
 
     let mut downloads: Vec<Value> = Vec::new();
     let mut sudah_video = false;
+    let mut ada_image = false;
+    let mut alamat_video = String::new();
     for m in d
         .get("medias")
         .and_then(Value::as_array)
@@ -113,21 +115,34 @@ pub fn tiktok(http: &dyn HttpGet, url: &str) -> Result<Value, HttpError> {
         }
         match tipe {
             "video" => {
-                // Video pertama = tanpa watermark (`quality: without_watermark`).
                 if sudah_video {
                     continue;
                 }
                 sudah_video = true;
-                downloads.push(json!({ "type": "nowatermark", "label": "Video", "url": alamat }));
+                alamat_video = alamat.to_string();
             }
             "audio" => {
                 downloads.push(json!({ "type": "mp3", "label": "Audio MP3", "url": alamat }));
             }
             "image" | "photo" | "images" => {
+                ada_image = true;
                 downloads.push(json!({ "type": "photo", "label": "Photo", "url": alamat }));
             }
             _ => {}
         }
+    }
+    // Ada gambar = post foto: entri "video"-nya mp4 slideshow, bukan video
+    // asli. Foto dikirim sebagai video tampil rusak/foto-live di WA, jadi
+    // unduhan videonya dibuang.
+    if ada_image && sudah_video {
+        sudah_video = false;
+        alamat_video.clear();
+    }
+    if sudah_video {
+        downloads.insert(
+            0,
+            json!({ "type": "nowatermark", "label": "Video", "url": alamat_video }),
+        );
     }
 
     if downloads.is_empty() {

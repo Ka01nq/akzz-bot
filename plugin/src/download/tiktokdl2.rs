@@ -3,6 +3,8 @@
 use oktz_plugin_api::{Ctx, HttpCall, MediaSource, Reply, plugin};
 use serde_json::Value;
 
+use super::tiktok::field;
+
 /// Regex `/tiktok\.com|vt\.tiktok/i` tidak cocok.
 pub(crate) const URL_TIDAK_VALID: &str = "❌ URL tidak valid. Gunakan link TikTok.";
 
@@ -26,8 +28,8 @@ pub(crate) fn bantuan(prefix: &str) -> String {
     )
 }
 
-/// Caption. `views`/`likes`/`comments`/`shares`/
-/// `duration` tidak dibawa scraper, jadi selalu `-` seperti `|| '-'` di versi awal.
+/// Caption. Stats dibaca dari hasil scraper (`stats` dari TikWM/rinn);
+/// provider yang tidak membawa statistik tetap jatuh ke `-`.
 /// Baris komentar memakai U+FFFD apa adanya dari versi awal (byte `ef bf bd`).
 pub(crate) fn caption(hasil: &Value) -> String {
     let username = hasil
@@ -36,12 +38,28 @@ pub(crate) fn caption(hasil: &Value) -> String {
         .and_then(Value::as_str)
         .filter(|s| !s.is_empty())
         .unwrap_or("-");
+    let stat = |kunci: &str| -> String {
+        let v = field(hasil, &format!("stats.{kunci}"));
+        if v.is_empty() || v == "-" {
+            "-".to_string()
+        } else {
+            v
+        }
+    };
     format!(
         "✅ *Done kak*\n\n\
          👤 *{username}*\n\
-         👁️ Views: - | ❤️ Likes: -\n\
-         \u{fffd} Comments: - | 🔗 Shares: -\n\
-         ⏱️ Duration: -"
+         👁️ Views: {} | ❤️ Likes: {}\n\
+         \u{fffd} Comments: {} | 🔗 Shares: {}\n\
+         ⏱️ Duration: {}",
+        stat("views"),
+        stat("likes"),
+        stat("comment"),
+        stat("share"),
+        {
+            let d = field(hasil, "duration");
+            if d.is_empty() { "-".to_string() } else { d }
+        },
     )
 }
 
@@ -230,11 +248,23 @@ mod tests {
 
     /// Caption yang diharapkan; baris komentar memuat U+FFFD seperti versi awal.
     const CAPTION_BUDI: &str = "✅ *Done kak*\n\n👤 *Budi*\n👁️ Views: - | ❤️ Likes: -\n\u{fffd} Comments: - | 🔗 Shares: -\n⏱️ Duration: -";
-    const CAPTION_TOK: &str = "✅ *Done kak*\n\n👤 *Tok*\n👁️ Views: - | ❤️ Likes: -\n\u{fffd} Comments: - | 🔗 Shares: -\n⏱️ Duration: -";
+    const CAPTION_TOK: &str = "✅ *Done kak*\n\n👤 *Tok*\n👁️ Views: 1.234 | ❤️ Likes: 56\n\u{fffd} Comments: 7 | 🔗 Shares: 8\n⏱️ Duration: 12 Seconds";
+
+    /// Hasil dengan stats lengkap (bentuk `ttdown`).
+    fn hasil_tok() -> Value {
+        serde_json::json!({
+            "author": { "username": "Tok" },
+            "duration": "12 Seconds",
+            "stats": { "views": "1.234", "likes": "56", "comment": "7", "share": "8" }
+        })
+    }
+
+    /// Caption untuk balasan TikWM stub di bawah: stats nol (stub tak bawa
+    /// statistics) + `duration: 30` (detik mentah → "30 Seconds").
+    const CAPTION_TOK_STUB: &str = "✅ *Done kak*\n\n👤 *Tok*\n👁️ Views: 0 | ❤️ Likes: 0\n\u{fffd} Comments: 0 | 🔗 Shares: 0\n⏱️ Duration: 30 Seconds";
 
     /// Balasan TikWM: `play` → nowatermark.
     const TIKWM_VIDEO: &str = r#"{"code":0,"data":{"title":"Judul","duration":30,"play":"/sd.mp4","music":"/m.mp3","author":{"nickname":"Tok"}}}"#;
-
     /// `(status, body, headers)` per permintaan.
     type Balasan = (u16, String, Vec<(String, String)>);
 
@@ -582,7 +612,7 @@ mod tests {
         assert_eq!(reaction_of(&r), Some("✅"));
         match isi(&r) {
             Reply::Video { media, caption, .. } => {
-                assert_eq!(caption, CAPTION_TOK);
+                assert_eq!(caption, CAPTION_TOK_STUB);
                 assert_eq!(
                     media,
                     &Some(MediaSource::bytes(b"VIDEO".to_vec()).with_mimetype("video/mp4"))
@@ -624,6 +654,8 @@ mod tests {
     fn caption_memakai_username_atau_strip() {
         let dengan = serde_json::json!({ "author": { "username": "Budi" } });
         assert_eq!(caption(&dengan), CAPTION_BUDI);
+        // Stats lengkap ikut tampil (tikwm/rinn).
+        assert_eq!(caption(&hasil_tok()), CAPTION_TOK);
         // memuat U+FFFD (byte ef bf bd) sebelum " Comments:".
         assert!(
             caption(&dengan)

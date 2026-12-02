@@ -70,7 +70,7 @@ fn url_mp3(hasil: &Value) -> Option<String> {
 }
 
 /// Ambil field bertingkat: `"a.b"`.
-fn field(hasil: &Value, path: &str) -> String {
+pub(crate) fn field(hasil: &Value, path: &str) -> String {
     let mut cur = hasil;
     for bagian in path.split('.') {
         match cur.get(bagian) {
@@ -219,7 +219,13 @@ pub fn tiktok(ctx: Ctx) -> Reply {
     let tombol_musik =
         InteractiveButton::quick_reply("🎵 Ambil Music", format!("{}ttmp3 {teks}", ctx.prefix));
 
-    if let Some(alamat) = url_video(&hasil) {
+    // Post foto (duration 0 / ada unduhan photo) tidak boleh masuk cabang
+    // video: mp4 slideshow-nya membuat foto tampil sebagai "foto live" rusak.
+    let post_foto = unduhan(&hasil, "photo").is_some() || {
+        let d = field(&hasil, "durations");
+        d == "0" || d.is_empty()
+    };
+    if !post_foto && let Some(alamat) = url_video(&hasil) {
         // `axios.get(videoItem.url, { responseType: "arraybuffer" })`
         //
         let Ok(res) = ctx.http.call(
@@ -408,5 +414,71 @@ mod tests {
             url_video(&hasil_contoh()).as_deref(),
             Some("https://www.tikwm.com/video.mp4")
         );
+    }
+
+    #[test]
+    fn post_foto_tidak_masuk_cabang_video() {
+        // Photo post: `durations` 0 + unduhan photo — walau unduhan video
+        // (mp4 slideshow) ada, foto yang dikirim dulu.
+        use oktz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
+        use std::sync::Arc;
+
+        #[derive(Debug)]
+        struct Stub;
+        impl HttpGet for Stub {
+            fn call(&self, _: &HttpCall) -> Result<HttpResponse, HttpError> {
+                Ok(HttpResponse {
+                    status: 200,
+                    body: HttpBody::Bytes {
+                        data: Arc::from(
+                            serde_json::json!({
+                                "code": 0,
+                                "data": {
+                                    "duration": 0,
+                                    "images": ["https://www.tikwm.com/1.jpg"],
+                                    "music": "/m.mp3"
+                                }
+                            })
+                            .to_string()
+                            .into_bytes(),
+                        ),
+                        mimetype: Some("application/json".into()),
+                    },
+                    headers: Vec::new(),
+                })
+            }
+            fn get(&self, url: &str) -> Result<HttpResponse, HttpError> {
+                self.call(&HttpCall::get(url))
+            }
+            fn post_json(&self, url: &str, _: &Value) -> Result<HttpResponse, HttpError> {
+                self.call(&HttpCall::post(url))
+            }
+            fn post_form(&self, url: &str, _: &str) -> Result<HttpResponse, HttpError> {
+                self.call(&HttpCall::post(url))
+            }
+            fn post_multipart(
+                &self,
+                _: &str,
+                _: &[(&str, HttpBody)],
+            ) -> Result<HttpResponse, HttpError> {
+                unimplemented!()
+            }
+        }
+
+        let ctx = Ctx {
+            prefix: ".".into(),
+            command: "tt".into(),
+            text: "https://vt.tiktok.com/x".into(),
+            args: vec!["https://vt.tiktok.com/x".into()],
+            sender: "628111@s.whatsapp.net".into(),
+            chat: "628111@s.whatsapp.net".into(),
+            http: Arc::new(Stub),
+            ..Ctx::default()
+        };
+        let r = tiktok(ctx);
+        match r.without_mutations() {
+            Reply::Sequence(_) => {}
+            lain => panic!("harus cabang foto, dapat {lain:?}"),
+        }
     }
 }

@@ -2386,6 +2386,13 @@ fn build_media_message(kind: MediaKind, up: UploadResponse, media: &PendingMedia
     pesan
 }
 
+/// Dimensi JPEG/PNG/WebP thumbnail — `Some((lebar, tinggi))`.
+fn dimensi_thumbnail(data: &[u8]) -> Option<(u32, u32)> {
+    let g = oktz_plugin_api::gambar::sharp_thumbnail(data).ok()?;
+    let m = g.metadata();
+    Some((m.lebar, m.tinggi))
+}
+
 /// `sendPreview` (`socket.js:1226-1239`) dan `faviconMMSMetadata`
 /// (`serialize.js:1294-1316`) — field CDN dari upload `thumbnail-link`
 /// ditulis ke `extendedTextMessage` yang sudah dirakit builder varian.
@@ -2424,6 +2431,14 @@ fn patch_preview(
         ext.media_key_timestamp = Some(up.media_key_timestamp);
         // `socket.js:1231` — jpegThumbnail ikut dari upload thumbnail-link.
         if let Some(t) = thumb {
+            // Tanpa thumbnailWidth/Height sebagian klien WA merender
+            // pratinjau kecil — dimensi ikut dari thumbnail yang dibuat.
+            if ext.thumbnail_height.is_none()
+                && let Some((lebar, tinggi)) = dimensi_thumbnail(&t)
+            {
+                ext.thumbnail_width = Some(lebar);
+                ext.thumbnail_height = Some(tinggi);
+            }
             ext.jpeg_thumbnail = Some(t);
         }
     }
@@ -2489,9 +2504,11 @@ fn buat_thumbnail(data: &[u8], kind: MediaKind) -> Option<Vec<u8>> {
             match oktz_plugin_api::gambar::sharp_thumbnail(data) {
                 Ok(g) => {
                     let meta = g.metadata();
-                    let w = 32u32;
-                    let h = (32u32 * meta.tinggi / meta.lebar.max(1)).clamp(1, 32);
-                    g.ubah_ukuran(w, h).ke_jpeg(50).ok()
+                    // 32px buram di kartu preview-link WA; 320px cukup tajam
+                    // untuk pratinjau besar tanpa membengkakkan pesan.
+                    let w = 320u32;
+                    let h = (320u32 * meta.tinggi / meta.lebar.max(1)).clamp(1, 320);
+                    g.ubah_ukuran(w, h).ke_jpeg(75).ok()
                 }
                 Err(e) => {
                     tracing::warn!(error = %e, "thumbnail gambar gagal, pakai fallback 1px");
@@ -7848,6 +7865,23 @@ mod tests {
         let c = ctx_of(&r.message).expect("context_info");
         assert_eq!(c.stanza_id.as_deref(), Some("STANZA2"));
         assert!(c.quoted_message.as_option().is_some());
+    }
+
+    #[test]
+    fn patch_preview_mengisi_dimensi_dari_thumbnail() {
+        let data = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/t23.png"))
+            .expect("fixture t23.png");
+        let thumb = oktz_plugin_api::gambar::sharp_thumbnail(&data)
+            .unwrap()
+            .ubah_ukuran(320, 480)
+            .ke_jpeg(75)
+            .unwrap();
+        let (lebar, tinggi) = dimensi_thumbnail(&thumb).expect("dimensi harus terbaca");
+        assert!(lebar > 0 && tinggi > 0);
+        // Thumbnail 32px (skala lama) vs 320px (skala baru): hasil baru harus
+        // lebih dari 100px supaya pratinjau WA tidak kecil/buram.
+        let (w, _) = dimensi_thumbnail(&buat_thumbnail(&data, MediaKind::Image).unwrap()).unwrap();
+        assert!(w >= 100, "thumbnail pratinjau minimal 100px, dapat {w}");
     }
 
     // ---------------------------------------------------------------

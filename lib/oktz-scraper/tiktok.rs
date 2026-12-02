@@ -573,6 +573,20 @@ pub fn ttdown_from_save_tt(http: &dyn HttpGet, url: &str) -> Result<Value, HttpE
         } else {
             continue;
         };
+        // Savett untuk post foto punya opsi "MP4HD" yang isinya URL MP3
+        // (audio); dikirim sebagai video berarti file rusak. Cek ekstensi
+        // URL-nya, bukan cuma label.
+        let semua_audio = daftar.iter().all(|u| {
+            string_js(u)
+                .split('?')
+                .next()
+                .unwrap_or("")
+                .to_lowercase()
+                .ends_with(".mp3")
+        });
+        if tipe == "nowatermark" && semua_audio {
+            continue;
+        }
         let label = teks_dari(el).trim().to_string();
         for u in daftar {
             downloads.push(unduhan(tipe, &label, u.clone()));
@@ -1496,6 +1510,34 @@ mod tests {
         assert_eq!(d[2]["type"], "watermark");
         assert_eq!(d[3]["type"], "mp3");
         assert_eq!(d[3]["url"], "https://v/a.mp3");
+    }
+
+    #[test]
+    fn savett_label_mp4_isi_mp3_dilewati() {
+        // Post foto di savett.cc punya opsi "MP4HD" yang isinya URL MP3
+        // (slideshow audio). Dikirim sebagai video berarti file rusak.
+        let html = r#"
+            <select id="formatselect">
+              <option value="{&quot;URL&quot;:[&quot;https://a/song.mp3&quot;]}">MP4HD</option>
+              <option value="{&quot;URL&quot;:[&quot;https://a/song.mp3&quot;]}">MP3</option>
+              <option value="{&quot;URL&quot;:[&quot;https://v/ok.mp4?sig=x&quot;]}">MP4HD</option>
+            </select>
+        "#;
+        let http = StubHttp::baru(vec![
+            (
+                200,
+                r#"name="csrf_token" value="T""#.to_string(),
+                vec![("set-cookie".to_string(), "s=1".to_string())],
+            ),
+            (200, html.to_string(), Vec::new()),
+        ]);
+        let hasil = ttdown_from_save_tt(&http, "https://x").unwrap();
+        let d = hasil["downloads"].as_array().unwrap();
+        // Opsi MP4HD berisi mp3 dilewati; MP3 biasa + MP4 asli lolos.
+        assert_eq!(d.len(), 2);
+        assert_eq!(d[0]["type"], "mp3");
+        assert_eq!(d[1]["type"], "nowatermark");
+        assert_eq!(d[1]["url"], "https://v/ok.mp4?sig=x");
     }
 
     #[test]
