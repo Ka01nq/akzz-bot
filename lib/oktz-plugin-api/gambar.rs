@@ -73,9 +73,74 @@ pub(crate) fn cek_batas(data: &[u8]) -> Result<(), String> {
     cek_batas_dgn(data, BATAS_PX)
 }
 
+/// Lebar yang diminta saat decode JPEG berukuran besar. `jpeg-decoder`
+/// memakai kelipatan 1/8, jadi 512 menjamin hasil masih ≥ 320 px untuk
+/// thumbnail link-preview tanpa menahan piksel penuh di RAM.
+const SISI_THUMB_SKALA: u16 = 512;
+
+/// Dimensi asli dari header gambar — tanpa decode piksel.
+pub fn dimensi(data: &[u8]) -> Result<(u32, u32), String> {
+    ImageReader::new(Cursor::new(data))
+        .with_guessed_format()
+        .map_err(|e| format!("tidak bisa mendeteksi format gambar: {e}"))?
+        .into_dimensions()
+        .map_err(|e| format!("tidak bisa membaca dimensi gambar: {e}"))
+}
+
 /// [`sharp`] dengan batas [`BATAS_THUMB_PX`] — hanya untuk jalur thumbnail.
+///
+/// JPEG di atas batas tetap bisa dijadikan thumbnail: decoder diminta
+/// mengecilkan saat decode (1/2–1/8), bukan menolak seluruh gambar.
 pub fn sharp_thumbnail(data: &[u8]) -> Result<Gambar, String> {
+    let jpeg = image::guess_format(data).ok() == Some(ImageFormat::Jpeg);
+    let terlalu_besar = dimensi(data)
+        .map(|(lebar, tinggi)| (lebar as u64) * (tinggi as u64) > BATAS_THUMB_PX)
+        .unwrap_or(false);
+    if jpeg && terlalu_besar {
+        return jpeg_skala(data);
+    }
     sharp_dgn(data, BATAS_THUMB_PX)
+}
+
+fn jpeg_skala(data: &[u8]) -> Result<Gambar, String> {
+    use image::{ColorType, DynamicImage, ImageBuffer, ImageDecoder, Luma, Rgb};
+
+    let mut decoder = image::codecs::jpeg::JpegDecoder::new(Cursor::new(data))
+        .map_err(|e| format!("tidak bisa mendecode gambar: {e}"))?;
+    let (lebar, tinggi) = decoder
+        .scale(SISI_THUMB_SKALA, SISI_THUMB_SKALA)
+        .map_err(|e| format!("tidak bisa mengecilkan JPEG: {e}"))?;
+    let warna = decoder.color_type();
+    let total = usize::try_from(decoder.total_bytes())
+        .map_err(|_| "ukuran piksel JPEG melebihi address space".to_string())?;
+    if total as u64 > BATAS_THUMB_PX * 3 {
+        return Err(format!("hasil skala JPEG terlalu besar: {total} bytes"));
+    }
+    let mut piksel = vec![0u8; total];
+    decoder
+        .read_image(&mut piksel)
+        .map_err(|e| format!("tidak bisa mendecode gambar: {e}"))?;
+    let gagal = || "buffer JPEG tidak cocok dengan dimensinya".to_string();
+    let dinamis = match warna {
+        ColorType::L8 => DynamicImage::ImageLuma8(
+            ImageBuffer::<Luma<u8>, _>::from_raw(u32::from(lebar), u32::from(tinggi), piksel)
+                .ok_or_else(gagal)?,
+        ),
+        ColorType::Rgb8 => DynamicImage::ImageRgb8(
+            ImageBuffer::<Rgb<u8>, _>::from_raw(u32::from(lebar), u32::from(tinggi), piksel)
+                .ok_or_else(gagal)?,
+        ),
+        _ => {
+            return Err(format!(
+                "format piksel JPEG {warna:?} tidak didukung thumbnail"
+            ));
+        }
+    };
+    Ok(Gambar {
+        dinamis,
+        format: "jpeg".to_string(),
+        target: None,
+    })
 }
 
 /// Padanan `sharp(data)`.
@@ -294,21 +359,45 @@ mod tests {
     }
 
     #[test]
-    fn thumbnail_menolak_di_atas_batas_thumb() {
-        // SOF0 8000x8000: header saja cukup — dimensi < 16384² lolos batas
-        // plugin, tapi thumbnail menolaknya lebih awal.
+    fn dimensi_dibaca_dari_header_tanpa_decode() {
+        // SOF0 5000x4000 (20 MP) — di atas batas thumbnail, tapi header
+        // dimensi tetap harus terbaca supaya `imageMessage.width/height`
+        // tidak kosong (klien WA merender kotak abu-abu tanpa itu).
         let d = vec![
-            0xFF, 0xD8, 0xFF, 0xC0, 0x00, 0x0B, 0x08, 0x1F, 0x40, 0x1F, 0x40, 0x01, 0x01, 0x11,
+            0xFF, 0xD8, 0xFF, 0xC0, 0x00, 0x0B, 0x08, 0x0F, 0xA0, 0x13, 0x88, 0x01, 0x01, 0x11,
             0x00,
         ];
-        let Err(e) = sharp_thumbnail(&d) else {
-            panic!("thumbnail harus menolak 8000²");
-        };
-        assert!(e.contains("melebihi batas"), "pesan: {e}");
+        assert_eq!(dimensi(&d).unwrap(), (5000, 4000));
+    }
+
+    #[test]
+    fn thumbnail_jpeg_di_atas_batas_tetap_decode() {
+        let rgb = image::RgbImage::from_fn(4200, 4000, |x, y| {
+            image::Rgb([
+                (x % 256) as u8,
+                ((x / 4 + y / 4) % 256) as u8,
+                (y % 256) as u8,
+            ])
+        });
+        let mut buf = Cursor::new(Vec::new());
+        rgb.write_to(&mut buf, ImageOutputFormat::Jpeg(80)).unwrap();
+        let jpeg = buf.into_inner();
+
+        let gambar = sharp_thumbnail(&jpeg).expect("JPEG besar harus tetap bisa di-thumbnail");
+        let meta = gambar.metadata();
         assert!(
-            e.contains("16777216"),
-            "batas yang disebut batas thumb: {e}"
+            meta.lebar < 4200 && meta.tinggi < 4000,
+            "{}x{}",
+            meta.lebar,
+            meta.tinggi
         );
+        assert!(
+            (meta.lebar as f32 / meta.tinggi as f32 - 1.05).abs() < 0.02,
+            "rasio berubah: {}x{}",
+            meta.lebar,
+            meta.tinggi
+        );
+        assert!(!gambar.ke_jpeg(50).unwrap().is_empty());
     }
 
     #[test]

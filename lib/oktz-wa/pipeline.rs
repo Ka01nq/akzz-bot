@@ -1579,7 +1579,7 @@ impl MessageSender for ClientSender {
                 // `socket.js:1240-1242` — upload gagal BUKAN error: JS
                 // fallback `jpegThumbnail = imgBuf` (thumbnail mentah) lalu
                 // tetap mengirim kartunya.
-                let thumb = buat_thumbnail(&data, MediaKind::Image);
+                let thumb = buat_thumbnail_pratinjau(&data);
                 let upload = client
                     .upload(
                         data.clone(),
@@ -2498,25 +2498,24 @@ fn thumbnail_ffmpeg(
     }
 }
 
+fn thumbnail_gambar(data: &[u8], lebar: u32, kualitas: u8) -> Option<Vec<u8>> {
+    match oktz_plugin_api::gambar::sharp_thumbnail(data) {
+        Ok(g) => {
+            let meta = g.metadata();
+            let tinggi =
+                (lebar as u64 * meta.tinggi as u64 / meta.lebar.max(1) as u64).max(1) as u32;
+            g.ubah_ukuran(lebar, tinggi).ke_jpeg(kualitas).ok()
+        }
+        Err(e) => {
+            tracing::warn!(error = %e, "thumbnail gambar gagal, pakai fallback 1px");
+            thumb_fallback()
+        }
+    }
+}
+
 fn buat_thumbnail(data: &[u8], kind: MediaKind) -> Option<Vec<u8>> {
     match kind {
-        MediaKind::Image | MediaKind::Document => {
-            match oktz_plugin_api::gambar::sharp_thumbnail(data) {
-                Ok(g) => {
-                    let meta = g.metadata();
-                    // 32px buram di kartu preview-link WA; 320px cukup tajam
-                    // untuk pratinjau besar tanpa membengkakkan pesan.
-                    let w = 320u32;
-                    let h = (320u32 * meta.tinggi / meta.lebar.max(1)).clamp(1, 320);
-                    g.ubah_ukuran(w, h).ke_jpeg(75).ok()
-                }
-                Err(e) => {
-                    tracing::warn!(error = %e, "thumbnail gambar gagal, pakai fallback 1px");
-                    use base64::Engine;
-                    base64::engine::general_purpose::STANDARD.decode("/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEDASIAAhEBAxEb/8QAFAABAAAAAAAAAAAAAAAAAAAAAP/EABQQAQAAAAAAAAAAAAAAAAAAAAD/xAAUAQEAAAAAAAAAAAAAAAAAAAAA/8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAwDAQACEQMRAD8AvwH/2Q==").ok()
-                }
-            }
-        }
+        MediaKind::Image | MediaKind::Document => thumbnail_gambar(data, 32, 50),
         MediaKind::Video => {
             static SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
             let n = SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
@@ -2552,11 +2551,13 @@ fn buat_thumbnail(data: &[u8], kind: MediaKind) -> Option<Vec<u8>> {
     }
 }
 
+/// Thumbnail link-preview — 320px, bukan `jpegThumbnail` media (32px).
+fn buat_thumbnail_pratinjau(data: &[u8]) -> Option<Vec<u8>> {
+    thumbnail_gambar(data, 320, 75)
+}
+
 fn dimensi_asli(data: &[u8]) -> Option<(u32, u32)> {
-    // Hanya dimensi — batas thumbnail cukup, decode besar tak pernah jalan.
-    let g = oktz_plugin_api::gambar::sharp_thumbnail(data).ok()?;
-    let m = g.metadata();
-    Some((m.lebar, m.tinggi))
+    oktz_plugin_api::gambar::dimensi(data).ok()
 }
 
 fn image_options(
@@ -7883,10 +7884,23 @@ mod tests {
             .unwrap();
         let (lebar, tinggi) = dimensi_thumbnail(&thumb).expect("dimensi harus terbaca");
         assert!(lebar > 0 && tinggi > 0);
-        // Thumbnail 32px (skala lama) vs 320px (skala baru): hasil baru harus
-        // lebih dari 100px supaya pratinjau WA tidak kecil/buram.
-        let (w, _) = dimensi_thumbnail(&buat_thumbnail(&data, MediaKind::Image).unwrap()).unwrap();
+        // Pratinjau link 320px; `jpegThumbnail` media tetap 32px seperti
+        // `prepareWAMessageMedia` JS.
+        let (w, _) = dimensi_thumbnail(&buat_thumbnail_pratinjau(&data).unwrap()).unwrap();
         assert!(w >= 100, "thumbnail pratinjau minimal 100px, dapat {w}");
+        let (w, _) = dimensi_thumbnail(&buat_thumbnail(&data, MediaKind::Image).unwrap()).unwrap();
+        assert!(w <= 32, "thumbnail media maksimal 32px, dapat {w}");
+    }
+
+    #[test]
+    fn dimensi_asli_tetap_terbaca_di_atas_batas_thumbnail() {
+        // SOF0 5000x4000 (20 MP), di atas BATAS_THUMB_PX. Decode piksel tidak
+        // boleh diperlukan: `imageMessage.width/height` mencegah kotak abu.
+        let jpeg = [
+            0xFF, 0xD8, 0xFF, 0xC0, 0x00, 0x0B, 0x08, 0x0F, 0xA0, 0x13, 0x88, 0x01, 0x01, 0x11,
+            0x00,
+        ];
+        assert_eq!(dimensi_asli(&jpeg), Some((5000, 4000)));
     }
 
     // ---------------------------------------------------------------
