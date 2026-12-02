@@ -8,70 +8,8 @@ use oktz_plugin_api::{Ctx, Reply, plugin};
 /// `config.bot.name`.
 pub(crate) const BOT_NAME: &str = "Oktz Bot";
 
-/// `(name, role, icon)`, urutan persis.
-pub(crate) const CREDITS: [(&str, &str, &str); 61] = [
-    ("hyuuOkkotsuX", "Lead Staff", "👨‍💻"),
-    ("Zann", "Creator", "👨‍💻"),
-    ("SenzOkkotsu", "Developer", "👨‍💻"),
-    ("Ell", "Developer", "👨‍💻"),
-    ("Aqell", "Developer", "👨‍💻"),
-    ("Mobbc", "Staff", "👨‍💻"),
-    ("Raka", "Staff", "👨‍💻"),
-    ("Sanxz", "Tangan Kanan", "👨‍💻"),
-    ("Dinz", "Tangan Kanan", "👨‍💻"),
-    ("Forone Store", "Tangan Kanan", "🛒"),
-    ("Fahmi", "Tangan Kanan", "👨‍💻"),
-    ("Sabila", "Tangan Kanan", "👩‍💻"),
-    ("Syura Store", "Tangan Kanan", "👩‍💻"),
-    ("Xero", "Tangan Kanan", "👩‍💻"),
-    ("Aji", "Tangan Kanan", "👩‍💻"),
-    ("Lyoraaa", "Owner", "👩‍💻"),
-    ("Danzzz", "Owner", "👨‍💻"),
-    ("Muzan", "Owner", "👨‍💻"),
-    ("Gray", "Owner", "👨‍💻"),
-    ("Baim", "Moderator", "👨‍💻"),
-    ("Vadel", "Moderator", "👨‍💻"),
-    ("Fikzz", "Moderator", "🛒"),
-    ("Caca", "Moderator", "👨‍💻"),
-    ("panceo", "Partner", "🛒"),
-    ("KingSatzID", "Partner", "🛒"),
-    ("Dashxz", "Partner", "🛒"),
-    ("This JanzZ", "Partner", "🛒"),
-    ("Ahmad", "Partner", "🛒"),
-    ("nopal", "Partner", "🛒"),
-    ("tuadit", "Partner", "🛒"),
-    ("andry", "Partner", "🛒"),
-    ("kingdanz", "Partner", "🛒"),
-    ("patih", "Partner", "🛒"),
-    ("Ryuu", "Partner", "🛒"),
-    ("Pororo", "Partner", "🛒"),
-    ("Janzz", "Partner", "🛒"),
-    ("Morvic", "Partner", "🛒"),
-    ("zylnzee", "Partner", "🛒"),
-    ("Farhan", "Partner", "🛒"),
-    ("Alizz", "Partner", "🛒"),
-    ("Kiram", "Partner", "🛒"),
-    ("Minerva", "Partner", "🛒"),
-    ("HanzPiw", "Partner", "🛒"),
-    ("Ryuzen", "Partner", "🛒"),
-    ("Ahmad", "Partner", "🛒"),
-    ("Riam", "Partner", "🛒"),
-    ("Erren", "Partner", "🛒"),
-    ("ranzen", "Partner", "🛒"),
-    ("Febri", "Partner", "🛒"),
-    ("Kuze", "Partner", "🛒"),
-    ("Oscar Dani", "Partner", "🛒"),
-    ("Udun", "Partner", "🛒"),
-    ("Renn", "Partner", "🛒"),
-    ("Taka", "Partner", "🛒"),
-    ("Tatskuyy", "Partner", "🛒"),
-    ("Yann", "Partner", "🛒"),
-    ("Zanspiw", "Youtuber", "🌐"),
-    ("Danzz Nano", "Youtuber", "🌐"),
-    ("Youtuber Lain yang udah review", "Youtuber", "🌐"),
-    ("Kalian Semua", "Best", "🌐"),
-    ("Open Source Community", "Libraries & Tools", "🌐"),
-];
+/// `(name, role, icon)`.
+pub(crate) const CREDITS: [(&str, &str, &str); 1] = [("Oktz", "Creator & Developer", "👨‍💻")];
 
 /// `credits.map((c, i) => `*${i + 1}*. *${c.name}* [ ${c.icon} ${c.role} ]`)`.
 pub(crate) fn credit_lines() -> Vec<String> {
@@ -146,35 +84,15 @@ mod tests {
     }
 
     #[test]
-    fn the_roster_is_copied_verbatim_from_the_js_list() {
-        assert_eq!(CREDITS[0], ("hyuuOkkotsuX", "Lead Staff", "👨‍💻"));
-        assert_eq!(CREDITS[1], ("Zann", "Creator", "👨‍💻"));
-        assert_eq!(CREDITS[2], ("SenzOkkotsu", "Developer", "👨‍💻"));
-        assert_eq!(
-            CREDITS.last().unwrap(),
-            &("Open Source Community", "Libraries & Tools", "🌐")
-        );
-        // "Ahmad" muncul dua kali di versi awal — duplikat itu disengaja, jadi ikut.
-        assert_eq!(
-            CREDITS.iter().filter(|(n, ..)| *n == "Ahmad").count(),
-            2,
-            "entri ganda di JS harus tetap dua"
-        );
+    fn the_roster_only_credits_oktz() {
+        assert_eq!(CREDITS, [("Oktz", "Creator & Developer", "👨‍💻")]);
     }
 
     #[test]
     fn every_credit_is_numbered_from_one_in_source_order() {
         let lines = credit_lines();
         assert_eq!(lines.len(), CREDITS.len());
-        assert_eq!(lines[0], "*1. *hyuuOkkotsuX* [ 👨‍💻 Lead Staff ]");
-        assert_eq!(
-            lines[1], "*2. *Zann* [ 👨‍💻 Creator ]",
-            "nomor harus i + 1, bukan i"
-        );
-        assert_eq!(
-            lines[lines.len() - 1],
-            "*61. *Open Source Community* [ 🌐 Libraries & Tools ]"
-        );
+        assert_eq!(lines[0], "*1. *Oktz* [ 👨‍💻 Creator & Developer ]");
     }
 
     #[test]
@@ -210,7 +128,7 @@ mod tests {
         // `\n \n` di versi awal — spasi ikut ke pengguna.
         let out = run();
         let idx = out.find("\n        \n").expect("jarak kosong JS hilang");
-        assert!(out[idx + 10..].starts_with("*1. *hyuuOkkotsuX*"), "{out}");
+        assert!(out[idx + 10..].starts_with("*1. *Oktz*"), "{out}");
     }
 
     #[test]
