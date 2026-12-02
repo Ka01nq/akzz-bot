@@ -3106,6 +3106,10 @@ pub fn render_reply(
             // tidak dirakit di sini: `send_card` yang meng-upload lalu
             // menyusun proto-nya, persis urutan JS.
             let header_video = kartu.header.as_ref().is_some_and(|h| h.video);
+            let header_gif = kartu
+                .header
+                .as_ref()
+                .is_some_and(|h| h.gif_playback && h.video);
             let header_media = kartu
                 .header
                 .as_ref()
@@ -3120,8 +3124,9 @@ pub fn render_reply(
                     caption: String::new(),
                     mentions: Vec::new(),
                     quote: None,
-                    // JS `allmenu.js:319` — header video pakai `gifPlayback`.
-                    gif_playback: header_video,
+                    // Hanya varian menu JS yang memakai `gifPlayback`
+                    // (`allmenu.js:319`); `sendButton` video biasa tidak.
+                    gif_playback: header_gif,
                     ptt: false,
                     file_name: None,
                     jpeg_thumbnail: None,
@@ -8048,24 +8053,51 @@ mod tests {
         );
     }
 
+    fn pending_header_video(header: oktz_plugin_api::kartu::KartuHeader) -> PendingMedia {
+        render_reply(
+            &Reply::interactive("pilih").with_header(header),
+            &ReplyTarget::default(),
+        )
+        .unwrap()
+        .unwrap()
+        .card_header_media
+        .expect("media header harus nunggu upload")
+    }
+
     #[test]
     fn header_kartu_video_menunggu_upload_sebagai_video() {
-        // JS `allmenu.js:319` — header video di-upload sebagai video
-        // `gifPlayback: true`, bukan sebagai gambar.
-        let reply = Reply::interactive("pilih").with_header(
+        // JS `allmenu.js:319` — varian menu memakai `gifPlayback: true`.
+        let pending = pending_header_video(
+            oktz_plugin_api::kartu::KartuHeader::baru()
+                .media(oktz_plugin_api::MediaSource::bytes(vec![1, 2, 3]))
+                .video_gif(),
+        );
+        assert_eq!(pending.kind, MediaKind::Video);
+        assert!(pending.gif_playback, "varian menu wajib gifPlayback");
+    }
+
+    #[test]
+    fn header_kartu_video_biasa_tanpa_gif_playback() {
+        // JS `sendButton` (`socket.js:823-878`) meng-upload `{ video }` tanpa
+        // `gifPlayback`; memaksanya membuat video tampil seperti foto live.
+        let pending = pending_header_video(
             oktz_plugin_api::kartu::KartuHeader::baru()
                 .media(oktz_plugin_api::MediaSource::bytes(vec![1, 2, 3]))
                 .video(),
         );
-        let r = render_reply(&reply, &ReplyTarget::default())
-            .unwrap()
-            .unwrap();
-        let pending = r
-            .card_header_media
-            .as_ref()
-            .expect("media header harus nunggu upload");
         assert_eq!(pending.kind, MediaKind::Video);
-        assert!(pending.gif_playback, "header video wajib gifPlayback");
+        assert!(!pending.gif_playback, "video biasa tidak boleh gifPlayback");
+    }
+
+    #[test]
+    fn thumbnail_link_diupload_lewat_path_image() {
+        // Baileys `MEDIA_PATH_MAP['thumbnail-link'] = '/mms/image'`; kunci
+        // HKDF-nya tetap "Link Thumbnail".
+        assert_eq!(MediaType::LinkThumbnail.upload_path(), "/mms/image");
+        assert_eq!(
+            MediaType::LinkThumbnail.app_info(),
+            "WhatsApp Link Thumbnail Keys"
+        );
     }
 
     #[test]

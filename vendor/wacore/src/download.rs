@@ -96,7 +96,9 @@ impl MediaType {
             MediaType::AppState => "/mms/md-app-state",
             MediaType::StickerPack => "/mms/sticker-pack",
             MediaType::StickerPackThumbnail => "/mms/thumbnail-sticker-pack",
-            MediaType::LinkThumbnail => "/mms/thumbnail-link",
+            // Baileys `MEDIA_PATH_MAP['thumbnail-link'] = '/mms/image'`:
+            // hanya kunci HKDF-nya "Link Thumbnail", path upload tetap image.
+            MediaType::LinkThumbnail => "/mms/image",
             MediaType::ProductCatalogImage => "/product/image",
         }
     }

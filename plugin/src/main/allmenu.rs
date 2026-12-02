@@ -629,7 +629,7 @@ fn kartu_varian_5(ctx: &Ctx, txt: &str) -> Option<Reply> {
                 CardHeader::new()
                     .title("")
                     .subtitle("")
-                    .video(MediaSource::path(aset)),
+                    .video_gif(MediaSource::path(aset)),
             )
             .with_context(context)
             .with_message_params(params)

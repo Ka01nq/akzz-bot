@@ -441,6 +441,7 @@ impl Reply {
                 title: header.title.clone(),
                 subtitle: header.subtitle.clone(),
                 video: matches!(header.media, Some(CardMedia::Video { .. })),
+                gif_playback: header.gif_playback,
                 media,
             });
             kartu.header_card = Some(header);
@@ -3049,6 +3050,8 @@ pub struct CardHeader {
     pub title: Option<String>,
     pub subtitle: Option<String>,
     pub media: Option<CardMedia>,
+    /// `gifPlayback` untuk header video. `false` = video biasa.
+    pub gif_playback: bool,
 }
 
 impl CardHeader {
@@ -3073,6 +3076,15 @@ impl CardHeader {
 
     pub fn video(mut self, source: MediaSource) -> Self {
         self.media = Some(CardMedia::Video { source });
+        self.gif_playback = false;
+        self
+    }
+
+    /// Header video dengan `gifPlayback: true` — varian menu JS
+    /// (`allmenu.js:319`, `menu.js:695,857`, `menucat.js:317,505`).
+    pub fn video_gif(mut self, source: MediaSource) -> Self {
+        self.media = Some(CardMedia::Video { source });
+        self.gif_playback = true;
         self
     }
 

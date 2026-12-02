@@ -328,9 +328,12 @@ pub struct KartuHeader {
     pub subtitle: Option<String>,
     /// Media header. `None` = header tanpa gambar (WA tetap render judulnya).
     pub media: Option<MediaSource>,
-    /// `true` = media header video (`gifPlayback: true`, `allmenu.js:319`).
-    /// Harus terpisah dari `media` karena upload/kirim video beda jalur.
+    /// `true` = media header video. Harus terpisah dari `media` karena
+    /// upload/kirim video beda jalur.
     pub video: bool,
+    /// `gifPlayback: true` untuk header video. Hanya varian menu JS yang
+    /// memakainya; `sendButton` video biasa tidak.
+    pub gif_playback: bool,
 }
 
 impl From<crate::registry::CardHeader> for KartuHeader {
@@ -345,6 +348,7 @@ impl From<crate::registry::CardHeader> for KartuHeader {
             title: h.title,
             subtitle: h.subtitle,
             video,
+            gif_playback: h.gif_playback,
             media,
         }
     }
@@ -372,6 +376,12 @@ impl KartuHeader {
 
     pub fn video(mut self) -> Self {
         self.video = true;
+        self
+    }
+
+    pub fn video_gif(mut self) -> Self {
+        self.video = true;
+        self.gif_playback = true;
         self
     }
 }

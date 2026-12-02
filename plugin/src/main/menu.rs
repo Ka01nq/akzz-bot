@@ -1054,7 +1054,7 @@ fn header_foto_subtitle(ctx: &Ctx, subtitle: &str) -> CardHeader {
 /// Header video `mp4` (varian 5/7).
 fn header_video(ctx: &Ctx) -> CardHeader {
     match aset_ada(ctx, "mp4", "./assets/video/mp4.mp4") {
-        Some(mp4) => CardHeader::new().video(mp4),
+        Some(mp4) => CardHeader::new().video_gif(mp4),
         None => CardHeader::new(),
     }
 }
