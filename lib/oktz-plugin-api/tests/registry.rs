@@ -54,6 +54,10 @@ fn macro_populates_meta_fields() {
     let echo = find("echo").unwrap();
     assert!(echo.meta.is_owner);
     assert_eq!(echo.meta.energi, 3);
+    assert!(
+        !echo.meta.is_private,
+        "default is_private harus false seperti JS"
+    );
 }
 
 #[test]

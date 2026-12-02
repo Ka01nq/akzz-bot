@@ -33,7 +33,7 @@ pub fn plugin(attr: TokenStream, item: TokenStream) -> TokenStream {
     let mut is_partner = false;
     let mut is_premium = false;
     let mut is_group = false;
-    let mut is_private = true;
+    let mut is_private = false;
     let mut is_admin = false;
     let mut is_bot_admin = false;
     let mut skip_registration = false;
@@ -62,7 +62,7 @@ pub fn plugin(attr: TokenStream, item: TokenStream) -> TokenStream {
             "is_premium" => is_premium = lit_bool(&nv.value).unwrap_or(false),
             "is_partner" => is_partner = lit_bool(&nv.value).unwrap_or(false),
             "is_group" => is_group = lit_bool(&nv.value).unwrap_or(false),
-            "is_private" => is_private = lit_bool(&nv.value).unwrap_or(true),
+            "is_private" => is_private = lit_bool(&nv.value).unwrap_or(false),
             "is_admin" => is_admin = lit_bool(&nv.value).unwrap_or(false),
             "is_bot_admin" => is_bot_admin = lit_bool(&nv.value).unwrap_or(false),
             "skip_registration" => skip_registration = lit_bool(&nv.value).unwrap_or(false),
