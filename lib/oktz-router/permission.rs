@@ -58,13 +58,15 @@ pub struct UserState {
     pub is_registered: bool,
 }
 
-/// Setting grup yang dipakai aturan 8/9.
+/// Setting grup yang dipakai aturan 8/9 dan gate NSFW.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct GroupState {
     /// `None` = grup tidak ada di DB. JS: `if (group) { ... }` — jadi
     /// `None` berarti aturan 8/9 DILEWATI, bukan di-tolak.
     pub game: Option<bool>,
     pub rpg: Option<bool>,
+    /// Flag `.nsfw on/off` per grup; `None` = belum pernah di-set (mati).
+    pub nsfw: Option<bool>,
 }
 
 // Override `isPremium` per-plugin dari `db.setting("capprem")`.
@@ -89,6 +91,7 @@ pub enum DenyReason {
     BotAdminOnly,
     GameDisabled,
     RpgDisabled,
+    NsfwDisabled,
 }
 
 impl DenyReason {
@@ -108,6 +111,7 @@ impl DenyReason {
             Self::BotAdminOnly => m.bot_admin_only.clone(),
             Self::GameDisabled => m.game_disabled.clone(),
             Self::RpgDisabled => m.rpg_disabled.clone(),
+            Self::NsfwDisabled => m.nsfw_disabled.clone(),
         }
     }
 
@@ -147,7 +151,17 @@ pub fn check(
     // `Option<bool>` dipakai supaya `false` (override implisit) tidak dianggap
     // "tidak ada override" seperti yang akan terjadi kalau pakai `map_or`.
     let is_premium_feature = input.capprem.unwrap_or(m.is_premium);
-    if is_premium_feature && !caller.is_premium && !caller.is_owner && !caller.is_partner && !access
+    // NSFW di grup dinilai gate flag-nya sendiri (bawah), bukan premium:
+    // kalau tidak, grup flag-on tetap terbounce PremiumOnly sebelum sampai.
+    // Switch `.nsfw` (name == "nsfw") ikut dikecualikan agar admin+premium
+    // non-premium tetap bisa menyalakan flag (Task 3).
+    let is_nsfw_group = caller.is_group && m.category == "nsfw";
+    if is_premium_feature
+        && !caller.is_premium
+        && !caller.is_owner
+        && !caller.is_partner
+        && !access
+        && !is_nsfw_group
     {
         return Err(DenyReason::PremiumOnly);
     }
@@ -184,6 +198,22 @@ pub fn check(
         }
     }
 
+    // Gate NSFW per-grup: non-premium hanya boleh kalau `.nsfw on`. Switch
+    // `.nsfw` (name == "nsfw") dikecualikan supaya bisa menyalakan flag-nya
+    // sendiri. Private tidak lewat sini — tertangani gate premium di atas.
+    let is_nsfw = m.category == "nsfw" && m.name != "nsfw";
+    let nsfw_on = input.group.is_some_and(|g| g.nsfw == Some(true));
+    if is_nsfw
+        && caller.is_group
+        && !nsfw_on
+        && !caller.is_premium
+        && !caller.is_owner
+        && !caller.is_partner
+        && !access
+    {
+        return Err(DenyReason::NsfwDisabled);
+    }
+
     Ok(())
 }
 
@@ -209,6 +239,22 @@ mod tests {
             sender: "628123@s.whatsapp.net".into(),
             chat: "628123@s.whatsapp.net".into(),
             ..Default::default()
+        }
+    }
+
+    fn group_caller() -> Caller {
+        Caller {
+            is_group: true,
+            ..caller()
+        }
+    }
+
+    fn nsfw_meta() -> PluginMeta {
+        PluginMeta {
+            name: "ass".into(),
+            category: "nsfw".into(),
+            is_premium: true,
+            ..PluginMeta::default()
         }
     }
 
@@ -358,6 +404,7 @@ mod tests {
         let g = Some(GroupState {
             game: Some(false),
             rpg: None,
+            nsfw: None,
         });
         assert_eq!(
             check(&c, &UserState::default(), &input(&m, g)),
@@ -376,6 +423,7 @@ mod tests {
         let g = Some(GroupState {
             game: Some(false),
             rpg: None,
+            nsfw: None,
         });
         assert_eq!(check(&c, &UserState::default(), &input(&m, g)), Ok(()));
     }
@@ -389,7 +437,11 @@ mod tests {
         let mut c = caller();
         c.is_group = true;
         for g in [None, Some(true)] {
-            let g = GroupState { game: g, rpg: None };
+            let g = GroupState {
+                game: g,
+                rpg: None,
+                nsfw: None,
+            };
             assert_eq!(
                 check(&c, &UserState::default(), &input(&m, Some(g))),
                 Ok(())
@@ -407,6 +459,74 @@ mod tests {
         assert_eq!(
             check(&caller(), &UserState::default(), &input(&m, None)),
             Err(DenyReason::OwnerOnly)
+        );
+    }
+
+    #[test]
+    fn nsfw_grup_tanpa_flag_menolak_non_premium() {
+        let m = nsfw_meta();
+        assert_eq!(
+            check(&group_caller(), &UserState::default(), &input(&m, None)),
+            Err(DenyReason::NsfwDisabled)
+        );
+    }
+
+    #[test]
+    fn nsfw_grup_flag_off_menolak_non_premium() {
+        let m = nsfw_meta();
+        let g = GroupState {
+            nsfw: Some(false),
+            ..Default::default()
+        };
+        assert_eq!(
+            check(&group_caller(), &UserState::default(), &input(&m, Some(g))),
+            Err(DenyReason::NsfwDisabled)
+        );
+    }
+
+    #[test]
+    fn nsfw_grup_flag_on_mengizinkan_non_premium() {
+        let m = nsfw_meta();
+        let g = GroupState {
+            nsfw: Some(true),
+            ..Default::default()
+        };
+        assert_eq!(
+            check(&group_caller(), &UserState::default(), &input(&m, Some(g))),
+            Ok(())
+        );
+    }
+
+    #[test]
+    fn nsfw_grup_flag_off_masih_mengizinkan_premium() {
+        let m = nsfw_meta();
+        let mut c = group_caller();
+        c.is_premium = true;
+        assert_eq!(check(&c, &UserState::default(), &input(&m, None)), Ok(()));
+    }
+
+    #[test]
+    fn nsfw_private_non_premium_ditolak() {
+        let m = nsfw_meta();
+        let mut c = caller();
+        c.is_group = false;
+        assert_eq!(
+            check(&c, &UserState::default(), &input(&m, None)),
+            Err(DenyReason::PremiumOnly)
+        );
+    }
+
+    #[test]
+    fn switch_command_sendiri_tidak_kena_flag_off() {
+        let mut m = nsfw_meta();
+        m.name = "nsfw".into();
+        let g = GroupState {
+            nsfw: Some(false),
+            ..Default::default()
+        };
+        assert_eq!(
+            check(&group_caller(), &UserState::default(), &input(&m, Some(g))),
+            Ok(())
         );
     }
 

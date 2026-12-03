@@ -212,6 +212,7 @@ pub fn group_state_from(groups: Option<&Value>, chat: &str) -> Option<GroupState
     Some(GroupState {
         game: g.get("game").and_then(Value::as_bool),
         rpg: g.get("rpg").and_then(Value::as_bool),
+        nsfw: g.get("nsfw").and_then(Value::as_bool),
     })
 }
 
@@ -7613,6 +7614,13 @@ mod tests {
         let u = ctx.user_state("120363001234567890@g.us");
         assert!(!u.is_registered);
         assert!(u.access.is_empty());
+    }
+
+    #[test]
+    fn group_state_from_membaca_nsfw() {
+        let groups = serde_json::json!({"g": {"nsfw": true}});
+        let s = super::group_state_from(Some(&groups), "g").unwrap();
+        assert_eq!(s.nsfw, Some(true));
     }
 
     #[test]

@@ -486,6 +486,8 @@ pub struct Messages {
     /// Tidak ada di `config.js` — `middleware.js:123,131` menulisnya langsung.
     pub game_disabled: String,
     pub rpg_disabled: String,
+    /// Gate NSFW per-grup — mengikuti pola game/rpg, bukan `config.js`.
+    pub nsfw_disabled: String,
     /// `middleware.js:62` juga menulis langsung, bukan lewat `config.messages`.
     pub partner_only: String,
 }
@@ -532,6 +534,9 @@ impl Default for Messages {
                 "🎮 Fitur Game dimatiin admin grup ini! Minta aktifin dulu ya (｡•ˇ‸ˇ•｡)",
             ),
             rpg_disabled: d("⚔️ Fitur RPG dimatiin admin grup ini! Minta aktifin dulu ya (¬⤙¬ )"),
+            nsfw_disabled: d(
+                "🔞 Fitur NSFW belum aktif di grup ini! Admin, ketik *.nsfw on* dulu ya (｡•ˇ‸ˇ•｡)",
+            ),
             partner_only: d(
                 "🤝 *Partner Only!* Fitur ini cuma buat partner bot. Yare yare... (￣ω￣)",
             ),
