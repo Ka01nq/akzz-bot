@@ -57,6 +57,7 @@ use oktz_store::json_store::JsonStore;
 use serde_json::Value;
 use whatsapp_rust::GroupMetadata;
 use whatsapp_rust::GroupParticipant;
+use whatsapp_rust::MessageId;
 use whatsapp_rust::RevokeType;
 use whatsapp_rust::http::{HttpClient, HttpRequest, UreqHttpClient};
 use whatsapp_rust::media::{
@@ -68,9 +69,9 @@ use whatsapp_rust::upload::{UploadOptions, UploadResponse};
 use whatsapp_rust::wacore::download::MediaType;
 use whatsapp_rust::wacore::proto_helpers::MessageExt;
 use whatsapp_rust::wacore_binary::Node;
-use whatsapp_rust::waproto::buffa::MessageField;
-use whatsapp_rust::waproto::whatsapp::__buffa::oneof::message::interactive_response_message::InteractiveResponseMessage as IrOneof;
+use whatsapp_rust::waproto::protobuf::MessageField;
 use whatsapp_rust::waproto::whatsapp::message::extended_text_message::PreviewType;
+use whatsapp_rust::waproto::whatsapp::message::interactive_response_message::InteractiveResponseMessage as IrOneof;
 use whatsapp_rust::waproto::whatsapp::message::order_message::{OrderStatus, OrderSurface};
 
 use crate::pipeline_gate::{self, GateState};
@@ -1235,8 +1236,7 @@ pub type SendMessageBox<'a> =
 /// Kotak balik [`MessageSender::bot_addressing_jid`].
 pub type AddressingBox<'a> = Pin<Box<dyn Future<Output = Result<String, String>> + Send + 'a>>;
 
-/// Tituhubung yang mengabstraksi `Client::send_message_with_options`
-/// (`whatsapp-rust-0.7.0/src/send/mod.rs:901`).
+/// Tituhubung yang mengabstraksi `Client::send(SendRequest)`.
 pub trait MessageSender: Send + Sync {
     fn send(&self, to: &str, message: wa::Message, extra_nodes: Vec<Node>) -> SendBox<'_>;
 
@@ -1465,17 +1465,19 @@ impl ClientSender {
                 SendOptions::default().with_extra_stanza_nodes(extra_nodes)
             };
             if let Some(id) = message_id {
-                opts = opts.with_message_id(id);
+                opts = opts.with_message_id(
+                    MessageId::new(&id).map_err(|e| format!("message id tidak valid {id}: {e}"))?,
+                );
             }
             let sent = client
-                .send_message_with_options(jid, message, opts)
+                .send(SendRequest::new(&jid, message).with_options(opts))
                 .await
                 .map_err(|e| e.to_string())?;
-            // `SendResult::message_id` (`send/mod.rs:425-429`) — ID stanza
-            // yang benar-benar terbit. Kalau kosong, jangan dikarang:
-            // `TextQuotedPrevious` akan gagal eksplisit.
+            // `SendResult::message_id` — ID stanza yang benar-benar terbit.
+            // Kalau kosong, jangan dikarang: `TextQuotedPrevious` akan gagal
+            // eksplisit.
             Ok(SentMessage {
-                message_id: sent.message_id,
+                message_id: sent.message_id.into_string(),
                 message: message_for_result,
             })
         })
@@ -1513,16 +1515,15 @@ impl MessageSender for ClientSender {
                 SendOptions::default().with_extra_stanza_nodes(extra_nodes)
             };
             client
-                .send_message_with_options(jid, message, opts)
+                .send(SendRequest::new(&jid, message).with_options(opts))
                 .await
                 .map(|_| ())
                 .map_err(|e| e.to_string())
         })
     }
 
-    /// `Client::send_message_with_options` mengembalikan pesan yang sudah
-    /// punya ID dari server (`whatsapp-rust-0.7.0/src/send/mod.rs`), jadi
-    /// ID-nya dibawa apa adanya untuk kutipan balasan berikutnya.
+    /// Pesan yang terkirim membawa ID dari server, jadi ID-nya dibawa
+    /// apa adanya untuk kutipan balasan berikutnya.
     fn send_with_result(
         &self,
         to: &str,
@@ -1600,16 +1601,17 @@ impl MessageSender for ClientSender {
             } else {
                 let data = load_media(&media.source).await.map_err(|e| e.to_string())?;
                 let mut media = media;
-                if media.jpeg_thumbnail.is_none() {
-                    if let Some(t) = buat_thumbnail(&data, media.kind) {
-                        media.jpeg_thumbnail = Some(t);
-                    }
+                if media.jpeg_thumbnail.is_none()
+                    && let Some(t) = buat_thumbnail(&data, media.kind)
+                {
+                    media.jpeg_thumbnail = Some(t);
                 }
-                if media.width.is_none() && media.height.is_none() {
-                    if let Some((w, h)) = dimensi_asli(&data) {
-                        media.width = Some(w);
-                        media.height = Some(h);
-                    }
+                if media.width.is_none()
+                    && media.height.is_none()
+                    && let Some((w, h)) = dimensi_asli(&data)
+                {
+                    media.width = Some(w);
+                    media.height = Some(h);
                 }
                 // Diagnostik sticker blank: panjang + sha256 file, hanya
                 // kalau OKTZ_DEBUG_STIKER=1.
@@ -1627,25 +1629,22 @@ impl MessageSender for ClientSender {
                         .upload(audio_data, MediaType::Audio, UploadOptions::default())
                         .await
                         .map_err(|e| format!("upload audio stiker gagal: {e}"))?;
-                    let audio = audio_message(
-                        audio_up,
-                        AudioOptions {
-                            mimetype: Some(
-                                audio_src
-                                    .mimetype()
-                                    .unwrap_or("audio/ogg; codecs=opus")
-                                    .to_string(),
-                            ),
-                            duration_seconds: None,
-                            // Sound sticker bukan voice note: `ptt=true` membuat
-                            // klien memperlakukannya sebagai VN dan gagal memutar.
-                            ptt: None,
-                            waveform: None,
-                            context_info: None,
-                        },
-                    );
+                    let audio = audio_message(audio_up, {
+                        let mut o = AudioOptions::default();
+                        o.mimetype = Some(
+                            audio_src
+                                .mimetype()
+                                .unwrap_or("audio/ogg; codecs=opus")
+                                .to_string(),
+                        );
+                        // Sound sticker bukan voice note: `ptt=true` membuat
+                        // klien memperlakukannya sebagai VN dan gagal memutar.
+                        o
+                    });
                     if let Some(stiker) = pesan.sticker_message.as_option_mut() {
-                        stiker.audio_message = audio.audio_message;
+                        stiker.audio = Some(wa::message::sticker_message::Audio::AudioMessage(
+                            Box::new(audio.audio_message.into_option().unwrap_or_default()),
+                        ));
                     }
                 }
                 if let Some(len) = dbg_len {
@@ -1669,7 +1668,7 @@ impl MessageSender for ClientSender {
                 .unwrap_or(0);
             terapkan_timer_ephemeral(&to, exp, &mut message);
             client
-                .send_message_with_options(jid, message, SendOptions::default())
+                .send(SendRequest::new(&jid, message))
                 .await
                 .map(|_| ())
                 .map_err(|e| e.to_string())
@@ -1776,7 +1775,7 @@ impl MessageSender for ClientSender {
                 .unwrap_or(0);
             terapkan_timer_ephemeral(&to, exp, &mut message);
             client
-                .send_message_with_options(jid, message, SendOptions::default())
+                .send(SendRequest::new(&jid, message))
                 .await
                 .map(|_| ())
                 .map_err(|e| e.to_string())
@@ -1821,15 +1820,12 @@ impl MessageSender for ClientSender {
                             .await
                             .map_err(|e| format!("upload header kartu gagal: {e}"))?;
                         let thumb = buat_thumbnail(&data_for_thumb, MediaKind::Image);
-                        let mut msg = image_message(
-                            up,
-                            ImageOptions {
-                                caption: None,
-                                mimetype: media.source.mimetype().map(str::to_string),
-                                jpeg_thumbnail: thumb,
-                                context_info: None,
-                            },
-                        );
+                        let mut msg = image_message(up, {
+                            let mut o = ImageOptions::default();
+                            o.mimetype = media.source.mimetype().map(str::to_string);
+                            o.jpeg_thumbnail = thumb;
+                            o
+                        });
                         // Tanpa `width`/`height` klien WA merender kotak ABU
                         // sampai media diunduh; `prepareWAMessageMedia` JS
                         // selalu menyertakannya.
@@ -1861,14 +1857,14 @@ impl MessageSender for ClientSender {
                 SendOptions::default().with_extra_stanza_nodes(extra_nodes)
             };
             client
-                .send_message_with_options(jid, message, opts)
+                .send(SendRequest::new(&jid, message).with_options(opts))
                 .await
                 .map(|_| ())
                 .map_err(|e| e.to_string())
         })
     }
 
-    /// `Client::revoke_message` (`whatsapp-rust-0.7.0/src/send/actions.rs:14`).
+    /// `Client::revoke_message_raw` — hapus pesan orang lain di grup.
     ///
     /// Bot menghapus pesan orang lain di grup, jadi `RevokeType::Admin` —
     /// `RevokeType::Sender`-meaning `from_me=true` akan membuat WA mengarang
@@ -1887,7 +1883,7 @@ impl MessageSender for ClientSender {
                 .parse()
                 .map_err(|e| format!("JID pengirim tidak valid {original_sender}: {e}"))?;
             client
-                .revoke_message(
+                .revoke_message_raw(
                     chat_jid,
                     message_id,
                     RevokeType::Admin {
@@ -1895,6 +1891,7 @@ impl MessageSender for ClientSender {
                     },
                 )
                 .await
+                .map(|_| ())
                 .map_err(|e| e.to_string())
         })
     }
@@ -1911,7 +1908,7 @@ impl MessageSender for ClientSender {
                 .parse()
                 .map_err(|e| format!("JID tidak valid {chat}: {e}"))?;
             client
-                .send_reaction(jid, target, &emoji)
+                .send_reaction_raw(jid, target, &emoji)
                 .await
                 .map(|_| ())
                 .map_err(|e| e.to_string())
@@ -2069,7 +2066,7 @@ impl QuoteSource {
     /// `quotedMessage` — `waproto-0.7.0/src/whatsapp.proto:1624-1631`).
     pub fn from_inbound(m: &InboundMessage) -> Option<Self> {
         Some(Self {
-            stanza_id: m.info.id.clone(),
+            stanza_id: m.info.id.as_str().to_string(),
             participant: Some(m.info.source.sender.to_string()),
             message: m.message.as_ref().prepare_for_quote(),
         })
@@ -2166,7 +2163,7 @@ pub fn reply_target(m: &InboundMessage, sender: &str) -> ReplyTarget {
         quote: QuoteSource::from_inbound(m),
         sender: sender.to_string(),
         chat: m.info.source.chat.to_string(),
-        push_name: m.info.push_name.clone(),
+        push_name: m.info.push_name.clone().into(),
         body: body.clone(),
         text: parse_command(&body, &ParseOptions::default()).text,
         trigger_message: Some(Box::new(m.message.as_ref().clone())),
@@ -2340,11 +2337,11 @@ fn build_media_message(kind: MediaKind, up: UploadResponse, media: &PendingMedia
         if let (Some(len), Some(dok)) = (media.file_length, m.document_message.as_option_mut()) {
             dok.file_length = Some(len);
         }
-        if let (Some(w), Some(h)) = (media.width, media.height) {
-            if let Some(img) = m.image_message.as_option_mut() {
-                img.width = Some(w);
-                img.height = Some(h);
-            }
+        if let (Some(w), Some(h)) = (media.width, media.height)
+            && let Some(img) = m.image_message.as_option_mut()
+        {
+            img.width = Some(w);
+            img.height = Some(h);
         }
     };
     let mut pesan = match kind {
@@ -2352,35 +2349,35 @@ fn build_media_message(kind: MediaKind, up: UploadResponse, media: &PendingMedia
         MediaKind::Video => video_message(up, video_options(media, caption, ci)),
         MediaKind::Audio => audio_message(up, audio_options(media, ci)),
         MediaKind::Document => document_message(up, document_options(media, caption, ci)),
-        MediaKind::Sticker => wa::Message {
-            sticker_message: MessageField::some(wa::message::StickerMessage {
-                url: Some(up.url),
-                direct_path: Some(up.direct_path),
-                media_key: Some(up.media_key.to_vec()),
-                file_sha256: Some(up.file_sha256.to_vec()),
-                file_enc_sha256: Some(up.file_enc_sha256.to_vec()),
-                file_length: Some(up.file_length),
-                media_key_timestamp: Some(up.media_key_timestamp),
-                mimetype: Some(media.source.mimetype().unwrap_or("image/webp").to_string()),
-                // JS tidak pernah menulis isAnimated untuk sticker tunggal
-                // (socket.js:555-559, ruby-baileys) — klien deteksi animasi
-                // dari chunk ANMF di file.
-                is_animated: None,
-                // `stickerSentTs = Date.now()` (onigis messages.js:133,
-                // ruby-baileys messages.js:233) — keduanya menulis ms.
-                sticker_sent_ts: Some(now_ms()),
-                // `premium` dan `emojis` sengaja TIDAK ditulis ke proto --
-                // `ContextInfo` tidak punya field `premium` (whatsapp.proto
-                // waproto 0.7.0 & WAProto onigis), jadi `premium:1` JS
-                // dibuang saat encode dan wire keduanya sama persis.
-                // `StickerMessage.emojis` juga tidak diisi JS (pack info
-                // lewat EXIF). Paritas field wire dikunci test di
-                // `plugin/src/sticker/sticker.rs`.
-                context_info: ci.map_or_else(MessageField::none, |c| MessageField::some(*c)),
-                ..Default::default()
-            }),
-            ..Default::default()
-        },
+        MediaKind::Sticker => {
+            let mut stiker = wa::message::StickerMessage::default();
+            stiker.url = Some(up.url);
+            stiker.direct_path = Some(up.direct_path);
+            stiker.media_key = Some(up.media_key.to_vec());
+            stiker.file_sha256 = Some(up.file_sha256.to_vec());
+            stiker.file_enc_sha256 = Some(up.file_enc_sha256.to_vec());
+            stiker.file_length = Some(up.file_length);
+            stiker.media_key_timestamp = Some(up.media_key_timestamp);
+            stiker.mimetype = Some(media.source.mimetype().unwrap_or("image/webp").to_string());
+            // JS tidak pernah menulis isAnimated untuk sticker tunggal
+            // (socket.js:555-559, ruby-baileys) — klien deteksi animasi
+            // dari chunk ANMF di file.
+            stiker.is_animated = None;
+            // `stickerSentTs = Date.now()` (onigis messages.js:133,
+            // ruby-baileys messages.js:233) — keduanya menulis ms.
+            stiker.sticker_sent_ts = Some(now_ms());
+            // `premium` dan `emojis` sengaja TIDAK ditulis ke proto --
+            // `ContextInfo` tidak punya field `premium` (whatsapp.proto
+            // waproto 0.7.0 & WAProto onigis), jadi `premium:1` JS
+            // dibuang saat encode dan wire keduanya sama persis.
+            // `StickerMessage.emojis` juga tidak diisi JS (pack info
+            // lewat EXIF). Paritas field wire dikunci test di
+            // `plugin/src/sticker/sticker.rs`.
+            stiker.context_info = ci.map_or_else(MessageField::none, |c| MessageField::some(*c));
+            let mut m = wa::Message::default();
+            m.sticker_message = MessageField::some(stiker);
+            m
+        }
     };
     override_length(&mut pesan);
     pesan
@@ -2411,18 +2408,18 @@ fn patch_preview(
         return message;
     };
     if preview.favicon {
-        ext.favicon_mms_metadata = MessageField::some(wa::message::MMSThumbnailMetadata {
-            thumbnail_direct_path: Some(up.direct_path.clone()),
-            thumbnail_sha256: Some(up.file_sha256.to_vec()),
-            thumbnail_enc_sha256: Some(up.file_enc_sha256.to_vec()),
-            media_key: Some(up.media_key.to_vec()),
-            media_key_timestamp: Some(up.media_key_timestamp),
-            // JS: `uploadFav.imageMessage.height || 512`
-            // (`serialize.js:1314-1316`) — upload tidak melaporkan dimensi,
-            // jadi nilai fallback-nya yang dipakai.
-            thumbnail_height: Some(512),
-            thumbnail_width: Some(512),
-        });
+        let mut meta = wa::message::MMSThumbnailMetadata::default();
+        meta.thumbnail_direct_path = Some(up.direct_path.clone());
+        meta.thumbnail_sha256 = Some(up.file_sha256.to_vec());
+        meta.thumbnail_enc_sha256 = Some(up.file_enc_sha256.to_vec());
+        meta.media_key = Some(up.media_key.to_vec());
+        meta.media_key_timestamp = Some(up.media_key_timestamp);
+        // JS: `uploadFav.imageMessage.height || 512`
+        // (`serialize.js:1314-1316`) — upload tidak melaporkan dimensi,
+        // jadi nilai fallback-nya yang dipakai.
+        meta.thumbnail_height = Some(512);
+        meta.thumbnail_width = Some(512);
+        ext.favicon_mms_metadata = MessageField::some(meta);
     } else {
         ext.thumbnail_direct_path = Some(up.direct_path.clone());
         ext.thumbnail_sha256 = Some(up.file_sha256.to_vec());
@@ -2565,12 +2562,12 @@ fn image_options(
     caption: Option<String>,
     ci: Option<Box<wa::ContextInfo>>,
 ) -> ImageOptions {
-    ImageOptions {
-        caption,
-        mimetype: media.source.mimetype().map(str::to_string),
-        jpeg_thumbnail: media.jpeg_thumbnail.clone(),
-        context_info: ci,
-    }
+    let mut o = ImageOptions::default();
+    o.caption = caption;
+    o.mimetype = media.source.mimetype().map(str::to_string);
+    o.jpeg_thumbnail = media.jpeg_thumbnail.clone();
+    o.context_info = ci;
+    o
 }
 
 /// `video_message` (`whatsapp-rust-0.7.0/src/media.rs:92`). Mimetype bawaannya
@@ -2580,27 +2577,27 @@ fn video_options(
     caption: Option<String>,
     ci: Option<Box<wa::ContextInfo>>,
 ) -> VideoOptions {
-    VideoOptions {
-        caption,
-        mimetype: media.source.mimetype().map(str::to_string),
-        jpeg_thumbnail: media.jpeg_thumbnail.clone(),
-        duration_seconds: None,
-        gif_playback: Some(media.gif_playback),
-        context_info: ci,
-    }
+    let mut o = VideoOptions::default();
+    o.caption = caption;
+    o.mimetype = media.source.mimetype().map(str::to_string);
+    o.jpeg_thumbnail = media.jpeg_thumbnail.clone();
+    o.duration_seconds = None;
+    o.gif_playback = Some(media.gif_playback);
+    o.context_info = ci;
+    o
 }
 
 /// `audio_message` (`media.rs:150`). JS menulis `audio/mpeg` kalau pemanggil
 /// tidak memberi mimetype (`socket.js:798`), jadi itu yang dipakai di sini —
 /// bukan default `audio/ogg; codecs=opus` builder.
 fn audio_options(media: &PendingMedia, ci: Option<Box<wa::ContextInfo>>) -> AudioOptions {
-    AudioOptions {
-        mimetype: Some(media.source.mimetype().unwrap_or("audio/mpeg").to_string()),
-        duration_seconds: None,
-        ptt: Some(media.ptt),
-        waveform: None,
-        context_info: ci,
-    }
+    let mut o = AudioOptions::default();
+    o.mimetype = Some(media.source.mimetype().unwrap_or("audio/mpeg").to_string());
+    o.duration_seconds = None;
+    o.ptt = Some(media.ptt);
+    o.waveform = None;
+    o.context_info = ci;
+    o
 }
 
 /// `document_message` (`media.rs:119`). `fileName` bawaannya `"file"` dan
@@ -2610,41 +2607,40 @@ fn document_options(
     caption: Option<String>,
     ci: Option<Box<wa::ContextInfo>>,
 ) -> DocumentOptions {
-    DocumentOptions {
-        mimetype: Some(
-            media
-                .source
-                .mimetype()
-                .unwrap_or("application/octet-stream")
-                .to_string(),
-        ),
-        file_name: Some(
-            media
-                .file_name
-                .clone()
-                .unwrap_or_else(|| "file".to_string()),
-        ),
-        title: None,
-        caption,
-        page_count: None,
-        jpeg_thumbnail: media.jpeg_thumbnail.clone(),
-        context_info: ci,
-    }
+    let mut o = DocumentOptions::default();
+    o.mimetype = Some(
+        media
+            .source
+            .mimetype()
+            .unwrap_or("application/octet-stream")
+            .to_string(),
+    );
+    o.file_name = Some(
+        media
+            .file_name
+            .clone()
+            .unwrap_or_else(|| "file".to_string()),
+    );
+    o.title = None;
+    o.caption = caption;
+    o.page_count = None;
+    o.jpeg_thumbnail = media.jpeg_thumbnail.clone();
+    o.context_info = ci;
+    o
 }
 
 pub(crate) fn context_info(mentions: &[String], quote: Option<&QuoteSource>) -> wa::ContextInfo {
-    wa::ContextInfo {
-        mentioned_jid: mentions.to_vec(),
-        quoted_message: quote
-            .map(|q| MessageField::some(*q.message.clone()))
-            .unwrap_or_default(),
-        // `stanzaId` kosong TIDAK dikirim: kutipan palsu (varian 2/5/11) tidak
-        // punya `key.id`, dan JS menulis `undefined` yang hilang saat
-        // serialize — `Some("")` akan terkirim sebagai field kosong.
-        stanza_id: quote.map(|q| q.stanza_id.clone()).filter(|s| !s.is_empty()),
-        participant: quote.and_then(|q| q.participant.clone()),
-        ..Default::default()
-    }
+    let mut ci = wa::ContextInfo::default();
+    ci.mentioned_jid = mentions.to_vec();
+    ci.quoted_message = quote
+        .map(|q| MessageField::some(*q.message.clone()))
+        .unwrap_or_default();
+    // `stanzaId` kosong TIDAK dikirim: kutipan palsu (varian 2/5/11) tidak
+    // punya `key.id`, dan JS menulis `undefined` yang hilang saat
+    // serialize — `Some("")` akan terkirim sebagai field kosong.
+    ci.stanza_id = quote.map(|q| q.stanza_id.clone()).filter(|s| !s.is_empty());
+    ci.participant = quote.and_then(|q| q.participant.clone());
+    ci
 }
 
 /// `contextInfo` untuk kartu native-flow.
@@ -2665,24 +2661,22 @@ fn kartu_context_info(
         ci.participant = None;
     }
     if kartu.quote_order {
-        ci.quoted_message = MessageField::some(wa::Message {
-            order_message: MessageField::some(wa::message::OrderMessage {
-                order_id: Some("WXX".into()),
-                thumbnail: reply_variant::order_thumbnail(),
-                item_count: Some(1),
-                status: Some(OrderStatus::Inquiry),
-                surface: Some(OrderSurface::Catalog),
-                message: Some(kartu.body.clone()),
-                order_title: Some("System Notification".into()),
-                seller_jid: Some("0@s.whatsapp.net".into()),
-                token: Some("ARU1+".into()),
-                total_amount1000: Some(1_000_000),
-                total_currency_code: Some("IDR".into()),
-                message_version: Some(1),
-                ..Default::default()
-            }),
-            ..Default::default()
-        });
+        let mut order = wa::message::OrderMessage::default();
+        order.order_id = Some("WXX".into());
+        order.thumbnail = reply_variant::order_thumbnail();
+        order.item_count = Some(1);
+        order.status = Some(OrderStatus::Inquiry);
+        order.surface = Some(OrderSurface::Catalog);
+        order.message = Some(kartu.body.clone());
+        order.order_title = Some("System Notification".into());
+        order.seller_jid = Some("0@s.whatsapp.net".into());
+        order.token = Some("ARU1+".into());
+        order.total_amount1000 = Some(1_000_000);
+        order.total_currency_code = Some("IDR".into());
+        order.message_version = Some(1);
+        let mut quoted = wa::Message::default();
+        quoted.order_message = MessageField::some(order);
+        ci.quoted_message = MessageField::some(quoted);
         ci.stanza_id = None;
         ci.participant = Some("0@s.whatsapp.net".into());
     }
@@ -2696,13 +2690,11 @@ fn kartu_context_info(
         ci.participant = Some(participant.clone());
     }
     if let Some(n) = &kartu.newsletter {
-        ci.forwarded_newsletter_message_info =
-            MessageField::some(wa::context_info::ForwardedNewsletterMessageInfo {
-                newsletter_jid: Some(n.jid.clone()),
-                newsletter_name: Some(n.name.clone()),
-                server_message_id: Some(n.server_message_id as i32),
-                ..Default::default()
-            });
+        let mut info = wa::context_info::ForwardedNewsletterMessageInfo::default();
+        info.newsletter_jid = Some(n.jid.clone());
+        info.newsletter_name = Some(n.name.clone());
+        info.server_message_id = Some(n.server_message_id as i32);
+        ci.forwarded_newsletter_message_info = MessageField::some(info);
     }
     if ci.mentioned_jid.is_empty()
         && ci.quoted_message.as_option().is_none()
@@ -2958,19 +2950,17 @@ pub fn render_reply(
             preview_type,
             thumbnail,
         } => {
-            let mut ext = wa::message::ExtendedTextMessage {
-                text: Some(text.clone()),
-                matched_text: Some(url.clone()),
-                preview_type: Some(match *preview_type {
-                    1 => PreviewType::VIDEO,
-                    4 => PreviewType::PLACEHOLDER,
-                    5 => PreviewType::IMAGE,
-                    6 => PreviewType::PAYMENT_LINKS,
-                    7 => PreviewType::PROFILE,
-                    _ => PreviewType::NONE,
-                }),
-                ..Default::default()
-            };
+            let mut ext = wa::message::ExtendedTextMessage::default();
+            ext.text = Some(text.clone());
+            ext.matched_text = Some(url.clone());
+            ext.preview_type = Some(match *preview_type {
+                1 => PreviewType::VIDEO,
+                4 => PreviewType::PLACEHOLDER,
+                5 => PreviewType::IMAGE,
+                6 => PreviewType::PAYMENT_LINKS,
+                7 => PreviewType::PROFILE,
+                _ => PreviewType::NONE,
+            });
             if !title.is_empty() {
                 ext.title = Some(title.clone());
             }
@@ -2980,10 +2970,8 @@ pub fn render_reply(
             if quote.is_some() {
                 ext.context_info = MessageField::some(context_info(&[], quote));
             }
-            let message = wa::Message {
-                extended_text_message: MessageField::some(ext),
-                ..Default::default()
-            };
+            let mut message = wa::Message::default();
+            message.extended_text_message = MessageField::some(ext);
             match thumbnail {
                 None => Ok(Some(Rendered::wire(message, Vec::new()))),
                 Some(src) => Ok(Some(Rendered {
@@ -3035,31 +3023,33 @@ pub fn render_reply(
             }
             let ci = context_info(&mentions_of(&[]), quote);
             let message = if let [vcard] = contacts.as_slice() {
-                wa::Message {
-                    contact_message: MessageField::some(wa::message::ContactMessage {
-                        display_name: Some(display_name.clone()),
-                        vcard: Some(vcard.clone()),
-                        context_info: MessageField::some(ci),
-                        ..Default::default()
-                    }),
-                    ..Default::default()
-                }
+                let mut m = wa::Message::default();
+                m.contact_message = MessageField::some({
+                    let mut c = wa::message::ContactMessage::default();
+                    c.display_name = Some(display_name.clone());
+                    c.vcard = Some(vcard.clone());
+                    c.context_info = MessageField::some(ci);
+                    c
+                });
+                m
             } else {
-                wa::Message {
-                    contacts_array_message: MessageField::some(wa::message::ContactsArrayMessage {
-                        display_name: Some(display_name.clone()),
-                        contacts: contacts
-                            .iter()
-                            .map(|vcard| wa::message::ContactMessage {
-                                display_name: Some(display_name.clone()),
-                                vcard: Some(vcard.clone()),
-                                ..Default::default()
-                            })
-                            .collect(),
-                        context_info: MessageField::some(ci),
-                    }),
-                    ..Default::default()
-                }
+                let mut m = wa::Message::default();
+                m.contacts_array_message = MessageField::some({
+                    let mut ca = wa::message::ContactsArrayMessage::default();
+                    ca.display_name = Some(display_name.clone());
+                    ca.contacts = contacts
+                        .iter()
+                        .map(|vcard| {
+                            let mut c = wa::message::ContactMessage::default();
+                            c.display_name = Some(display_name.clone());
+                            c.vcard = Some(vcard.clone());
+                            c
+                        })
+                        .collect();
+                    ca.context_info = MessageField::some(ci);
+                    ca
+                });
+                m
             };
             Ok(Some(Rendered::wire(message, Vec::new())))
         }
@@ -3327,13 +3317,20 @@ fn context_info_of(m: &wa::Message) -> Option<&wa::ContextInfo> {
 }
 
 fn sw_group_type_of(m: &wa::Message) -> Option<String> {
-    let b = m.get_base_message();
-    if b.group_mentioned_message.as_option().is_some() {
-        return Some("message.groupMentionedMessage".to_string());
+    // Field wrapper pada pesan LUAR dulu: `get_base_message` melepas wrapper
+    // `group_status_mention_message` (wacore 0.8 `for_each_classified_fp_wrapper`),
+    // jadi base message tidak lagi membawanya — persis JS yang membaca
+    // `rawMsg.type` dari pesan teratas.
+    if m.group_status_mention_message.as_option().is_some() {
+        return Some("message.groupStatusMentionMessage".to_string());
     }
-    if b.status_mention_message.as_option().is_some() {
+    if m.status_mention_message.as_option().is_some() {
         return Some("message.statusMentionMessage".to_string());
     }
+    if m.group_mentioned_message.as_option().is_some() {
+        return Some("message.groupMentionedMessage".to_string());
+    }
+    let b = m.get_base_message();
     if b.group_status_mention_message.as_option().is_some() {
         return Some("message.groupStatusMentionMessage".to_string());
     }
@@ -3587,6 +3584,8 @@ fn interactive_params_json(m: &wa::Message) -> Option<String> {
         .as_option()?;
     match ir.interactive_response_message.as_ref()? {
         IrOneof::NativeFlowResponseMessage(nf) => nf.params_json.clone(),
+        // oneof `#[non_exhaustive]` (waproto 0.8) — varian baru diabaikan.
+        _ => None,
     }
 }
 
@@ -3702,12 +3701,12 @@ const ENERGI_EXCEEDED: &str = "⚡ Energi habis!";
 fn message_key_of(m: &InboundMessage) -> wa::MessageKey {
     use whatsapp_rust::wacore_binary::JidExt;
     let needs_participant = m.info.source.is_group || m.info.source.chat.is_status_broadcast();
-    wa::MessageKey {
-        remote_jid: Some(m.info.source.chat.to_string()),
-        from_me: Some(m.info.source.is_from_me),
-        id: Some(m.info.id.clone()),
-        participant: needs_participant.then(|| m.info.source.sender.to_string()),
-    }
+    let mut key = wa::MessageKey::default();
+    key.remote_jid = Some(m.info.source.chat.to_string());
+    key.from_me = Some(m.info.source.is_from_me);
+    key.id = Some(m.info.id.as_str().to_string());
+    key.participant = needs_participant.then(|| m.info.source.sender.to_string());
+    key
 }
 
 /// Sumber plugin untuk satu command. Default-nya registry global
@@ -3726,7 +3725,7 @@ pub type PluginLookup = Arc<dyn Fn(&str) -> Option<&'static PluginEntry> + Send 
 /// bukan "grup ini kosong".
 ///
 /// Implementasi sungguhan adalah [`ClientSender`], yang memanggil
-/// `Client::groups().get_metadata()` (`whatsapp-rust-0.7.0/src/features/groups.rs:689`).
+/// `Client::groups().fetch_metadata()` (`whatsapp-rust-0.8.0/src/features/groups.rs:1770`).
 pub trait RosterSource: Send + Sync {
     fn roster(&self, chat: &str) -> SendBoxRoster<'_>;
 }
@@ -3758,7 +3757,7 @@ impl RosterSource for ClientSender {
                 .map_err(|e| format!("JID grup tidak valid {chat}: {e}"))?;
             let meta = client
                 .groups()
-                .get_metadata(&jid)
+                .fetch_metadata(&jid)
                 .await
                 .map_err(|e| e.to_string())?;
 
@@ -4514,7 +4513,7 @@ impl Pipeline {
         if (!canonical_premium || !canonical_partner)
             && let Some(dir) = self.ctx.path.parent()
         {
-            let mut gabung = |out: &mut Vec<Value>, entries: Vec<Value>| {
+            let gabung = |out: &mut Vec<Value>, entries: Vec<Value>| {
                 for v in entries {
                     if !crate::bot::status_is_active(&v, now_ms) {
                         continue;
@@ -4682,7 +4681,7 @@ impl Pipeline {
             is_premium: id.is_premium_any(&sender, alt),
             is_admin: s.is_group && id.is_admin_any(&sender, alt),
             is_bot_admin: false,
-            push_name: m.info.push_name.clone(),
+            push_name: m.info.push_name.clone().into(),
             mentioned: mentioned_jids(m),
             quoted: quoted_of(m, &self.bot_jids()),
             media,
@@ -4765,7 +4764,7 @@ impl Pipeline {
                 .sticker_message
                 .as_option()
                 .is_some(),
-            message_id: m.info.id.clone(),
+            message_id: m.info.id.as_str().to_string(),
             push_name: caller.push_name.clone(),
             message_type: wire_type_of(&m.message).to_string(),
             body: body.to_string(),
@@ -5106,25 +5105,22 @@ impl Pipeline {
         if id_kartu.is_empty() {
             return;
         }
-        let edit = wa::Message {
-            bot_forwarded_message: MessageField::some(wa::message::FutureProofMessage {
-                message: MessageField::some(wa::Message {
-                    protocol_message: MessageField::some(wa::message::ProtocolMessage {
-                        key: MessageField::some(wa::MessageKey {
-                            remote_jid: Some(chat.to_string()),
-                            from_me: Some(true),
-                            id: Some(id_kartu.to_string()),
-                            ..Default::default()
-                        }),
-                        r#type: Some(wa::message::protocol_message::Type::MessageEdit),
-                        edited_message: MessageField::some(kartu),
-                        ..Default::default()
-                    }),
-                    ..Default::default()
-                }),
-                ..Default::default()
-            }),
-            ..Default::default()
+        let edit = {
+            let mut key = wa::MessageKey::default();
+            key.remote_jid = Some(chat.to_string());
+            key.from_me = Some(true);
+            key.id = Some(id_kartu.to_string());
+            let mut protocol = wa::message::ProtocolMessage::default();
+            protocol.key = MessageField::some(key);
+            protocol.r#type = Some(wa::message::protocol_message::Type::MessageEdit);
+            protocol.edited_message = MessageField::some(kartu);
+            let mut inner = wa::Message::default();
+            inner.protocol_message = MessageField::some(protocol);
+            let mut fpm = wa::message::FutureProofMessage::default();
+            fpm.message = MessageField::some(inner);
+            let mut m = wa::Message::default();
+            m.bot_forwarded_message = MessageField::some(fpm);
+            m
         };
         if let Err(e) = self.sender.send(chat, edit, Vec::new()).await {
             tracing::warn!(error = %e, "gagal kirim edit susulan kartu");
@@ -5163,7 +5159,7 @@ impl Pipeline {
         if deletes
             && let Err(e) = self
                 .sender
-                .delete_message(&caller.chat, &m.info.id, &caller.sender)
+                .delete_message(&caller.chat, m.info.id.as_str(), &caller.sender)
                 .await
         {
             tracing::warn!(
@@ -5286,9 +5282,9 @@ impl Pipeline {
             return;
         };
         let chat = m.info.source.chat.to_string();
-        let now_secs = m.info.timestamp.timestamp();
+        let now_secs = m.info.timestamp.as_secs();
         let item = oktz_plugin_api::AlbumMedia {
-            id: m.info.id.clone(),
+            id: m.info.id.as_str().to_string(),
             timestamp: now_secs,
             from_me: m.info.source.is_from_me,
             media: None,
@@ -5328,13 +5324,13 @@ impl Pipeline {
             .recent_media_data
             .lock()
             .unwrap_or_else(|e: std::sync::PoisonError<_>| e.into_inner());
-        data_guard.insert(m.info.id.clone(), data);
+        data_guard.insert(m.info.id.as_str().to_string(), data);
         // `MediaData` tidak punya timestamp — eviksi arbitrer 128 entri,
         // kecuali entri yang baru dimasukkan.
         if data_guard.len() > Self::RECENT_MEDIA_DATA_MAX {
             let buang: Vec<String> = data_guard
                 .keys()
-                .filter(|k| *k != &m.info.id)
+                .filter(|k| k.as_str() != m.info.id.as_str())
                 .take(Self::RECENT_MEDIA_EVICT_BATCH)
                 .cloned()
                 .collect();
@@ -5379,7 +5375,7 @@ impl Pipeline {
             if timers.len() > 4096 {
                 timers.retain(|_, (_, terlihat)| now - *terlihat < 86_400_000 * 7);
             }
-            match m.info.ephemeral_expiration {
+            match m.ephemeral_expiration {
                 Some(exp) => {
                     timers.insert(caller.chat.clone(), (exp, now));
                 }
@@ -5392,7 +5388,7 @@ impl Pipeline {
         // Filter replay: history-sync setelah (re)connect kirim pesan lama.
         // Pesan >60s sebelum boot dibuang — perintah lama tidak dieksekusi ulang.
         let boot_ms = self.boot_ms.load(std::sync::atomic::Ordering::Relaxed);
-        if boot_ms > 0 && Dedup::is_stale_replay(m.info.timestamp.timestamp(), boot_ms) {
+        if boot_ms > 0 && Dedup::is_stale_replay(m.info.timestamp.as_secs(), boot_ms) {
             return Ok(Outcome::Deduped);
         }
 
@@ -5428,7 +5424,14 @@ impl Pipeline {
             .split(['@', ':'])
             .next()
             .unwrap_or(&caller.sender);
-        ui::pesan_masuk(m.info.timestamp, tipe, &nama_tampil, id, balasan, isi);
+        ui::pesan_masuk(
+            chrono::DateTime::from_timestamp(m.info.timestamp.as_secs(), 0).unwrap_or_default(),
+            tipe,
+            &nama_tampil,
+            id,
+            balasan,
+            isi,
+        );
 
         // `handler.js:1120-1124` — SEMUA pesan dengan body dapat +15 EXP,
         // sebelum gate apa pun. Notifikasi level-up versi teks; kartu canvas
@@ -5585,7 +5588,8 @@ impl Pipeline {
                             "gagal menyimpan mutasi answer handler; balasan tidak dikirim"
                         );
                         ui::status_kirim(
-                            m.info.timestamp,
+                            chrono::DateTime::from_timestamp(m.info.timestamp.as_secs(), 0)
+                                .unwrap_or_default(),
                             false,
                             &nama_tampil,
                             ui_t0.elapsed().as_secs_f64() * 1000.0,
@@ -5622,7 +5626,8 @@ impl Pipeline {
                 if terkirim {
                     // ponytail: jawaban game/main non-command tetap kirim bot → ✓
                     ui::status_kirim(
-                        m.info.timestamp,
+                        chrono::DateTime::from_timestamp(m.info.timestamp.as_secs(), 0)
+                            .unwrap_or_default(),
                         true,
                         &nama_tampil,
                         ui_t0.elapsed().as_secs_f64() * 1000.0,
@@ -5755,7 +5760,8 @@ impl Pipeline {
                     );
                     // ponytail: mutasi gagal + balasan dibatalkan = error, tampil ✕
                     ui::status_kirim(
-                        m.info.timestamp,
+                        chrono::DateTime::from_timestamp(m.info.timestamp.as_secs(), 0)
+                            .unwrap_or_default(),
                         false,
                         &nama_tampil,
                         ui_t0.elapsed().as_secs_f64() * 1000.0,
@@ -5807,7 +5813,8 @@ impl Pipeline {
             // Chat tanpa balasan (Reply::None) sengaja tak ber-tanda.
             if terkirim {
                 ui::status_kirim(
-                    m.info.timestamp,
+                    chrono::DateTime::from_timestamp(m.info.timestamp.as_secs(), 0)
+                        .unwrap_or_default(),
                     !plugin_gagal,
                     &nama_tampil,
                     ui_t0.elapsed().as_secs_f64() * 1000.0,
@@ -5856,7 +5863,7 @@ impl Pipeline {
         // ponytail: error pipeline (media/kirim) selalu ✕ di UI, meski pesan
         // "kendala"-nya sendiri terkirim ke user.
         ui::status_kirim(
-            m.info.timestamp,
+            chrono::DateTime::from_timestamp(m.info.timestamp.as_secs(), 0).unwrap_or_default(),
             false,
             &if caller.push_name.is_empty() {
                 ui::nomor(&caller.sender)
@@ -6055,7 +6062,7 @@ impl Pipeline {
         // `flush_exp` menuliskannya sekali; tulisnya write-behind 15 dtk.
         let user = self.ctx.user_entry(&caller.sender);
         let calculate_level = |exp: i64| exp.div_euclid(EXP_PER_LEVEL) + 1;
-        let (old_exp, old_level, new_level) = {
+        let (old_level, new_level) = {
             let mut g = self.exp_pending.lock().unwrap_or_else(|e| e.into_inner());
             let old_exp = self.exp_dari_buffer(&g, &caller.sender);
             if old_exp == -1 {
@@ -6065,7 +6072,7 @@ impl Pipeline {
             let old_level = calculate_level(old_exp);
             let new_level = calculate_level(new_exp);
             g.insert(caller.sender.clone(), (new_exp, old_level, new_level));
-            (old_exp, old_level, new_level)
+            (old_level, new_level)
         };
         if new_level > old_level {
             self.kirim_notif_levelup(m, caller, &user, new_level).await;
@@ -6189,7 +6196,7 @@ impl Pipeline {
                 jid: caller.sender.clone(),
                 data,
             }],
-            m.info.timestamp.timestamp(),
+            m.info.timestamp.as_millis(),
         ) {
             tracing::warn!(error = %e, "gagal menulis stat level-up");
         }
@@ -6905,7 +6912,7 @@ mod tests {
     use oktz_plugin_api::Tombol;
     use serde_json::json;
     use whatsapp_rust::types::message::MessageSource;
-    use whatsapp_rust::waproto::whatsapp::__buffa::oneof::message::interactive_message::InteractiveMessage as ImOneof;
+    use whatsapp_rust::waproto::whatsapp::message::interactive_message::InteractiveMessage as ImOneof;
     use whatsapp_rust::{GroupParticipant, ParticipantType};
 
     // ---------- helper ----------
@@ -7411,22 +7418,23 @@ mod tests {
     fn inbound(body: &str, sender: &str, chat: &str, is_group: bool, id: &str) -> InboundMessage {
         // `InboundMessage` `#[non_exhaustive]` (events.rs:1125) — dibangun lewat
         // builder hasil derive `bon::Builder`.
+        let mut message = wa::Message::default();
+        message.conversation = Some(body.to_string());
+        let source = MessageSource {
+            chat: chat.parse().unwrap(),
+            sender: sender.parse().unwrap(),
+            is_from_me: false,
+            is_group,
+            ..Default::default()
+        };
+        let info = MessageInfo {
+            source,
+            id: id.into(),
+            ..Default::default()
+        };
         InboundMessage::builder()
-            .message(Arc::new(wa::Message {
-                conversation: Some(body.to_string()),
-                ..Default::default()
-            }))
-            .info(Arc::new(MessageInfo {
-                source: MessageSource {
-                    chat: chat.parse().unwrap(),
-                    sender: sender.parse().unwrap(),
-                    is_from_me: false,
-                    is_group,
-                    ..Default::default()
-                },
-                id: id.to_string(),
-                ..Default::default()
-            }))
+            .message(Arc::new(message))
+            .info(Arc::new(info))
             .build()
     }
 
@@ -8604,23 +8612,26 @@ mod tests {
         assert_eq!(p.kind, MediaKind::Sticker);
         assert_eq!(p.sticker.and_then(|s| s.audio), Some(audio));
 
-        let msg = wa::Message {
-            sticker_message: MessageField::some(wa::message::StickerMessage {
-                audio_message: MessageField::some(wa::message::AudioMessage {
-                    mimetype: Some("audio/ogg; codecs=opus".into()),
-                    ptt: Some(true),
-                    ..Default::default()
-                }),
-                ..Default::default()
-            }),
-            ..Default::default()
-        };
+        let mut audio_msg = wa::message::AudioMessage::default();
+        audio_msg.mimetype = Some("audio/ogg; codecs=opus".into());
+        audio_msg.ptt = Some(true);
+        let mut stiker = wa::message::StickerMessage::default();
+        stiker.audio = Some(wa::message::sticker_message::Audio::AudioMessage(Box::new(
+            audio_msg,
+        )));
+        let mut msg = wa::Message::default();
+        msg.sticker_message = MessageField::some(stiker);
         let wire = whatsapp_rust::waproto::codec::message_to_vec(&msg);
         let balik = whatsapp_rust::waproto::codec::message_decode(&wire).unwrap();
         let audio = balik
             .sticker_message
             .as_option()
-            .and_then(|s| s.audio_message.as_option())
+            .and_then(|s| {
+                s.audio.as_ref().and_then(|a| match a {
+                    wa::message::sticker_message::Audio::AudioMessage(m) => Some(&**m),
+                    _ => None,
+                })
+            })
             .expect("audioMessage field 26 harus ikut wire");
         assert_eq!(audio.ptt, Some(true));
     }
@@ -9149,13 +9160,12 @@ mod tests {
 
     #[test]
     fn caption_foto_menjadi_body_dan_command() {
-        let m = wa::Message {
-            image_message: MessageField::some(wa::message::ImageMessage {
-                caption: Some(".sd https://cdn.example.com/s.mp3".into()),
-                ..Default::default()
-            }),
-            ..Default::default()
-        };
+        let mut m = wa::Message::default();
+        m.image_message = MessageField::some({
+            let mut img = wa::message::ImageMessage::default();
+            img.caption = Some(".sd https://cdn.example.com/s.mp3".into());
+            img
+        });
         let body = extract_body(&m).expect("caption harus jadi body");
         let parsed = parse_command(&body, &ParseOptions::default());
         assert!(parsed.is_command);
@@ -9170,31 +9180,25 @@ mod tests {
 
     #[test]
     fn empty_conversation_is_treated_as_no_body() {
-        let m = wa::Message {
-            conversation: Some(String::new()),
-            ..Default::default()
-        };
+        let mut m = wa::Message::default();
+        m.conversation = Some(String::new());
         assert_eq!(extract_body(&m), None);
     }
 
     #[test]
     fn interactive_response_yields_selected_id_from_params_json() {
-        let m = wa::Message {
-            interactive_response_message: MessageField::some(
-                wa::message::InteractiveResponseMessage {
-                    interactive_response_message: Some(IrOneof::NativeFlowResponseMessage(
-                        Box::new(
-                            wa::message::interactive_response_message::NativeFlowResponseMessage {
-                                params_json: Some(r#"{"id":"btn_1"}"#.into()),
-                                ..Default::default()
-                            },
-                        ),
-                    )),
-                    ..Default::default()
+        let mut m = wa::Message::default();
+        m.interactive_response_message = MessageField::some({
+            let mut irm = wa::message::InteractiveResponseMessage::default();
+            irm.interactive_response_message = Some(IrOneof::NativeFlowResponseMessage(Box::new(
+                {
+                    let mut nf = wa::message::interactive_response_message::NativeFlowResponseMessage::default();
+                    nf.params_json = Some(r#"{"id":"btn_1"}"#.into());
+                    nf
                 },
-            ),
-            ..Default::default()
-        };
+            )));
+            irm
+        });
         assert_eq!(extract_body(&m), Some("btn_1".into()));
     }
 
@@ -9325,22 +9329,27 @@ mod tests {
             ParseOptions::default(),
         );
         let m = InboundMessage::builder()
-            .message(Arc::new(wa::Message {
-                conversation: Some("halo".to_string()),
-                ..Default::default()
-            }))
-            .info(Arc::new(MessageInfo {
-                source: MessageSource {
+            .message({
+                let mut msg = wa::Message::default();
+                msg.conversation = Some("halo".to_string());
+                Arc::new(msg)
+            })
+            .info({
+                let source = MessageSource {
                     chat: "628222@s.whatsapp.net".parse().unwrap(),
                     sender: "247957890850846@lid".parse().unwrap(),
                     sender_alt: Some("628222@s.whatsapp.net".parse().unwrap()),
                     is_from_me: false,
                     is_group: false,
                     ..Default::default()
-                },
-                id: "ALT1".to_string(),
-                ..Default::default()
-            }))
+                };
+                let info = MessageInfo {
+                    source,
+                    id: "ALT1".into(),
+                    ..Default::default()
+                };
+                Arc::new(info)
+            })
             .build();
         let caller = p.caller_of(&m);
         assert_eq!(caller.sender, "628222@s.whatsapp.net");
@@ -9610,7 +9619,7 @@ mod tests {
         let h = handler_pesan(tx);
         h.handle_event(messages_event(&["B1", "B2", "B3"]));
         let ids: Vec<String> = std::iter::from_fn(|| rx.try_recv().ok())
-            .map(|m| m.info.id.clone())
+            .map(|m| m.info.id.as_str().to_string())
             .collect();
         assert_eq!(ids, vec!["B1", "B2", "B3"]);
     }
@@ -9651,7 +9660,7 @@ mod tests {
         }
         let mut got = Vec::new();
         while let Ok(m) = rx.try_recv() {
-            got.push(m.info.id.clone());
+            got.push(m.info.id.as_str().to_string());
         }
         assert_eq!(
             got,
@@ -9784,23 +9793,19 @@ mod tests {
     fn real_group_metadata() -> GroupMetadata {
         // Bentuk persis `GroupInfoResponse` yang di-`GroupMetadata::from`
         // (`features/groups.rs:268`): `participant_type` tri-state.
-        let p = |jid: &str, t: ParticipantType| GroupParticipant {
-            jid: jid.parse().unwrap(),
-            phone_number: None,
-            lid: None,
-            username: None,
-            participant_type: t,
-            details: None,
+        let p = |jid: &str, t: ParticipantType| {
+            let mut g = GroupParticipant::new(jid.parse().unwrap());
+            g.participant_type = t;
+            g
         };
-        GroupMetadata {
-            participants: vec![
-                p("111@s.whatsapp.net", ParticipantType::SuperAdmin),
-                p("222@s.whatsapp.net", ParticipantType::Admin),
-                p("333@s.whatsapp.net", ParticipantType::Member),
-                p("444@lid", ParticipantType::Member),
-            ],
-            ..Default::default()
-        }
+        let mut meta = GroupMetadata::new("120363000000000000@g.us".parse().unwrap());
+        meta.participants = vec![
+            p("111@s.whatsapp.net", ParticipantType::SuperAdmin),
+            p("222@s.whatsapp.net", ParticipantType::Admin),
+            p("333@s.whatsapp.net", ParticipantType::Member),
+            p("444@lid", ParticipantType::Member),
+        ];
+        meta
     }
 
     #[test]
@@ -9854,21 +9859,16 @@ mod tests {
         // nomor dengan device (`62812x:16@...`) harus tetap cocok dengan
         // peserta metadata yang bersih. Inilah kasus nyata `.antilinkgc`
         // menolak padahal bot sudah admin di grup LID.
-        let p = |jid: &str, t: ParticipantType| GroupParticipant {
-            jid: jid.parse().unwrap(),
-            phone_number: None,
-            lid: None,
-            username: None,
-            participant_type: t,
-            details: None,
+        let p = |jid: &str, t: ParticipantType| {
+            let mut g = GroupParticipant::new(jid.parse().unwrap());
+            g.participant_type = t;
+            g
         };
-        let meta = GroupMetadata {
-            participants: vec![
-                p("628123456789@s.whatsapp.net", ParticipantType::Admin),
-                p("555666777888999@lid", ParticipantType::Admin),
-            ],
-            ..Default::default()
-        };
+        let mut meta = GroupMetadata::new("120363000000000000@g.us".parse().unwrap());
+        meta.participants = vec![
+            p("628123456789@s.whatsapp.net", ParticipantType::Admin),
+            p("555666777888999@lid", ParticipantType::Admin),
+        ];
         assert!(roster_from(&meta, &["628123456789:16@s.whatsapp.net".into()]).is_bot_admin);
         assert!(roster_from(&meta, &["555666777888999:44@lid".into()]).is_bot_admin);
         assert!(!roster_from(&meta, &["628987654321:16@s.whatsapp.net".into()]).is_bot_admin);
@@ -10548,7 +10548,11 @@ mod tests {
         assert_eq!(plug.calls(), 0, "handler plugin TIDAK boleh dipanggil");
         assert_eq!(
             s.deleted(),
-            vec![(GROUP.to_string(), m.info.id.clone(), MEMBER.to_string())],
+            vec![(
+                GROUP.to_string(),
+                m.info.id.as_str().to_string(),
+                MEMBER.to_string()
+            )],
             "pesan link harus dihapus untuk semua orang"
         );
         let texts = s.texts();
@@ -10580,7 +10584,11 @@ mod tests {
             assert_eq!(plug.calls(), 0, "{key}: handler tidak boleh dipanggil");
             assert_eq!(
                 s.deleted(),
-                vec![(GROUP.to_string(), m.info.id.clone(), MEMBER.to_string())],
+                vec![(
+                    GROUP.to_string(),
+                    m.info.id.as_str().to_string(),
+                    MEMBER.to_string()
+                )],
                 "{key}: pesan link harus dihapus"
             );
         }
@@ -10599,17 +10607,16 @@ mod tests {
             r#"{"groups": {"120363@g.us": {"antilinkall": "on"}}}"#,
         );
         let m = InboundMessage::builder()
-            .message(Arc::new(wa::Message {
-                extended_text_message: MessageField::some(wa::message::ExtendedTextMessage {
-                    text: Some("kunjungi https://contoh.com/x".into()),
-                    context_info: MessageField::some(wa::ContextInfo {
-                        participant: Some("628222@s.whatsapp.net".into()),
-                        ..Default::default()
-                    }),
-                    ..Default::default()
-                }),
-                ..Default::default()
-            }))
+            .message({
+                let mut ci = wa::ContextInfo::default();
+                ci.participant = Some("628222@s.whatsapp.net".into());
+                let mut ext = wa::message::ExtendedTextMessage::default();
+                ext.text = Some("kunjungi https://contoh.com/x".into());
+                ext.context_info = MessageField::some(ci);
+                let mut msg = wa::Message::default();
+                msg.extended_text_message = MessageField::some(ext);
+                Arc::new(msg)
+            })
             .info(Arc::new(MessageInfo {
                 source: MessageSource {
                     chat: GROUP.parse().unwrap(),
@@ -10645,15 +10652,17 @@ mod tests {
         let plug = TestPlugin::new(3, 0, false);
         let (p, s) = grp(&plug, r#"{"groups": {"120363@g.us": {"antitagsw": "on"}}}"#);
         let m = InboundMessage::builder()
-            .message(Arc::new(wa::Message {
-                group_status_mention_message: MessageField::some(wa::message::FutureProofMessage {
-                    message: MessageField::some(wa::Message {
-                        conversation: Some("status".into()),
-                        ..Default::default()
-                    }),
-                }),
-                ..Default::default()
-            }))
+            .message({
+                let mut fpm = wa::message::FutureProofMessage::default();
+                fpm.message = MessageField::some({
+                    let mut inner = wa::Message::default();
+                    inner.conversation = Some("status".into());
+                    inner
+                });
+                let mut msg = wa::Message::default();
+                msg.group_status_mention_message = MessageField::some(fpm);
+                Arc::new(msg)
+            })
             .info(Arc::new(MessageInfo {
                 source: MessageSource {
                     chat: GROUP.parse().unwrap(),
@@ -11558,23 +11567,19 @@ mod tests {
         participant: Option<&str>,
     ) -> InboundMessage {
         let mut m = inbound(body, sender, chat, is_group, "Q1");
-        m.message = Arc::new(wa::Message {
-            extended_text_message: MessageField::some(wa::message::ExtendedTextMessage {
-                text: Some(body.to_string()),
-                context_info: MessageField::some(wa::ContextInfo {
-                    stanza_id: Some("QUOTED1".to_string()),
-                    participant: participant.map(str::to_string),
-                    mentioned_jid: vec!["628999@s.whatsapp.net".to_string()],
-                    quoted_message: MessageField::some(wa::Message {
-                        conversation: Some(quoted_body.to_string()),
-                        ..Default::default()
-                    }),
-                    ..Default::default()
-                }),
-                ..Default::default()
-            }),
-            ..Default::default()
-        });
+        let mut quoted = wa::Message::default();
+        quoted.conversation = Some(quoted_body.to_string());
+        let mut ci = wa::ContextInfo::default();
+        ci.stanza_id = Some("QUOTED1".to_string());
+        ci.participant = participant.map(str::to_string);
+        ci.mentioned_jid = vec!["628999@s.whatsapp.net".to_string()];
+        ci.quoted_message = MessageField::some(quoted);
+        let mut ext = wa::message::ExtendedTextMessage::default();
+        ext.text = Some(body.to_string());
+        ext.context_info = MessageField::some(ci);
+        let mut msg = wa::Message::default();
+        msg.extended_text_message = MessageField::some(ext);
+        m.message = Arc::new(msg);
         m
     }
 
@@ -11621,32 +11626,26 @@ mod tests {
             false,
             "QVO1",
         );
-        m.message = Arc::new(wa::Message {
-            extended_text_message: MessageField::some(wa::message::ExtendedTextMessage {
-                text: Some(".rvo".to_string()),
-                context_info: MessageField::some(wa::ContextInfo {
-                    stanza_id: Some("QVO2".to_string()),
-                    quoted_message: MessageField::some(wa::Message {
-                        view_once_message_v2: MessageField::some(wa::message::FutureProofMessage {
-                            message: MessageField::some(wa::Message {
-                                extended_text_message: MessageField::some(
-                                    wa::message::ExtendedTextMessage {
-                                        text: Some("rahasia".to_string()),
-                                        view_once: Some(true),
-                                        ..Default::default()
-                                    },
-                                ),
-                                ..Default::default()
-                            }),
-                        }),
-                        ..Default::default()
-                    }),
-                    ..Default::default()
-                }),
-                ..Default::default()
-            }),
-            ..Default::default()
+        let mut inner_ext = wa::message::ExtendedTextMessage::default();
+        inner_ext.text = Some("rahasia".to_string());
+        inner_ext.view_once = Some(true);
+        let mut inner_msg = wa::Message::default();
+        inner_msg.extended_text_message = MessageField::some(inner_ext);
+        let mut fpm = wa::message::FutureProofMessage::default();
+        fpm.message = MessageField::some(inner_msg);
+        let mut ci = wa::ContextInfo::default();
+        ci.stanza_id = Some("QVO2".to_string());
+        ci.quoted_message = MessageField::some({
+            let mut quoted = wa::Message::default();
+            quoted.view_once_message_v2 = MessageField::some(fpm);
+            quoted
         });
+        let mut ext = wa::message::ExtendedTextMessage::default();
+        ext.text = Some(".rvo".to_string());
+        ext.context_info = MessageField::some(ci);
+        let mut msg = wa::Message::default();
+        msg.extended_text_message = MessageField::some(ext);
+        m.message = Arc::new(msg);
 
         let q = p.caller_of(&m).quoted.expect("quoted harus terbaca");
         assert_eq!(q.text, "rahasia");
@@ -11682,24 +11681,21 @@ mod tests {
             false,
             "M1",
         );
-        m.message = Arc::new(wa::Message {
-            extended_text_message: MessageField::some(wa::message::ExtendedTextMessage {
-                text: Some("lihat".into()),
-                context_info: MessageField::some(wa::ContextInfo {
-                    quoted_message: MessageField::some(wa::Message {
-                        image_message: MessageField::some(wa::message::ImageMessage {
-                            mimetype: Some("image/jpeg".into()),
-                            caption: Some("foto".into()),
-                            ..Default::default()
-                        }),
-                        ..Default::default()
-                    }),
-                    ..Default::default()
-                }),
-                ..Default::default()
-            }),
-            ..Default::default()
+        let mut quoted = wa::Message::default();
+        quoted.image_message = MessageField::some({
+            let mut img = wa::message::ImageMessage::default();
+            img.mimetype = Some("image/jpeg".into());
+            img.caption = Some("foto".into());
+            img
         });
+        let mut ci = wa::ContextInfo::default();
+        ci.quoted_message = MessageField::some(quoted);
+        let mut ext = wa::message::ExtendedTextMessage::default();
+        ext.text = Some("lihat".into());
+        ext.context_info = MessageField::some(ci);
+        let mut msg = wa::Message::default();
+        msg.extended_text_message = MessageField::some(ext);
+        m.message = Arc::new(msg);
         let p = Pipeline::new(
             StoreContext::new(store_with("qi", "{}")),
             Arc::new(RecordingSender::default()),

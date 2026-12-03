@@ -114,21 +114,22 @@ fn store_with(body: &str) -> Arc<JsonStore> {
 
 fn inbound(body: &str, id: &str) -> InboundMessage {
     InboundMessage::builder()
-        .message(Arc::new(Message {
-            conversation: Some(body.to_string()),
-            ..Default::default()
-        }))
-        .info(Arc::new(MessageInfo {
-            source: MessageSource {
-                chat: GROUP.parse::<Jid>().unwrap(),
-                sender: MEMBER.parse::<Jid>().unwrap(),
-                is_from_me: false,
-                is_group: true,
-                ..Default::default()
-            },
-            id: id.to_string(),
-            ..Default::default()
-        }))
+        .message({
+            let mut msg = Message::default();
+            msg.conversation = Some(body.to_string());
+            Arc::new(msg)
+        })
+        .info({
+            let mut info = MessageInfo::default();
+            let mut source = MessageSource::default();
+            source.chat = GROUP.parse::<Jid>().unwrap();
+            source.sender = MEMBER.parse::<Jid>().unwrap();
+            source.is_from_me = false;
+            source.is_group = true;
+            info.source = source;
+            info.id = id.to_string().into();
+            Arc::new(info)
+        })
         .build()
 }
 

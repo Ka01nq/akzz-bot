@@ -46,5 +46,5 @@ pub use whatsapp_rust::wacore_binary::Node;
 pub use whatsapp_rust::waproto::whatsapp::{Message, MessageKey};
 // Oneof `interactiveMessage` — dipakai consumer (test integrasi) untuk
 // memeriksa tombol native-flow yang benar-benar terkirim.
-pub use whatsapp_rust::waproto::whatsapp::__buffa::oneof::message::interactive_message::InteractiveMessage as ImOneof;
-pub use whatsapp_rust::{Jid, SendOptions};
+pub use whatsapp_rust::waproto::whatsapp::message::interactive_message::InteractiveMessage as ImOneof;
+pub use whatsapp_rust::{Jid, SendOptions, SendRequest};

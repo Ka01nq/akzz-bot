@@ -2,44 +2,108 @@ use std::str::FromStr;
 use wacore_binary::{Jid, JidExt};
 use waproto::whatsapp as wa;
 
-/// Single source of truth for the message types that carry a `context_info`
-/// field. Consumed by `for_each_context_info_message!`, `set_context_info`
-/// (via an inlined `try_attach!`), `get_ephemeral_expiration`, and
-/// `set_ephemeral_expiration`. Add new WA message types with context_info here.
-macro_rules! with_context_info_fields {
-    ($callback:ident!($($prefix:tt)*)) => {
-        $callback!($($prefix)*
-            extended_text_message,
-            image_message,
-            video_message,
-            ptv_message,
-            audio_message,
-            document_message,
-            sticker_message,
-            location_message,
-            live_location_message,
-            contact_message,
-            contacts_array_message,
-            buttons_message,
-            buttons_response_message,
-            list_message,
-            list_response_message,
-            template_message,
-            template_button_reply_message,
-            interactive_message,
-            interactive_response_message,
-            poll_creation_message,
-            poll_creation_message_v2,
-            poll_creation_message_v3,
-            product_message,
-            order_message,
-            group_invite_message,
-            event_message,
-            sticker_pack_message,
-            newsletter_admin_invite_message,
-        )
+// Ordered FutureProofMessage fields shared with the send classifier. Each walk
+// handles device-sent, edits, and empty wrappers according to its own contract.
+macro_rules! for_each_classified_fp_wrapper {
+    ($callback:ident) => {
+        $callback!(ephemeral_message);
+        $callback!(view_once_message);
+        $callback!(view_once_message_v2);
+        $callback!(view_once_message_v2_extension);
+        $callback!(document_with_caption_message);
+        $callback!(group_mentioned_message);
+        $callback!(bot_invoke_message);
+        $callback!(associated_child_message);
+        $callback!(poll_creation_option_image_message);
+        $callback!(event_cover_image);
+        $callback!(group_status_message);
+        $callback!(group_status_message_v2);
+        $callback!(group_status_mention_message);
+        $callback!(status_add_yours);
+        $callback!(status_mention_message);
+        $callback!(question_message);
+        $callback!(question_reply_message);
+        $callback!(spoiler_message);
+        $callback!(lottie_sticker_message);
+        $callback!(audio_sticker_message);
+        $callback!(limit_sharing_message);
+        $callback!(newsletter_admin_profile_message);
+        $callback!(newsletter_admin_profile_message_v2);
+        $callback!(poll_creation_message_v4);
+        $callback!(bot_forwarded_message);
     };
 }
+pub(crate) use for_each_classified_fp_wrapper;
+
+macro_rules! for_each_base_wrapper {
+    ($callback:ident) => {
+        $callback!(device_sent_message);
+        for_each_classified_fp_wrapper!($callback);
+        $callback!(edited_message);
+    };
+}
+
+/// Direct `Message` fields whose payload declares `ContextInfo` in the schema.
+/// The order preserves the helpers' first-carrier precedence; new carriers are
+/// appended. All direct carriers are included, even non-renderable bodies:
+/// these helpers expose schema fields, not a promise that a body can be sent.
+/// `MessageContextInfo`, wrapper contents, and contexts nested inside payloads
+/// are distinct and are not direct carriers. Wire metadata lets history sync
+/// share this list without changing its any-forwarded-carrier policy.
+macro_rules! with_context_info_fields {
+    ($callback:ident!($($prefix:tt)*)) => {
+        $callback! { $($prefix)*
+            extended_text_message => EXTENDED_TEXT_MESSAGE / message::extended_text_message,
+            image_message => IMAGE_MESSAGE / message::image_message,
+            video_message => VIDEO_MESSAGE / message::video_message,
+            ptv_message => PTV_MESSAGE / message::video_message,
+            audio_message => AUDIO_MESSAGE / message::audio_message,
+            document_message => DOCUMENT_MESSAGE / message::document_message,
+            sticker_message => STICKER_MESSAGE / message::sticker_message,
+            location_message => LOCATION_MESSAGE / message::location_message,
+            live_location_message => LIVE_LOCATION_MESSAGE / message::live_location_message,
+            contact_message => CONTACT_MESSAGE / message::contact_message,
+            contacts_array_message => CONTACTS_ARRAY_MESSAGE / message::contacts_array_message,
+            buttons_message => BUTTONS_MESSAGE / message::buttons_message,
+            buttons_response_message => BUTTONS_RESPONSE_MESSAGE / message::buttons_response_message,
+            list_message => LIST_MESSAGE / message::list_message,
+            list_response_message => LIST_RESPONSE_MESSAGE / message::list_response_message,
+            template_message => TEMPLATE_MESSAGE / message::template_message,
+            template_button_reply_message => TEMPLATE_BUTTON_REPLY_MESSAGE / message::template_button_reply_message,
+            interactive_message => INTERACTIVE_MESSAGE / message::interactive_message,
+            interactive_response_message => INTERACTIVE_RESPONSE_MESSAGE / message::interactive_response_message,
+            poll_creation_message => POLL_CREATION_MESSAGE / message::poll_creation_message,
+            poll_creation_message_v2 => POLL_CREATION_MESSAGE_V2 / message::poll_creation_message,
+            poll_creation_message_v3 => POLL_CREATION_MESSAGE_V3 / message::poll_creation_message,
+            product_message => PRODUCT_MESSAGE / message::product_message,
+            order_message => ORDER_MESSAGE / message::order_message,
+            group_invite_message => GROUP_INVITE_MESSAGE / message::group_invite_message,
+            event_message => EVENT_MESSAGE / message::event_message,
+            sticker_pack_message => STICKER_PACK_MESSAGE / message::sticker_pack_message,
+            newsletter_admin_invite_message => NEWSLETTER_ADMIN_INVITE_MESSAGE / message::newsletter_admin_invite_message,
+            poll_creation_message_v5 => POLL_CREATION_MESSAGE_V5 / message::poll_creation_message,
+            poll_creation_message_v6 => POLL_CREATION_MESSAGE_V6 / message::poll_creation_message,
+            call => CALL / message::call,
+            request_phone_number_message => REQUEST_PHONE_NUMBER_MESSAGE / message::request_phone_number_message,
+            message_history_bundle => MESSAGE_HISTORY_BUNDLE / message::message_history_bundle,
+            album_message => ALBUM_MESSAGE / message::album_message,
+            poll_result_snapshot_message => POLL_RESULT_SNAPSHOT_MESSAGE / message::poll_result_snapshot_message,
+            rich_response_message => RICH_RESPONSE_MESSAGE / ai_rich_response_message,
+            message_history_notice => MESSAGE_HISTORY_NOTICE / message::message_history_notice,
+            newsletter_follower_invite_message_v2 => NEWSLETTER_FOLLOWER_INVITE_MESSAGE_V2 / message::newsletter_follower_invite_message,
+            poll_result_snapshot_message_v3 => POLL_RESULT_SNAPSHOT_MESSAGE_V3 / message::poll_result_snapshot_message,
+            event_invite_message => EVENT_INVITE_MESSAGE / message::event_invite_message,
+            split_payment_message => SPLIT_PAYMENT_MESSAGE / message::split_payment_message,
+            music_message => MUSIC_MESSAGE / message::music_message,
+            instant_image_message => INSTANT_IMAGE_MESSAGE / message::image_message,
+            request_location_message => REQUEST_LOCATION_MESSAGE / message::request_location_message,
+            instant_video_message => INSTANT_VIDEO_MESSAGE / message::video_message,
+            payment_details_message => PAYMENT_DETAILS_MESSAGE / message::payment_details_message,
+        }
+    };
+}
+
+pub(crate) use with_context_info_fields;
 
 /// Applies an operation to all message types that have a `context_info` field.
 ///
@@ -56,7 +120,7 @@ macro_rules! for_each_context_info_message {
 }
 
 macro_rules! for_each_context_info_impl {
-    ($msg:expr, $ctx:ident, $body:block, $($field:ident),+ $(,)?) => {
+    ($msg:expr, $ctx:ident, $body:block, $($field:ident => $tag:ident / $($module:ident)::+),+ $(,)?) => {
         $(
             if let Some(m) = $msg.$field.as_option_mut()
                 && let Some($ctx) = m.context_info.as_option_mut()
@@ -67,15 +131,15 @@ macro_rules! for_each_context_info_impl {
     };
 }
 
-/// Returns `Some(ctx)` for the first message variant carrying a `ContextInfo`,
-/// short-circuiting on match (`break 'find`). Read-only variant of
+/// Returns `Some(ctx)` for the first message variant with a present `ContextInfo`.
+/// Read-only variant of
 /// [`for_each_context_info_message!`].
 macro_rules! find_context_info_ref {
     ($msg:expr) => {{ with_context_info_fields!(find_context_info_impl!($msg,)) }};
 }
 
 macro_rules! find_context_info_impl {
-    ($msg:expr, $($field:ident),+ $(,)?) => {{
+    ($msg:expr, $($field:ident => $tag:ident / $($module:ident)::+),+ $(,)?) => {{
         let mut found: Option<&wa::ContextInfo> = None;
         $(
             if found.is_none()
@@ -103,27 +167,32 @@ pub trait MessageBuilderExt {
 
 impl MessageBuilderExt for wa::Message {
     fn text(text: impl Into<String>) -> wa::Message {
-        wa::Message {
-            conversation: Some(text.into()),
-            ..Default::default()
+        {
+            let mut proto = wa::Message::default();
+            proto.conversation = Some(text.into());
+            proto
         }
     }
 
     fn text_with_context(text: impl Into<String>, context: wa::ContextInfo) -> wa::Message {
-        wa::Message {
-            extended_text_message: buffa::MessageField::some(wa::message::ExtendedTextMessage {
-                text: Some(text.into()),
-                context_info: buffa::MessageField::some(context),
-                ..Default::default()
-            }),
-            ..Default::default()
+        {
+            let mut proto = wa::Message::default();
+            proto.extended_text_message = waproto::protobuf::MessageField::some({
+                let mut proto = wa::message::ExtendedTextMessage::default();
+                proto.text = Some(text.into());
+                proto.context_info = waproto::protobuf::MessageField::some(context);
+                proto
+            });
+            proto
         }
     }
 }
 
 /// Extension trait for wa::Message
 pub trait MessageExt {
-    /// Recursively unwraps ephemeral/view-once/document_with_caption/edited wrappers to get the core message.
+    /// Follows the first wrapper with an inner message at each level: device-sent,
+    /// the send classifier's ordered wrappers, then edited. Returns the current
+    /// message when no wrapper has a body or the protobuf recursion limit is reached.
     fn get_base_message(&self) -> &wa::Message;
     /// Consuming version of [`get_base_message`](Self::get_base_message). Moves the innermost message out of
     /// wrapper types (device_sent, ephemeral, view_once, etc.) without cloning.
@@ -147,12 +216,10 @@ pub trait MessageExt {
     /// ```ignore
     /// use wacore::proto_helpers::MessageExt;
     ///
-    /// let context_info = wa::ContextInfo {
-    ///     stanza_id: Some(message_id.clone()),
-    ///     participant: Some(sender_jid.to_string()),
-    ///     quoted_message: buffa::MessageField::from_box(original_message.prepare_for_quote()),
-    ///     ..Default::default()
-    /// };
+    /// let mut context_info = wa::ContextInfo::default();
+    /// context_info.stanza_id = Some(message_id.clone());
+    /// context_info.participant = Some(sender_jid.to_string());
+    /// context_info.quoted_message = waproto::protobuf::MessageField::from_box(original_message.prepare_for_quote());
     /// ```
     fn prepare_for_quote(&self) -> Box<wa::Message>;
 
@@ -167,7 +234,29 @@ pub trait MessageExt {
     ///
     /// Forwards the message body as-is, so existing media is relayed from the same
     /// CDN blob (mediaKey/url are carried over) rather than re-uploaded.
-    fn prepare_for_forward(&self) -> Box<wa::Message>;
+    ///
+    /// Returned by value, unlike [`prepare_for_quote`](Self::prepare_for_quote),
+    /// so the send path can place the copy straight into the allocation it
+    /// hands back as `SendResult::message` instead of re-homing a `Box`.
+    fn prepare_for_forward(&self) -> wa::Message;
+
+    /// Build an image or video message with a new caption while reusing its CDN reference.
+    ///
+    /// Returns `None` for other message types. This does not upload media.
+    fn media_with_caption(&self, caption: &str) -> Option<wa::Message> {
+        let base = self.get_base_message();
+        let mut message = wa::Message::default();
+        if let Some(image) = base.image_message.as_option() {
+            let mut image = image.clone();
+            image.caption = Some(caption.to_owned());
+            message.image_message = waproto::protobuf::MessageField::some(image);
+        } else {
+            let mut video = base.video_message.as_option()?.clone();
+            video.caption = Some(caption.to_owned());
+            message.video_message = waproto::protobuf::MessageField::some(video);
+        }
+        Some(message)
+    }
 
     /// Sets context_info on the first supported message field.
     ///
@@ -178,26 +267,46 @@ pub trait MessageExt {
     /// ```ignore
     /// use wacore::proto_helpers::MessageExt;
     ///
-    /// let mut reply = wa::Message {
-    ///     image_message: buffa::MessageField::some(wa::message::ImageMessage {
-    ///         // ... image data
-    ///         ..Default::default()
-    ///     }),
-    ///     ..Default::default()
-    /// };
+    /// let mut image = wa::message::ImageMessage::default();
+    /// // Set image fields here.
+    /// let mut reply = wa::Message::default();
+    /// reply.image_message = waproto::protobuf::MessageField::some(image);
     ///
-    /// let context = wa::ContextInfo {
-    ///     stanza_id: Some("original-msg-id".to_string()),
-    ///     participant: Some("sender@s.whatsapp.net".to_string()),
-    ///     quoted_message: buffa::MessageField::from_box(original_msg.prepare_for_quote()),
-    ///     ..Default::default()
-    /// };
+    /// let mut context = wa::ContextInfo::default()
+    ///     .with_stanza_id("original-msg-id")
+    ///     .with_participant("sender@s.whatsapp.net");
+    /// context.quoted_message = waproto::protobuf::MessageField::from_box(original_msg.prepare_for_quote());
     ///
     /// reply.set_context_info(context);
     /// ```
     fn set_context_info(&mut self, context: wa::ContextInfo) -> bool;
 
-    /// Reads `context_info.expiration` from the first message type that has it.
+    /// Borrows the first present [`wa::ContextInfo`] on
+    /// [`get_base_message`](Self::get_base_message), without cloning or allocating.
+    ///
+    /// Uses the same wrapper order and carrier precedence as
+    /// [`is_forwarded`](Self::is_forwarded). A carrier without context is skipped;
+    /// an empty but present context is returned. `MessageContextInfo` is a
+    /// separate top-level metadata type and is not returned by this accessor.
+    ///
+    /// Provided by default so existing implementations need no new method.
+    ///
+    /// ```
+    /// use wacore::proto_helpers::{MessageBuilderExt, MessageExt};
+    /// use waproto::whatsapp as wa;
+    ///
+    /// let context = wa::ContextInfo::default().with_stanza_id("original-message");
+    /// let message = wa::Message::text_with_context("reply", context);
+    /// assert_eq!(message.context_info().unwrap().stanza_id.as_deref(), Some("original-message"));
+    /// ```
+    fn context_info(&self) -> Option<&wa::ContextInfo> {
+        let base = self.get_base_message();
+        find_context_info_ref!(base)
+    }
+
+    /// Reads the first positive `context_info.expiration` on this message.
+    /// Unlike [`context_info`](Self::context_info), does not unwrap the message
+    /// and skips contexts whose expiration is missing or zero.
     fn get_ephemeral_expiration(&self) -> Option<u32>;
 
     /// Sets `context_info.expiration` on the first message type found, creating
@@ -213,7 +322,7 @@ pub trait MessageExt {
     /// `messageSecret` for forwarded payloads).
     fn is_forwarded(&self) -> bool;
 
-    /// `true` if `context_info.mentioned_jid` on any base message contains
+    /// `true` if the first present base-message context's `mentioned_jid` contains
     /// a JID whose user-form ends with `@bot`. Mirrors WA Web's
     /// `mentionedJidList.find(jid.isBot())` lookup used to derive
     /// `invokedBotWid` when `messageSecret` is present.
@@ -223,64 +332,39 @@ pub trait MessageExt {
 impl MessageExt for wa::Message {
     fn get_base_message(&self) -> &wa::Message {
         let mut current = self;
-        if let Some(dsm) = self.device_sent_message.as_option()
-            && let Some(msg) = dsm.message.as_option()
-        {
-            current = msg;
-        }
-        if let Some(wrapper) = current.ephemeral_message.as_option()
-            && let Some(msg) = wrapper.message.as_option()
-        {
-            current = msg;
-        }
-        if let Some(wrapper) = current.view_once_message.as_option()
-            && let Some(msg) = wrapper.message.as_option()
-        {
-            current = msg;
-        }
-        if let Some(wrapper) = current.view_once_message_v2.as_option()
-            && let Some(msg) = wrapper.message.as_option()
-        {
-            current = msg;
-        }
-        if let Some(wrapper) = current.view_once_message_v2_extension.as_option()
-            && let Some(msg) = wrapper.message.as_option()
-        {
-            current = msg;
-        }
-        if let Some(wrapper) = current.document_with_caption_message.as_option()
-            && let Some(msg) = wrapper.message.as_option()
-        {
-            current = msg;
-        }
-        if let Some(wrapper) = current.edited_message.as_option()
-            && let Some(msg) = wrapper.message.as_option()
-        {
-            current = msg;
+        for _ in 0..waproto::protobuf::RECURSION_LIMIT {
+            macro_rules! peel {
+                ($field:ident) => {
+                    if let Some(inner) = current
+                        .$field
+                        .as_option()
+                        .and_then(|w| w.message.as_option())
+                    {
+                        current = inner;
+                        continue;
+                    }
+                };
+            }
+            for_each_base_wrapper!(peel);
+            break;
         }
         current
     }
 
     fn into_base_message(mut self) -> wa::Message {
-        macro_rules! peel_wrapper {
-            ($field:ident) => {
-                if let Some(mut wrapper) = self.$field.take() {
-                    if let Some(msg) = wrapper.message.take() {
-                        self = msg;
-                    } else {
-                        self.$field = buffa::MessageField::some(wrapper);
+        for _ in 0..waproto::protobuf::RECURSION_LIMIT {
+            macro_rules! peel {
+                ($field:ident) => {
+                    if let Some(inner) = self.$field.as_option_mut().and_then(|w| w.message.take())
+                    {
+                        self = inner;
+                        continue;
                     }
-                }
-            };
+                };
+            }
+            for_each_base_wrapper!(peel);
+            break;
         }
-
-        peel_wrapper!(device_sent_message);
-        peel_wrapper!(ephemeral_message);
-        peel_wrapper!(view_once_message);
-        peel_wrapper!(view_once_message_v2);
-        peel_wrapper!(view_once_message_v2_extension);
-        peel_wrapper!(document_with_caption_message);
-        peel_wrapper!(edited_message);
         self
     }
 
@@ -364,25 +448,104 @@ impl MessageExt for wa::Message {
     }
 
     fn prepare_for_quote(&self) -> Box<wa::Message> {
-        let mut msg = self.clone();
+        // Fast-path: bare text messages (`conversation`) are by far the most
+        // common quoted messages in chat (and the fixture in warm_dm_reply_quoting).
+        // A bare text message has no wrappers, no ContextInfo fields, and no nested
+        // quote chains. Constructing a direct boxed message avoids cloning ~3.5 KB
+        // of empty protobuf fields onto the stack, running 46 carrier checks +
+        // 7 wrapper checks in `strip_nested_context_info`, and copying 3.5 KB to heap.
+        if let Some(text) = &self.conversation {
+            let mut has_other = false;
+            macro_rules! check_carrier {
+                ($($field:ident => $tag:ident / $($module:ident)::+),+ $(,)?) => {
+                    $(
+                        if self.$field.is_set() {
+                            has_other = true;
+                        }
+                    )+
+                };
+            }
+            with_context_info_fields!(check_carrier!());
+            if !has_other {
+                macro_rules! check_wrapper {
+                    ($wrapper:ident) => {
+                        if self.$wrapper.is_set() {
+                            has_other = true;
+                        }
+                    };
+                }
+                for_each_base_wrapper!(check_wrapper);
+            }
+            if !has_other {
+                let mut quoted = wa::Message::default();
+                quoted.conversation = Some(text.clone());
+                if self.message_context_info.is_set() {
+                    quoted.message_context_info = self.message_context_info.clone();
+                }
+                return Box::new(quoted);
+            }
+        }
+
+        let mut msg = Box::new(self.clone());
         strip_nested_context_info(&mut msg, false);
-        Box::new(msg)
+        msg
     }
 
-    fn prepare_for_forward(&self) -> Box<wa::Message> {
+    fn prepare_for_forward(&self) -> wa::Message {
         // WA Web's `FREQUENTLY_FORWARDED_SENTINEL` (Constants/Deprecated): the
         // score saturates by jumping here at the >= 5 threshold, not at 5.
         const FREQUENTLY_FORWARDED_SENTINEL: u32 = 127;
+
+        // Fast-path: bare text messages (`conversation`) are promoted directly
+        // to extended_text_message without cloning the 3.5KB struct first.
+        if let Some(text) = &self.conversation {
+            let mut has_other = false;
+            macro_rules! check_carrier {
+                ($($field:ident => $tag:ident / $($module:ident)::+),+ $(,)?) => {
+                    $(
+                        if self.$field.is_set() {
+                            has_other = true;
+                        }
+                    )+
+                };
+            }
+            with_context_info_fields!(check_carrier!());
+            if !has_other {
+                macro_rules! check_wrapper {
+                    ($wrapper:ident) => {
+                        if self.$wrapper.is_set() {
+                            has_other = true;
+                        }
+                    };
+                }
+                for_each_base_wrapper!(check_wrapper);
+            }
+            if !has_other {
+                let mut msg = wa::Message::default();
+                msg.extended_text_message = waproto::protobuf::MessageField::some({
+                    let mut proto = wa::message::ExtendedTextMessage::default();
+                    proto.text = Some(text.clone());
+                    proto.context_info = waproto::protobuf::MessageField::some({
+                        let mut proto = wa::ContextInfo::default();
+                        proto.is_forwarded = Some(true);
+                        proto.forwarding_score = Some(0);
+                        proto
+                    });
+                    proto
+                });
+                return msg;
+            }
+        }
 
         let mut msg = self.clone();
         // Reuse the quote/mention stripping; forwarding always breaks the chain,
         // including for bot participants (no quote-preserve exception).
         strip_nested_context_info(&mut msg, true);
         // WA Web forward omits messageSecret; the send path generates a fresh one.
-        msg.message_context_info = buffa::MessageField::none();
+        msg.message_context_info = waproto::protobuf::MessageField::none();
 
         macro_rules! set_forward {
-            ($($field:ident),+ $(,)?) => {
+            ($($field:ident => $tag:ident / $($module:ident)::+),+ $(,)?) => {
                 $(
                     if let Some(m) = msg.$field.as_option_mut() {
                         let ctx = m.context_info.get_or_insert_default();
@@ -396,7 +559,7 @@ impl MessageExt for wa::Message {
                             n
                         });
                         ctx.is_forwarded = Some(true);
-                        return Box::new(msg);
+                        return msg;
                     }
                 )+
             };
@@ -406,26 +569,27 @@ impl MessageExt for wa::Message {
         // Bare conversation carries no context_info; promote it like the other
         // setters do so the forward marker can attach.
         if let Some(text) = msg.conversation.take() {
-            msg.extended_text_message =
-                buffa::MessageField::some(wa::message::ExtendedTextMessage {
-                    text: Some(text),
-                    context_info: buffa::MessageField::some(wa::ContextInfo {
-                        is_forwarded: Some(true),
-                        forwarding_score: Some(0),
-                        ..Default::default()
-                    }),
-                    ..Default::default()
+            msg.extended_text_message = waproto::protobuf::MessageField::some({
+                let mut proto = wa::message::ExtendedTextMessage::default();
+                proto.text = Some(text);
+                proto.context_info = waproto::protobuf::MessageField::some({
+                    let mut proto = wa::ContextInfo::default();
+                    proto.is_forwarded = Some(true);
+                    proto.forwarding_score = Some(0);
+                    proto
                 });
+                proto
+            });
         }
-        Box::new(msg)
+        msg
     }
 
     fn set_context_info(&mut self, context: wa::ContextInfo) -> bool {
         macro_rules! try_attach {
-            ($($field:ident),+ $(,)?) => {
+            ($($field:ident => $tag:ident / $($module:ident)::+),+ $(,)?) => {
                 $(
                     if let Some(m) = self.$field.as_option_mut() {
-                        m.context_info = buffa::MessageField::some(context);
+                        m.context_info = waproto::protobuf::MessageField::some(context);
                         return true;
                     }
                 )+
@@ -436,12 +600,12 @@ impl MessageExt for wa::Message {
         // Promote bare conversation to extended_text_message so the context
         // can attach; matches WAWebMessageSendUtils.
         if let Some(text) = self.conversation.take() {
-            self.extended_text_message =
-                buffa::MessageField::some(wa::message::ExtendedTextMessage {
-                    text: Some(text),
-                    context_info: buffa::MessageField::some(context),
-                    ..Default::default()
-                });
+            self.extended_text_message = waproto::protobuf::MessageField::some({
+                let mut proto = wa::message::ExtendedTextMessage::default();
+                proto.text = Some(text);
+                proto.context_info = waproto::protobuf::MessageField::some(context);
+                proto
+            });
             return true;
         }
         false
@@ -449,7 +613,7 @@ impl MessageExt for wa::Message {
 
     fn get_ephemeral_expiration(&self) -> Option<u32> {
         macro_rules! check {
-            ($($field:ident),+ $(,)?) => {
+            ($($field:ident => $tag:ident / $($module:ident)::+),+ $(,)?) => {
                 $(
                     if let Some(m) = self.$field.as_option()
                         && let Some(ctx) = m.context_info.as_option()
@@ -470,7 +634,7 @@ impl MessageExt for wa::Message {
             return false;
         }
         macro_rules! try_set {
-            ($($field:ident),+ $(,)?) => {
+            ($($field:ident => $tag:ident / $($module:ident)::+),+ $(,)?) => {
                 $(
                     if let Some(m) = self.$field.as_option_mut() {
                         let ctx = m.context_info.get_or_insert_default();
@@ -485,15 +649,16 @@ impl MessageExt for wa::Message {
         // Promote bare conversation so the timer can attach; matches
         // WAWebMessageSendUtils.
         if let Some(text) = self.conversation.take() {
-            self.extended_text_message =
-                buffa::MessageField::some(wa::message::ExtendedTextMessage {
-                    text: Some(text),
-                    context_info: buffa::MessageField::some(wa::ContextInfo {
-                        expiration: Some(expiration),
-                        ..Default::default()
-                    }),
-                    ..Default::default()
+            self.extended_text_message = waproto::protobuf::MessageField::some({
+                let mut proto = wa::message::ExtendedTextMessage::default();
+                proto.text = Some(text);
+                proto.context_info = waproto::protobuf::MessageField::some({
+                    let mut proto = wa::ContextInfo::default();
+                    proto.expiration = Some(expiration);
+                    proto
                 });
+                proto
+            });
             return true;
         }
 
@@ -501,15 +666,13 @@ impl MessageExt for wa::Message {
     }
 
     fn is_forwarded(&self) -> bool {
-        let base = self.get_base_message();
-        find_context_info_ref!(base)
+        self.context_info()
             .and_then(|ctx| ctx.is_forwarded)
             .unwrap_or(false)
     }
 
     fn mentions_any_bot(&self) -> bool {
-        let base = self.get_base_message();
-        let Some(ctx) = find_context_info_ref!(base) else {
+        let Some(ctx) = self.context_info() else {
             return false;
         };
         // Use the canonical `Jid::is_bot()` contract — it covers both the
@@ -541,13 +704,16 @@ pub fn build_keep_in_chat_message(
     } else {
         wa::KeepType::UndoKeepForAll
     };
-    wa::Message {
-        keep_in_chat_message: buffa::MessageField::some(wa::message::KeepInChatMessage {
-            key: buffa::MessageField::some(key),
-            keep_type: Some(keep_type),
-            timestamp_ms: Some(timestamp_ms),
-        }),
-        ..Default::default()
+    {
+        let mut proto = wa::Message::default();
+        proto.keep_in_chat_message = waproto::protobuf::MessageField::some({
+            let mut proto = wa::message::KeepInChatMessage::default();
+            proto.key = waproto::protobuf::MessageField::some(key);
+            proto.keep_type = Some(keep_type);
+            proto.timestamp_ms = Some(timestamp_ms);
+            proto
+        });
+        proto
     }
 }
 
@@ -567,11 +733,14 @@ pub(crate) fn strip_nested_context_info(msg: &mut wa::Message, always_clear_quot
         ctx.group_mentions.clear();
 
         // WhatsApp Web preserves quote chains for bot participants when quoting;
-        // forwarding has no such exception.
+        // forwarding has no such exception. Fast-path check prefix/suffix before Jid::from_str.
         let is_bot = !always_clear_quote
             && ctx
                 .participant
                 .as_ref()
+                .filter(|p| {
+                    p.ends_with("@bot") || p.starts_with("1313555") || p.starts_with("131655500")
+                })
                 .and_then(|p| Jid::from_str(p).ok())
                 .is_some_and(|jid| jid.is_bot());
 
@@ -588,32 +757,41 @@ pub(crate) fn strip_nested_context_info(msg: &mut wa::Message, always_clear_quot
         clear_nested_context(ctx, always_clear_quote);
     });
 
-    // Recurse into wrapper messages.
-    macro_rules! recurse_into_wrapper {
-        ($($wrapper:ident),+ $(,)?) => {
-            $(
-                if let Some(wrapper) = msg.$wrapper.as_option_mut()
-                    && let Some(inner) = wrapper.message.as_option_mut()
-                {
-                    strip_nested_context_info(inner, always_clear_quote);
-                }
-            )+
-        };
-    }
-    recurse_into_wrapper!(
-        ephemeral_message,
-        view_once_message,
-        view_once_message_v2,
-        view_once_message_v2_extension,
-        document_with_caption_message,
-        edited_message,
-    );
-
-    // device_sent_message also contains a nested message.
-    if let Some(wrapper) = msg.device_sent_message.as_option_mut()
-        && let Some(inner) = wrapper.message.as_option_mut()
+    // Recurse into wrapper messages only if any wrapper is set.
+    if msg.ephemeral_message.is_set()
+        || msg.view_once_message.is_set()
+        || msg.view_once_message_v2.is_set()
+        || msg.view_once_message_v2_extension.is_set()
+        || msg.document_with_caption_message.is_set()
+        || msg.edited_message.is_set()
+        || msg.device_sent_message.is_set()
     {
-        strip_nested_context_info(inner, always_clear_quote);
+        macro_rules! recurse_into_wrapper {
+            ($($wrapper:ident),+ $(,)?) => {
+                $(
+                    if let Some(wrapper) = msg.$wrapper.as_option_mut()
+                        && let Some(inner) = wrapper.message.as_option_mut()
+                    {
+                        strip_nested_context_info(inner, always_clear_quote);
+                    }
+                )+
+            };
+        }
+        recurse_into_wrapper!(
+            ephemeral_message,
+            view_once_message,
+            view_once_message_v2,
+            view_once_message_v2_extension,
+            document_with_caption_message,
+            edited_message,
+        );
+
+        // device_sent_message also contains a nested message.
+        if let Some(wrapper) = msg.device_sent_message.as_option_mut()
+            && let Some(inner) = wrapper.message.as_option_mut()
+        {
+            strip_nested_context_info(inner, always_clear_quote);
+        }
     }
 }
 
@@ -683,25 +861,23 @@ pub fn merge_dsm_context(
 ///     &original_message,
 /// );
 ///
-/// let reply = wa::Message {
-///     extended_text_message: buffa::MessageField::some(wa::message::ExtendedTextMessage {
-///         text: Some("My reply".to_string()),
-///         context_info: buffa::MessageField::some(context),
-///         ..Default::default()
-///     }),
-///     ..Default::default()
-/// };
+/// let mut text = wa::message::ExtendedTextMessage::default().with_text("My reply");
+/// text.context_info = waproto::protobuf::MessageField::some(context);
+/// let mut reply = wa::Message::default();
+/// reply.extended_text_message = waproto::protobuf::MessageField::some(text);
 /// ```
 pub fn build_quote_context(
     message_id: impl Into<String>,
     sender_jid: impl Into<String>,
     quoted_message: &wa::Message,
 ) -> wa::ContextInfo {
-    wa::ContextInfo {
-        stanza_id: Some(message_id.into()),
-        participant: Some(sender_jid.into()),
-        quoted_message: buffa::MessageField::from_box(quoted_message.prepare_for_quote()),
-        ..Default::default()
+    {
+        let mut proto = wa::ContextInfo::default();
+        proto.stanza_id = Some(message_id.into());
+        proto.participant = Some(sender_jid.into());
+        proto.quoted_message =
+            waproto::protobuf::MessageField::from_box(quoted_message.prepare_for_quote());
+        proto
     }
 }
 
@@ -734,12 +910,14 @@ pub fn build_quote_context_with_info(
         sender_jid.to_string()
     };
 
-    wa::ContextInfo {
-        stanza_id: Some(message_id.into()),
-        participant: Some(participant),
-        remote_jid,
-        quoted_message: buffa::MessageField::from_box(quoted_message.prepare_for_quote()),
-        ..Default::default()
+    {
+        let mut proto = wa::ContextInfo::default();
+        proto.stanza_id = Some(message_id.into());
+        proto.participant = Some(participant);
+        proto.remote_jid = remote_jid;
+        proto.quoted_message =
+            waproto::protobuf::MessageField::from_box(quoted_message.prepare_for_quote());
+        proto
     }
 }
 
@@ -754,14 +932,16 @@ pub fn build_reaction_message(
     emoji: impl Into<String>,
     sender_timestamp_ms: i64,
 ) -> wa::Message {
-    wa::Message {
-        reaction_message: buffa::MessageField::some(wa::message::ReactionMessage {
-            key: buffa::MessageField::some(key),
-            text: Some(emoji.into()),
-            sender_timestamp_ms: Some(sender_timestamp_ms),
-            ..Default::default()
-        }),
-        ..Default::default()
+    {
+        let mut proto = wa::Message::default();
+        proto.reaction_message = waproto::protobuf::MessageField::some({
+            let mut proto = wa::message::ReactionMessage::default();
+            proto.key = waproto::protobuf::MessageField::some(key);
+            proto.text = Some(emoji.into());
+            proto.sender_timestamp_ms = Some(sender_timestamp_ms);
+            proto
+        });
+        proto
     }
 }
 
@@ -775,21 +955,25 @@ pub fn wrap_as_album_child(
 
     // WA Web's outgoing association (ProtoUtils.js function m) only sets
     // associationType + parentMessageKey, not messageIndex.
-    let association = wa::MessageAssociation {
-        association_type: Some(wa::message_association::AssociationType::MEDIA_ALBUM),
-        parent_message_key: buffa::MessageField::some(parent_key),
-        ..Default::default()
+    let association = {
+        let mut proto = wa::MessageAssociation::default();
+        proto.association_type = Some(wa::message_association::AssociationType::MEDIA_ALBUM);
+        proto.parent_message_key = waproto::protobuf::MessageField::some(parent_key);
+        proto
     };
 
     let mut outer_context = existing_context.unwrap_or_default();
-    outer_context.message_association = buffa::MessageField::some(association);
+    outer_context.message_association = waproto::protobuf::MessageField::some(association);
 
-    wa::Message {
-        associated_child_message: buffa::MessageField::some(wa::message::FutureProofMessage {
-            message: buffa::MessageField::some(inner_message),
-        }),
-        message_context_info: buffa::MessageField::some(outer_context),
-        ..Default::default()
+    {
+        let mut proto = wa::Message::default();
+        proto.associated_child_message = waproto::protobuf::MessageField::some({
+            let mut proto = wa::message::FutureProofMessage::default();
+            proto.message = waproto::protobuf::MessageField::some(inner_message);
+            proto
+        });
+        proto.message_context_info = waproto::protobuf::MessageField::some(outer_context);
+        proto
     }
 }
 
@@ -841,58 +1025,101 @@ mod tests {
 
     /// Creates a message with mentions in context_info.
     fn create_message_with_mentions() -> wa::Message {
-        wa::Message {
-            extended_text_message: buffa::MessageField::some(wa::message::ExtendedTextMessage {
-                text: Some("Hello @user1 @user2".to_string()),
-                context_info: buffa::MessageField::some(wa::ContextInfo {
-                    mentioned_jid: vec![
+        {
+            let mut proto = wa::Message::default();
+            proto.extended_text_message = waproto::protobuf::MessageField::some({
+                let mut proto = wa::message::ExtendedTextMessage::default();
+                proto.text = Some("Hello @user1 @user2".to_string());
+                proto.context_info = waproto::protobuf::MessageField::some({
+                    let mut proto = wa::ContextInfo::default();
+                    proto.mentioned_jid = vec![
                         "111111@s.whatsapp.net".to_string(),
                         "222222@s.whatsapp.net".to_string(),
-                    ],
-                    group_mentions: vec![wa::GroupMention {
-                        group_jid: Some("120363012345@g.us".to_string()),
-                        group_subject: Some("Test Group".to_string()),
-                    }],
-                    ..Default::default()
-                }),
-                ..Default::default()
-            }),
-            ..Default::default()
+                    ];
+                    proto.group_mentions = vec![{
+                        let mut proto = wa::GroupMention::default();
+                        proto.group_jid = Some("120363012345@g.us".to_string());
+                        proto.group_subject = Some("Test Group".to_string());
+                        proto
+                    }];
+                    proto
+                });
+                proto
+            });
+            proto
         }
     }
 
     /// Test: prepare_for_quote strips nested mentions and preserves content.
     #[test]
+    fn media_caption_helper_keeps_the_cdn_reference() {
+        let mut message = wa::Message::default();
+        let mut image = wa::message::ImageMessage::default();
+        image.direct_path = Some("/synthetic/image".into());
+        image.media_key = Some(vec![7; 32]);
+        image.caption = Some("original".into());
+        message.image_message = waproto::protobuf::MessageField::some(image.clone());
+        let updated = message.media_with_caption("replacement").unwrap();
+        image.caption = Some("replacement".into());
+        assert_eq!(updated.image_message.as_option(), Some(&image));
+        assert_eq!(message.image_message.caption.as_deref(), Some("original"));
+
+        let mut video = wa::message::VideoMessage::default();
+        video.direct_path = Some("/synthetic/video".into());
+        message.image_message = Default::default();
+        message.video_message = waproto::protobuf::MessageField::some(video.clone());
+        video.caption = Some("updated".into());
+        assert_eq!(
+            message
+                .media_with_caption("updated")
+                .unwrap()
+                .video_message
+                .as_option(),
+            Some(&video)
+        );
+        assert!(
+            wa::Message::text("plain")
+                .media_with_caption("ignored")
+                .is_none()
+        );
+    }
+
+    #[test]
     fn test_prepare_for_quote_strips_mentions_preserves_content() {
         use wa::message::extended_text_message::{FontType, PreviewType};
 
-        let original = wa::Message {
-            extended_text_message: buffa::MessageField::some(wa::message::ExtendedTextMessage {
-                text: Some("Hello @user1 @user2".to_string()),
-                matched_text: Some("https://example.com".to_string()),
-                description: Some("Example description".to_string()),
-                title: Some("Example Title".to_string()),
-                text_argb: Some(0xFFFFFF),
-                background_argb: Some(0x000000),
-                font: Some(FontType::SYSTEM_BOLD),
-                preview_type: Some(PreviewType::VIDEO),
-                context_info: buffa::MessageField::some(wa::ContextInfo {
-                    mentioned_jid: vec![
+        let original = {
+            let mut proto = wa::Message::default();
+            proto.extended_text_message = waproto::protobuf::MessageField::some({
+                let mut proto = wa::message::ExtendedTextMessage::default();
+                proto.text = Some("Hello @user1 @user2".to_string());
+                proto.matched_text = Some("https://example.com".to_string());
+                proto.description = Some("Example description".to_string());
+                proto.title = Some("Example Title".to_string());
+                proto.text_argb = Some(0xFFFFFF);
+                proto.background_argb = Some(0x000000);
+                proto.font = Some(FontType::SYSTEM_BOLD);
+                proto.preview_type = Some(PreviewType::VIDEO);
+                proto.context_info = waproto::protobuf::MessageField::some({
+                    let mut proto = wa::ContextInfo::default();
+                    proto.mentioned_jid = vec![
                         "111111@s.whatsapp.net".to_string(),
                         "222222@s.whatsapp.net".to_string(),
-                    ],
-                    group_mentions: vec![wa::GroupMention {
-                        group_jid: Some("120363012345@g.us".to_string()),
-                        group_subject: Some("Test Group".to_string()),
-                    }],
-                    // Other context_info fields that should be preserved
-                    is_forwarded: Some(true),
-                    forwarding_score: Some(5),
-                    ..Default::default()
-                }),
-                ..Default::default()
-            }),
-            ..Default::default()
+                    ];
+                    proto.group_mentions = vec![{
+                        let mut proto = wa::GroupMention::default();
+                        proto.group_jid = Some("120363012345@g.us".to_string());
+                        proto.group_subject = Some("Test Group".to_string());
+                        proto
+                    }]; // Other context_info fields that should be preserved
+
+                    proto.is_forwarded = Some(true);
+                    proto.forwarding_score = Some(5);
+                    proto
+                });
+                proto
+            });
+            proto
         };
 
         let ext = original.extended_text_message.as_option().unwrap();
@@ -946,24 +1173,27 @@ mod tests {
     /// Test: prepare_for_quote preserves media message fields (caption, url, dimensions, etc.)
     #[test]
     fn test_prepare_for_quote_preserves_media_fields() {
-        let original = wa::Message {
-            image_message: buffa::MessageField::some(wa::message::ImageMessage {
-                url: Some("https://mmg.whatsapp.net/...".to_string()),
-                mimetype: Some("image/jpeg".to_string()),
-                caption: Some("Check out this image!".to_string()),
-                file_sha256: Some(vec![1, 2, 3, 4]),
-                file_length: Some(12345),
-                height: Some(1080),
-                width: Some(1920),
-                media_key: Some(vec![5, 6, 7, 8]),
-                direct_path: Some("/v/t62.1234-5/...".to_string()),
-                context_info: buffa::MessageField::some(wa::ContextInfo {
-                    mentioned_jid: vec!["someone@s.whatsapp.net".to_string()],
-                    ..Default::default()
-                }),
-                ..Default::default()
-            }),
-            ..Default::default()
+        let original = {
+            let mut proto = wa::Message::default();
+            proto.image_message = waproto::protobuf::MessageField::some({
+                let mut proto = wa::message::ImageMessage::default();
+                proto.url = Some("https://mmg.whatsapp.net/...".to_string());
+                proto.mimetype = Some("image/jpeg".to_string());
+                proto.caption = Some("Check out this image!".to_string());
+                proto.file_sha256 = Some(vec![1, 2, 3, 4]);
+                proto.file_length = Some(12345);
+                proto.height = Some(1080);
+                proto.width = Some(1920);
+                proto.media_key = Some(vec![5, 6, 7, 8]);
+                proto.direct_path = Some("/v/t62.1234-5/...".to_string());
+                proto.context_info = waproto::protobuf::MessageField::some({
+                    let mut proto = wa::ContextInfo::default();
+                    proto.mentioned_jid = vec!["someone@s.whatsapp.net".to_string()];
+                    proto
+                });
+                proto
+            });
+            proto
         };
 
         let prepared = original.prepare_for_quote();
@@ -987,25 +1217,29 @@ mod tests {
     /// Test: prepare_for_quote breaks quote chains (Web: 3JJWKHeu5-P.js:48734-48742).
     #[test]
     fn test_prepare_for_quote_breaks_quote_chain() {
-        let original = wa::Message {
-            extended_text_message: buffa::MessageField::some(wa::message::ExtendedTextMessage {
-                text: Some("This is a reply".to_string()),
-                context_info: buffa::MessageField::some(wa::ContextInfo {
-                    stanza_id: Some("original-msg-id".to_string()),
-                    participant: Some("original-sender@s.whatsapp.net".to_string()),
-                    remote_jid: Some("chat@s.whatsapp.net".to_string()),
-                    quoted_message: buffa::MessageField::some(wa::Message {
-                        conversation: Some("The original message".to_string()),
-                        ..Default::default()
-                    }),
-                    mentioned_jid: vec!["user@s.whatsapp.net".to_string()],
-                    is_forwarded: Some(true),
-                    forwarding_score: Some(3),
-                    ..Default::default()
-                }),
-                ..Default::default()
-            }),
-            ..Default::default()
+        let original = {
+            let mut proto = wa::Message::default();
+            proto.extended_text_message = waproto::protobuf::MessageField::some({
+                let mut proto = wa::message::ExtendedTextMessage::default();
+                proto.text = Some("This is a reply".to_string());
+                proto.context_info = waproto::protobuf::MessageField::some({
+                    let mut proto = wa::ContextInfo::default();
+                    proto.stanza_id = Some("original-msg-id".to_string());
+                    proto.participant = Some("original-sender@s.whatsapp.net".to_string());
+                    proto.remote_jid = Some("chat@s.whatsapp.net".to_string());
+                    proto.quoted_message = waproto::protobuf::MessageField::some({
+                        let mut proto = wa::Message::default();
+                        proto.conversation = Some("The original message".to_string());
+                        proto
+                    });
+                    proto.mentioned_jid = vec!["user@s.whatsapp.net".to_string()];
+                    proto.is_forwarded = Some(true);
+                    proto.forwarding_score = Some(3);
+                    proto
+                });
+                proto
+            });
+            proto
         };
 
         let prepared = original.prepare_for_quote();
@@ -1051,18 +1285,21 @@ mod tests {
     /// Test: set_context_info works for extended_text_message
     #[test]
     fn test_set_context_info_extended_text() {
-        let mut msg = wa::Message {
-            extended_text_message: buffa::MessageField::some(wa::message::ExtendedTextMessage {
-                text: Some("Reply text".to_string()),
-                ..Default::default()
-            }),
-            ..Default::default()
+        let mut msg = {
+            let mut proto = wa::Message::default();
+            proto.extended_text_message = waproto::protobuf::MessageField::some({
+                let mut proto = wa::message::ExtendedTextMessage::default();
+                proto.text = Some("Reply text".to_string());
+                proto
+            });
+            proto
         };
 
-        let context = wa::ContextInfo {
-            stanza_id: Some("test-id".to_string()),
-            participant: Some("sender@s.whatsapp.net".to_string()),
-            ..Default::default()
+        let context = {
+            let mut proto = wa::ContextInfo::default();
+            proto.stanza_id = Some("test-id".to_string());
+            proto.participant = Some("sender@s.whatsapp.net".to_string());
+            proto
         };
 
         assert!(msg.set_context_info(context));
@@ -1076,17 +1313,20 @@ mod tests {
     /// Test: set_context_info works for image_message
     #[test]
     fn test_set_context_info_image() {
-        let mut msg = wa::Message {
-            image_message: buffa::MessageField::some(wa::message::ImageMessage {
-                caption: Some("Image caption".to_string()),
-                ..Default::default()
-            }),
-            ..Default::default()
+        let mut msg = {
+            let mut proto = wa::Message::default();
+            proto.image_message = waproto::protobuf::MessageField::some({
+                let mut proto = wa::message::ImageMessage::default();
+                proto.caption = Some("Image caption".to_string());
+                proto
+            });
+            proto
         };
 
-        let context = wa::ContextInfo {
-            stanza_id: Some("img-id".to_string()),
-            ..Default::default()
+        let context = {
+            let mut proto = wa::ContextInfo::default();
+            proto.stanza_id = Some("img-id".to_string());
+            proto
         };
 
         assert!(msg.set_context_info(context));
@@ -1102,19 +1342,22 @@ mod tests {
     /// Test: set_context_info works for location_message
     #[test]
     fn test_set_context_info_location() {
-        let mut msg = wa::Message {
-            location_message: buffa::MessageField::some(wa::message::LocationMessage {
-                degrees_latitude: Some(40.7128),
-                degrees_longitude: Some(-74.0060),
-                name: Some("New York".to_string()),
-                ..Default::default()
-            }),
-            ..Default::default()
+        let mut msg = {
+            let mut proto = wa::Message::default();
+            proto.location_message = waproto::protobuf::MessageField::some({
+                let mut proto = wa::message::LocationMessage::default();
+                proto.degrees_latitude = Some(40.7128);
+                proto.degrees_longitude = Some(-74.0060);
+                proto.name = Some("New York".to_string());
+                proto
+            });
+            proto
         };
 
-        let context = wa::ContextInfo {
-            stanza_id: Some("loc-id".to_string()),
-            ..Default::default()
+        let context = {
+            let mut proto = wa::ContextInfo::default();
+            proto.stanza_id = Some("loc-id".to_string());
+            proto
         };
 
         assert!(msg.set_context_info(context));
@@ -1125,14 +1368,16 @@ mod tests {
 
     #[test]
     fn test_set_context_info_promotes_bare_conversation() {
-        let mut msg = wa::Message {
-            conversation: Some("Simple text".to_string()),
-            ..Default::default()
+        let mut msg = {
+            let mut proto = wa::Message::default();
+            proto.conversation = Some("Simple text".to_string());
+            proto
         };
 
-        let context = wa::ContextInfo {
-            stanza_id: Some("test-id".to_string()),
-            ..Default::default()
+        let context = {
+            let mut proto = wa::ContextInfo::default();
+            proto.stanza_id = Some("test-id".to_string());
+            proto
         };
 
         assert!(msg.set_context_info(context));
@@ -1153,9 +1398,10 @@ mod tests {
     #[test]
     fn test_set_context_info_returns_false_on_empty_message() {
         let mut msg = wa::Message::default();
-        let context = wa::ContextInfo {
-            stanza_id: Some("test-id".to_string()),
-            ..Default::default()
+        let context = {
+            let mut proto = wa::ContextInfo::default();
+            proto.stanza_id = Some("test-id".to_string());
+            proto
         };
         assert!(!msg.set_context_info(context));
         assert!(msg.conversation.is_none());
@@ -1187,11 +1433,15 @@ mod tests {
     /// Test: prepare_for_quote handles ephemeral wrapper
     #[test]
     fn test_prepare_for_quote_ephemeral() {
-        let ephemeral_msg = wa::Message {
-            ephemeral_message: buffa::MessageField::some(wa::message::FutureProofMessage {
-                message: buffa::MessageField::some(create_message_with_mentions()),
-            }),
-            ..Default::default()
+        let ephemeral_msg = {
+            let mut proto = wa::Message::default();
+            proto.ephemeral_message = waproto::protobuf::MessageField::some({
+                let mut proto = wa::message::FutureProofMessage::default();
+                proto.message =
+                    waproto::protobuf::MessageField::some(create_message_with_mentions());
+                proto
+            });
+            proto
         };
 
         let prepared = ephemeral_msg.prepare_for_quote();
@@ -1215,20 +1465,26 @@ mod tests {
     /// Test: prepare_for_quote handles view_once wrapper
     #[test]
     fn test_prepare_for_quote_view_once() {
-        let view_once_msg = wa::Message {
-            view_once_message: buffa::MessageField::some(wa::message::FutureProofMessage {
-                message: buffa::MessageField::some(wa::Message {
-                    image_message: buffa::MessageField::some(wa::message::ImageMessage {
-                        context_info: buffa::MessageField::some(wa::ContextInfo {
-                            mentioned_jid: vec!["someone@s.whatsapp.net".to_string()],
-                            ..Default::default()
-                        }),
-                        ..Default::default()
-                    }),
-                    ..Default::default()
-                }),
-            }),
-            ..Default::default()
+        let view_once_msg = {
+            let mut proto = wa::Message::default();
+            proto.view_once_message = waproto::protobuf::MessageField::some({
+                let mut proto = wa::message::FutureProofMessage::default();
+                proto.message = waproto::protobuf::MessageField::some({
+                    let mut proto = wa::Message::default();
+                    proto.image_message = waproto::protobuf::MessageField::some({
+                        let mut proto = wa::message::ImageMessage::default();
+                        proto.context_info = waproto::protobuf::MessageField::some({
+                            let mut proto = wa::ContextInfo::default();
+                            proto.mentioned_jid = vec!["someone@s.whatsapp.net".to_string()];
+                            proto
+                        });
+                        proto
+                    });
+                    proto
+                });
+                proto
+            });
+            proto
         };
 
         let prepared = view_once_msg.prepare_for_quote();
@@ -1252,32 +1508,38 @@ mod tests {
     /// Test: prepare_for_quote handles device_sent_message wrapper (other device).
     #[test]
     fn test_prepare_for_quote_device_sent_message() {
-        let device_sent_msg = wa::Message {
-            device_sent_message: buffa::MessageField::some(wa::message::DeviceSentMessage {
-                destination_jid: Some("1234567890@s.whatsapp.net".to_string()),
-                message: buffa::MessageField::some(wa::Message {
-                    extended_text_message: buffa::MessageField::some(
-                        wa::message::ExtendedTextMessage {
-                            text: Some("Message from other device".to_string()),
-                            context_info: buffa::MessageField::some(wa::ContextInfo {
-                                mentioned_jid: vec![
-                                    "user1@s.whatsapp.net".to_string(),
-                                    "user2@s.whatsapp.net".to_string(),
-                                ],
-                                group_mentions: vec![wa::GroupMention {
-                                    group_jid: Some("group@g.us".to_string()),
-                                    group_subject: Some("Group Name".to_string()),
-                                }],
-                                ..Default::default()
-                            }),
-                            ..Default::default()
-                        },
-                    ),
-                    ..Default::default()
-                }),
-                phash: Some("somephash".to_string()),
-            }),
-            ..Default::default()
+        let device_sent_msg = {
+            let mut proto = wa::Message::default();
+            proto.device_sent_message = waproto::protobuf::MessageField::some({
+                let mut proto = wa::message::DeviceSentMessage::default();
+                proto.destination_jid = Some("1234567890@s.whatsapp.net".to_string());
+                proto.message = waproto::protobuf::MessageField::some({
+                    let mut proto = wa::Message::default();
+                    proto.extended_text_message = waproto::protobuf::MessageField::some({
+                        let mut proto = wa::message::ExtendedTextMessage::default();
+                        proto.text = Some("Message from other device".to_string());
+                        proto.context_info = waproto::protobuf::MessageField::some({
+                            let mut proto = wa::ContextInfo::default();
+                            proto.mentioned_jid = vec![
+                                "user1@s.whatsapp.net".to_string(),
+                                "user2@s.whatsapp.net".to_string(),
+                            ];
+                            proto.group_mentions = vec![{
+                                let mut proto = wa::GroupMention::default();
+                                proto.group_jid = Some("group@g.us".to_string());
+                                proto.group_subject = Some("Group Name".to_string());
+                                proto
+                            }];
+                            proto
+                        });
+                        proto
+                    });
+                    proto
+                });
+                proto.phash = Some("somephash".to_string());
+                proto
+            });
+            proto
         };
 
         let prepared = device_sent_msg.prepare_for_quote();
@@ -1307,27 +1569,33 @@ mod tests {
     /// Test: prepare_for_quote handles edited_message wrapper.
     #[test]
     fn test_prepare_for_quote_edited_message() {
-        let edited_msg = wa::Message {
-            edited_message: buffa::MessageField::some(wa::message::FutureProofMessage {
-                message: buffa::MessageField::some(wa::Message {
-                    extended_text_message: buffa::MessageField::some(
-                        wa::message::ExtendedTextMessage {
-                            text: Some("Edited message text".to_string()),
-                            context_info: buffa::MessageField::some(wa::ContextInfo {
-                                mentioned_jid: vec!["mentioned@s.whatsapp.net".to_string()],
-                                group_mentions: vec![wa::GroupMention {
-                                    group_jid: Some("editedgroup@g.us".to_string()),
-                                    group_subject: Some("Edited Group".to_string()),
-                                }],
-                                ..Default::default()
-                            }),
-                            ..Default::default()
-                        },
-                    ),
-                    ..Default::default()
-                }),
-            }),
-            ..Default::default()
+        let edited_msg = {
+            let mut proto = wa::Message::default();
+            proto.edited_message = waproto::protobuf::MessageField::some({
+                let mut proto = wa::message::FutureProofMessage::default();
+                proto.message = waproto::protobuf::MessageField::some({
+                    let mut proto = wa::Message::default();
+                    proto.extended_text_message = waproto::protobuf::MessageField::some({
+                        let mut proto = wa::message::ExtendedTextMessage::default();
+                        proto.text = Some("Edited message text".to_string());
+                        proto.context_info = waproto::protobuf::MessageField::some({
+                            let mut proto = wa::ContextInfo::default();
+                            proto.mentioned_jid = vec!["mentioned@s.whatsapp.net".to_string()];
+                            proto.group_mentions = vec![{
+                                let mut proto = wa::GroupMention::default();
+                                proto.group_jid = Some("editedgroup@g.us".to_string());
+                                proto.group_subject = Some("Edited Group".to_string());
+                                proto
+                            }];
+                            proto
+                        });
+                        proto
+                    });
+                    proto
+                });
+                proto
+            });
+            proto
         };
 
         let prepared = edited_msg.prepare_for_quote();
@@ -1357,28 +1625,36 @@ mod tests {
     /// Test: prepare_for_quote handles nested wrappers (device_sent -> ephemeral -> content).
     #[test]
     fn test_prepare_for_quote_nested_wrappers() {
-        let nested_wrapper_msg = wa::Message {
-            device_sent_message: buffa::MessageField::some(wa::message::DeviceSentMessage {
-                destination_jid: Some("dest@s.whatsapp.net".to_string()),
-                message: buffa::MessageField::some(wa::Message {
-                    ephemeral_message: buffa::MessageField::some(wa::message::FutureProofMessage {
-                        message: buffa::MessageField::some(wa::Message {
-                            image_message: buffa::MessageField::some(wa::message::ImageMessage {
-                                caption: Some("Nested image".to_string()),
-                                context_info: buffa::MessageField::some(wa::ContextInfo {
-                                    mentioned_jid: vec!["deep@s.whatsapp.net".to_string()],
-                                    ..Default::default()
-                                }),
-                                ..Default::default()
-                            }),
-                            ..Default::default()
-                        }),
-                    }),
-                    ..Default::default()
-                }),
-                ..Default::default()
-            }),
-            ..Default::default()
+        let nested_wrapper_msg = {
+            let mut proto = wa::Message::default();
+            proto.device_sent_message = waproto::protobuf::MessageField::some({
+                let mut proto = wa::message::DeviceSentMessage::default();
+                proto.destination_jid = Some("dest@s.whatsapp.net".to_string());
+                proto.message = waproto::protobuf::MessageField::some({
+                    let mut proto = wa::Message::default();
+                    proto.ephemeral_message = waproto::protobuf::MessageField::some({
+                        let mut proto = wa::message::FutureProofMessage::default();
+                        proto.message = waproto::protobuf::MessageField::some({
+                            let mut proto = wa::Message::default();
+                            proto.image_message = waproto::protobuf::MessageField::some({
+                                let mut proto = wa::message::ImageMessage::default();
+                                proto.caption = Some("Nested image".to_string());
+                                proto.context_info = waproto::protobuf::MessageField::some({
+                                    let mut proto = wa::ContextInfo::default();
+                                    proto.mentioned_jid = vec!["deep@s.whatsapp.net".to_string()];
+                                    proto
+                                });
+                                proto
+                            });
+                            proto
+                        });
+                        proto
+                    });
+                    proto
+                });
+                proto
+            });
+            proto
         };
 
         let prepared = nested_wrapper_msg.prepare_for_quote();
@@ -1402,36 +1678,44 @@ mod tests {
     #[test]
     fn test_set_context_info_various_types() {
         let test_cases: Vec<wa::Message> = vec![
-            wa::Message {
-                video_message: buffa::MessageField::some(Default::default()),
-                ..Default::default()
+            {
+                let mut proto = wa::Message::default();
+                proto.video_message = waproto::protobuf::MessageField::some(Default::default());
+                proto
             },
-            wa::Message {
-                audio_message: buffa::MessageField::some(Default::default()),
-                ..Default::default()
+            {
+                let mut proto = wa::Message::default();
+                proto.audio_message = waproto::protobuf::MessageField::some(Default::default());
+                proto
             },
-            wa::Message {
-                document_message: buffa::MessageField::some(Default::default()),
-                ..Default::default()
+            {
+                let mut proto = wa::Message::default();
+                proto.document_message = waproto::protobuf::MessageField::some(Default::default());
+                proto
             },
-            wa::Message {
-                sticker_message: buffa::MessageField::some(Default::default()),
-                ..Default::default()
+            {
+                let mut proto = wa::Message::default();
+                proto.sticker_message = waproto::protobuf::MessageField::some(Default::default());
+                proto
             },
-            wa::Message {
-                contact_message: buffa::MessageField::some(Default::default()),
-                ..Default::default()
+            {
+                let mut proto = wa::Message::default();
+                proto.contact_message = waproto::protobuf::MessageField::some(Default::default());
+                proto
             },
-            wa::Message {
-                poll_creation_message: buffa::MessageField::some(Default::default()),
-                ..Default::default()
+            {
+                let mut proto = wa::Message::default();
+                proto.poll_creation_message =
+                    waproto::protobuf::MessageField::some(Default::default());
+                proto
             },
         ];
 
         for mut msg in test_cases {
-            let context = wa::ContextInfo {
-                stanza_id: Some("test".to_string()),
-                ..Default::default()
+            let context = {
+                let mut proto = wa::ContextInfo::default();
+                proto.stanza_id = Some("test".to_string());
+                proto
             };
             assert!(
                 msg.set_context_info(context),
@@ -1443,24 +1727,28 @@ mod tests {
     /// Test: Bot quote chains are preserved (Web: 3JJWKHeu5-P.js:48737-48742).
     #[test]
     fn test_prepare_for_quote_preserves_bot_quote_chain() {
-        let msg = wa::Message {
-            extended_text_message: buffa::MessageField::some(wa::message::ExtendedTextMessage {
-                text: Some("Bot reply".to_string()),
-                context_info: buffa::MessageField::some(wa::ContextInfo {
-                    // Bot JID - starts with 1313555
-                    participant: Some("131355512345@s.whatsapp.net".to_string()),
-                    stanza_id: Some("bot-msg-id".to_string()),
-                    remote_jid: Some("chat@g.us".to_string()),
-                    quoted_message: buffa::MessageField::some(wa::Message {
-                        conversation: Some("Original user message".to_string()),
-                        ..Default::default()
-                    }),
-                    mentioned_jid: vec!["user@s.whatsapp.net".to_string()],
-                    ..Default::default()
-                }),
-                ..Default::default()
-            }),
-            ..Default::default()
+        let msg = {
+            let mut proto = wa::Message::default();
+            proto.extended_text_message = waproto::protobuf::MessageField::some({
+                let mut proto = wa::message::ExtendedTextMessage::default();
+                proto.text = Some("Bot reply".to_string());
+                proto.context_info = waproto::protobuf::MessageField::some({
+                    let mut proto = wa::ContextInfo::default(); // Bot JID - starts with 1313555
+
+                    proto.participant = Some("131355512345@s.whatsapp.net".to_string());
+                    proto.stanza_id = Some("bot-msg-id".to_string());
+                    proto.remote_jid = Some("chat@g.us".to_string());
+                    proto.quoted_message = waproto::protobuf::MessageField::some({
+                        let mut proto = wa::Message::default();
+                        proto.conversation = Some("Original user message".to_string());
+                        proto
+                    });
+                    proto.mentioned_jid = vec!["user@s.whatsapp.net".to_string()];
+                    proto
+                });
+                proto
+            });
+            proto
         };
 
         let prepared = msg.prepare_for_quote();
@@ -1495,22 +1783,26 @@ mod tests {
     /// Test: Bot with @bot server also has quote chain preserved.
     #[test]
     fn test_prepare_for_quote_preserves_bot_server_quote_chain() {
-        let msg = wa::Message {
-            extended_text_message: buffa::MessageField::some(wa::message::ExtendedTextMessage {
-                text: Some("Bot reply".to_string()),
-                context_info: buffa::MessageField::some(wa::ContextInfo {
-                    // Bot JID with @bot server
-                    participant: Some("mybot@bot".to_string()),
-                    stanza_id: Some("bot-msg-id".to_string()),
-                    quoted_message: buffa::MessageField::some(wa::Message {
-                        conversation: Some("Original".to_string()),
-                        ..Default::default()
-                    }),
-                    ..Default::default()
-                }),
-                ..Default::default()
-            }),
-            ..Default::default()
+        let msg = {
+            let mut proto = wa::Message::default();
+            proto.extended_text_message = waproto::protobuf::MessageField::some({
+                let mut proto = wa::message::ExtendedTextMessage::default();
+                proto.text = Some("Bot reply".to_string());
+                proto.context_info = waproto::protobuf::MessageField::some({
+                    let mut proto = wa::ContextInfo::default(); // Bot JID with @bot server
+
+                    proto.participant = Some("mybot@bot".to_string());
+                    proto.stanza_id = Some("bot-msg-id".to_string());
+                    proto.quoted_message = waproto::protobuf::MessageField::some({
+                        let mut proto = wa::Message::default();
+                        proto.conversation = Some("Original".to_string());
+                        proto
+                    });
+                    proto
+                });
+                proto
+            });
+            proto
         };
 
         let prepared = msg.prepare_for_quote();
@@ -1525,6 +1817,26 @@ mod tests {
         assert!(
             ctx.quoted_message.is_set(),
             "Bot (@bot server) quote chain should be preserved"
+        );
+    }
+
+    #[test]
+    fn test_prepare_for_quote_preserves_message_context_info_on_text() {
+        let mut msg = wa::Message::default();
+        msg.conversation = Some("hello".to_string());
+        msg.message_context_info = waproto::protobuf::MessageField::some({
+            let mut ctx = wa::MessageContextInfo::default();
+            ctx.message_secret = Some(vec![1, 2, 3]);
+            ctx
+        });
+        let prepared = msg.prepare_for_quote();
+        assert_eq!(prepared.conversation.as_deref(), Some("hello"));
+        assert_eq!(
+            prepared
+                .message_context_info
+                .as_option()
+                .and_then(|c| c.message_secret.as_deref()),
+            Some(&[1, 2, 3][..])
         );
     }
 
@@ -1582,19 +1894,23 @@ mod tests {
     /// Test: into_base_message unwraps DeviceSentMessage containing a reaction.
     #[test]
     fn test_into_base_message_unwraps_device_sent_reaction() {
-        let msg = wa::Message {
-            device_sent_message: buffa::MessageField::some(wa::message::DeviceSentMessage {
-                destination_jid: Some("5511999999999@s.whatsapp.net".to_string()),
-                message: buffa::MessageField::some(wa::Message {
-                    reaction_message: buffa::MessageField::some(wa::message::ReactionMessage {
-                        text: Some("\u{2764}".to_string()),
-                        ..Default::default()
-                    }),
-                    ..Default::default()
-                }),
-                ..Default::default()
-            }),
-            ..Default::default()
+        let msg = {
+            let mut proto = wa::Message::default();
+            proto.device_sent_message = waproto::protobuf::MessageField::some({
+                let mut proto = wa::message::DeviceSentMessage::default();
+                proto.destination_jid = Some("5511999999999@s.whatsapp.net".to_string());
+                proto.message = waproto::protobuf::MessageField::some({
+                    let mut proto = wa::Message::default();
+                    proto.reaction_message = waproto::protobuf::MessageField::some({
+                        let mut proto = wa::message::ReactionMessage::default();
+                        proto.text = Some("\u{2764}".to_string());
+                        proto
+                    });
+                    proto
+                });
+                proto
+            });
+            proto
         };
 
         let unwrapped = msg.into_base_message();
@@ -1620,21 +1936,27 @@ mod tests {
     /// Test: into_base_message unwraps nested DSM + ephemeral wrappers.
     #[test]
     fn test_into_base_message_unwraps_nested_dsm_ephemeral() {
-        let msg = wa::Message {
-            device_sent_message: buffa::MessageField::some(wa::message::DeviceSentMessage {
-                destination_jid: Some("5511999999999@s.whatsapp.net".to_string()),
-                message: buffa::MessageField::some(wa::Message {
-                    ephemeral_message: buffa::MessageField::some(wa::message::FutureProofMessage {
-                        message: buffa::MessageField::some(wa::Message {
-                            conversation: Some("secret".to_string()),
-                            ..Default::default()
-                        }),
-                    }),
-                    ..Default::default()
-                }),
-                ..Default::default()
-            }),
-            ..Default::default()
+        let msg = {
+            let mut proto = wa::Message::default();
+            proto.device_sent_message = waproto::protobuf::MessageField::some({
+                let mut proto = wa::message::DeviceSentMessage::default();
+                proto.destination_jid = Some("5511999999999@s.whatsapp.net".to_string());
+                proto.message = waproto::protobuf::MessageField::some({
+                    let mut proto = wa::Message::default();
+                    proto.ephemeral_message = waproto::protobuf::MessageField::some({
+                        let mut proto = wa::message::FutureProofMessage::default();
+                        proto.message = waproto::protobuf::MessageField::some({
+                            let mut proto = wa::Message::default();
+                            proto.conversation = Some("secret".to_string());
+                            proto
+                        });
+                        proto
+                    });
+                    proto
+                });
+                proto
+            });
+            proto
         };
 
         let unwrapped = msg.into_base_message();
@@ -1648,9 +1970,10 @@ mod tests {
     /// Test: into_base_message passes through a plain message unchanged.
     #[test]
     fn test_into_base_message_passthrough_plain() {
-        let msg = wa::Message {
-            conversation: Some("hello".to_string()),
-            ..Default::default()
+        let msg = {
+            let mut proto = wa::Message::default();
+            proto.conversation = Some("hello".to_string());
+            proto
         };
 
         let unwrapped = msg.into_base_message();
@@ -1660,12 +1983,14 @@ mod tests {
     /// Test: into_base_message handles DSM with no inner message.
     #[test]
     fn test_into_base_message_empty_dsm() {
-        let msg = wa::Message {
-            device_sent_message: buffa::MessageField::some(wa::message::DeviceSentMessage {
-                destination_jid: Some("5511999999999@s.whatsapp.net".to_string()),
-                ..Default::default()
-            }),
-            ..Default::default()
+        let msg = {
+            let mut proto = wa::Message::default();
+            proto.device_sent_message = waproto::protobuf::MessageField::some({
+                let mut proto = wa::message::DeviceSentMessage::default();
+                proto.destination_jid = Some("5511999999999@s.whatsapp.net".to_string());
+                proto
+            });
+            proto
         };
 
         let unwrapped = msg.into_base_message();
@@ -1686,9 +2011,10 @@ mod tests {
 
     #[test]
     fn test_merge_dsm_context_inner_only() {
-        let inner = wa::MessageContextInfo {
-            message_secret: Some(vec![1, 2, 3]),
-            ..Default::default()
+        let inner = {
+            let mut proto = wa::MessageContextInfo::default();
+            proto.message_secret = Some(vec![1, 2, 3]);
+            proto
         };
         let result = merge_dsm_context(Some(inner.clone()), None).unwrap();
         assert_eq!(result.message_secret, Some(vec![1, 2, 3]));
@@ -1696,16 +2022,18 @@ mod tests {
 
     #[test]
     fn test_merge_dsm_context_outer_only() {
-        let outer = wa::MessageContextInfo {
-            message_secret: Some(vec![4, 5, 6]),
-            // Distinguishable payload: is_set() alone cannot tell outer's
+        let outer = {
+            let mut proto = wa::MessageContextInfo::default();
+            proto.message_secret = Some(vec![4, 5, 6]); // Distinguishable payload: is_set() alone cannot tell outer's
             // value apart from a default the merge might set on its own.
-            limit_sharing_v2: buffa::MessageField::some(wa::LimitSharing {
-                sharing_limited: Some(true),
-                limit_sharing_setting_timestamp: Some(12345),
-                ..Default::default()
-            }),
-            ..Default::default()
+
+            proto.limit_sharing_v2 = waproto::protobuf::MessageField::some({
+                let mut proto = wa::LimitSharing::default();
+                proto.sharing_limited = Some(true);
+                proto.limit_sharing_setting_timestamp = Some(12345);
+                proto
+            });
+            proto
         };
         let result = merge_dsm_context(None, Some(&outer)).unwrap();
         assert_eq!(
@@ -1723,9 +2051,10 @@ mod tests {
 
     #[test]
     fn test_merge_dsm_context_outer_only_preserves_non_subset_fields() {
-        let outer = wa::MessageContextInfo {
-            message_add_on_duration_in_secs: Some(86400),
-            ..Default::default()
+        let outer = {
+            let mut proto = wa::MessageContextInfo::default();
+            proto.message_add_on_duration_in_secs = Some(86400);
+            proto
         };
         let result = merge_dsm_context(None, Some(&outer)).unwrap();
         assert_eq!(
@@ -1737,13 +2066,15 @@ mod tests {
 
     #[test]
     fn test_merge_dsm_context_inner_preferred_for_secret() {
-        let inner = wa::MessageContextInfo {
-            message_secret: Some(vec![1, 2, 3]),
-            ..Default::default()
+        let inner = {
+            let mut proto = wa::MessageContextInfo::default();
+            proto.message_secret = Some(vec![1, 2, 3]);
+            proto
         };
-        let outer = wa::MessageContextInfo {
-            message_secret: Some(vec![4, 5, 6]),
-            ..Default::default()
+        let outer = {
+            let mut proto = wa::MessageContextInfo::default();
+            proto.message_secret = Some(vec![4, 5, 6]);
+            proto
         };
         let result = merge_dsm_context(Some(inner), Some(&outer)).unwrap();
         assert_eq!(
@@ -1755,13 +2086,15 @@ mod tests {
 
     #[test]
     fn test_merge_dsm_context_secret_fallback_to_outer() {
-        let inner = wa::MessageContextInfo {
-            message_secret: None,
-            ..Default::default()
+        let inner = {
+            let mut proto = wa::MessageContextInfo::default();
+            proto.message_secret = None;
+            proto
         };
-        let outer = wa::MessageContextInfo {
-            message_secret: Some(vec![4, 5, 6]),
-            ..Default::default()
+        let outer = {
+            let mut proto = wa::MessageContextInfo::default();
+            proto.message_secret = Some(vec![4, 5, 6]);
+            proto
         };
         let result = merge_dsm_context(Some(inner), Some(&outer)).unwrap();
         assert_eq!(
@@ -1773,19 +2106,17 @@ mod tests {
 
     #[test]
     fn test_merge_dsm_context_limit_sharing_v2_always_outer() {
-        let inner_ls = wa::LimitSharing {
-            ..Default::default()
+        let inner_ls = wa::LimitSharing::default();
+        let outer_ls = wa::LimitSharing::default();
+        let inner = {
+            let mut proto = wa::MessageContextInfo::default();
+            proto.limit_sharing_v2 = waproto::protobuf::MessageField::some(inner_ls);
+            proto
         };
-        let outer_ls = wa::LimitSharing {
-            ..Default::default()
-        };
-        let inner = wa::MessageContextInfo {
-            limit_sharing_v2: buffa::MessageField::some(inner_ls),
-            ..Default::default()
-        };
-        let outer = wa::MessageContextInfo {
-            limit_sharing_v2: buffa::MessageField::some(outer_ls),
-            ..Default::default()
+        let outer = {
+            let mut proto = wa::MessageContextInfo::default();
+            proto.limit_sharing_v2 = waproto::protobuf::MessageField::some(outer_ls);
+            proto
         };
         let result = merge_dsm_context(Some(inner), Some(&outer)).unwrap();
         assert!(
@@ -1794,9 +2125,11 @@ mod tests {
         );
 
         // When outer is None, inner's limit_sharing_v2 should be cleared
-        let inner_with_ls = wa::MessageContextInfo {
-            limit_sharing_v2: buffa::MessageField::some(wa::LimitSharing::default()),
-            ..Default::default()
+        let inner_with_ls = {
+            let mut proto = wa::MessageContextInfo::default();
+            proto.limit_sharing_v2 =
+                waproto::protobuf::MessageField::some(wa::LimitSharing::default());
+            proto
         };
         let result = merge_dsm_context(Some(inner_with_ls), None).unwrap();
         assert!(
@@ -1807,9 +2140,10 @@ mod tests {
 
     #[test]
     fn test_merge_dsm_context_thread_id_fallback() {
-        let outer = wa::MessageContextInfo {
-            thread_id: vec![wa::ThreadID::default()],
-            ..Default::default()
+        let outer = {
+            let mut proto = wa::MessageContextInfo::default();
+            proto.thread_id = vec![wa::ThreadID::default()];
+            proto
         };
         // Inner has empty thread_id → should fall back to outer
         let inner_empty = wa::MessageContextInfo::default();
@@ -1821,9 +2155,10 @@ mod tests {
         );
 
         // Inner has non-empty thread_id → should keep inner
-        let inner_filled = wa::MessageContextInfo {
-            thread_id: vec![wa::ThreadID::default(), wa::ThreadID::default()],
-            ..Default::default()
+        let inner_filled = {
+            let mut proto = wa::MessageContextInfo::default();
+            proto.thread_id = vec![wa::ThreadID::default(), wa::ThreadID::default()];
+            proto
         };
         let result = merge_dsm_context(Some(inner_filled), Some(&outer)).unwrap();
         assert_eq!(
@@ -1837,9 +2172,10 @@ mod tests {
     fn quote_context_omits_remote_jid_same_chat_group() {
         let sender: Jid = "551199887766@s.whatsapp.net".parse().unwrap();
         let group: Jid = "120363098765432100@g.us".parse().unwrap();
-        let msg = wa::Message {
-            conversation: Some("hello".into()),
-            ..Default::default()
+        let msg = {
+            let mut proto = wa::Message::default();
+            proto.conversation = Some("hello".into());
+            proto
         };
 
         // Same-chat reply (quoted chat == target): WA Web omits remote_jid.
@@ -1859,9 +2195,10 @@ mod tests {
     fn quote_context_omits_remote_jid_same_chat_dm() {
         let sender: Jid = "551199887766@s.whatsapp.net".parse().unwrap();
         let chat: Jid = "551199887766@s.whatsapp.net".parse().unwrap();
-        let msg = wa::Message {
-            conversation: Some("ping".into()),
-            ..Default::default()
+        let msg = {
+            let mut proto = wa::Message::default();
+            proto.conversation = Some("ping".into());
+            proto
         };
 
         let ctx = build_quote_context_with_info("msg-id-456", &sender, &chat, &chat, &msg);
@@ -1879,9 +2216,10 @@ mod tests {
         let sender: Jid = "551199887766@s.whatsapp.net".parse().unwrap();
         let quoted_chat: Jid = "120363000000000001@g.us".parse().unwrap();
         let target_chat: Jid = "120363000000000002@g.us".parse().unwrap();
-        let msg = wa::Message {
-            conversation: Some("cross".into()),
-            ..Default::default()
+        let msg = {
+            let mut proto = wa::Message::default();
+            proto.conversation = Some("cross".into());
+            proto
         };
 
         let ctx =
@@ -1997,22 +2335,25 @@ mod tests {
     }
 
     fn sample_parent_key() -> wa::MessageKey {
-        wa::MessageKey {
-            remote_jid: Some("5511999999999@s.whatsapp.net".to_string()),
-            from_me: Some(true),
-            id: Some("PARENT_MSG_ID".to_string()),
-            ..Default::default()
+        {
+            let mut proto = wa::MessageKey::default();
+            proto.remote_jid = Some("5511999999999@s.whatsapp.net".to_string());
+            proto.from_me = Some(true);
+            proto.id = Some("PARENT_MSG_ID".to_string());
+            proto
         }
     }
 
     #[test]
     fn test_wrap_as_album_child_basic() {
-        let inner = wa::Message {
-            image_message: buffa::MessageField::some(wa::message::ImageMessage {
-                url: Some("https://mmg.whatsapp.net/test".to_string()),
-                ..Default::default()
-            }),
-            ..Default::default()
+        let inner = {
+            let mut proto = wa::Message::default();
+            proto.image_message = waproto::protobuf::MessageField::some({
+                let mut proto = wa::message::ImageMessage::default();
+                proto.url = Some("https://mmg.whatsapp.net/test".to_string());
+                proto
+            });
+            proto
         };
 
         let wrapped = wrap_as_album_child(inner, sample_parent_key());
@@ -2038,16 +2379,19 @@ mod tests {
     #[test]
     fn test_wrap_as_album_child_lifts_existing_context() {
         let secret = vec![1u8; 32];
-        let inner = wa::Message {
-            video_message: buffa::MessageField::some(wa::message::VideoMessage {
-                url: Some("https://mmg.whatsapp.net/vid".to_string()),
-                ..Default::default()
-            }),
-            message_context_info: buffa::MessageField::some(wa::MessageContextInfo {
-                message_secret: Some(secret.clone()),
-                ..Default::default()
-            }),
-            ..Default::default()
+        let inner = {
+            let mut proto = wa::Message::default();
+            proto.video_message = waproto::protobuf::MessageField::some({
+                let mut proto = wa::message::VideoMessage::default();
+                proto.url = Some("https://mmg.whatsapp.net/vid".to_string());
+                proto
+            });
+            proto.message_context_info = waproto::protobuf::MessageField::some({
+                let mut proto = wa::MessageContextInfo::default();
+                proto.message_secret = Some(secret.clone());
+                proto
+            });
+            proto
         };
 
         let wrapped = wrap_as_album_child(inner, sample_parent_key());
@@ -2059,122 +2403,148 @@ mod tests {
 
     #[test]
     fn is_view_once_detects_legacy_wrapper() {
-        let msg = wa::Message {
-            view_once_message: buffa::MessageField::some(wa::message::FutureProofMessage {
-                message: buffa::MessageField::some(wa::Message::default()),
-            }),
-            ..Default::default()
+        let msg = {
+            let mut proto = wa::Message::default();
+            proto.view_once_message = waproto::protobuf::MessageField::some({
+                let mut proto = wa::message::FutureProofMessage::default();
+                proto.message = waproto::protobuf::MessageField::some(wa::Message::default());
+                proto
+            });
+            proto
         };
         assert!(msg.is_view_once());
 
-        let msg_v2 = wa::Message {
-            view_once_message_v2: buffa::MessageField::some(wa::message::FutureProofMessage {
-                message: buffa::MessageField::some(wa::Message::default()),
-            }),
-            ..Default::default()
+        let msg_v2 = {
+            let mut proto = wa::Message::default();
+            proto.view_once_message_v2 = waproto::protobuf::MessageField::some({
+                let mut proto = wa::message::FutureProofMessage::default();
+                proto.message = waproto::protobuf::MessageField::some(wa::Message::default());
+                proto
+            });
+            proto
         };
         assert!(msg_v2.is_view_once());
     }
 
     #[test]
     fn is_view_once_detects_wrapper_nested_in_device_sent() {
-        let msg = wa::Message {
-            device_sent_message: buffa::MessageField::some(wa::message::DeviceSentMessage {
-                message: buffa::MessageField::some(wa::Message {
-                    view_once_message_v2: buffa::MessageField::some(
-                        wa::message::FutureProofMessage {
-                            message: buffa::MessageField::some(wa::Message::default()),
-                        },
-                    ),
-                    ..Default::default()
-                }),
-                ..Default::default()
-            }),
-            ..Default::default()
+        let msg = {
+            let mut proto = wa::Message::default();
+            proto.device_sent_message = waproto::protobuf::MessageField::some({
+                let mut proto = wa::message::DeviceSentMessage::default();
+                proto.message = waproto::protobuf::MessageField::some({
+                    let mut proto = wa::Message::default();
+                    proto.view_once_message_v2 = waproto::protobuf::MessageField::some({
+                        let mut proto = wa::message::FutureProofMessage::default();
+                        proto.message =
+                            waproto::protobuf::MessageField::some(wa::Message::default());
+                        proto
+                    });
+                    proto
+                });
+                proto
+            });
+            proto
         };
         assert!(msg.is_view_once());
     }
 
     #[test]
     fn is_view_once_detects_inline_image_flag() {
-        let msg = wa::Message {
-            image_message: buffa::MessageField::some(wa::message::ImageMessage {
-                view_once: Some(true),
-                ..Default::default()
-            }),
-            ..Default::default()
+        let msg = {
+            let mut proto = wa::Message::default();
+            proto.image_message = waproto::protobuf::MessageField::some({
+                let mut proto = wa::message::ImageMessage::default();
+                proto.view_once = Some(true);
+                proto
+            });
+            proto
         };
         assert!(msg.is_view_once());
     }
 
     #[test]
     fn is_view_once_detects_inline_video_flag() {
-        let msg = wa::Message {
-            video_message: buffa::MessageField::some(wa::message::VideoMessage {
-                view_once: Some(true),
-                ..Default::default()
-            }),
-            ..Default::default()
+        let msg = {
+            let mut proto = wa::Message::default();
+            proto.video_message = waproto::protobuf::MessageField::some({
+                let mut proto = wa::message::VideoMessage::default();
+                proto.view_once = Some(true);
+                proto
+            });
+            proto
         };
         assert!(msg.is_view_once());
     }
 
     #[test]
     fn is_view_once_detects_inline_audio_flag() {
-        let msg = wa::Message {
-            audio_message: buffa::MessageField::some(wa::message::AudioMessage {
-                view_once: Some(true),
-                ..Default::default()
-            }),
-            ..Default::default()
+        let msg = {
+            let mut proto = wa::Message::default();
+            proto.audio_message = waproto::protobuf::MessageField::some({
+                let mut proto = wa::message::AudioMessage::default();
+                proto.view_once = Some(true);
+                proto
+            });
+            proto
         };
         assert!(msg.is_view_once());
     }
 
     #[test]
     fn is_view_once_detects_inline_extended_text_flag() {
-        let msg = wa::Message {
-            extended_text_message: buffa::MessageField::some(wa::message::ExtendedTextMessage {
-                view_once: Some(true),
-                ..Default::default()
-            }),
-            ..Default::default()
+        let msg = {
+            let mut proto = wa::Message::default();
+            proto.extended_text_message = waproto::protobuf::MessageField::some({
+                let mut proto = wa::message::ExtendedTextMessage::default();
+                proto.view_once = Some(true);
+                proto
+            });
+            proto
         };
         assert!(msg.is_view_once());
     }
 
     #[test]
     fn is_view_once_detects_inline_flag_through_device_sent() {
-        let msg = wa::Message {
-            device_sent_message: buffa::MessageField::some(wa::message::DeviceSentMessage {
-                message: buffa::MessageField::some(wa::Message {
-                    image_message: buffa::MessageField::some(wa::message::ImageMessage {
-                        view_once: Some(true),
-                        ..Default::default()
-                    }),
-                    ..Default::default()
-                }),
-                ..Default::default()
-            }),
-            ..Default::default()
+        let msg = {
+            let mut proto = wa::Message::default();
+            proto.device_sent_message = waproto::protobuf::MessageField::some({
+                let mut proto = wa::message::DeviceSentMessage::default();
+                proto.message = waproto::protobuf::MessageField::some({
+                    let mut proto = wa::Message::default();
+                    proto.image_message = waproto::protobuf::MessageField::some({
+                        let mut proto = wa::message::ImageMessage::default();
+                        proto.view_once = Some(true);
+                        proto
+                    });
+                    proto
+                });
+                proto
+            });
+            proto
         };
         assert!(msg.is_view_once());
     }
 
     #[test]
     fn is_view_once_false_for_plain_image() {
-        let msg = wa::Message {
-            image_message: buffa::MessageField::some(wa::message::ImageMessage::default()),
-            ..Default::default()
+        let msg = {
+            let mut proto = wa::Message::default();
+            proto.image_message =
+                waproto::protobuf::MessageField::some(wa::message::ImageMessage::default());
+            proto
         };
         assert!(!msg.is_view_once());
 
-        let msg_explicit_false = wa::Message {
-            image_message: buffa::MessageField::some(wa::message::ImageMessage {
-                view_once: Some(false),
-                ..Default::default()
-            }),
-            ..Default::default()
+        let msg_explicit_false = {
+            let mut proto = wa::Message::default();
+            proto.image_message = waproto::protobuf::MessageField::some({
+                let mut proto = wa::message::ImageMessage::default();
+                proto.view_once = Some(false);
+                proto
+            });
+            proto
         };
         assert!(!msg_explicit_false.is_view_once());
     }
@@ -2186,22 +2556,24 @@ mod tests {
 
     #[test]
     fn is_view_once_detects_v2_extension_wrapper() {
-        let msg = wa::Message {
-            view_once_message_v2_extension: buffa::MessageField::some(
-                wa::message::FutureProofMessage {
-                    message: buffa::MessageField::some(wa::Message::default()),
-                },
-            ),
-            ..Default::default()
+        let msg = {
+            let mut proto = wa::Message::default();
+            proto.view_once_message_v2_extension = waproto::protobuf::MessageField::some({
+                let mut proto = wa::message::FutureProofMessage::default();
+                proto.message = waproto::protobuf::MessageField::some(wa::Message::default());
+                proto
+            });
+            proto
         };
         assert!(msg.is_view_once());
     }
 
     #[test]
     fn set_ephemeral_expiration_promotes_bare_conversation_to_extended_text() {
-        let mut msg = wa::Message {
-            conversation: Some("hello".to_string()),
-            ..Default::default()
+        let mut msg = {
+            let mut proto = wa::Message::default();
+            proto.conversation = Some("hello".to_string());
+            proto
         };
         assert!(msg.set_ephemeral_expiration(86400));
         assert!(msg.conversation.is_none());
@@ -2223,45 +2595,53 @@ mod tests {
 
     #[test]
     fn is_view_once_detects_ephemeral_device_sent_view_once() {
-        let msg = wa::Message {
-            ephemeral_message: buffa::MessageField::some(wa::message::FutureProofMessage {
-                message: buffa::MessageField::some(wa::Message {
-                    device_sent_message: buffa::MessageField::some(
-                        wa::message::DeviceSentMessage {
-                            message: buffa::MessageField::some(wa::Message {
-                                view_once_message_v2: buffa::MessageField::some(
-                                    wa::message::FutureProofMessage {
-                                        message: buffa::MessageField::some(wa::Message::default()),
-                                    },
-                                ),
-                                ..Default::default()
-                            }),
-                            ..Default::default()
-                        },
-                    ),
-                    ..Default::default()
-                }),
-            }),
-            ..Default::default()
+        let msg = {
+            let mut proto = wa::Message::default();
+            proto.ephemeral_message = waproto::protobuf::MessageField::some({
+                let mut proto = wa::message::FutureProofMessage::default();
+                proto.message = waproto::protobuf::MessageField::some({
+                    let mut proto = wa::Message::default();
+                    proto.device_sent_message = waproto::protobuf::MessageField::some({
+                        let mut proto = wa::message::DeviceSentMessage::default();
+                        proto.message = waproto::protobuf::MessageField::some({
+                            let mut proto = wa::Message::default();
+                            proto.view_once_message_v2 = waproto::protobuf::MessageField::some({
+                                let mut proto = wa::message::FutureProofMessage::default();
+                                proto.message =
+                                    waproto::protobuf::MessageField::some(wa::Message::default());
+                                proto
+                            });
+                            proto
+                        });
+                        proto
+                    });
+                    proto
+                });
+                proto
+            });
+            proto
         };
         assert!(msg.is_view_once());
     }
 
     #[test]
     fn mentions_any_bot_true_for_bot_jid_in_extended_text() {
-        let msg = wa::Message {
-            extended_text_message: buffa::MessageField::some(wa::message::ExtendedTextMessage {
-                text: Some("@MetaAI hi".into()),
-                context_info: buffa::MessageField::some(wa::ContextInfo {
-                    mentioned_jid: vec![
+        let msg = {
+            let mut proto = wa::Message::default();
+            proto.extended_text_message = waproto::protobuf::MessageField::some({
+                let mut proto = wa::message::ExtendedTextMessage::default();
+                proto.text = Some("@MetaAI hi".into());
+                proto.context_info = waproto::protobuf::MessageField::some({
+                    let mut proto = wa::ContextInfo::default();
+                    proto.mentioned_jid = vec![
                         "5511999998888@s.whatsapp.net".into(),
                         "867051314767696@bot".into(),
-                    ],
-                    ..Default::default()
-                }),
-                ..Default::default()
-            }),
-            ..Default::default()
+                    ];
+                    proto
+                });
+                proto
+            });
+            proto
         };
         assert!(msg.mentions_any_bot());
     }
@@ -2270,69 +2650,79 @@ mod tests {
     fn mentions_any_bot_true_for_legacy_pn_form_bot() {
         // `Jid::is_bot()` also matches the legacy PN-form Meta bot; the old
         // `@bot`-only string split would have missed this.
-        let msg = wa::Message {
-            extended_text_message: buffa::MessageField::some(wa::message::ExtendedTextMessage {
-                text: Some("@MetaAI".into()),
-                context_info: buffa::MessageField::some(wa::ContextInfo {
-                    mentioned_jid: vec!["13135550002@s.whatsapp.net".into()],
-                    ..Default::default()
-                }),
-                ..Default::default()
-            }),
-            ..Default::default()
+        let msg = {
+            let mut proto = wa::Message::default();
+            proto.extended_text_message = waproto::protobuf::MessageField::some({
+                let mut proto = wa::message::ExtendedTextMessage::default();
+                proto.text = Some("@MetaAI".into());
+                proto.context_info = waproto::protobuf::MessageField::some({
+                    let mut proto = wa::ContextInfo::default();
+                    proto.mentioned_jid = vec!["13135550002@s.whatsapp.net".into()];
+                    proto
+                });
+                proto
+            });
+            proto
         };
         assert!(msg.mentions_any_bot());
     }
 
     #[test]
     fn mentions_any_bot_false_without_bot_jid() {
-        let msg = wa::Message {
-            extended_text_message: buffa::MessageField::some(wa::message::ExtendedTextMessage {
-                text: Some("hi friends".into()),
-                context_info: buffa::MessageField::some(wa::ContextInfo {
-                    mentioned_jid: vec![
+        let msg = {
+            let mut proto = wa::Message::default();
+            proto.extended_text_message = waproto::protobuf::MessageField::some({
+                let mut proto = wa::message::ExtendedTextMessage::default();
+                proto.text = Some("hi friends".into());
+                proto.context_info = waproto::protobuf::MessageField::some({
+                    let mut proto = wa::ContextInfo::default();
+                    proto.mentioned_jid = vec![
                         "5511999998888@s.whatsapp.net".into(),
                         "120363021033254949@g.us".into(),
-                    ],
-                    ..Default::default()
-                }),
-                ..Default::default()
-            }),
-            ..Default::default()
+                    ];
+                    proto
+                });
+                proto
+            });
+            proto
         };
         assert!(!msg.mentions_any_bot());
     }
 
     #[test]
     fn mentions_any_bot_false_for_no_context_info() {
-        let msg = wa::Message {
-            conversation: Some("plain".into()),
-            ..Default::default()
+        let msg = {
+            let mut proto = wa::Message::default();
+            proto.conversation = Some("plain".into());
+            proto
         };
         assert!(!msg.mentions_any_bot());
     }
 
     #[test]
     fn mentions_any_bot_sees_through_device_sent_wrapper() {
-        let msg = wa::Message {
-            device_sent_message: buffa::MessageField::some(wa::message::DeviceSentMessage {
-                destination_jid: Some("867051314767696@bot".into()),
-                message: buffa::MessageField::some(wa::Message {
-                    extended_text_message: buffa::MessageField::some(
-                        wa::message::ExtendedTextMessage {
-                            text: Some("@MetaAI".into()),
-                            context_info: buffa::MessageField::some(wa::ContextInfo {
-                                mentioned_jid: vec!["867051314767696@bot".into()],
-                                ..Default::default()
-                            }),
-                            ..Default::default()
-                        },
-                    ),
-                    ..Default::default()
-                }),
-                ..Default::default()
-            }),
-            ..Default::default()
+        let msg = {
+            let mut proto = wa::Message::default();
+            proto.device_sent_message = waproto::protobuf::MessageField::some({
+                let mut proto = wa::message::DeviceSentMessage::default();
+                proto.destination_jid = Some("867051314767696@bot".into());
+                proto.message = waproto::protobuf::MessageField::some({
+                    let mut proto = wa::Message::default();
+                    proto.extended_text_message = waproto::protobuf::MessageField::some({
+                        let mut proto = wa::message::ExtendedTextMessage::default();
+                        proto.text = Some("@MetaAI".into());
+                        proto.context_info = waproto::protobuf::MessageField::some({
+                            let mut proto = wa::ContextInfo::default();
+                            proto.mentioned_jid = vec!["867051314767696@bot".into()];
+                            proto
+                        });
+                        proto
+                    });
+                    proto
+                });
+                proto
+            });
+            proto
         };
         assert!(
             msg.mentions_any_bot(),
@@ -2342,41 +2732,49 @@ mod tests {
 
     #[test]
     fn is_forwarded_true_and_false() {
-        let fwd = wa::Message {
-            extended_text_message: buffa::MessageField::some(wa::message::ExtendedTextMessage {
-                text: Some("fwd".into()),
-                context_info: buffa::MessageField::some(wa::ContextInfo {
-                    is_forwarded: Some(true),
-                    ..Default::default()
-                }),
-                ..Default::default()
-            }),
-            ..Default::default()
+        let fwd = {
+            let mut proto = wa::Message::default();
+            proto.extended_text_message = waproto::protobuf::MessageField::some({
+                let mut proto = wa::message::ExtendedTextMessage::default();
+                proto.text = Some("fwd".into());
+                proto.context_info = waproto::protobuf::MessageField::some({
+                    let mut proto = wa::ContextInfo::default();
+                    proto.is_forwarded = Some(true);
+                    proto
+                });
+                proto
+            });
+            proto
         };
         assert!(fwd.is_forwarded());
 
-        let plain = wa::Message {
-            conversation: Some("plain".into()),
-            ..Default::default()
+        let plain = {
+            let mut proto = wa::Message::default();
+            proto.conversation = Some("plain".into());
+            proto
         };
         assert!(!plain.is_forwarded());
 
-        let not_fwd = wa::Message {
-            extended_text_message: buffa::MessageField::some(wa::message::ExtendedTextMessage {
-                text: Some("hi".into()),
-                context_info: buffa::MessageField::some(wa::ContextInfo::default()),
-                ..Default::default()
-            }),
-            ..Default::default()
+        let not_fwd = {
+            let mut proto = wa::Message::default();
+            proto.extended_text_message = waproto::protobuf::MessageField::some({
+                let mut proto = wa::message::ExtendedTextMessage::default();
+                proto.text = Some("hi".into());
+                proto.context_info =
+                    waproto::protobuf::MessageField::some(wa::ContextInfo::default());
+                proto
+            });
+            proto
         };
         assert!(!not_fwd.is_forwarded());
     }
 
     #[test]
     fn prepare_for_forward_marks_fresh_conversation() {
-        let msg = wa::Message {
-            conversation: Some("hello".into()),
-            ..Default::default()
+        let msg = {
+            let mut proto = wa::Message::default();
+            proto.conversation = Some("hello".into());
+            proto
         };
         let fwd = msg.prepare_for_forward();
         // A bare conversation is promoted to extended_text_message so the marker
@@ -2393,17 +2791,20 @@ mod tests {
 
     #[test]
     fn prepare_for_forward_bumps_score_when_source_already_forwarded() {
-        let msg = wa::Message {
-            extended_text_message: buffa::MessageField::some(wa::message::ExtendedTextMessage {
-                text: Some("hi".into()),
-                context_info: buffa::MessageField::some(wa::ContextInfo {
-                    is_forwarded: Some(true),
-                    forwarding_score: Some(0),
-                    ..Default::default()
-                }),
-                ..Default::default()
-            }),
-            ..Default::default()
+        let msg = {
+            let mut proto = wa::Message::default();
+            proto.extended_text_message = waproto::protobuf::MessageField::some({
+                let mut proto = wa::message::ExtendedTextMessage::default();
+                proto.text = Some("hi".into());
+                proto.context_info = waproto::protobuf::MessageField::some({
+                    let mut proto = wa::ContextInfo::default();
+                    proto.is_forwarded = Some(true);
+                    proto.forwarding_score = Some(0);
+                    proto
+                });
+                proto
+            });
+            proto
         };
         let fwd = msg.prepare_for_forward();
         let ctx = fwd
@@ -2420,18 +2821,21 @@ mod tests {
 
     #[test]
     fn prepare_for_forward_jumps_to_sentinel_at_threshold() {
-        let msg = wa::Message {
-            extended_text_message: buffa::MessageField::some(wa::message::ExtendedTextMessage {
-                text: Some("hi".into()),
-                context_info: buffa::MessageField::some(wa::ContextInfo {
-                    is_forwarded: Some(true),
-                    // n = 4 + 1 = 5 -> frequently-forwarded sentinel, not 5.
-                    forwarding_score: Some(4),
-                    ..Default::default()
-                }),
-                ..Default::default()
-            }),
-            ..Default::default()
+        let msg = {
+            let mut proto = wa::Message::default();
+            proto.extended_text_message = waproto::protobuf::MessageField::some({
+                let mut proto = wa::message::ExtendedTextMessage::default();
+                proto.text = Some("hi".into());
+                proto.context_info = waproto::protobuf::MessageField::some({
+                    let mut proto = wa::ContextInfo::default();
+                    proto.is_forwarded = Some(true); // n = 4 + 1 = 5 -> frequently-forwarded sentinel, not 5.
+
+                    proto.forwarding_score = Some(4);
+                    proto
+                });
+                proto
+            });
+            proto
         };
         let fwd = msg.prepare_for_forward();
         let ctx = fwd
@@ -2446,22 +2850,26 @@ mod tests {
 
     #[test]
     fn prepare_for_forward_strips_quote_chain() {
-        let msg = wa::Message {
-            extended_text_message: buffa::MessageField::some(wa::message::ExtendedTextMessage {
-                text: Some("reply".into()),
-                context_info: buffa::MessageField::some(wa::ContextInfo {
-                    stanza_id: Some("QUOTED".into()),
-                    participant: Some("123@s.whatsapp.net".into()),
-                    quoted_message: buffa::MessageField::some(wa::Message {
-                        conversation: Some("orig".into()),
-                        ..Default::default()
-                    }),
-                    mentioned_jid: vec!["456@s.whatsapp.net".into()],
-                    ..Default::default()
-                }),
-                ..Default::default()
-            }),
-            ..Default::default()
+        let msg = {
+            let mut proto = wa::Message::default();
+            proto.extended_text_message = waproto::protobuf::MessageField::some({
+                let mut proto = wa::message::ExtendedTextMessage::default();
+                proto.text = Some("reply".into());
+                proto.context_info = waproto::protobuf::MessageField::some({
+                    let mut proto = wa::ContextInfo::default();
+                    proto.stanza_id = Some("QUOTED".into());
+                    proto.participant = Some("123@s.whatsapp.net".into());
+                    proto.quoted_message = waproto::protobuf::MessageField::some({
+                        let mut proto = wa::Message::default();
+                        proto.conversation = Some("orig".into());
+                        proto
+                    });
+                    proto.mentioned_jid = vec!["456@s.whatsapp.net".into()];
+                    proto
+                });
+                proto
+            });
+            proto
         };
         let fwd = msg.prepare_for_forward();
         let ctx = fwd
@@ -2482,21 +2890,25 @@ mod tests {
     fn prepare_for_forward_clears_bot_quote_chain() {
         // Quote sanitizing keeps the chain for bot participants, but forwarding
         // must always break it.
-        let msg = wa::Message {
-            extended_text_message: buffa::MessageField::some(wa::message::ExtendedTextMessage {
-                text: Some("reply to bot".into()),
-                context_info: buffa::MessageField::some(wa::ContextInfo {
-                    stanza_id: Some("Q".into()),
-                    participant: Some("mybot@bot".into()),
-                    quoted_message: buffa::MessageField::some(wa::Message {
-                        conversation: Some("bot msg".into()),
-                        ..Default::default()
-                    }),
-                    ..Default::default()
-                }),
-                ..Default::default()
-            }),
-            ..Default::default()
+        let msg = {
+            let mut proto = wa::Message::default();
+            proto.extended_text_message = waproto::protobuf::MessageField::some({
+                let mut proto = wa::message::ExtendedTextMessage::default();
+                proto.text = Some("reply to bot".into());
+                proto.context_info = waproto::protobuf::MessageField::some({
+                    let mut proto = wa::ContextInfo::default();
+                    proto.stanza_id = Some("Q".into());
+                    proto.participant = Some("mybot@bot".into());
+                    proto.quoted_message = waproto::protobuf::MessageField::some({
+                        let mut proto = wa::Message::default();
+                        proto.conversation = Some("bot msg".into());
+                        proto
+                    });
+                    proto
+                });
+                proto
+            });
+            proto
         };
         let fwd = msg.prepare_for_forward();
         let ctx = fwd
@@ -2513,17 +2925,19 @@ mod tests {
 
     #[test]
     fn get_base_message_unwraps_view_once_v2_extension() {
-        let inner = wa::Message {
-            conversation: Some("inner".into()),
-            ..Default::default()
+        let inner = {
+            let mut proto = wa::Message::default();
+            proto.conversation = Some("inner".into());
+            proto
         };
-        let wrapped = wa::Message {
-            view_once_message_v2_extension: buffa::MessageField::some(
-                wa::message::FutureProofMessage {
-                    message: buffa::MessageField::some(inner),
-                },
-            ),
-            ..Default::default()
+        let wrapped = {
+            let mut proto = wa::Message::default();
+            proto.view_once_message_v2_extension = waproto::protobuf::MessageField::some({
+                let mut proto = wa::message::FutureProofMessage::default();
+                proto.message = waproto::protobuf::MessageField::some(inner);
+                proto
+            });
+            proto
         };
         assert_eq!(
             wrapped.get_base_message().conversation.as_deref(),
@@ -2533,10 +2947,11 @@ mod tests {
 
     #[test]
     fn build_keep_in_chat_message_keep_for_all() {
-        let key = wa::MessageKey {
-            id: Some("MID".into()),
-            from_me: Some(false),
-            ..Default::default()
+        let key = {
+            let mut proto = wa::MessageKey::default();
+            proto.id = Some("MID".into());
+            proto.from_me = Some(false);
+            proto
         };
         let msg = build_keep_in_chat_message(key, true, 12345);
         let k = msg
@@ -2555,9 +2970,11 @@ mod tests {
     fn prepare_for_forward_marks_ptv_message() {
         // ptv (video note) is a send-supported context-info carrier; forwarding
         // it must still attach the forwarded marker.
-        let msg = wa::Message {
-            ptv_message: buffa::MessageField::some(wa::message::VideoMessage::default()),
-            ..Default::default()
+        let msg = {
+            let mut proto = wa::Message::default();
+            proto.ptv_message =
+                waproto::protobuf::MessageField::some(wa::message::VideoMessage::default());
+            proto
         };
         let fwd = msg.prepare_for_forward();
         let ctx = fwd
@@ -2581,11 +2998,13 @@ mod tests {
     }
 
     fn group_target_key() -> wa::MessageKey {
-        wa::MessageKey {
-            remote_jid: Some("120363012345@g.us".to_string()),
-            from_me: Some(false),
-            id: Some("ABCD1234".to_string()),
-            participant: Some("15551230000@s.whatsapp.net".to_string()),
+        {
+            let mut proto = wa::MessageKey::default();
+            proto.remote_jid = Some("120363012345@g.us".to_string());
+            proto.from_me = Some(false);
+            proto.id = Some("ABCD1234".to_string());
+            proto.participant = Some("15551230000@s.whatsapp.net".to_string());
+            proto
         }
     }
 

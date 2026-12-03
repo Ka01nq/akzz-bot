@@ -1,16 +1,17 @@
-use chrono::{DateTime, Utc};
+use crate::time::Timestamp;
 use serde::Serialize;
 use wacore_binary::Jid;
 
-#[cfg(feature = "voip")]
+#[cfg(feature = "voip-control")]
 use super::group_call::GroupCallDevice;
 use super::group_call::{GroupCallEncRekey, GroupCallUpdate, ScreenShare, WaitingRoom};
 
 /// The encrypted callKey + parsed relay carried by an `<offer>`, captured so the media facade can
 /// decrypt the callKey and connect the relay without re-walking the raw stanza. Binary/media-only,
 /// so it is kept off the `serde` shape (downstream JS consumers see only the signaling fields).
-/// Behind the `voip` feature: it carries the parsed `RelayData`, which lives in `crate::voip`.
-#[cfg(feature = "voip")]
+/// Behind the `voip-control` feature: it carries the parsed `RelayData`, which now lives in the
+/// neutral contract (`crate::voip_control::relay_parse`), so a control-only build can carry it.
+#[cfg(feature = "voip-control")]
 #[derive(Debug, Clone)]
 #[non_exhaustive]
 pub struct MediaOffer {
@@ -19,7 +20,7 @@ pub struct MediaOffer {
     /// per `<destination><to jid>`, and [`enc_for`](Self::enc_for) selects the one for this device.
     pub encs: Vec<OfferRecipientEnc>,
     /// The parsed `<relay>` block (endpoints + crypto material), when the offer carried one.
-    pub relay: Option<crate::voip::relay_parse::RelayData>,
+    pub relay: Option<crate::voip_control::relay_parse::RelayData>,
     /// Rollout metadata echoed by official callees in the video accept.
     pub peer_abtest_bucket: Option<String>,
     pub peer_abtest_bucket_id_list: Option<String>,
@@ -29,7 +30,7 @@ pub struct MediaOffer {
     pub peer_device: Option<GroupCallDevice>,
 }
 
-#[cfg(feature = "voip")]
+#[cfg(feature = "voip-control")]
 impl MediaOffer {
     /// The callKey `<enc>` to decrypt for our own device: the entry whose `<to jid>` equals
     /// `own_jid`, else the single unaddressed entry (a bare `<enc>` child targeting us directly).
@@ -49,7 +50,7 @@ impl MediaOffer {
 
 /// One per-recipient `<enc>` from an `<offer>`: the Signal ciphertext plus the `<to jid>` it was
 /// addressed to (`None` for a bare `<enc>` child on a single-device offer).
-#[cfg(feature = "voip")]
+#[cfg(feature = "voip-control")]
 #[derive(Debug, Clone)]
 #[non_exhaustive]
 pub struct OfferRecipientEnc {
@@ -59,7 +60,7 @@ pub struct OfferRecipientEnc {
 
 /// The `<enc>` child of an `<offer>` addressed to this device: the Signal ciphertext of the
 /// callKey message plus the wire `type`/`v` needed to decrypt and unpad it.
-#[cfg(feature = "voip")]
+#[cfg(feature = "voip-control")]
 #[derive(Debug, Clone)]
 #[non_exhaustive]
 pub struct OfferEnc {
@@ -134,6 +135,10 @@ impl VideoState {
 
 /// Fields kept per-variant (not a shared `BasicCallMeta`) so the `serde` shape
 /// mirrors the stanza 1:1 for downstream JS consumers.
+///
+/// Use [`Self::wire_tag`] for the action's exact wire string (for example,
+/// `"offer_notice"` or `"relaylatency"`), replacing the removed `action_kind`
+/// alias. The serialized `type` discriminator uses that same string.
 #[derive(Debug, Clone, crate::WireEnum)]
 #[wire(tag = "type")]
 // Forward-compat: WA can add call sub-types, so an external exhaustive match must keep a wildcard.
@@ -180,8 +185,9 @@ pub enum CallAction {
         call_id: String,
         call_creator: Jid,
         /// Why the device rejected. `busy` means THAT DEVICE cannot take the call (already in one,
-        /// or a companion that does not do voice) - it is not the callee declining, and the peer's
-        /// other devices keep ringing. Absent means an explicit decline by the user.
+        /// or a companion that does not do voice); `enc` means THAT DEVICE could not decrypt the
+        /// offer. Neither is the callee declining, and the peer's other devices keep ringing.
+        /// Absent means an explicit decline by the user.
         reason: Option<String>,
     },
     #[wire = "terminate"]
@@ -283,13 +289,6 @@ impl CallAction {
             Self::WaitingRoomUpdate { room } => &room.call_creator,
         }
     }
-
-    /// Backwards-compatible name for the action's wire tag.
-    #[deprecated(since = "0.6.0", note = "use CallAction::wire_tag")]
-    #[inline]
-    pub fn action_kind(&self) -> &'static str {
-        self.wire_tag()
-    }
 }
 
 #[derive(Debug, Clone, Serialize, bon::Builder)]
@@ -310,10 +309,41 @@ pub struct IncomingCall {
     /// Companion recipient metadata copied from the outer `<call>` wrapper.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub recipient: Option<Jid>,
-    #[serde(with = "chrono::serde::ts_seconds")]
-    pub timestamp: DateTime<Utc>,
+    /// Server timestamp, absent on mid-call `enc_rekey` stanzas that omit `t`.
+    /// Key rotation is ordered by its transaction id and does not need a date.
+    #[serde(
+        with = "crate::time::serde_seconds_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub timestamp: Option<Timestamp>,
     pub offline: bool,
     pub action: CallAction,
+    /// Peer measurements retained as metadata, never as trusted transport destinations.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub relay_latency: Option<Box<super::relay_latency::RelayLatencyReport>>,
+    /// The offer's `username` attribute, used to enforce calling phone-number
+    /// privacy before learning a LID/PN mapping. Kept on this extensible payload
+    /// rather than adding a field to the public `CallAction::Offer` variant.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub caller_username: Option<String>,
+    /// The rotation the sending device announced on this stanza's `<video>`
+    /// child, in `0..=3`. Only an `<offer>` and an `<accept>` carry one; `None`
+    /// everywhere else, and for a stanza whose value was out of range.
+    ///
+    /// A video-from-start peer announces its camera rotation exactly once, in
+    /// that stanza, and sends no `<video>` of its own until the camera actually
+    /// turns -- so dropping this leaves every frame of a call from a sideways
+    /// camera stamped upright.
+    ///
+    /// On the payload rather than inside [`CallAction::Offer`] / [`Accept`]:
+    /// those variants are plain struct variants, so a new field there breaks
+    /// every consumer that destructures them without a `..` rest. This struct is
+    /// `#[non_exhaustive]` with a `bon` builder, which is exactly the shape the
+    /// `Event` stability policy reserves for a payload that has to grow.
+    ///
+    /// [`Accept`]: CallAction::Accept
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub video_orientation: Option<u8>,
     /// Group snapshot embedded in an initial offer or active-call invitation.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub group: Option<Box<GroupCallUpdate>>,
@@ -325,10 +355,19 @@ pub struct IncomingCall {
     /// Media material from an `<offer>` (the encrypted callKey + parsed relay), captured by the
     /// parser so the `voip` media facade can drive the call. `None` for non-offer actions or an
     /// offer with no `<enc>` for us. Boxed so the large `RelayData` doesn't bloat every `Event`
-    /// (the no-media common case stays one pointer). Skipped on the `serde` shape (binary-only).
-    #[cfg(feature = "voip")]
+    /// (the no-media common case stays one pointer).
+    ///
+    /// Reached through [`Self::media`] rather than as a public field. The gate does not go away:
+    /// the accessor is gated too. What changes is where it lands. A field that comes and goes with
+    /// a feature changes how the type is built and matched; a method that does cannot, so code
+    /// that constructs or destructures an `IncomingCall` compiles the same either way. That is the
+    /// construction boundary described in `agent_docs/architecture.md`. Unconditional is not the
+    /// alternative -- the type carries a parsed `RelayData`, so making it always present would
+    /// link the relay parser into every build.
+    #[cfg(feature = "voip-control")]
     #[serde(skip)]
-    pub media: Option<Box<MediaOffer>>,
+    #[builder(skip)]
+    pub(crate) media: Option<Box<MediaOffer>>,
 }
 
 /// A call that must NOT ring: surfaced instead of [`IncomingCall`] so a consumer cannot auto-accept
@@ -341,15 +380,15 @@ pub struct MissedCall {
     pub from: Jid,
     /// The call id (from the `<offer>` action); distinct from the `<call>` stanza id.
     pub call_id: String,
-    #[serde(with = "chrono::serde::ts_seconds")]
-    pub timestamp: DateTime<Utc>,
+    #[serde(with = "crate::time::serde_seconds")]
+    pub timestamp: Timestamp,
     pub reason: MissedReason,
 }
 
 impl MissedCall {
     /// Construct a missed-call event. `#[non_exhaustive]` blocks the struct literal cross-crate, so
     /// this is how the high-level crate builds one.
-    pub fn new(from: Jid, call_id: String, timestamp: DateTime<Utc>, reason: MissedReason) -> Self {
+    pub fn new(from: Jid, call_id: String, timestamp: Timestamp, reason: MissedReason) -> Self {
         Self {
             from,
             call_id,
@@ -381,8 +420,8 @@ pub struct CallEndedElsewhere {
     pub from: Jid,
     /// The call id (from the `<offer>` action); distinct from the `<call>` stanza id.
     pub call_id: String,
-    #[serde(with = "chrono::serde::ts_seconds")]
-    pub timestamp: DateTime<Utc>,
+    #[serde(with = "crate::time::serde_seconds")]
+    pub timestamp: Timestamp,
     pub outcome: ElsewhereOutcome,
 }
 
@@ -392,7 +431,7 @@ impl CallEndedElsewhere {
     pub fn new(
         from: Jid,
         call_id: String,
-        timestamp: DateTime<Utc>,
+        timestamp: Timestamp,
         outcome: ElsewhereOutcome,
     ) -> Self {
         Self {
@@ -428,14 +467,48 @@ impl IncomingCall {
         self.ringing_generation
     }
 
-    /// Minimal constructor for in-tree tests in dependent crates; `#[non_exhaustive]` blocks the
-    /// struct literal cross-crate, so this is the supported way to build one outside `wacore`. The
-    /// optional/media fields default to absent; mutate the public fields after for other shapes.
+    /// Attach the media material the parser captured from an `<offer>`. Not
+    /// `pub`: the parser below is the only caller, unlike the sibling setters
+    /// this crate exposes for `whatsapp-rust` to call.
+    #[cfg(feature = "voip-control")]
+    pub(crate) fn with_media(mut self, media: Option<Box<MediaOffer>>) -> Self {
+        self.media = media;
+        self
+    }
+
+    /// The offer's media material, when this is an `<offer>` that carried an `<enc>` for us.
+    #[cfg(feature = "voip-control")]
+    pub fn media(&self) -> Option<&MediaOffer> {
+        self.media.as_deref()
+    }
+
+    /// Attach an `<offer>` media block carrying just the offerer's device capability.
+    ///
+    /// The media block is parser output, not something a consumer composes, so it is
+    /// `#[non_exhaustive]` and its field is `pub(crate)`. A dependent crate's tests still need a
+    /// call that carries a capability, and [`Self::new_for_test`] alone cannot build one.
+    #[cfg(any(test, feature = "test-util"))]
+    #[cfg(feature = "voip-control")]
+    #[doc(hidden)]
+    #[must_use]
+    pub fn with_peer_device_for_test(self, peer_device: Option<GroupCallDevice>) -> Self {
+        self.with_media(Some(Box::new(MediaOffer {
+            encs: Vec::new(),
+            relay: None,
+            peer_abtest_bucket: None,
+            peer_abtest_bucket_id_list: None,
+            peer_device,
+        })))
+    }
+
+    /// Minimal constructor for dependent-crate tests using the `test-util` feature.
+    /// Optional/media fields default to absent; use the builder for ordinary construction.
+    #[cfg(any(test, feature = "test-util"))]
     #[doc(hidden)]
     pub fn new_for_test(
         from: Jid,
         stanza_id: String,
-        timestamp: DateTime<Utc>,
+        timestamp: Timestamp,
         action: CallAction,
     ) -> Self {
         Self::builder()

@@ -10,6 +10,24 @@ const SIGNAL_ADDRESS_CAPACITY: usize = 64;
 /// Signal device_id field. The device_id is always 0.
 const SIGNAL_DEVICE_ID: DeviceId = DeviceId::new(0);
 
+/// Recover the ordinary name only for a recognized PN/LID status session.
+pub fn status_session_base_name(name: &str) -> Option<&str> {
+    let ordinary = name.strip_suffix("_status")?;
+    let jid = ordinary.parse::<Jid>().ok()?;
+    matches!(jid.server, Server::Pn | Server::Lid).then_some(ordinary)
+}
+
+/// Split the session namespace, preserving the Web's hosted-address exception.
+pub fn status_session_address(address: &ProtocolAddress) -> Option<ProtocolAddress> {
+    if address.name().ends_with("@hosted") || address.name().ends_with("@hosted.lid") {
+        return None;
+    }
+    Some(ProtocolAddress::from_writer(address.device_id(), |name| {
+        name.push_str(address.name());
+        name.push_str("_status");
+    }))
+}
+
 /// WA Web's Signal address format uses the legacy `c.us` server
 /// instead of `s.whatsapp.net`.
 #[inline]
@@ -74,10 +92,11 @@ impl AddressSink for AddressBuf {
     }
 }
 
-/// Write the signal address name (`{user}[:device]@{server}`) into `buf`,
-/// clearing it first. All other address helpers delegate to this.
-pub fn write_signal_address_to<W: AddressSink + ?Sized>(jid: &Jid, buf: &mut W) {
-    buf.clear();
+/// Append the signal address name (`{user}[:device]@{server}`) to `buf`,
+/// keeping whatever is already there. All other address helpers delegate to
+/// this; the appending form exists so an address can be written into the middle
+/// of a larger buffer (a `SenderKeyName`) without a temporary to copy out of.
+pub fn push_signal_address_to<W: AddressSink + ?Sized>(jid: &Jid, buf: &mut W) {
     let server = mapped_server(jid.server.as_str());
     buf.push_str(&jid.user);
     if jid.device != 0 {
@@ -88,18 +107,60 @@ pub fn write_signal_address_to<W: AddressSink + ?Sized>(jid: &Jid, buf: &mut W) 
     buf.push_str(server);
 }
 
-/// Write the full protocol address (`{signal_address}.0`) into `buf`.
-pub fn write_protocol_address_to<W: AddressSink + ?Sized>(jid: &Jid, buf: &mut W) {
-    write_signal_address_to(jid, buf);
+/// Append the full protocol address (`{signal_address}.0`) to `buf`.
+pub fn push_protocol_address_to<W: AddressSink + ?Sized>(jid: &Jid, buf: &mut W) {
+    push_signal_address_to(jid, buf);
     buf.push_str(".0");
 }
 
+/// Upper bound on the rendered protocol address of `jid`, for sizing a buffer
+/// in one allocation. The device adds at most six bytes (a `:` and five
+/// digits), the `@` one more and the `.0` suffix two; `mapped_server` only ever
+/// shortens the server, never lengthens it.
+#[inline]
+pub fn protocol_address_len_hint(jid: &Jid) -> usize {
+    jid.user.len() + jid.server.as_str().len() + 9
+}
+
+/// Write the signal address name (`{user}[:device]@{server}`) into `buf`,
+/// clearing it first.
+pub fn write_signal_address_to<W: AddressSink + ?Sized>(jid: &Jid, buf: &mut W) {
+    buf.clear();
+    push_signal_address_to(jid, buf);
+}
+
+/// Write the full protocol address (`{signal_address}.0`) into `buf`.
+pub fn write_protocol_address_to<W: AddressSink + ?Sized>(jid: &Jid, buf: &mut W) {
+    buf.clear();
+    push_protocol_address_to(jid, buf);
+}
+
+/// The account that authenticates a companion's ADV certificate.
+///
+/// WA Web's `asUserWidOrThrow` maps hosted devices back to their PN/LID
+/// account. This is deliberately separate from Signal device addressing:
+/// a hosted device's identity/session must keep its original namespace.
+pub fn adv_account_jid(jid: &Jid) -> Jid {
+    jid.with_device_hosting(0, false)
+}
+
+/// Group hosted namespaces with their account family solely for lock ordering.
+fn account_server(server: Server) -> Server {
+    server.user_server()
+}
+
 /// Consistent ordering for deadlock-free multi-lock acquisition.
+///
+/// Group by account family before ordering devices, so the ordinary account
+/// anchor precedes its hosted companions too (`hosted.lid` sorts before `lid`
+/// lexically). Keep the actual server as a tie-breaker: different Signal
+/// namespaces must never compare equal and disappear during deduplication.
 pub fn cmp_for_lock_order(a: &Jid, b: &Jid) -> std::cmp::Ordering {
-    mapped_server(a.server.as_str())
-        .cmp(mapped_server(b.server.as_str()))
+    mapped_server(account_server(a.server).as_str())
+        .cmp(mapped_server(account_server(b.server).as_str()))
         .then_with(|| a.user.cmp(&b.user))
         .then_with(|| a.device.cmp(&b.device))
+        .then_with(|| mapped_server(a.server.as_str()).cmp(mapped_server(b.server.as_str())))
 }
 
 /// Sort and deduplicate by user identity (user + server).
@@ -130,6 +191,25 @@ pub fn sort_dedup_by_device(jids: &mut Vec<Jid>) {
     }
     jids.sort_unstable_by(|a, b| key(a).cmp(&key(b)));
     jids.dedup_by(|a, b| key(a) == key(b));
+}
+
+/// Build a `SenderKeyName` from the group JID and the sender's JID in a single
+/// allocation, rendering the sender's Signal address straight into the final
+/// buffer.
+///
+/// The `ProtocolAddress` overload below has to render the address into the
+/// address's own buffer first and then copy it across; here there is nothing to
+/// copy, so a caller holding the sender as a JID should use this one. The
+/// result is byte-identical: the sender half is the full protocol address,
+/// device suffix included.
+pub fn make_sender_key_name_for_jid(group_jid: &Jid, sender: &Jid) -> SenderKeyName {
+    let mut buf =
+        String::with_capacity(group_jid.user.len() + 20 + 1 + protocol_address_len_hint(sender));
+    group_jid.push_to(&mut buf);
+    let group_len = buf.len();
+    buf.push(':');
+    push_protocol_address_to(sender, &mut buf);
+    SenderKeyName::from_buf(buf, group_len)
 }
 
 /// Build a `SenderKeyName` from a `&Jid` + `&ProtocolAddress` in a single
@@ -163,11 +243,9 @@ impl JidExt for Jid {
     }
 
     fn to_protocol_address(&self) -> ProtocolAddress {
-        // Written straight into the address: the intermediate `String` this
-        // used to build was allocated only to be copied in and dropped.
-        let mut addr = make_reusable_protocol_address();
-        self.reset_protocol_address(&mut addr);
-        addr
+        ProtocolAddress::from_writer(SIGNAL_DEVICE_ID, |name| {
+            push_signal_address_to(self, name);
+        })
     }
 
     fn to_protocol_address_string(&self) -> String {
@@ -178,7 +256,7 @@ impl JidExt for Jid {
 
     fn reset_protocol_address(&self, addr: &mut ProtocolAddress) {
         let jid = self;
-        addr.reset_with(|name| write_signal_address_to(jid, name));
+        addr.reset_with(|name| push_signal_address_to(jid, name));
     }
 }
 
@@ -204,6 +282,35 @@ mod tests {
     use super::*;
     use std::str::FromStr;
 
+    /// ADV anchors collapse hosting, but Signal namespaces remain distinct and account locks sort first.
+    #[test]
+    fn adv_accounts_share_anchors_without_merging_signal_namespaces() {
+        for user in [Jid::pn("12025550180"), Jid::lid("100000000000180")] {
+            let ordinary = user.with_device(99);
+            let hosted = user.with_device_hosting(99, true);
+            assert_eq!(adv_account_jid(&ordinary), user);
+            assert_eq!(adv_account_jid(&hosted), user);
+            assert_ne!(ordinary.to_protocol_address(), hosted.to_protocol_address());
+            let mut keys = vec![hosted.clone(), ordinary.clone(), user.clone()];
+            keys.sort_unstable_by(cmp_for_lock_order);
+            keys.dedup_by(|a, b| cmp_for_lock_order(a, b).is_eq());
+            assert_eq!(keys.len(), 3, "each Signal namespace keeps its own lock");
+            assert_eq!(keys[0], user, "account anchor precedes every companion");
+            for a in &keys {
+                for b in &keys {
+                    assert_eq!(
+                        cmp_for_lock_order(a, b).is_eq(),
+                        a.to_protocol_address() == b.to_protocol_address()
+                    );
+                }
+            }
+        }
+        assert_eq!(
+            adv_account_jid(&Jid::group("12025550180-1")),
+            Jid::group("12025550180-1")
+        );
+    }
+
     #[test]
     fn test_signal_address_string_lid() {
         let jid = Jid::from_str("123456789@lid").unwrap();
@@ -220,6 +327,56 @@ mod tests {
     fn test_signal_address_string_phone() {
         let jid = Jid::from_str("15550000001@s.whatsapp.net").unwrap();
         assert_eq!(jid.to_signal_address_string(), "15550000001@c.us");
+    }
+
+    /// The Signal address is a stored key: every session, identity and sender
+    /// key ever written is filed under it, so a byte that moves here invalidates
+    /// them. It is built from `mapped_server`, not from `Server::as_str`, and
+    /// that is why collapsing the legacy spelling into the phone namespace does
+    /// not touch it -- both spellings produced `@c.us` before and both produce
+    /// `@c.us` now, for the bare user and the device form alike.
+    #[test]
+    fn the_signal_address_is_the_same_for_both_spellings() {
+        for (legacy, modern, expected) in [
+            (
+                "15550000001@c.us",
+                "15550000001@s.whatsapp.net",
+                "15550000001@c.us",
+            ),
+            (
+                "15550000001:33@c.us",
+                "15550000001:33@s.whatsapp.net",
+                "15550000001:33@c.us",
+            ),
+            // A dotted agent is inert on a phone user and stays out of the
+            // address, so a session is not filed twice.
+            (
+                "15550000001.2:33@c.us",
+                "15550000001:33@s.whatsapp.net",
+                "15550000001:33@c.us",
+            ),
+        ] {
+            let legacy = Jid::from_str(legacy).unwrap();
+            let modern = Jid::from_str(modern).unwrap();
+            assert_eq!(legacy.to_signal_address_string(), expected);
+            assert_eq!(modern.to_signal_address_string(), expected);
+            assert_eq!(
+                legacy.to_protocol_address_string(),
+                modern.to_protocol_address_string()
+            );
+            assert_eq!(
+                make_sender_key_name_for_jid(&Jid::group("120363000000000000"), &legacy),
+                make_sender_key_name_for_jid(&Jid::group("120363000000000000"), &modern)
+            );
+        }
+
+        // A LID address is untouched by any of this.
+        assert_eq!(
+            Jid::from_str("123456789@lid")
+                .unwrap()
+                .to_signal_address_string(),
+            "123456789@lid"
+        );
     }
 
     #[test]
@@ -333,6 +490,28 @@ mod tests {
 
         write_protocol_address_to(&jid, &mut buf);
         assert_eq!(buf, "15550000001@c.us.0");
+    }
+
+    /// The JID route and the `ProtocolAddress` route name the same chain, or a
+    /// send and the receive that follows it would key their sender keys
+    /// differently and the chain would look missing.
+    #[test]
+    fn sender_key_name_from_jid_matches_the_address_route() {
+        let group = Jid::from_str("120363000000000001@g.us").unwrap();
+        let senders = [
+            "15550000001@s.whatsapp.net",
+            "15550000001:33@s.whatsapp.net",
+            "123456789@lid",
+            "100000000000001.1:75@lid",
+        ];
+        for sender_str in senders {
+            let sender = Jid::from_str(sender_str).unwrap();
+            let direct = make_sender_key_name_for_jid(&group, &sender);
+            let via_address = make_sender_key_name(&group, &sender.to_protocol_address());
+            assert_eq!(direct.cache_key(), via_address.cache_key());
+            assert_eq!(direct.group_id(), via_address.group_id());
+            assert_eq!(direct.sender_id(), via_address.sender_id());
+        }
     }
 
     /// The writer's "clears it first" contract holds for the inline sink too:

@@ -64,20 +64,20 @@ impl UpdateGrup {
         let Event::GroupUpdate(u) = ev else {
             return None;
         };
-        let (aksi, peserta) = match &u.action {
+        let (aksi, peserta) = match &*u.action {
             GroupNotificationAction::Add { participants, .. } => {
                 (AksiGrup::Add, peserta_dari(participants))
             }
             GroupNotificationAction::Remove { participants, .. } => {
                 (AksiGrup::Remove, peserta_dari(participants))
             }
-            GroupNotificationAction::Promote { participants } => {
+            GroupNotificationAction::Promote { participants, .. } => {
                 (AksiGrup::Promote, peserta_dari(participants))
             }
-            GroupNotificationAction::Demote { participants } => {
+            GroupNotificationAction::Demote { participants, .. } => {
                 (AksiGrup::Demote, peserta_dari(participants))
             }
-            GroupNotificationAction::Modify { participants } => {
+            GroupNotificationAction::Modify { participants, .. } => {
                 (AksiGrup::Modify, peserta_dari(participants))
             }
             _ => (AksiGrup::Lain, Vec::new()),
@@ -279,8 +279,11 @@ fn nama_hari(hari: Weekday) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::{DateTime, Utc};
     use whatsapp_rust::types::events::{Connected, GroupUpdate};
+
+    fn ts_uji() -> whatsapp_rust::wacore::time::Timestamp {
+        whatsapp_rust::wacore::time::Timestamp::from_millis(0).unwrap()
+    }
 
     fn peserta(jid: &str, nomor: Option<&str>, lid: Option<&str>) -> PesertaGrup {
         PesertaGrup {
@@ -291,16 +294,17 @@ mod tests {
     }
 
     fn info(jid: &str, nomor: Option<&str>, lid: Option<&str>) -> GroupParticipantInfo {
-        GroupParticipantInfo {
-            jid: jid.parse().unwrap(),
-            phone_number: nomor.map(|n| n.parse().unwrap()),
-            display_name: None,
-            r#type: None,
-            lid: lid.map(|l| l.parse().unwrap()),
-            username: None,
-            join_time: None,
-            group_history_sent_state: None,
-        }
+        use whatsapp_rust::wacore::stanza::groups::{GroupHistorySentState, GroupParticipantType};
+        GroupParticipantInfo::builder()
+            .jid(jid.parse().unwrap())
+            .maybe_phone_number(nomor.map(|n| n.parse().unwrap()))
+            .maybe_display_name(None::<String>)
+            .maybe_type(None::<GroupParticipantType>)
+            .maybe_lid(lid.map(|l| l.parse().unwrap()))
+            .maybe_username(None::<String>)
+            .maybe_join_time(None::<u64>)
+            .maybe_group_history_sent_state(None::<GroupHistorySentState>)
+            .build()
     }
 
     #[test]
@@ -419,17 +423,19 @@ mod tests {
         let ev = Event::GroupUpdate(
             GroupUpdate::builder()
                 .group_jid("120363000000000001@g.us".parse().unwrap())
-                .timestamp(DateTime::<Utc>::UNIX_EPOCH)
+                .timestamp(ts_uji())
                 .is_lid_addressing_mode(true)
                 .maybe_participant(Some("6289999999999@s.whatsapp.net".parse().unwrap()))
-                .action(GroupNotificationAction::Add {
-                    participants: vec![info(
-                        "111@lid",
-                        Some("628111@s.whatsapp.net"),
-                        Some("111@lid"),
-                    )],
-                    reason: None,
-                })
+                .action(Box::new(
+                    GroupNotificationAction::add()
+                        .participants(vec![info(
+                            "111@lid",
+                            Some("628111@s.whatsapp.net"),
+                            Some("111@lid"),
+                        )])
+                        .maybe_reason(None)
+                        .build(),
+                ))
                 .build(),
         );
         let u = UpdateGrup::dari_event(&ev).expect("event grup");
@@ -452,9 +458,9 @@ mod tests {
         let ev = Event::GroupUpdate(
             GroupUpdate::builder()
                 .group_jid("120363000000000001@g.us".parse().unwrap())
-                .timestamp(DateTime::<Utc>::UNIX_EPOCH)
+                .timestamp(ts_uji())
                 .is_lid_addressing_mode(false)
-                .action(GroupNotificationAction::Unlocked)
+                .action(Box::new(GroupNotificationAction::Unlocked))
                 .build(),
         );
         let u = UpdateGrup::dari_event(&ev).expect("event grup");

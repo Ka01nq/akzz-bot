@@ -560,7 +560,7 @@ async fn run(
         ),
     );
     metrik.abort();
-    handle.shutdown().await;
+    let _ = handle.shutdown().await;
     Ok(())
 }
 
@@ -588,7 +588,7 @@ async fn smoke(creds: &str, hold_secs: u64, db: &str) -> Result<(), Box<dyn std:
         "{}",
         serde_json::json!({"phase":"done","rss_kb":oktz_wa::rss::current_kb()})
     );
-    handle.shutdown().await;
+    let _ = handle.shutdown().await;
     Ok(())
 }
 
@@ -684,12 +684,12 @@ async fn send(
 
                 let res = if kind == "text" {
                     client
-                        .send_message(jid.clone(), msg)
+                        .send(oktz_wa::SendRequest::new(&jid, msg))
                         .await
                         .map(|r| r.message_id)
                 } else {
                     client
-                        .send_message_with_options(jid.clone(), msg, opts)
+                        .send(oktz_wa::SendRequest::new(&jid, msg).with_options(opts))
                         .await
                         .map(|r| r.message_id)
                 };
@@ -714,7 +714,7 @@ async fn send(
     while tokio::time::Instant::now() < deadline {
         tokio::time::sleep(std::time::Duration::from_secs(2)).await;
     }
-    handle.shutdown().await;
+    let _ = handle.shutdown().await;
     Ok(())
 }
 

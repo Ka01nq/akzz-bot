@@ -111,7 +111,14 @@ pub const fn companion_web_client_type_for_platform(
         | P::AR_DEVICE
         | P::VR
         | P::CLOUD_API
-        | P::SMARTGLASSES => C::OtherWebClient,
+        | P::SMARTGLASSES
+        | P::WAIL
+        | P::WASS
+        | P::BUSINESS_BACK_OFFICE
+        | P::WAIL_WAI
+        | P::WAIL_ALEXA
+        | P::AUTOMOTIVE => C::OtherWebClient,
+        _ => C::OtherWebClient,
     }
 }
 
@@ -327,6 +334,12 @@ mod tests {
             P::TCL_TV,
             P::CLOUD_API,
             P::SMARTGLASSES,
+            P::WAIL,
+            P::WASS,
+            P::BUSINESS_BACK_OFFICE,
+            P::WAIL_WAI,
+            P::WAIL_ALEXA,
+            P::AUTOMOTIVE,
         ] {
             assert_eq!(
                 companion_web_client_type_for_platform(pt),
@@ -355,9 +368,10 @@ mod tests {
 
     #[test]
     fn for_props_reads_platform_type() {
-        let props = wa::DeviceProps {
-            platform_type: Some(wa::device_props::PlatformType::CHROME),
-            ..Default::default()
+        let props = {
+            let mut proto = wa::DeviceProps::default();
+            proto.platform_type = Some(wa::device_props::PlatformType::CHROME);
+            proto
         };
         assert_eq!(
             companion_web_client_type_for_props(&props),
@@ -376,7 +390,7 @@ mod tests {
 
     #[test]
     fn for_props_invalid_platform_type_is_other_web_client() {
-        use buffa::Message as _;
+        use waproto::protobuf::Message as _;
 
         let props = wa::DeviceProps::decode_from_slice(&[0x18, 0x8f, 0x4e]).unwrap();
         assert_eq!(

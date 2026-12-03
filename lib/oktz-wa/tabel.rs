@@ -28,7 +28,7 @@
 
 use oktz_plugin_api::tabel::Tabel;
 use whatsapp_rust::prelude::*;
-use whatsapp_rust::waproto::buffa::MessageField;
+use whatsapp_rust::waproto::protobuf::MessageField;
 use whatsapp_rust::waproto::whatsapp::ai_rich_response_table_metadata::AIRichResponseTableRow;
 use whatsapp_rust::waproto::whatsapp::{
     AIRichResponseMessage, AIRichResponseMessageType, AIRichResponseSubMessage,
@@ -39,62 +39,61 @@ use whatsapp_rust::waproto::whatsapp::{
 pub fn tabel_to_message(tabel: &Tabel, context_info: Option<wa::ContextInfo>) -> wa::Message {
     let mut submessages: Vec<AIRichResponseSubMessage> = Vec::new();
     if let Some(teks) = &tabel.header_teks {
-        submessages.push(AIRichResponseSubMessage {
-            message_type: Some(AIRichResponseSubMessageType::AI_RICH_RESPONSE_TEXT),
-            message_text: Some(teks.clone()),
-            ..Default::default()
-        });
+        let mut m = AIRichResponseSubMessage::default();
+        m.message_type = Some(AIRichResponseSubMessageType::AI_RICH_RESPONSE_TEXT);
+        m.message_text = Some(teks.clone());
+        submessages.push(m);
     }
     let mut rows: Vec<AIRichResponseTableRow> = Vec::new();
     // `rich-messages.js:617-618`: heading row TANPA syal panjang header —
     // `header` kosong tetap jadi baris heading berisi sel kosong.
-    rows.push(AIRichResponseTableRow {
-        items: tabel.header.clone(),
-        is_heading: Some(true),
-    });
+    let mut heading_row = AIRichResponseTableRow::default();
+    heading_row.items = tabel.header.clone();
+    heading_row.is_heading = Some(true);
+    rows.push(heading_row);
     for baris in &tabel.baris {
         // `:619`: baris isi tidak membawa `isHeading` — bukan `Some(false)`.
         // Byte-nya beda: `Some(false)` menulis field `isHeading = false`,
         // produksi tidak menulis field itu sama sekali.
-        rows.push(AIRichResponseTableRow {
-            items: baris.clone(),
-            is_heading: None,
-        });
+        let mut r = AIRichResponseTableRow::default();
+        r.items = baris.clone();
+        r.is_heading = None;
+        rows.push(r);
     }
-    submessages.push(AIRichResponseSubMessage {
-        message_type: Some(AIRichResponseSubMessageType::AI_RICH_RESPONSE_TABLE),
-        table_metadata: MessageField::some(AIRichResponseTableMetadata {
-            title: Some(tabel.judul.clone()),
-            rows,
-        }),
-        ..Default::default()
+    let mut sub = AIRichResponseSubMessage::default();
+    sub.message_type = Some(AIRichResponseSubMessageType::AI_RICH_RESPONSE_TABLE);
+    sub.table_metadata = MessageField::some({
+        let mut t = AIRichResponseTableMetadata::default();
+        t.title = Some(tabel.judul.clone());
+        t.rows = rows;
+        t
     });
+    submessages.push(sub);
     if let Some(teks) = &tabel.footer {
-        submessages.push(AIRichResponseSubMessage {
-            message_type: Some(AIRichResponseSubMessageType::AI_RICH_RESPONSE_TEXT),
-            message_text: Some(teks.clone()),
-            ..Default::default()
-        });
+        let mut m = AIRichResponseSubMessage::default();
+        m.message_type = Some(AIRichResponseSubMessageType::AI_RICH_RESPONSE_TEXT);
+        m.message_text = Some(teks.clone());
+        submessages.push(m);
     }
 
-    let mut rich = AIRichResponseMessage {
-        message_type: Some(AIRichResponseMessageType::AI_RICH_RESPONSE_TYPE_STANDARD),
-        submessages,
-        ..Default::default()
-    };
+    let mut rich = AIRichResponseMessage::default();
+    rich.message_type = Some(AIRichResponseMessageType::AI_RICH_RESPONSE_TYPE_STANDARD);
+    rich.submessages = submessages;
     if let Some(ci) = context_info {
         rich.context_info = MessageField::some(ci);
     }
 
-    wa::Message {
-        bot_forwarded_message: MessageField::some(wa::message::FutureProofMessage {
-            message: MessageField::some(wa::Message {
-                rich_response_message: MessageField::some(rich),
-                ..Default::default()
-            }),
-        }),
-        ..Default::default()
-    }
+    let mut out = wa::Message::default();
+    out.bot_forwarded_message = MessageField::some({
+        let mut fpm = wa::message::FutureProofMessage::default();
+        fpm.message = MessageField::some({
+            let mut inner = wa::Message::default();
+            inner.rich_response_message = MessageField::some(rich);
+            inner
+        });
+        fpm
+    });
+    out
 }
 
 /// `contextInfo` untuk tabel — JS `buildRichContextInfo`
@@ -105,9 +104,10 @@ pub fn tabel_context_info(mentions: &[String], quote: Option<&QuoteSource>) -> w
     ci.forwarding_score = Some(1);
     ci.is_forwarded = Some(true);
     ci.forward_origin = Some(wa::context_info::ForwardOrigin::META_AI);
-    ci.forwarded_ai_bot_message_info = MessageField::some(wa::ForwardedAIBotMessageInfo {
-        bot_jid: Some("867051314767696@bot".to_string()),
-        ..Default::default()
+    ci.forwarded_ai_bot_message_info = MessageField::some({
+        let mut info = wa::ForwardedAIBotMessageInfo::default();
+        info.bot_jid = Some("867051314767696@bot".to_string());
+        info
     });
     ci
 }
@@ -117,11 +117,10 @@ use crate::pipeline::QuoteSource;
 #[cfg(test)]
 mod tests {
     use super::*;
-    use whatsapp_rust::waproto::buffa::Message as _;
 
     fn payload(msg: &wa::Message) -> Vec<u8> {
         let mut buf = Vec::new();
-        msg.encode(&mut buf);
+        whatsapp_rust::waproto::codec::message_encode_into(msg, &mut buf);
         buf
     }
 

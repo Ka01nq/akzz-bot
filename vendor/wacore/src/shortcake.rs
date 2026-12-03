@@ -31,12 +31,12 @@
 use crate::libsignal::crypto::aes_256_gcm_encrypt;
 use crate::libsignal::protocol::{CurveError, KeyPair, PublicKey};
 use crate::pair_code::PairCodeUtils;
-use buffa::Enumeration;
 #[cfg(test)]
 use hkdf::Hkdf;
 use hmac::{Hmac, KeyInit as _, Mac};
 use rand::RngExt;
 use sha2::{Digest, Sha256};
+use waproto::protobuf::Enumeration;
 use waproto::whatsapp as wa;
 
 /// HKDF `info` for the pairing-handoff HMAC key (RE: "shortcake-passkey-handoff-v1").
@@ -95,10 +95,12 @@ impl ShortcakeUtils {
         device_type: wa::device_props::PlatformType,
         ref_str: &str,
     ) -> Vec<u8> {
-        waproto::codec::companion_ephemeral_identity_to_vec(&wa::CompanionEphemeralIdentity {
-            public_key: Some(public_key.to_vec()),
-            device_type: Some(device_type),
-            r#ref: Some(ref_str.to_string()),
+        waproto::codec::companion_ephemeral_identity_to_vec(&{
+            let mut proto = wa::CompanionEphemeralIdentity::default();
+            proto.public_key = Some(public_key.to_vec());
+            proto.device_type = Some(device_type);
+            proto.r#ref = Some(ref_str.to_string());
+            proto
         })
     }
 
@@ -119,11 +121,15 @@ impl ShortcakeUtils {
         companion_ephemeral_identity: &[u8],
         commitment_hash: &[u8; 32],
     ) -> Vec<u8> {
-        waproto::codec::prologue_payload_to_vec(&wa::ProloguePayload {
-            companion_ephemeral_identity: Some(companion_ephemeral_identity.to_vec()),
-            commitment: buffa::MessageField::some(wa::CompanionCommitment {
-                hash: Some(commitment_hash.to_vec()),
-            }),
+        waproto::codec::prologue_payload_to_vec(&{
+            let mut proto = wa::ProloguePayload::default();
+            proto.companion_ephemeral_identity = Some(companion_ephemeral_identity.to_vec());
+            proto.commitment = waproto::protobuf::MessageField::some({
+                let mut proto = wa::CompanionCommitment::default();
+                proto.hash = Some(commitment_hash.to_vec());
+                proto
+            });
+            proto
         })
     }
 
@@ -222,10 +228,12 @@ impl ShortcakeUtils {
         companion_identity_key: &[u8; 32],
         adv_secret: &[u8; 32],
     ) -> Vec<u8> {
-        waproto::codec::pairing_request_to_vec(&wa::PairingRequest {
-            companion_public_key: Some(companion_public_key.to_vec()),
-            companion_identity_key: Some(companion_identity_key.to_vec()),
-            adv_secret: Some(adv_secret.to_vec()),
+        waproto::codec::pairing_request_to_vec(&{
+            let mut proto = wa::PairingRequest::default();
+            proto.companion_public_key = Some(companion_public_key.to_vec());
+            proto.companion_identity_key = Some(companion_identity_key.to_vec());
+            proto.adv_secret = Some(adv_secret.to_vec());
+            proto
         })
     }
 
@@ -248,9 +256,11 @@ impl ShortcakeUtils {
 
     /// Encode the `EncryptedPairingRequest` protobuf sent in the final IQ.
     pub fn build_encrypted_pairing_request(enc: &EncryptedPairing) -> Vec<u8> {
-        waproto::codec::encrypted_pairing_request_to_vec(&wa::EncryptedPairingRequest {
-            encrypted_payload: Some(enc.encrypted_payload.clone()),
-            iv: Some(enc.iv.to_vec()),
+        waproto::codec::encrypted_pairing_request_to_vec(&{
+            let mut proto = wa::EncryptedPairingRequest::default();
+            proto.encrypted_payload = Some(enc.encrypted_payload.clone());
+            proto.iv = Some(enc.iv.to_vec());
+            proto
         })
     }
 
@@ -295,7 +305,7 @@ impl ShortcakeUtils {
 #[allow(clippy::disallowed_methods)]
 mod tests {
     use super::*;
-    use buffa::Message;
+    use waproto::protobuf::Message;
 
     // Deterministic vectors guard the bug-prone concat/XOR/label details the RE flagged.
 
@@ -359,9 +369,11 @@ mod tests {
 
     #[test]
     fn parse_primary_ephemeral_identity_roundtrip_and_length_validation() {
-        let proto = wa::PrimaryEphemeralIdentity {
-            public_key: Some(vec![0xAB; 32]),
-            nonce: Some(vec![0xCD; 32]),
+        let proto = {
+            let mut proto = wa::PrimaryEphemeralIdentity::default();
+            proto.public_key = Some(vec![0xAB; 32]);
+            proto.nonce = Some(vec![0xCD; 32]);
+            proto
         }
         .encode_to_vec();
         let parsed = ShortcakeUtils::parse_primary_ephemeral_identity(&proto).unwrap();
@@ -369,9 +381,11 @@ mod tests {
         assert_eq!(parsed.nonce, [0xCD; 32]);
 
         // wrong-length pubkey is rejected with a Length error
-        let bad_pk = wa::PrimaryEphemeralIdentity {
-            public_key: Some(vec![0xAB; 31]),
-            nonce: Some(vec![0xCD; 32]),
+        let bad_pk = {
+            let mut proto = wa::PrimaryEphemeralIdentity::default();
+            proto.public_key = Some(vec![0xAB; 31]);
+            proto.nonce = Some(vec![0xCD; 32]);
+            proto
         }
         .encode_to_vec();
         assert!(matches!(
@@ -383,9 +397,11 @@ mod tests {
         ));
 
         // wrong-length nonce is rejected
-        let bad_nonce = wa::PrimaryEphemeralIdentity {
-            public_key: Some(vec![0xAB; 32]),
-            nonce: Some(vec![0xCD; 1]),
+        let bad_nonce = {
+            let mut proto = wa::PrimaryEphemeralIdentity::default();
+            proto.public_key = Some(vec![0xAB; 32]);
+            proto.nonce = Some(vec![0xCD; 1]);
+            proto
         }
         .encode_to_vec();
         assert!(matches!(
@@ -524,11 +540,7 @@ mod tests {
         // companion: ephemeral identity + commitment + prologue + handoff proof
         let companion_kp = ShortcakeUtils::generate_companion_ephemeral_keypair();
         let companion_nonce = ShortcakeUtils::generate_companion_nonce();
-        let companion_pub: [u8; 32] = companion_kp
-            .public_key
-            .public_key_bytes()
-            .try_into()
-            .unwrap();
+        let companion_pub = *companion_kp.public_key.public_key_bytes();
         let identity = ShortcakeUtils::build_companion_ephemeral_identity(
             &companion_pub,
             device_type,
@@ -542,11 +554,13 @@ mod tests {
 
         // primary: its own ephemeral identity, sent back as <primary_ephemeral_identity>
         let primary_kp = KeyPair::generate(&mut rand::make_rng::<rand::rngs::StdRng>());
-        let primary_pub: [u8; 32] = primary_kp.public_key.public_key_bytes().try_into().unwrap();
+        let primary_pub: [u8; 32] = *primary_kp.public_key.public_key_bytes();
         let primary_nonce = [0x33u8; 32];
-        let primary_wire = wa::PrimaryEphemeralIdentity {
-            public_key: Some(primary_pub.to_vec()),
-            nonce: Some(primary_nonce.to_vec()),
+        let primary_wire = {
+            let mut proto = wa::PrimaryEphemeralIdentity::default();
+            proto.public_key = Some(primary_pub.to_vec());
+            proto.nonce = Some(primary_nonce.to_vec());
+            proto
         }
         .encode_to_vec();
         let parsed = ShortcakeUtils::parse_primary_ephemeral_identity(&primary_wire).unwrap();

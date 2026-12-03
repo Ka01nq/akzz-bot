@@ -9,7 +9,10 @@ use diesel::sqlite::SqliteConnection;
 use std::sync::Arc;
 use wacore::store::error::{Result, StoreError};
 
-use crate::sqlite_store::{SqlitePool, SqliteStore};
+use crate::sqlite_store::{
+    CommitBarrierHook, SqlitePool, SqliteStore, await_barrier_hook, connection_error,
+    database_error,
+};
 
 /// Clonable handle onto a [`SqliteStore`]'s connection pool and serialization
 /// semaphore. Obtained via [`SqliteStore::shared`]. Holding one does not keep any
@@ -19,6 +22,7 @@ pub struct SharedSqlite {
     pool: SqlitePool,
     semaphore: Arc<tokio::sync::Semaphore>,
     reads: Option<crate::sqlite_store::ReadPool>,
+    commit_barrier: Option<CommitBarrierHook>,
 }
 
 impl SharedSqlite {
@@ -35,7 +39,13 @@ impl SharedSqlite {
         F: FnOnce(&mut SqliteConnection) -> Result<T> + Send + 'static,
         T: Send + 'static,
     {
-        Self::run_on(self.pool.clone(), Arc::clone(&self.semaphore), f).await
+        Self::run_on(
+            self.pool.clone(),
+            Arc::clone(&self.semaphore),
+            self.commit_barrier.clone(),
+            f,
+        )
+        .await
     }
 
     /// Run a **read-only** `f` without queueing behind the write permit.
@@ -58,7 +68,7 @@ impl SharedSqlite {
     /// escapes the serialization the store relies on and can deadlock against
     /// the real writer on the transaction upgrade, which `busy_timeout` cannot
     /// resolve. When a store has no reader connections configured
-    /// ([`SqliteStoreConfig::read_pool_size`](crate::SqliteStoreConfig::read_pool_size)
+    /// ([`SqliteDatabaseConfig::read_pool_size`](crate::SqliteDatabaseConfig::read_pool_size)
     /// left at 0) this queues on the write permit exactly like
     /// [`run`](Self::run), so it is always safe to call — it simply buys no
     /// concurrency until the embedder opts in.
@@ -71,31 +81,31 @@ impl SharedSqlite {
             Some(reads) => (reads.pool.clone(), Arc::clone(&reads.semaphore)),
             None => (self.pool.clone(), Arc::clone(&self.semaphore)),
         };
-        Self::run_on(pool, semaphore, move |conn| read_snapshot(conn, f)).await
+        Self::run_on(pool, semaphore, None, move |conn| read_snapshot(conn, f)).await
     }
 
     async fn run_on<F, T>(
         pool: SqlitePool,
         semaphore: Arc<tokio::sync::Semaphore>,
+        commit_barrier: Option<CommitBarrierHook>,
         f: F,
     ) -> Result<T>
     where
         F: FnOnce(&mut SqliteConnection) -> Result<T> + Send + 'static,
         T: Send + 'static,
     {
-        let permit = semaphore
-            .acquire_owned()
-            .await
-            .map_err(|e| StoreError::Database(Box::new(e)))?;
-        tokio::task::spawn_blocking(move || {
-            let _permit = permit;
-            let mut conn = pool
-                .get()
-                .map_err(|e| StoreError::Connection(Box::new(e)))?;
-            f(&mut conn)
+        let permit = semaphore.acquire_owned().await.map_err(database_error)?;
+        let result = crate::pool::spawn_blocking(move || -> Result<(T, _)> {
+            let mut conn = pool.get().map_err(connection_error)?;
+            let result = f(&mut conn)?;
+            Ok((result, permit))
         })
         .await
-        .map_err(|e| StoreError::Database(Box::new(e)))?
+        .map_err(database_error)??;
+        let (result, permit) = result;
+        await_barrier_hook(&commit_barrier).await?;
+        drop(permit);
+        Ok(result)
     }
 }
 
@@ -135,6 +145,7 @@ impl SqliteStore {
             pool: self.pool.clone(),
             semaphore: self.db_semaphore.clone(),
             reads: self.reads.clone(),
+            commit_barrier: self.commit_barrier.clone(),
         }
     }
 }
@@ -142,6 +153,7 @@ impl SqliteStore {
 #[cfg(test)]
 mod tests {
     use diesel::prelude::*;
+    use std::sync::Arc;
 
     use crate::sqlite_store::SqliteStore;
     use wacore::store::error::StoreError;
@@ -159,7 +171,7 @@ mod tests {
     }
 
     async fn create_test_store(tag: &str) -> SqliteStore {
-        SqliteStore::new(&unique_db_name(tag))
+        SqliteStore::open(&unique_db_name(tag))
             .await
             .expect("Failed to create test store")
     }
@@ -205,6 +217,254 @@ mod tests {
         assert_eq!(rows[0].v, "b");
     }
 
+    #[tokio::test]
+    async fn shared_write_awaits_barrier_but_read_does_not() {
+        use crate::sqlite_store::{CommitBarrierHook, SqliteDatabaseConfig};
+        use std::sync::atomic::{AtomicUsize, Ordering};
+
+        let calls = Arc::new(AtomicUsize::new(0));
+        let calls_for_hook = Arc::clone(&calls);
+        let barrier: CommitBarrierHook = Arc::new(move || {
+            calls_for_hook.fetch_add(1, Ordering::Relaxed);
+            Box::pin(async { Ok::<(), StoreError>(()) })
+        });
+        let store = crate::SqliteDatabase::open(
+            &unique_db_name("barrier"),
+            SqliteDatabaseConfig::default().with_commit_barrier(barrier),
+        )
+        .await
+        .expect("barrier store")
+        .store(1);
+        let shared = store.shared();
+        shared
+            .run(|conn| {
+                diesel::sql_query("CREATE TABLE barrier_data (value TEXT)")
+                    .execute(conn)
+                    .map_err(db_err)?;
+                Ok(())
+            })
+            .await
+            .expect("write");
+        assert_eq!(calls.load(Ordering::Relaxed), 2);
+        shared
+            .read(|conn| {
+                diesel::sql_query("SELECT count(*) FROM barrier_data")
+                    .execute(conn)
+                    .map_err(db_err)?;
+                Ok(())
+            })
+            .await
+            .expect("read");
+        assert_eq!(calls.load(Ordering::Relaxed), 2);
+    }
+
+    #[tokio::test]
+    async fn a_constructor_barrier_failure_rejects_the_store() {
+        use crate::sqlite_store::{CommitBarrierHook, SqliteDatabaseConfig};
+
+        let barrier: CommitBarrierHook = Arc::new(|| {
+            Box::pin(async { Err(StoreError::Validation("commit barrier failed".into())) })
+        });
+        let result = crate::SqliteDatabase::open(
+            &unique_db_name("barrier_error"),
+            SqliteDatabaseConfig::default().with_commit_barrier(barrier),
+        )
+        .await;
+        assert!(
+            result.is_err(),
+            "constructor must propagate barrier failure"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_pending_barrier_holds_the_write_permit() {
+        use crate::sqlite_store::{CommitBarrierHook, SqliteDatabaseConfig};
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        use tokio::sync::{Notify, Semaphore};
+
+        let entered = Arc::new(Notify::new());
+        let permits = Arc::new(Semaphore::new(0));
+        let calls = Arc::new(AtomicUsize::new(0));
+        let hook: CommitBarrierHook = {
+            let entered = Arc::clone(&entered);
+            let permits = Arc::clone(&permits);
+            let calls = Arc::clone(&calls);
+            Arc::new(move || {
+                entered.notify_one();
+                calls.fetch_add(1, Ordering::Relaxed);
+                let permits = Arc::clone(&permits);
+                Box::pin(async move {
+                    permits
+                        .acquire()
+                        .await
+                        .map(|_| ())
+                        .map_err(|e| StoreError::Database(Box::new(e)))
+                })
+            })
+        };
+        let mut store = crate::SqliteDatabase::open(
+            &unique_db_name("barrier_pending"),
+            SqliteDatabaseConfig::default(),
+        )
+        .await
+        .expect("store")
+        .store(1);
+        store.commit_barrier = Some(hook);
+        let shared = store.shared();
+        let first = tokio::spawn({
+            let shared = shared.clone();
+            async move {
+                shared
+                    .run(|conn| {
+                        diesel::sql_query("CREATE TABLE pending_data (value TEXT)")
+                            .execute(conn)
+                            .map_err(db_err)?;
+                        Ok(())
+                    })
+                    .await
+            }
+        });
+        entered.notified().await;
+        let mut second = tokio::spawn({
+            let shared = shared.clone();
+            async move {
+                shared
+                    .run(|conn| {
+                        diesel::sql_query("INSERT INTO pending_data (value) VALUES ('later')")
+                            .execute(conn)
+                            .map_err(db_err)?;
+                        Ok(())
+                    })
+                    .await
+            }
+        });
+        assert!(
+            tokio::time::timeout(std::time::Duration::from_millis(25), &mut second)
+                .await
+                .is_err()
+        );
+        first.abort();
+        assert!(first.await.is_err(), "canceled write must not complete");
+        permits.add_permits(1);
+        entered.notified().await;
+        permits.add_permits(1);
+        second.await.expect("second join").expect("second write");
+        assert_eq!(calls.load(Ordering::Relaxed), 2);
+    }
+
+    #[tokio::test]
+    async fn canceling_blocking_write_keeps_permit_until_worker_finishes() {
+        use tokio::sync::oneshot;
+
+        let store = create_test_store("cancel_blocking_write").await;
+        let shared = store.shared();
+        let (started_tx, started_rx) = oneshot::channel();
+        let (release_tx, release_rx) = oneshot::channel();
+        let first = tokio::spawn({
+            let shared = shared.clone();
+            async move {
+                shared
+                    .run(move |conn| {
+                        diesel::sql_query("CREATE TABLE canceled_data (value TEXT)")
+                            .execute(conn)
+                            .map_err(db_err)?;
+                        let _ = started_tx.send(());
+                        release_rx
+                            .blocking_recv()
+                            .map_err(|_| StoreError::Validation("write release dropped".into()))?;
+                        Ok(())
+                    })
+                    .await
+            }
+        });
+        started_rx.await.expect("blocking write started");
+        first.abort();
+        assert!(first.await.is_err(), "canceled write must not complete");
+        assert_eq!(
+            shared.semaphore.available_permits(),
+            0,
+            "the canceled worker must retain the write permit"
+        );
+
+        let second = tokio::spawn({
+            let shared = shared.clone();
+            async move {
+                shared
+                    .run(|conn| {
+                        diesel::sql_query(
+                            "INSERT INTO canceled_data (value) VALUES ('after-cancel')",
+                        )
+                        .execute(conn)
+                        .map_err(db_err)?;
+                        Ok(())
+                    })
+                    .await
+            }
+        });
+        release_tx.send(()).expect("release blocking write");
+        second.await.expect("second join").expect("second write");
+    }
+
+    #[tokio::test]
+    async fn signal_batch_surfaces_barrier_error() {
+        use crate::sqlite_store::{CommitBarrierHook, SqliteDatabaseConfig};
+        use bytes::Bytes;
+        use wacore::store::traits::SignalStore;
+
+        let mut store = crate::SqliteDatabase::open(
+            &unique_db_name("signal_barrier_error"),
+            SqliteDatabaseConfig::default(),
+        )
+        .await
+        .expect("store")
+        .store(1);
+        let barrier: CommitBarrierHook =
+            Arc::new(|| Box::pin(async { Err(StoreError::Validation("IDB quota".into())) }));
+        store.commit_barrier = Some(barrier);
+        let result = store
+            .put_sessions_batch(&[(Arc::from("alice.1"), Bytes::from_static(b"state"))])
+            .await;
+        let error = result.expect_err("Signal writes must fail closed on barrier error");
+        let source = std::error::Error::source(&error).expect("barrier source");
+        assert!(
+            source
+                .downcast_ref::<crate::sqlite_store::CommitBarrierError>()
+                .is_some()
+        );
+    }
+
+    #[tokio::test]
+    async fn shared_write_surfaces_typed_barrier_error() {
+        use crate::sqlite_store::{CommitBarrierHook, SqliteDatabaseConfig};
+
+        let mut store = crate::SqliteDatabase::open(
+            &unique_db_name("shared_barrier_error"),
+            SqliteDatabaseConfig::default(),
+        )
+        .await
+        .expect("store")
+        .store(1);
+        let barrier: CommitBarrierHook =
+            Arc::new(|| Box::pin(async { Err(StoreError::Validation("IDB quota".into())) }));
+        store.commit_barrier = Some(barrier);
+        let error = store
+            .shared()
+            .run(|conn| {
+                diesel::sql_query("CREATE TABLE shared_barrier_data (value TEXT)")
+                    .execute(conn)
+                    .map_err(db_err)?;
+                Ok(())
+            })
+            .await
+            .expect_err("shared write must fail closed");
+        let source = std::error::Error::source(&error).expect("barrier source");
+        assert!(
+            source
+                .downcast_ref::<crate::sqlite_store::CommitBarrierError>()
+                .is_some()
+        );
+    }
+
     /// A file-backed store, since reader connections need real WAL and an
     /// in-memory database has none to switch to. Removed on drop.
     struct TempDb(std::path::PathBuf);
@@ -248,19 +508,20 @@ mod tests {
     /// query stalled every other read on the session for its whole duration.
     #[tokio::test]
     async fn reads_run_concurrently_when_reader_connections_are_configured() {
-        use crate::sqlite_store::SqliteStoreConfig;
+        use crate::sqlite_store::SqliteDatabaseConfig;
         use std::sync::Arc;
 
         let db = TempDb::new("read_concurrency");
-        let store = SqliteStore::with_config(
+        let store = crate::SqliteDatabase::open(
             &db.url(),
-            SqliteStoreConfig {
+            SqliteDatabaseConfig {
                 read_pool_size: 4,
                 ..Default::default()
             },
         )
         .await
-        .expect("store with reader connections");
+        .expect("store with reader connections")
+        .store(1);
         assert!(store.reads.is_some(), "a file-backed store reaches WAL");
         let shared = store.shared();
 
@@ -311,19 +572,20 @@ mod tests {
     /// the writer waiting for a connection.
     #[tokio::test]
     async fn a_write_proceeds_while_every_reader_permit_is_held() {
-        use crate::sqlite_store::SqliteStoreConfig;
+        use crate::sqlite_store::SqliteDatabaseConfig;
         use std::sync::Arc;
 
         let db = TempDb::new("write_not_starved");
-        let store = SqliteStore::with_config(
+        let store = crate::SqliteDatabase::open(
             &db.url(),
-            SqliteStoreConfig {
+            SqliteDatabaseConfig {
                 read_pool_size: 2,
                 ..Default::default()
             },
         )
         .await
-        .expect("store with reader connections");
+        .expect("store with reader connections")
+        .store(1);
         let shared = store.shared();
         shared
             .run(|conn| {
@@ -394,18 +656,19 @@ mod tests {
     /// fails loudly instead of silently escaping the write serialization.
     #[tokio::test]
     async fn a_write_through_the_read_path_is_refused() {
-        use crate::sqlite_store::SqliteStoreConfig;
+        use crate::sqlite_store::SqliteDatabaseConfig;
 
         let db = TempDb::new("read_only");
-        let store = SqliteStore::with_config(
+        let store = crate::SqliteDatabase::open(
             &db.url(),
-            SqliteStoreConfig {
+            SqliteDatabaseConfig {
                 read_pool_size: 1,
                 ..Default::default()
             },
         )
         .await
-        .expect("store with reader connections");
+        .expect("store with reader connections")
+        .store(1);
         let shared = store.shared();
 
         let result = shared
@@ -424,17 +687,18 @@ mod tests {
     /// single queue rather than pretending.
     #[tokio::test]
     async fn reader_connections_are_declined_without_wal() {
-        use crate::sqlite_store::SqliteStoreConfig;
+        use crate::sqlite_store::SqliteDatabaseConfig;
 
-        let store = SqliteStore::with_config(
+        let store = crate::SqliteDatabase::open(
             &unique_db_name("no_wal"),
-            SqliteStoreConfig {
+            SqliteDatabaseConfig {
                 read_pool_size: 4,
                 ..Default::default()
             },
         )
         .await
-        .expect("in-memory store still opens");
+        .expect("in-memory store still opens")
+        .store(1);
         assert!(store.reads.is_none(), "no WAL, no reader pool");
 
         // And reads still work, on the write queue.
@@ -454,18 +718,19 @@ mod tests {
     /// connections through — into table locks that block the writer outright.
     #[tokio::test]
     async fn reader_connections_are_declined_for_shared_cache() {
-        use crate::sqlite_store::SqliteStoreConfig;
+        use crate::sqlite_store::SqliteDatabaseConfig;
 
         let db = TempDb::new("shared_cache");
-        let store = SqliteStore::with_config(
+        let store = crate::SqliteDatabase::open(
             &format!("file:{}?cache=shared", db.url()),
-            SqliteStoreConfig {
+            SqliteDatabaseConfig {
                 read_pool_size: 4,
                 ..Default::default()
             },
         )
         .await
-        .expect("shared-cache store still opens");
+        .expect("shared-cache store still opens")
+        .store(1);
         assert!(
             store.reads.is_none(),
             "shared cache serializes readers against the writer anyway"
@@ -473,15 +738,16 @@ mod tests {
 
         // The same file without the parameter does get reader connections, so
         // the decline is about the cache mode and not about the path.
-        let store = SqliteStore::with_config(
+        let store = crate::SqliteDatabase::open(
             &db.url(),
-            SqliteStoreConfig {
+            SqliteDatabaseConfig {
                 read_pool_size: 4,
                 ..Default::default()
             },
         )
         .await
-        .expect("private-cache store opens");
+        .expect("private-cache store opens")
+        .store(1);
         assert!(
             store.reads.is_some(),
             "private cache under WAL gets readers"
@@ -493,18 +759,19 @@ mod tests {
     /// as if it were the whole store's.
     #[tokio::test]
     async fn resource_report_counts_reader_connections() {
-        use crate::sqlite_store::SqliteStoreConfig;
+        use crate::sqlite_store::SqliteDatabaseConfig;
         use wacore::store::traits::DeviceStore;
 
         let db = TempDb::new("report_readers");
-        let config = || SqliteStoreConfig {
+        let config = || SqliteDatabaseConfig {
             read_pool_size: 3,
             ..Default::default()
         };
 
-        let with_readers = SqliteStore::with_config(&db.url(), config())
+        let with_readers = crate::SqliteDatabase::open(&db.url(), config())
             .await
-            .expect("store opens");
+            .expect("store opens")
+            .store(1);
         assert!(with_readers.reads.is_some(), "readers are configured");
         // r2d2 opens min_idle connections eagerly; touch the read path so the
         // reader pool has definitely opened one to account for.
@@ -520,7 +787,7 @@ mod tests {
             .expect("read succeeds");
 
         let baseline = TempDb::new("report_no_readers");
-        let without = SqliteStore::new(&baseline.url())
+        let without = SqliteStore::open(&baseline.url())
             .await
             .expect("store opens");
 

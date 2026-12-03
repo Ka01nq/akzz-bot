@@ -28,6 +28,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use oktz_plugin_api::{IncomingKind, IncomingMedia, MediaError, MediaFetch, MediaOrigin};
+use whatsapp_rust::download::DownloadLimits;
 use whatsapp_rust::prelude::*;
 use whatsapp_rust::wacore::download::{Downloadable, MediaType};
 
@@ -248,7 +249,7 @@ impl MediaFetch for WaMediaFetch {
         let label = origin.label();
         // Handler sinkron memanggil ini dari thread blocking (router), jadi
         // `blokir` sah di kedua flavor runtime — lihat `crate::bridge`.
-        crate::bridge::blokir(client.download(&data))
+        crate::bridge::blokir(client.download(&data, DownloadLimits::default()))
             .map_err(|e| MediaError {
                 message: format!("unduh media {label}: {e}"),
             })?
@@ -320,23 +321,23 @@ pub fn ctx_media(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use whatsapp_rust::waproto::buffa::MessageField;
+    use whatsapp_rust::waproto::protobuf::MessageField;
     use whatsapp_rust::waproto::whatsapp as wa;
 
     fn gambar() -> wa::Message {
-        wa::Message {
-            image_message: MessageField::some(wa::message::ImageMessage {
-                direct_path: Some("/v/t62/gambar".to_string()),
-                media_key: Some(vec![1, 2, 3]),
-                file_enc_sha256: Some(vec![4, 5]),
-                file_sha256: Some(vec![6, 7]),
-                file_length: Some(1234),
-                mimetype: Some("image/jpeg".to_string()),
-                caption: Some("kucing lucu".to_string()),
-                ..Default::default()
-            }),
-            ..Default::default()
-        }
+        let mut m = wa::Message::default();
+        m.image_message = MessageField::some({
+            let mut img = wa::message::ImageMessage::default();
+            img.direct_path = Some("/v/t62/gambar".to_string());
+            img.media_key = Some(vec![1, 2, 3]);
+            img.file_enc_sha256 = Some(vec![4, 5]);
+            img.file_sha256 = Some(vec![6, 7]);
+            img.file_length = Some(1234);
+            img.mimetype = Some("image/jpeg".to_string());
+            img.caption = Some("kucing lucu".to_string());
+            img
+        });
+        m
     }
 
     #[test]
@@ -356,25 +357,22 @@ mod tests {
 
     #[test]
     fn pesan_teks_bukan_media() {
-        let m = wa::Message {
-            conversation: Some("halo".to_string()),
-            ..Default::default()
-        };
+        let mut m = wa::Message::default();
+        m.conversation = Some("halo".to_string());
         assert!(MediaData::of(&m).is_none());
     }
 
     #[test]
     fn dokumen_membawa_nama_berkas() {
-        let m = wa::Message {
-            document_message: MessageField::some(wa::message::DocumentMessage {
-                direct_path: Some("/v/dok".to_string()),
-                media_key: Some(vec![9]),
-                file_name: Some("laporan.pdf".to_string()),
-                file_length: Some(42),
-                ..Default::default()
-            }),
-            ..Default::default()
-        };
+        let mut m = wa::Message::default();
+        m.document_message = MessageField::some({
+            let mut d = wa::message::DocumentMessage::default();
+            d.direct_path = Some("/v/dok".to_string());
+            d.media_key = Some(vec![9]);
+            d.file_name = Some("laporan.pdf".to_string());
+            d.file_length = Some(42);
+            d
+        });
         let d = MediaData::of(&m).expect("harus media");
         assert_eq!(d.info.kind, IncomingKind::Document);
         assert_eq!(d.info.file_name.as_deref(), Some("laporan.pdf"));
@@ -473,17 +471,13 @@ mod tests {
 
     #[test]
     fn kutipan_media_dibaca_dari_context_info() {
-        let pesan = wa::Message {
-            extended_text_message: MessageField::some(wa::message::ExtendedTextMessage {
-                text: Some(".ganti-large".to_string()),
-                context_info: MessageField::some(wa::ContextInfo {
-                    quoted_message: MessageField::some(gambar()),
-                    ..Default::default()
-                }),
-                ..Default::default()
-            }),
-            ..Default::default()
-        };
+        let mut ci = wa::ContextInfo::default();
+        ci.quoted_message = MessageField::some(gambar());
+        let mut ext = wa::message::ExtendedTextMessage::default();
+        ext.text = Some(".ganti-large".to_string());
+        ext.context_info = MessageField::some(ci);
+        let mut pesan = wa::Message::default();
+        pesan.extended_text_message = MessageField::some(ext);
         let q = quoted_media_of(&pesan).expect("kutipan harus terbaca");
         assert_eq!(q.info.kind, IncomingKind::Image);
         assert_eq!(q.direct_path(), Some("/v/t62/gambar"));

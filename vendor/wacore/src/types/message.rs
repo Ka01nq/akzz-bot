@@ -1,9 +1,24 @@
-use chrono::{DateTime, Utc};
+//! Message metadata and envelope types.
+//!
+//! Open envelope enums can gain named variants. Keep `_` even when handling
+//! `Unknown` explicitly; adding a named wire value must not break consumers.
+//! ```compile_fail,E0004
+//! use wacore::types::message::StanzaMessageType as T;
+//! fn known(value: T) -> bool {
+//!     match value {
+//!         T::Text | T::Media | T::MediaNotify | T::Pay | T::Poll
+//!         | T::Reaction | T::Event => true,
+//!         T::Unknown(_) => false,
+//!     }
+//! }
+//! ```
+
+use crate::time::Timestamp;
 use serde::{Deserialize, Serialize};
-use wacore_binary::{Jid, JidExt, MessageId, MessageServerId};
-use waproto::whatsapp as wa;
+use wacore_binary::{CompactString, Jid, JidExt, MessageId, MessageServerId};
 
 use crate::WireEnum;
+use smallvec::SmallVec;
 
 /// Identifies a specific message within a chat.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -15,6 +30,26 @@ pub struct ChatMessageId {
 impl ChatMessageId {
     pub fn new(chat: Jid, id: MessageId) -> Self {
         Self { chat, id }
+    }
+}
+
+/// Identifies a message *and who sent it*.
+///
+/// Message ids come from the sending client and are not unique across senders,
+/// so `(chat, id)` names a message only when the sender is already known from
+/// context. WA Web says the same in `MsgKey`, which serializes as
+/// `[fromMe, remote, id, participant]`: two participants of one group using the
+/// same id are two messages, and folding them into one drops the second.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct SenderMessageId {
+    pub chat: Jid,
+    pub id: MessageId,
+    pub sender: Jid,
+}
+
+impl SenderMessageId {
+    pub fn new(chat: Jid, id: MessageId, sender: Jid) -> Self {
+        Self { chat, id, sender }
     }
 }
 
@@ -45,6 +80,50 @@ pub enum PushPriority {
     High,
     #[wire = "high_force"]
     HighForce,
+}
+
+// The wire vocabulary these three enums carry is generated from the whatspec
+// enum catalog, so a variant added upstream arrives on the next sync instead of
+// being noticed by hand. Re-exported here because this is where the types that
+// use them live, and moving the path would break consumers for no gain.
+pub use crate::types::wire_enums::{EncMediaType, PollType, StanzaMessageType};
+
+/// Whether an envelope's declared type agrees with the server's request to
+/// hide decryption failures for it.
+///
+/// WhatsApp Web crosses `decrypt-fail="hide"` on any `<enc>` with the
+/// envelope's `type` and refuses to nack a stanza whose combination it calls
+/// incoherent. The two legs are different lists: with hiding requested only a
+/// reaction or a poll vote qualifies, without it the four content types do.
+/// `pay` and `event` fall outside both.
+///
+/// This answers the question and nothing more. It drives no decision in this
+/// client: what gets acknowledged, retried or nacked is unchanged by it, and a
+/// caller that wants the official gate has to apply it itself.
+///
+/// An absent or [`Unknown`](StanzaMessageType::Unknown) type is never coherent,
+/// because neither leg's list can contain it.
+pub fn envelope_is_coherent(
+    stanza_type: Option<&StanzaMessageType>,
+    poll_type: Option<PollType>,
+    decrypt_fail_mode: crate::types::events::DecryptFailMode,
+) -> bool {
+    let Some(stanza_type) = stanza_type else {
+        return false;
+    };
+    match decrypt_fail_mode {
+        crate::types::events::DecryptFailMode::Hide => matches!(
+            (stanza_type, poll_type),
+            (StanzaMessageType::Reaction, _) | (StanzaMessageType::Poll, Some(PollType::Vote))
+        ),
+        crate::types::events::DecryptFailMode::Show => matches!(
+            stanza_type,
+            StanzaMessageType::Text
+                | StanzaMessageType::Media
+                | StanzaMessageType::MediaNotify
+                | StanzaMessageType::Poll
+        ),
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, WireEnum)]
@@ -110,6 +189,9 @@ pub struct MessageSource {
     pub addressing_mode: Option<AddressingMode>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sender_alt: Option<Jid>,
+    /// Explicit alternate identity of the recipient, not of `sender`.
+    /// Self-synced LID DMs populate this from a valid `peer_recipient_pn`
+    /// without changing `chat`. An omitted PN is not inferred from the cache.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub recipient_alt: Option<Jid>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -265,13 +347,29 @@ pub struct MsgBotInfo {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub edit_target_id: Option<MessageId>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub edit_sender_timestamp_ms: Option<DateTime<Utc>>,
+    pub edit_sender_timestamp_ms: Option<Timestamp>,
 }
 
+/// The `<reporting>` payloads: a 16 or 20 byte tag, a 16 byte token. Both fit
+/// inline, so a message that carries reporting data does not pay a heap
+/// allocation per payload for bytes this client only stores and hands back.
+pub type ReportingBytes = SmallVec<[u8; 20]>;
+
+/// The short `<meta>` attributes are `CompactString`: a message id is 22 wire
+/// characters and the rest are short keywords ("add_on", "default"), so all of
+/// them live in the 24 inline bytes and parsing a `<meta>` child allocates
+/// nothing for them.
 #[derive(Debug, Clone, Default, Serialize)]
 pub struct MsgMetaInfo {
+    /// Whether the parsed status envelope permits a processing-result NACK.
+    pub status_can_nack: bool,
+    /// Group status classification from dispatch or `<meta is_group_status="true">`.
+    pub is_group_status: bool,
+    /// Wire session scope. Unknown values remain absent, as in the Web enum cast.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub target_id: Option<MessageId>,
+    pub session_scope: Option<CompactString>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub target_id: Option<CompactString>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub target_sender: Option<Jid>,
     /// `<meta target_chat_jid="…">` — present when the bot reply addresses a
@@ -279,27 +377,38 @@ pub struct MsgMetaInfo {
     /// lookup; see WA Web `decryptMsmsgBotMessage`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub target_chat: Option<Jid>,
+    /// `<meta thread_msg_id="…">`: the message this one threads under, for a
+    /// stanza the server routes into an existing thread.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub deprecated_lid_session: Option<bool>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub thread_message_id: Option<MessageId>,
+    pub thread_message_id: Option<CompactString>,
+    /// `<meta thread_msg_sender_jid="…">`: who authored
+    /// [`thread_message_id`](Self::thread_message_id). Absent whenever that is.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub thread_message_sender_jid: Option<Jid>,
+    /// `<meta polltype="…">`: which stage of a poll's lifecycle the envelope
+    /// carries.
+    ///
+    /// Read only when the envelope declares [`StanzaMessageType::Poll`], so a
+    /// `<meta polltype>` on any other type is ignored rather than recorded. An
+    /// unrecognized value is `None`, indistinguishable from the attribute being
+    /// absent.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub poll_type: Option<PollType>,
     /// `<meta content_type=...>` attr. Server marks reactions/edits as
     /// `"add_on"`; mirrors `WAWebHandleMsgParser` b()'s metadata read.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub content_type: Option<String>,
+    pub content_type: Option<CompactString>,
     /// `<meta appdata=...>` attr. `"default"` is the only observed value.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub appdata: Option<String>,
+    pub appdata: Option<CompactString>,
     /// `<reporting><reporting_tag>` content bytes (16 or 20). Pre-requisite
     /// for the server-side report-abuse flow.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub reporting_tag: Option<Vec<u8>>,
+    pub reporting_tag: Option<ReportingBytes>,
     /// `<reporting><reporting_token>` content bytes (16). Pre-requisite
     /// for the server-side report-abuse flow.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub reporting_token: Option<Vec<u8>>,
+    pub reporting_token: Option<ReportingBytes>,
     /// `v` attr on `<reporting_token>`. WA Web defaults to 1 when missing.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reporting_token_version: Option<i64>,
@@ -307,29 +416,65 @@ pub struct MsgMetaInfo {
 
 #[derive(Debug, Clone, Default, Serialize)]
 pub struct MessageInfo {
+    /// The original envelope was a top-level non-newsletter `<status>`.
+    /// This does not change the sender or chat into a direct-message address.
+    pub is_status_stanza: bool,
     pub source: MessageSource,
     pub id: MessageId,
+    /// Legacy range-filtered server id; zero also represents absence. Prefer
+    /// `newsletter_server_id` for lossless newsletter addressing.
     pub server_id: MessageServerId,
-    pub r#type: String,
-    pub push_name: String,
-    #[serde(serialize_with = "chrono::serde::ts_seconds::serialize")]
-    pub timestamp: DateTime<Utc>,
+    /// Newsletter envelope `server_id`, retaining every representable number.
+    /// Absence remains absent and zero is a number, not a sentinel.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub newsletter_server_id: Option<u64>,
+    /// The envelope's `type` attribute. `None` when the stanza carried none.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub r#type: Option<StanzaMessageType>,
+    /// The sender's `notify` display name. Inline up to 24 bytes, which
+    /// covers most names, so a message does not allocate for it.
+    pub push_name: CompactString,
+    #[serde(serialize_with = "crate::time::serde_seconds::serialize")]
+    pub timestamp: Timestamp,
     pub category: MessageCategory,
     pub multicast: bool,
-    pub media_type: String,
-    pub edit: EditAttribute,
+    /// The `mediatype` the stanza's `<enc>` nodes declared, aggregated to one
+    /// value per message.
+    ///
+    /// A fan-out stanza carries one `<enc>` per device and the attribute is a
+    /// property of the message, not of a device copy, so the first `<enc>` that
+    /// carries one wins in the order the client enumerates them: the direct
+    /// `<enc>` children first, then this device's under `<participants><to>`.
+    /// Divergent values across a fan-out are not reconciled and the later ones
+    /// are dropped; a consumer that needs per-node values reads them from
+    /// [`DecryptedPayload`](crate::types::events::DecryptedPayload).
+    ///
+    /// Those fan-out nodes are a wider source than WA Web's parser, which maps
+    /// only the direct `<enc>` children. The two agree on every stanza seen so
+    /// far, since the attribute describes the message and every device copy
+    /// repeats it, so the wider read only fills the field on a stanza whose
+    /// direct children carry nothing.
+    ///
+    /// `None` when no `<enc>` carried the attribute.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub bot_info: Option<MsgBotInfo>,
-    pub meta_info: MsgMetaInfo,
+    pub media_type: Option<EncMediaType>,
+    pub edit: EditAttribute,
+    /// The `<bot>` child. Boxed: most messages carry none.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bot_info: Option<Box<MsgBotInfo>>,
+    /// The `<meta>` and `<reporting>` children, `None` when the stanza carries
+    /// neither. Boxed: it is 280 bytes of mostly-absent fields, and every
+    /// `MessageInfo` is retained per message through the commit batch and
+    /// every consumer that keeps a message.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub meta_info: Option<Box<MsgMetaInfo>>,
     /// Decoded `<verified_name>` child cert of business senders; the display
     /// name is in `.name`. Boxed: most messages carry none.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub verified_name: Option<Box<crate::stanza::business::VerifiedName>>,
+    /// Set on a self-fanout of an own outgoing message. Boxed: rare.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub device_sent_meta: Option<DeviceSentMeta>,
-    /// Ephemeral duration in seconds, extracted from `contextInfo.expiration`.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub ephemeral_expiration: Option<u32>,
+    pub device_sent_meta: Option<Box<DeviceSentMeta>>,
     /// Whether this message was delivered during offline sync.
     pub is_offline: bool,
     /// Set when this message was recovered via PDO rather than normal decryption.
@@ -350,16 +495,11 @@ pub struct MessageInfo {
     /// struct.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub verified_name_serial: Option<i64>,
-    /// Envelope `peer_recipient_pn` attr. Present on companion-device
-    /// self-synced DM stanzas to identify the peer's PN (so the receipt
-    /// goes to the right routing target).
+    /// Raw parsed envelope `peer_recipient_pn`. For a valid self-synced LID
+    /// DM, `source.recipient_alt` associates this PN with the explicit peer.
+    /// This field alone does not establish an identity pair or change routing.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub peer_recipient_pn: Option<Jid>,
-    /// Parent post key when the dispatched message is a decrypted CAG channel
-    /// comment (`enc_comment_message`). The inner `Message` proto has no slot
-    /// for the threading link, so it surfaces here.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub comment_target: Option<wa::MessageKey>,
     /// Broadcast-contact-list recipients from `<participants><to jid>` on an
     /// incoming broadcast/status stanza. Populated only for broadcasts; used to
     /// validate a `deviceSentMessage.phash` (WA Web `validateBclHash`). Empty
@@ -368,19 +508,234 @@ pub struct MessageInfo {
     pub bcl_participants: Vec<Jid>,
 }
 
+impl crate::stats::HeapSize for MessageSource {
+    fn heap_bytes(&self) -> usize {
+        use crate::stats::HeapSize;
+        self.chat.heap_bytes()
+            + self.sender.heap_bytes()
+            + [
+                &self.sender_alt,
+                &self.recipient_alt,
+                &self.broadcast_list_owner,
+                &self.recipient,
+            ]
+            .iter()
+            .filter_map(|jid| jid.as_ref())
+            .map(HeapSize::heap_bytes)
+            .sum::<usize>()
+    }
+}
+
+impl crate::stats::HeapSize for MsgBotInfo {
+    fn heap_bytes(&self) -> usize {
+        use crate::stats::HeapSize;
+        self.edit_target_id.as_ref().map_or(0, HeapSize::heap_bytes)
+    }
+}
+
+impl crate::stats::HeapSize for MsgMetaInfo {
+    fn heap_bytes(&self) -> usize {
+        use crate::stats::HeapSize;
+        let spilled = |bytes: &Option<ReportingBytes>| {
+            bytes
+                .as_ref()
+                .filter(|b| b.spilled())
+                .map_or(0, |b| b.capacity())
+        };
+        [
+            &self.session_scope,
+            &self.target_id,
+            &self.thread_message_id,
+            &self.content_type,
+            &self.appdata,
+        ]
+        .iter()
+        .filter_map(|s| s.as_ref())
+        .map(HeapSize::heap_bytes)
+        .sum::<usize>()
+            + [
+                &self.target_sender,
+                &self.target_chat,
+                &self.thread_message_sender_jid,
+            ]
+            .iter()
+            .filter_map(|jid| jid.as_ref())
+            .map(HeapSize::heap_bytes)
+            .sum::<usize>()
+            + spilled(&self.reporting_tag)
+            + spilled(&self.reporting_token)
+    }
+}
+
+impl crate::stats::HeapSize for DeviceSentMeta {
+    fn heap_bytes(&self) -> usize {
+        self.destination_jid.heap_bytes() + self.phash.heap_bytes()
+    }
+}
+
+/// Every allocation the message owns, the boxed sub-structs and the fallback
+/// enum payloads included. All of them are absent on the overwhelming majority
+/// of messages, but a buffer that retains whole messages
+/// (`offline_receipt_buffer`) is exactly where a report that skipped them would
+/// read quietest while it grows.
+impl crate::stats::HeapSize for MessageInfo {
+    fn heap_bytes(&self) -> usize {
+        use crate::stats::HeapSize;
+        fn boxed<T: HeapSize>(value: &Option<Box<T>>) -> usize {
+            value
+                .as_ref()
+                .map_or(0, |v| size_of::<T>() + v.heap_bytes())
+        }
+        self.source.heap_bytes()
+            + self.id.heap_bytes()
+            + self.push_name.heap_bytes()
+            + match &self.category {
+                MessageCategory::Other(value) => value.heap_bytes(),
+                _ => 0,
+            }
+            + match &self.edit {
+                EditAttribute::Unknown(value) => value.heap_bytes(),
+                _ => 0,
+            }
+            + boxed(&self.bot_info)
+            + boxed(&self.meta_info)
+            + boxed(&self.verified_name)
+            + boxed(&self.device_sent_meta)
+            + self
+                .unavailable_request_id
+                .as_ref()
+                .map_or(0, HeapSize::heap_bytes)
+            + self.verified_level.as_ref().map_or(0, HeapSize::heap_bytes)
+            + self
+                .peer_recipient_pn
+                .as_ref()
+                .map_or(0, HeapSize::heap_bytes)
+            + self.bcl_participants.capacity() * size_of::<Jid>()
+            + self
+                .bcl_participants
+                .iter()
+                .map(HeapSize::heap_bytes)
+                .sum::<usize>()
+    }
+}
+
+/// What [`MessageInfo::meta`] hands out for a stanza that carried no `<meta>`
+/// or `<reporting>` child: every field `None`, shared by every such message.
+static EMPTY_META: std::sync::LazyLock<MsgMetaInfo> =
+    std::sync::LazyLock::new(MsgMetaInfo::default);
+
 impl MessageInfo {
+    /// Delivery receipt class is independent of the transport envelope tag.
+    pub fn has_status_receipt_class(&self) -> bool {
+        self.source.chat.is_status_broadcast()
+            || self
+                .meta_info
+                .as_deref()
+                .is_some_and(|meta| meta.is_group_status)
+    }
+    /// Web `WAWebStatusSessionGatingUtils`: the envelope tag alone does not
+    /// select a split session. Group statuses additionally require scope metadata.
+    pub fn uses_status_session(&self, receiver_state: i64) -> bool {
+        let meta = self.meta_info.as_deref();
+        let explicit_status = meta.and_then(|meta| meta.session_scope.as_deref()) == Some("status");
+        let context = self.source.chat.is_status_broadcast()
+            || meta.is_some_and(|meta| meta.is_group_status) && explicit_status;
+        context
+            && match receiver_state {
+                1 | 2 => explicit_status,
+                3 => true,
+                _ => false,
+            }
+    }
+    /// The `<meta>` and `<reporting>` data, or an all-`None` one when the
+    /// stanza carried neither. Readers that only look at a field go through
+    /// here; [`meta_info`](Self::meta_info) itself is `None` in that case so
+    /// the common message does not allocate it.
+    pub fn meta(&self) -> &MsgMetaInfo {
+        self.meta_info.as_deref().unwrap_or(&EMPTY_META)
+    }
+
     /// WA Web: expired status messages (>24h) are silently dropped — no retry receipts,
     /// no undecryptable events. Matches `WAWebMsgProcessingDecryptionHandler.E()`.
     pub fn is_expired_status(&self) -> bool {
+        self.is_expired_status_with(crate::time::now_utc)
+    }
+
+    /// Evaluate the status age against the supplied clock. The closure is
+    /// called only for status broadcasts; exactly 24 hours is still valid.
+    pub fn is_expired_status_with(&self, now: impl FnOnce() -> Timestamp) -> bool {
         self.source.chat.is_status_broadcast()
-            && (crate::time::now_utc() - self.timestamp) > chrono::Duration::hours(24)
+            && now()
+                .duration_since(self.timestamp)
+                .is_some_and(|age| age > core::time::Duration::from_secs(86_400))
+    }
+}
+
+#[cfg(test)]
+mod status_session_tests {
+    use super::*;
+
+    #[test]
+    fn status_session_selection_respects_context_metadata_and_receiver_state() {
+        for chat in [
+            "status@broadcast",
+            "120363000000000001@g.us",
+            "15550000002@s.whatsapp.net",
+        ] {
+            for group_status in [false, true] {
+                for scope in [None, Some("default"), Some("status"), Some("pq")] {
+                    for state in [-1, 0, 1, 2, 3, 4] {
+                        let mut info = MessageInfo::default();
+                        info.source.chat = chat.parse().unwrap();
+                        info.is_status_stanza = true;
+                        info.meta_info = Some(Box::new(MsgMetaInfo {
+                            is_group_status: group_status,
+                            session_scope: scope.map(CompactString::from),
+                            ..Default::default()
+                        }));
+                        let context =
+                            chat == "status@broadcast" || group_status && scope == Some("status");
+                        let expected = context
+                            && (state == 3 || matches!(state, 1 | 2) && scope == Some("status"));
+                        assert_eq!(
+                            info.uses_status_session(state),
+                            expected,
+                            "chat={chat}, group={group_status}, scope={scope:?}, state={state}"
+                        );
+                    }
+                }
+            }
+        }
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use buffa::MessageField;
+    use waproto::protobuf::MessageField;
+
+    #[test]
+    fn status_expiry_uses_the_selected_clock_and_keeps_the_exact_boundary() {
+        let at = Timestamp::from_secs(1_700_000_000).unwrap();
+        let mut info = MessageInfo {
+            timestamp: at,
+            ..Default::default()
+        };
+        assert!(!info.is_expired_status_with(|| panic!("direct message read status clock")));
+        info.source.chat = "status@broadcast".parse().unwrap();
+        assert!(!info.is_expired_status_with(|| {
+            at.checked_add(core::time::Duration::from_secs(86_400))
+                .unwrap()
+        }));
+        assert!(info.is_expired_status_with(|| {
+            at.checked_add(core::time::Duration::from_millis(86_400_001))
+                .unwrap()
+        }));
+        assert!(!info.is_expired_status_with(|| {
+            at.checked_sub(core::time::Duration::from_millis(1))
+                .unwrap()
+        }));
+    }
 
     /// The stanza parser reads `edit` as a borrowed attribute and parses it
     /// directly. That is only safe while the borrowed and owned constructors
@@ -404,11 +759,63 @@ mod tests {
         );
     }
 
+    /// The fallback enum payloads and the boxed sub-structs are the only places
+    /// a `MessageInfo` can hold an allocation the report would otherwise miss.
+    #[test]
+    fn message_info_heap_bytes_counts_the_fallback_strings_and_boxed_metadata() {
+        use crate::stanza::business::VerifiedName;
+        use crate::stats::HeapSize;
+
+        let baseline = MessageInfo::default().heap_bytes();
+
+        let category = "some-category";
+        let edit = "99";
+        let business = "Fictitious Business";
+        let certificate = vec![0u8; 64];
+        let target_id = "a-target-id-longer-than-twenty-four-bytes";
+        let destination = "19045550180@s.whatsapp.net";
+
+        let mut info = MessageInfo {
+            category: MessageCategory::Other(category.to_owned()),
+            edit: EditAttribute::Unknown(edit.to_owned()),
+            ..Default::default()
+        };
+        info.verified_name = Some(Box::new(VerifiedName {
+            name: Some(business.to_owned()),
+            serial: None,
+            issuer: None,
+            certificate: Some(certificate.clone()),
+        }));
+        info.meta_info = Some(Box::new(MsgMetaInfo {
+            target_id: Some(target_id.into()),
+            ..Default::default()
+        }));
+        info.device_sent_meta = Some(Box::new(DeviceSentMeta {
+            destination_jid: destination.to_owned(),
+            phash: String::new(),
+        }));
+
+        let expected = baseline
+            + category.len()
+            + edit.len()
+            + size_of::<VerifiedName>()
+            + business.len()
+            + certificate.capacity()
+            + size_of::<MsgMetaInfo>()
+            + target_id.len()
+            + size_of::<DeviceSentMeta>()
+            + destination.len();
+        assert_eq!(info.heap_bytes(), expected);
+    }
+
     #[test]
     fn message_info_serde_omits_only_absent_optional_fields() {
         let mut info = MessageInfo::default();
         info.source.sender_alt = Some("15550000001@lid".parse().unwrap());
-        info.meta_info.target_id = Some("TARGET".to_owned());
+        info.meta_info = Some(Box::new(MsgMetaInfo {
+            target_id: Some("TARGET".into()),
+            ..Default::default()
+        }));
         info.unavailable_request_id = Some("REQUEST".to_owned());
 
         let serialized = serde_json::to_value(info).expect("serialize message info");
@@ -432,7 +839,6 @@ mod tests {
         assert!(!root.contains_key("bot_info"));
         assert!(!root.contains_key("verified_name"));
         assert!(!root.contains_key("device_sent_meta"));
-        assert!(!root.contains_key("ephemeral_expiration"));
         assert_eq!(
             root.get("timestamp").and_then(|value| value.as_i64()),
             Some(0)
@@ -583,9 +989,10 @@ mod tests {
     fn test_decrypt_fail_hide_logic_for_edits() {
         // Exercise the real rule; both revoke kinds are excluded (WA Web never
         // hides REVOKE and the server drops revokes carrying the attribute).
-        let plain = waproto::whatsapp::Message {
-            conversation: Some("hi".into()),
-            ..Default::default()
+        let plain = {
+            let mut proto_ = waproto::whatsapp::Message::default();
+            proto_.conversation = Some("hi".into());
+            proto_
         };
         let hide =
             |e: EditAttribute| crate::send::should_hide_decrypt_fail_for_send(Some(&e), &plain);
@@ -601,16 +1008,19 @@ mod tests {
 
     #[test]
     fn infer_from_message_admin_revoke() {
-        let msg = waproto::whatsapp::Message {
-            protocol_message: MessageField::some(waproto::whatsapp::message::ProtocolMessage {
-                key: MessageField::some(waproto::whatsapp::MessageKey {
-                    from_me: Some(false),
-                    ..Default::default()
-                }),
-                r#type: Some(waproto::whatsapp::message::protocol_message::Type::REVOKE),
-                ..Default::default()
-            }),
-            ..Default::default()
+        let msg = {
+            let mut proto_ = waproto::whatsapp::Message::default();
+            proto_.protocol_message = MessageField::some({
+                let mut proto_ = waproto::whatsapp::message::ProtocolMessage::default();
+                proto_.key = MessageField::some({
+                    let mut proto_ = waproto::whatsapp::MessageKey::default();
+                    proto_.from_me = Some(false);
+                    proto_
+                });
+                proto_.r#type = Some(waproto::whatsapp::message::protocol_message::Type::REVOKE);
+                proto_
+            });
+            proto_
         };
         assert_eq!(
             EditAttribute::infer_from_message(&msg),
@@ -620,16 +1030,19 @@ mod tests {
 
     #[test]
     fn infer_from_message_sender_revoke() {
-        let msg = waproto::whatsapp::Message {
-            protocol_message: MessageField::some(waproto::whatsapp::message::ProtocolMessage {
-                key: MessageField::some(waproto::whatsapp::MessageKey {
-                    from_me: Some(true),
-                    ..Default::default()
-                }),
-                r#type: Some(waproto::whatsapp::message::protocol_message::Type::REVOKE),
-                ..Default::default()
-            }),
-            ..Default::default()
+        let msg = {
+            let mut proto_ = waproto::whatsapp::Message::default();
+            proto_.protocol_message = MessageField::some({
+                let mut proto_ = waproto::whatsapp::message::ProtocolMessage::default();
+                proto_.key = MessageField::some({
+                    let mut proto_ = waproto::whatsapp::MessageKey::default();
+                    proto_.from_me = Some(true);
+                    proto_
+                });
+                proto_.r#type = Some(waproto::whatsapp::message::protocol_message::Type::REVOKE);
+                proto_
+            });
+            proto_
         };
         assert_eq!(
             EditAttribute::infer_from_message(&msg),
@@ -639,11 +1052,14 @@ mod tests {
 
     #[test]
     fn infer_from_message_top_level_edit() {
-        let msg = waproto::whatsapp::Message {
-            edited_message: MessageField::some(waproto::whatsapp::message::FutureProofMessage {
-                message: MessageField::some(waproto::whatsapp::Message::default()),
-            }),
-            ..Default::default()
+        let msg = {
+            let mut proto_ = waproto::whatsapp::Message::default();
+            proto_.edited_message = MessageField::some({
+                let mut proto_ = waproto::whatsapp::message::FutureProofMessage::default();
+                proto_.message = MessageField::some(waproto::whatsapp::Message::default());
+                proto_
+            });
+            proto_
         };
         assert_eq!(
             EditAttribute::infer_from_message(&msg),
@@ -653,12 +1069,14 @@ mod tests {
 
     #[test]
     fn infer_from_message_legacy_edit() {
-        let msg = waproto::whatsapp::Message {
-            protocol_message: MessageField::some(waproto::whatsapp::message::ProtocolMessage {
-                edited_message: MessageField::some(waproto::whatsapp::Message::default()),
-                ..Default::default()
-            }),
-            ..Default::default()
+        let msg = {
+            let mut proto_ = waproto::whatsapp::Message::default();
+            proto_.protocol_message = MessageField::some({
+                let mut proto_ = waproto::whatsapp::message::ProtocolMessage::default();
+                proto_.edited_message = MessageField::some(waproto::whatsapp::Message::default());
+                proto_
+            });
+            proto_
         };
         assert_eq!(
             EditAttribute::infer_from_message(&msg),
@@ -668,17 +1086,21 @@ mod tests {
 
     #[test]
     fn infer_from_message_message_edit_sender() {
-        let msg = waproto::whatsapp::Message {
-            protocol_message: MessageField::some(waproto::whatsapp::message::ProtocolMessage {
-                key: MessageField::some(waproto::whatsapp::MessageKey {
-                    from_me: Some(true),
-                    ..Default::default()
-                }),
-                r#type: Some(waproto::whatsapp::message::protocol_message::Type::MESSAGE_EDIT),
-                edited_message: MessageField::some(waproto::whatsapp::Message::default()),
-                ..Default::default()
-            }),
-            ..Default::default()
+        let msg = {
+            let mut proto_ = waproto::whatsapp::Message::default();
+            proto_.protocol_message = MessageField::some({
+                let mut proto_ = waproto::whatsapp::message::ProtocolMessage::default();
+                proto_.key = MessageField::some({
+                    let mut proto_ = waproto::whatsapp::MessageKey::default();
+                    proto_.from_me = Some(true);
+                    proto_
+                });
+                proto_.r#type =
+                    Some(waproto::whatsapp::message::protocol_message::Type::MESSAGE_EDIT);
+                proto_.edited_message = MessageField::some(waproto::whatsapp::Message::default());
+                proto_
+            });
+            proto_
         };
         assert_eq!(
             EditAttribute::infer_from_message(&msg),
@@ -688,31 +1110,38 @@ mod tests {
 
     #[test]
     fn infer_from_message_plain_returns_none() {
-        let msg = waproto::whatsapp::Message {
-            conversation: Some("plain".into()),
-            ..Default::default()
+        let msg = {
+            let mut proto_ = waproto::whatsapp::Message::default();
+            proto_.conversation = Some("plain".into());
+            proto_
         };
         assert_eq!(EditAttribute::infer_from_message(&msg), None);
     }
 
     #[test]
     fn infer_from_message_unwraps_neutral_wrappers() {
-        let inner_revoke = waproto::whatsapp::Message {
-            protocol_message: MessageField::some(waproto::whatsapp::message::ProtocolMessage {
-                key: MessageField::some(waproto::whatsapp::MessageKey {
-                    from_me: Some(false),
-                    ..Default::default()
-                }),
-                r#type: Some(waproto::whatsapp::message::protocol_message::Type::REVOKE),
-                ..Default::default()
-            }),
-            ..Default::default()
+        let inner_revoke = {
+            let mut proto_ = waproto::whatsapp::Message::default();
+            proto_.protocol_message = MessageField::some({
+                let mut proto_ = waproto::whatsapp::message::ProtocolMessage::default();
+                proto_.key = MessageField::some({
+                    let mut proto_ = waproto::whatsapp::MessageKey::default();
+                    proto_.from_me = Some(false);
+                    proto_
+                });
+                proto_.r#type = Some(waproto::whatsapp::message::protocol_message::Type::REVOKE);
+                proto_
+            });
+            proto_
         };
-        let wrapped = waproto::whatsapp::Message {
-            ephemeral_message: MessageField::some(waproto::whatsapp::message::FutureProofMessage {
-                message: MessageField::some(inner_revoke),
-            }),
-            ..Default::default()
+        let wrapped = {
+            let mut proto_ = waproto::whatsapp::Message::default();
+            proto_.ephemeral_message = MessageField::some({
+                let mut proto_ = waproto::whatsapp::message::FutureProofMessage::default();
+                proto_.message = MessageField::some(inner_revoke);
+                proto_
+            });
+            proto_
         };
         assert_eq!(
             EditAttribute::infer_from_message(&wrapped),
@@ -720,32 +1149,80 @@ mod tests {
         );
 
         // Same for pin wrapped in view_once and device_sent (double nesting).
-        let inner_pin = waproto::whatsapp::Message {
-            pin_in_chat_message: MessageField::some(
-                waproto::whatsapp::message::PinInChatMessage::default(),
-            ),
-            ..Default::default()
+        let inner_pin = {
+            let mut proto_ = waproto::whatsapp::Message::default();
+            proto_.pin_in_chat_message =
+                MessageField::some(waproto::whatsapp::message::PinInChatMessage::default());
+            proto_
         };
-        let wrapped_pin = waproto::whatsapp::Message {
-            device_sent_message: MessageField::some(
-                waproto::whatsapp::message::DeviceSentMessage {
-                    destination_jid: Some(String::new()),
-                    message: MessageField::some(waproto::whatsapp::Message {
-                        view_once_message: MessageField::some(
-                            waproto::whatsapp::message::FutureProofMessage {
-                                message: MessageField::some(inner_pin),
-                            },
-                        ),
-                        ..Default::default()
-                    }),
-                    ..Default::default()
-                },
-            ),
-            ..Default::default()
+        let wrapped_pin = {
+            let mut proto_ = waproto::whatsapp::Message::default();
+            proto_.device_sent_message = MessageField::some({
+                let mut proto_ = waproto::whatsapp::message::DeviceSentMessage::default();
+                proto_.destination_jid = Some(String::new());
+                proto_.message = MessageField::some({
+                    let mut proto_ = waproto::whatsapp::Message::default();
+                    proto_.view_once_message = MessageField::some({
+                        let mut proto_ = waproto::whatsapp::message::FutureProofMessage::default();
+                        proto_.message = MessageField::some(inner_pin);
+                        proto_
+                    });
+                    proto_
+                });
+                proto_
+            });
+            proto_
         };
         assert_eq!(
             EditAttribute::infer_from_message(&wrapped_pin),
             Some(EditAttribute::PinInChat)
         );
+    }
+
+    /// The full cross product of envelope type against the hide flag, so a
+    /// change to either leg's list shows up as a diff here rather than as a
+    /// quiet behaviour change. `pay` and `event` are listed explicitly: they
+    /// are the two types that fall outside both legs.
+    #[test]
+    fn coherence_covers_both_legs_of_the_rule() {
+        use crate::types::events::DecryptFailMode::{Hide, Show};
+        use StanzaMessageType as T;
+
+        let cases: &[(T, Option<PollType>, bool, bool)] = &[
+            // (type, polltype, coherent when hidden, coherent when shown)
+            (T::Text, None, false, true),
+            (T::Media, None, false, true),
+            (T::MediaNotify, None, false, true),
+            (T::Pay, None, false, false),
+            (T::Poll, None, false, true),
+            (T::Poll, Some(PollType::Vote), true, true),
+            (T::Poll, Some(PollType::Creation), false, true),
+            (T::Reaction, None, true, false),
+            (T::Reaction, Some(PollType::Vote), true, false),
+            (T::Event, None, false, false),
+            (T::Unknown("archive".to_owned()), None, false, false),
+        ];
+
+        for (stanza_type, poll_type, when_hidden, when_shown) in cases {
+            assert_eq!(
+                envelope_is_coherent(Some(stanza_type), *poll_type, Hide),
+                *when_hidden,
+                "hide leg disagrees for {stanza_type:?} / {poll_type:?}"
+            );
+            assert_eq!(
+                envelope_is_coherent(Some(stanza_type), *poll_type, Show),
+                *when_shown,
+                "show leg disagrees for {stanza_type:?} / {poll_type:?}"
+            );
+        }
+    }
+
+    /// Neither leg's list can hold a type that was never on the wire.
+    #[test]
+    fn an_absent_envelope_type_is_never_coherent() {
+        use crate::types::events::DecryptFailMode::{Hide, Show};
+        assert!(!envelope_is_coherent(None, None, Hide));
+        assert!(!envelope_is_coherent(None, Some(PollType::Vote), Hide));
+        assert!(!envelope_is_coherent(None, None, Show));
     }
 }

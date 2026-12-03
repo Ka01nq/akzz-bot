@@ -11,11 +11,12 @@
 
 [package]
 edition = "2024"
-rust-version = "1.94"
+rust-version = "1.95"
 name = "wacore"
-version = "0.7.0"
+version = "0.8.0"
 authors = ["João Lucas <jlucaso@hotmail.com>"]
 build = "build.rs"
+exclude = ["/src/voip/mlow/testdata/wasm_fe.cbor.zst"]
 autolib = false
 autobins = false
 autoexamples = false
@@ -24,27 +25,31 @@ autobenches = false
 description = "Core WhatsApp protocol implementation without runtime dependencies"
 readme = false
 license = "MIT"
-repository = "https://github.com/jlucaso1/whatsapp-rust"
+repository = "https://github.com/oxidezap/whatsapp-rust"
 
 [package.metadata.cargo-machete]
 ignored = ["getrandom"]
 
 [features]
-danger-skip-cert-chain-verify = ["wacore-noise/danger-skip-cert-chain-verify"]
+bench-internals = []
 debug-snapshots = []
-default = ["simd"]
 dhat-heap = ["dep:dhat"]
+instance-clock = []
 js = ["getrandom/wasm_js"]
 legacy-session-interop = ["wacore-libsignal/legacy-session-interop"]
 metrics = ["dep:metrics"]
-simd = ["wacore-appstate/simd"]
+mobile = []
+session-simulator = []
 test-util = []
 tracing = ["dep:tracing"]
 tracing-pii = ["wacore-binary/tracing-pii"]
 voip = [
+    "voip-control",
     "dep:aes-gcm",
     "dep:zerocopy",
+    "wacore-derive/verify-protobuf",
 ]
+voip-control = []
 voip-mlow = ["voip"]
 
 [lib]
@@ -57,6 +62,14 @@ path = "examples/voip_profile.rs"
 required-features = ["voip-mlow"]
 
 [[test]]
+name = "abprops_retained"
+path = "tests/abprops_retained.rs"
+
+[[test]]
+name = "appstate_commit_contract"
+path = "tests/appstate_commit_contract.rs"
+
+[[test]]
 name = "appstate_external_mutations_test"
 path = "tests/appstate_external_mutations_test.rs"
 
@@ -65,28 +78,101 @@ name = "appstate_mac_test"
 path = "tests/appstate_mac_test.rs"
 
 [[test]]
+name = "base_message"
+path = "tests/base_message.rs"
+
+[[test]]
 name = "binary_protocol_test"
 path = "tests/binary_protocol_test.rs"
+
+[[test]]
+name = "call_action_public"
+path = "tests/call_action_public.rs"
+
+[[test]]
+name = "context_info"
+path = "tests/context_info.rs"
 
 [[test]]
 name = "group_call_builders_test"
 path = "tests/group_call_builders_test.rs"
 
 [[test]]
+name = "hash_table_bytes_matches_the_allocator"
+path = "tests/hash_table_bytes_matches_the_allocator.rs"
+
+[[test]]
 name = "incoming_call_builder_test"
 path = "tests/incoming_call_builder_test.rs"
+
+[[test]]
+name = "iq_pilots"
+path = "tests/iq_pilots.rs"
 
 [[test]]
 name = "jid_test"
 path = "tests/jid_test.rs"
 
 [[test]]
+name = "mex_retained"
+path = "tests/mex_retained.rs"
+
+[[test]]
+name = "mlow_logging"
+path = "tests/mlow_logging.rs"
+
+[[test]]
 name = "noise_handshake_test"
 path = "tests/noise_handshake_test.rs"
 
 [[test]]
+name = "notification_timestamp"
+path = "tests/notification_timestamp.rs"
+
+[[test]]
+name = "props_stream_memory"
+path = "tests/props_stream_memory.rs"
+
+[[test]]
+name = "relay_latency_payload_test"
+path = "tests/relay_latency_payload_test.rs"
+
+[[test]]
+name = "retry_conformance"
+path = "tests/retry_conformance.rs"
+
+[[test]]
+name = "storage_contract_repro"
+path = "tests/storage_contract_repro.rs"
+
+[[test]]
+name = "stored_message_secret"
+path = "tests/stored_message_secret.rs"
+
+[[test]]
+name = "tc_token_contract"
+path = "tests/tc_token_contract.rs"
+
+[[test]]
+name = "usync_response_fixture"
+path = "tests/usync_response_fixture.rs"
+
+[[test]]
+name = "usync_stream_response"
+path = "tests/usync_stream_response.rs"
+
+[[test]]
+name = "voip_control_boundary"
+path = "tests/voip_control_boundary.rs"
+
+[[test]]
 name = "wire_enum_serde_test"
 path = "tests/wire_enum_serde_test.rs"
+
+[[bench]]
+name = "adv_key_index_benchmark"
+path = "benches/adv_key_index_benchmark.rs"
+harness = false
 
 [[bench]]
 name = "appstate_sync_benchmark"
@@ -99,13 +185,49 @@ path = "benches/history_sync_benchmark.rs"
 harness = false
 
 [[bench]]
+name = "media_benchmark"
+path = "benches/media_benchmark.rs"
+harness = false
+
+[[bench]]
+name = "media_retry_benchmark"
+path = "benches/media_retry_benchmark.rs"
+harness = false
+
+[[bench]]
+name = "message_metadata_benchmark"
+path = "benches/message_metadata_benchmark.rs"
+harness = false
+
+[[bench]]
 name = "message_utils_benchmark"
 path = "benches/message_utils_benchmark.rs"
 harness = false
 
 [[bench]]
+name = "mobile_workflow_benchmark"
+path = "benches/mobile_workflow_benchmark.rs"
+harness = false
+required-features = ["mobile"]
+
+[[bench]]
+name = "prekey_store_benchmark"
+path = "benches/prekey_store_benchmark.rs"
+harness = false
+
+[[bench]]
+name = "protobuf_benchmark"
+path = "benches/protobuf_benchmark.rs"
+harness = false
+
+[[bench]]
 name = "reporting_token_benchmark"
 path = "benches/reporting_token_benchmark.rs"
+harness = false
+
+[[bench]]
+name = "retained_memory_benchmark"
+path = "benches/retained_memory_benchmark.rs"
 harness = false
 
 [[bench]]
@@ -130,8 +252,23 @@ path = "benches/signal_address_probe_benchmark.rs"
 harness = false
 
 [[bench]]
+name = "sync_recovery_benchmark"
+path = "benches/sync_recovery_benchmark.rs"
+harness = false
+
+[[bench]]
+name = "time_benchmark"
+path = "benches/time_benchmark.rs"
+harness = false
+
+[[bench]]
 name = "token_lookup_benchmark"
 path = "benches/token_lookup_benchmark.rs"
+harness = false
+
+[[bench]]
+name = "usync_response_benchmark"
+path = "benches/usync_response_benchmark.rs"
 harness = false
 
 [[bench]]
@@ -152,10 +289,6 @@ features = [
 optional = true
 default-features = false
 
-[dependencies.anyhow]
-version = "1.0"
-default-features = false
-
 [dependencies.async-channel]
 version = "2.5.0"
 features = ["std"]
@@ -169,7 +302,7 @@ default-features = false
 version = "0.1.91"
 
 [dependencies.base64]
-version = "0.22.1"
+version = "0.23.1"
 features = ["alloc"]
 default-features = false
 
@@ -178,22 +311,13 @@ version = "3.9.3"
 features = ["std"]
 default-features = false
 
-[dependencies.buffa]
-version = "0.9.1"
-features = ["json"]
-default-features = false
-
 [dependencies.bytes]
 version = "1.12"
 default-features = false
 
-[dependencies.chrono]
-version = "0.4"
-features = [
-    "now",
-    "serde",
-]
-default-features = false
+[dependencies.cbc]
+version = "0.2"
+features = ["alloc"]
 
 [dependencies.compact_str]
 version = "0.10"
@@ -209,6 +333,11 @@ optional = true
 
 [dependencies.event-listener]
 version = "5"
+default-features = false
+
+[dependencies.fluent-uri]
+version = "0.4.1"
+features = ["alloc"]
 default-features = false
 
 [dependencies.futures]
@@ -248,9 +377,6 @@ version = "1"
 [dependencies.log]
 version = "0.4"
 
-[dependencies.md5]
-version = "0.8.1"
-
 [dependencies.metrics]
 version = "0.24"
 optional = true
@@ -288,6 +414,7 @@ default-features = false
 
 [dependencies.smallvec]
 version = "1.15"
+features = ["serde"]
 
 [dependencies.smoothutf8]
 version = "0.2.3"
@@ -307,25 +434,25 @@ optional = true
 default-features = false
 
 [dependencies.wacore-appstate]
-version = "0.7.0"
+version = "0.8.0"
 default-features = false
 
 [dependencies.wacore-binary]
-version = "0.7.0"
+version = "0.8.0"
 features = ["serde"]
 default-features = false
 
 [dependencies.wacore-derive]
-version = "0.7.0"
+version = "0.8.0"
 
 [dependencies.wacore-libsignal]
-version = "0.7.0"
+version = "0.8.0"
 
 [dependencies.wacore-noise]
-version = "0.7.0"
+version = "0.8.0"
 
 [dependencies.waproto]
-version = "0.7.0"
+version = "0.8.0"
 
 [dependencies.zerocopy]
 version = "0.8.55"
@@ -338,8 +465,15 @@ version = "1.9"
 features = ["alloc"]
 default-features = false
 
+[dev-dependencies.anyhow]
+version = "1.0"
+default-features = false
+
+[dev-dependencies.ciborium]
+version = "0.2.2"
+
 [dev-dependencies.divan]
-version = "5.0.1"
+version = "=5.0.2"
 package = "codspeed-divan-compat"
 
 [dev-dependencies.flate2]
@@ -356,22 +490,24 @@ features = [
 ]
 default-features = false
 
+[dev-dependencies.ruzstd]
+version = "0.9.0"
+
 [dev-dependencies.tokio]
 version = "1.53.1"
 features = [
     "macros",
     "rt",
+    "rt-multi-thread",
     "time",
 ]
 default-features = false
 
-[build-dependencies.buffa-build]
-version = "0.9.1"
+[dev-dependencies.url]
+version = "2.5.8"
 default-features = false
 
-[build-dependencies.sha2]
-version = "0.11.0"
-default-features = false
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
 
 [lints.clippy]
 dbg_macro = "deny"

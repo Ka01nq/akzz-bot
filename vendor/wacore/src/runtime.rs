@@ -1,16 +1,41 @@
+#[cfg(feature = "instance-clock")]
+mod clocked;
+#[cfg(feature = "instance-clock")]
+pub use clocked::ClockedRuntime;
+mod crypto;
+pub use crypto::CryptoRuntime;
+
 use std::future::Future;
 use std::pin::Pin;
 use std::time::Duration;
 
 use async_trait::async_trait;
 
+use crate::sync_marker::{MaybeSend, MaybeSendSync};
+
 /// A runtime-agnostic abstraction over async executor capabilities.
 ///
-/// On native targets, futures must be `Send` (multi-threaded executors).
+/// On native targets, futures must be `Send`, even on single-threaded executors.
 /// On wasm32, `Send` is dropped (single-threaded).
 #[cfg(not(target_arch = "wasm32"))]
 #[async_trait]
-pub trait Runtime: Send + Sync + 'static {
+pub trait Runtime: MaybeSendSync + 'static {
+    /// Optional caller-owned symmetric crypto backend. The default uses Rust.
+    /// Decorators must forward this port, just like the instance clock.
+    fn crypto_provider(
+        &self,
+    ) -> Option<std::sync::Arc<dyn crate::libsignal::crypto::SymmetricCryptoProvider>> {
+        None
+    }
+
+    /// An instance clock with a fixed domain for this runtime's lifetime.
+    /// `None` preserves the existing process-wide providers.
+    /// Decorators must forward this port to preserve the wrapped clock and its timers.
+    #[cfg(feature = "instance-clock")]
+    fn clock(&self) -> Option<&std::sync::Arc<dyn crate::time::Clock>> {
+        None
+    }
+
     fn spawn(&self, future: Pin<Box<dyn Future<Output = ()> + Send + 'static>>) -> AbortHandle;
 
     /// Spawn a task nobody will cancel.
@@ -32,13 +57,12 @@ pub trait Runtime: Send + Sync + 'static {
     /// Cooperatively yield, allowing other tasks and I/O to make progress.
     ///
     /// Use this in tight async loops that process many items to avoid
-    /// starving other work. Returns `None` if yielding is unnecessary
-    /// (e.g. multi-threaded runtimes where other tasks run on separate
-    /// threads), or `Some(future)` that the caller must `.await` to
-    /// actually yield.
+    /// starving other work. Returns `Some(future)` that the caller must `.await`
+    /// to yield, or `None` if the implementation provides no yield at this point.
     ///
-    /// Returning `None` avoids any allocation or async overhead, making
-    /// the call zero-cost on runtimes that don't need cooperative yielding.
+    /// `None` introduces no scheduling point and does not promise fairness.
+    /// Multi-threaded executors also need tasks to return from each poll;
+    /// multiple workers alone do not make cooperative yielding unnecessary.
     fn yield_now(&self) -> Option<Pin<Box<dyn Future<Output = ()> + Send>>>;
 
     /// How often to yield in tight loops (every N items). Defaults to 10.
@@ -48,11 +72,29 @@ pub trait Runtime: Send + Sync + 'static {
     }
 }
 
-/// WASM variant — `Send` bounds removed since WASM is single-threaded.
-/// Concrete types use `unsafe impl Send + Sync` since there's only one thread.
+/// Local-executor WASM variant with non-`Send` futures.
+///
+/// Runtime objects and cancellation closures may hold local JS handles or `Rc`.
+/// Threaded/atomics WASM and WASI are not qualified by this contract.
 #[cfg(target_arch = "wasm32")]
 #[async_trait(?Send)]
-pub trait Runtime: Send + Sync + 'static {
+pub trait Runtime: MaybeSendSync + 'static {
+    /// Optional caller-owned symmetric crypto backend. The default uses Rust.
+    /// Decorators must forward this port, just like the instance clock.
+    fn crypto_provider(
+        &self,
+    ) -> Option<std::sync::Arc<dyn crate::libsignal::crypto::SymmetricCryptoProvider>> {
+        None
+    }
+
+    /// An instance clock with a fixed domain for this runtime's lifetime.
+    /// `None` preserves the existing process-wide providers.
+    /// Decorators must forward this port to preserve the wrapped clock and its timers.
+    #[cfg(feature = "instance-clock")]
+    fn clock(&self) -> Option<&std::sync::Arc<dyn crate::time::Clock>> {
+        None
+    }
+
     fn spawn(&self, future: Pin<Box<dyn Future<Output = ()> + 'static>>) -> AbortHandle;
 
     /// See the native variant: skips building an [`AbortHandle`] nobody keeps.
@@ -64,14 +106,81 @@ pub trait Runtime: Send + Sync + 'static {
 
     /// Cooperatively yield, allowing other tasks and I/O to make progress.
     ///
-    /// Returns `None` if yielding is unnecessary, or `Some(future)` that
-    /// the caller must `.await` to actually yield.
+    /// Returns `Some(future)` that the caller must `.await` to yield, or `None`
+    /// if the implementation provides no yield at this point. `None` introduces
+    /// no scheduling point and does not promise fairness.
     fn yield_now(&self) -> Option<Pin<Box<dyn Future<Output = ()>>>>;
 
     /// How often to yield in tight loops (every N items). Defaults to 10.
     /// Single-threaded runtimes should return 1 to avoid starving the event loop.
     fn yield_frequency(&self) -> u32 {
         10
+    }
+}
+
+impl dyn Runtime {
+    #[inline]
+    pub fn instance_clock(&self) -> Option<&std::sync::Arc<dyn crate::time::Clock>> {
+        #[cfg(feature = "instance-clock")]
+        return self.clock();
+        #[cfg(not(feature = "instance-clock"))]
+        None
+    }
+
+    #[inline]
+    pub fn has_instance_clock(&self) -> bool {
+        #[cfg(feature = "instance-clock")]
+        return self.clock().is_some();
+        #[cfg(not(feature = "instance-clock"))]
+        false
+    }
+
+    #[inline]
+    pub fn wall_time_millis(&self) -> i64 {
+        #[cfg(feature = "instance-clock")]
+        if let Some(clock) = self.clock() {
+            return clock.wall_time_millis();
+        }
+        crate::time::now_millis()
+    }
+
+    /// Read calendar time from the selected provider.
+    ///
+    /// # Panics
+    /// Panics if a custom clock violates its calendar-range contract after construction.
+    pub fn wall_time_utc(&self) -> crate::time::Timestamp {
+        #[cfg(feature = "instance-clock")]
+        if let Some(clock) = self.clock() {
+            return clock
+                .reading()
+                .expect("clock implementation returned an invalid calendar time")
+                .wall_time_utc();
+        }
+        crate::time::now_utc()
+    }
+
+    pub fn wall_time_secs(&self) -> i64 {
+        self.wall_time_millis() / 1000
+    }
+    pub fn wall_time_secs_u64(&self) -> u64 {
+        self.wall_time_secs().max(0) as u64
+    }
+
+    #[inline]
+    pub fn monotonic_time(&self) -> crate::time::Instant {
+        #[cfg(feature = "instance-clock")]
+        if let Some(clock) = self.clock() {
+            return clock.monotonic_time();
+        }
+        crate::time::Instant::now()
+    }
+
+    pub fn clock_reading(&self) -> Result<crate::time::ClockReading, crate::time::ClockError> {
+        #[cfg(feature = "instance-clock")]
+        if let Some(clock) = self.clock() {
+            return clock.reading();
+        }
+        crate::time::ClockReading::new(crate::time::now_millis(), crate::time::Instant::now())
     }
 }
 
@@ -97,19 +206,24 @@ pub trait Spawnable: 'static {}
 #[cfg(target_arch = "wasm32")]
 impl<T: 'static> Spawnable for T {}
 
+#[cfg(not(target_arch = "wasm32"))]
+type CancelFn = Box<dyn FnOnce() + Send + 'static>;
+#[cfg(target_arch = "wasm32")]
+type CancelFn = Box<dyn FnOnce() + 'static>;
+
 /// Handle returned by [`Runtime::spawn`]. Aborts the spawned task when dropped.
 ///
-/// Uses `std::sync::Mutex` internally so that the handle is `Send + Sync`,
-/// which is required because it may be stored inside structs shared across
-/// tasks (e.g. `NoiseSocket` behind an `Arc`).
+/// On native targets the cancellation closure is `Send` and the handle is
+/// `Send + Sync`. On wasm32 it may capture local executor state. Aborting
+/// requests cancellation; it does not wait for task destruction.
 #[must_use = "dropping an AbortHandle aborts the task; use .detach() for fire-and-forget"]
 pub struct AbortHandle {
-    abort_fn: std::sync::Mutex<Option<Box<dyn FnOnce() + Send + 'static>>>,
+    abort_fn: std::sync::Mutex<Option<CancelFn>>,
 }
 
 impl AbortHandle {
     /// Create a new abort handle with the given cancellation function.
-    pub fn new(abort_fn: impl FnOnce() + Send + 'static) -> Self {
+    pub fn new(abort_fn: impl FnOnce() + MaybeSend + 'static) -> Self {
         Self {
             abort_fn: std::sync::Mutex::new(Some(Box::new(abort_fn))),
         }
@@ -124,21 +238,21 @@ impl AbortHandle {
 
     /// Explicitly abort the spawned task without waiting for drop.
     pub fn abort(&self) {
-        if let Some(f) = self
+        let abort_fn = self
             .abort_fn
             .lock()
             .unwrap_or_else(|e| e.into_inner())
-            .take()
-        {
+            .take();
+        if let Some(f) = abort_fn {
             f();
         }
     }
 
     /// Detach the handle so the task is NOT aborted on drop.
     ///
-    /// The spawned task will run until completion even if the parent scope
-    /// is dropped. Use this for fire-and-forget tasks where cancellation
-    /// is not desired.
+    /// The task may outlive the parent scope. This does not guarantee completion
+    /// across executor shutdown. Use this for fire-and-forget tasks where
+    /// cancellation on handle drop is not desired.
     pub fn detach(self) {
         *self.abort_fn.lock().unwrap_or_else(|e| e.into_inner()) = None;
     }
@@ -279,6 +393,12 @@ pub struct Elapsed;
 
 /// Race a future against a timeout. Returns [`Elapsed`] if the duration
 /// expires before the future completes.
+///
+/// On expiry, drops the supplied future, including any undetached
+/// [`AbortHandle`] it owns. It does not otherwise cancel spawned tasks. Detached tasks and
+/// blocking work already submitted to an executor may continue. This helper
+/// does not wait for cancellation acknowledgement or impose a total deadline
+/// on cleanup performed elsewhere.
 pub async fn timeout<F, T>(rt: &dyn Runtime, duration: Duration, future: F) -> Result<T, Elapsed>
 where
     F: Future<Output = T>,
@@ -303,8 +423,10 @@ where
 ///
 /// # Panics
 ///
-/// Panics if the runtime drops the spawned task before it completes
-/// (e.g. during runtime shutdown).
+/// Panics if the closure panics or the runtime drops the spawned task before
+/// it delivers a result, such as during shutdown. If the runtime catches the
+/// closure's panic, this helper raises a new panic for the missing result
+/// rather than resuming the original panic payload.
 #[cfg(not(target_arch = "wasm32"))]
 pub async fn blocking<T: Send + 'static>(
     rt: &dyn Runtime,

@@ -21,8 +21,8 @@
 use oktz_plugin_api::kartu::{Kartu, Tombol};
 use serde_json::Value;
 use whatsapp_rust::prelude::*;
-use whatsapp_rust::waproto::buffa::MessageField;
-use whatsapp_rust::waproto::whatsapp::__buffa::oneof::message::interactive_message::InteractiveMessage as ImOneof;
+use whatsapp_rust::waproto::protobuf::MessageField;
+use whatsapp_rust::waproto::whatsapp::message::interactive_message::InteractiveMessage as ImOneof;
 use whatsapp_rust::{NodeBuilder, wacore_binary::Node};
 
 /// Header kartu dengan media gambar yang sudah ter-upload.
@@ -52,15 +52,14 @@ fn header_proto(
                 .map(|i| Media::ImageMessage(Box::new(i)))
         }
     });
-    wa::message::interactive_message::Header {
-        title,
-        subtitle,
-        // WA hanya menampilkan sampul kalau flag ini true; JS selalu
-        // mengirimnya saat header ada media (`menu.js:598`).
-        has_media_attachment: Some(media.is_some()),
-        media,
-        ..Default::default()
-    }
+    let mut header = wa::message::interactive_message::Header::default();
+    header.title = title;
+    header.subtitle = subtitle;
+    // WA hanya menampilkan sampul kalau flag ini true; JS selalu
+    // mengirimnya saat header ada media (`menu.js:598`).
+    header.has_media_attachment = Some(media.is_some());
+    header.media = media;
+    header
 }
 
 /// Kartu native-flow → proto WA.
@@ -77,56 +76,61 @@ pub fn kartu_to_message(
     let buttons: Vec<NativeFlowButton> = kartu
         .buttons
         .iter()
-        .map(|b: &Tombol| NativeFlowButton {
-            name: Some(b.aksi.as_str().to_string()),
-            button_params_json: Some(b.params.json()),
+        .map(|b: &Tombol| {
+            let mut btn = NativeFlowButton::default();
+            btn.name = Some(b.aksi.as_str().to_string());
+            btn.button_params_json = Some(b.params.json());
+            btn
         })
         .collect();
 
-    let mut interactive = wa::message::InteractiveMessage {
-        header: MessageField::some(header_proto(kartu, header_media)),
-        body: MessageField::some(Body {
-            text: Some(kartu.body.clone()),
-        }),
-        interactive_message: Some(ImOneof::NativeFlowMessage(Box::new(
-            wa::message::interactive_message::NativeFlowMessage {
-                buttons,
-                message_params_json: kartu.params.as_ref().map(|p| p.json()),
-                ..Default::default()
-            },
-        ))),
-        ..Default::default()
-    };
+    let mut interactive = wa::message::InteractiveMessage::default();
+    interactive.header = MessageField::some(header_proto(kartu, header_media));
+    interactive.body = MessageField::some({
+        let mut b = Body::default();
+        b.text = Some(kartu.body.clone());
+        b
+    });
+    interactive.interactive_message = Some(ImOneof::NativeFlowMessage(Box::new({
+        let mut nf = wa::message::interactive_message::NativeFlowMessage::default();
+        nf.buttons = buttons;
+        nf.message_params_json = kartu.params.as_ref().map(|p| p.json());
+        nf
+    })));
     // Footer kosong tidak dikirim — `sendInteractiveCard` (socket.js:365)
     // hanya menyertakan footer kalau isinya ada.
     if let Some(f) = &kartu.footer {
-        interactive.footer = MessageField::some(Footer {
-            text: Some(f.clone()),
-            ..Default::default()
+        interactive.footer = MessageField::some({
+            let mut footer = Footer::default();
+            footer.text = Some(f.clone());
+            footer
         });
     }
     if let Some(c) = context_info {
         interactive.context_info = MessageField::some(c);
     }
 
-    let inner = wa::Message {
-        message_context_info: MessageField::some(wa::MessageContextInfo {
-            device_list_metadata: MessageField::some(wa::DeviceListMetadata::default()),
-            device_list_metadata_version: Some(2),
-            ..Default::default()
-        }),
-        interactive_message: MessageField::some(interactive),
-        ..Default::default()
+    let inner = {
+        let mut m = wa::Message::default();
+        m.message_context_info = MessageField::some({
+            let mut ci = wa::MessageContextInfo::default();
+            ci.device_list_metadata = MessageField::some(wa::DeviceListMetadata::default());
+            ci.device_list_metadata_version = Some(2);
+            ci
+        });
+        m.interactive_message = MessageField::some(interactive);
+        m
     };
 
     // WAProto.proto:2095 — `viewOnceMessage` bertipe FutureProofMessage
     // { optional Message message = 1 }, bukan ViewOnceMessage.
-    wa::Message {
-        view_once_message: MessageField::some(wa::message::FutureProofMessage {
-            message: MessageField::some(inner),
-        }),
-        ..Default::default()
-    }
+    let mut out = wa::Message::default();
+    out.view_once_message = MessageField::some({
+        let mut fpm = wa::message::FutureProofMessage::default();
+        fpm.message = MessageField::some(inner);
+        fpm
+    });
+    out
 }
 
 /// Kartu teks tanpa tombol (`oktz --kind card`). Kartu dengan tombol
@@ -195,13 +199,12 @@ mod tests {
     use oktz_plugin_api::kartu::{Bagian, Baris, Daftar};
     use serde_json::json;
     use whatsapp_rust::wacore_binary::NodeContent;
-    use whatsapp_rust::waproto::buffa::Message as _;
 
     /// Encode pesan ke byte protobuf — cara paling jujur mengecek "apa yang
     /// benar-benar terkirim", bukan cuma field yang kebetulan kita sentuh.
     fn payload(msg: &wa::Message) -> Vec<u8> {
         let mut buf = Vec::new();
-        msg.encode(&mut buf);
+        whatsapp_rust::waproto::codec::message_encode_into(msg, &mut buf);
         buf
     }
 
@@ -351,10 +354,8 @@ mod tests {
     #[test]
     fn mention_dari_kartu_masuk_context_info() {
         let kartu = Kartu::baru("body").mention("628@s.whatsapp.net");
-        let ci = wa::ContextInfo {
-            mentioned_jid: vec!["628@s.whatsapp.net".to_string()],
-            ..Default::default()
-        };
+        let mut ci = wa::ContextInfo::default();
+        ci.mentioned_jid = vec!["628@s.whatsapp.net".to_string()];
         let msg = kartu_to_message(&kartu, None, Some(ci));
         let ctx = interactive(&msg).context_info.as_option().unwrap();
         assert_eq!(ctx.mentioned_jid, vec!["628@s.whatsapp.net".to_string()]);
@@ -373,11 +374,9 @@ mod tests {
 
     #[test]
     fn header_dengan_gambar_menandai_lampiran() {
-        let img = wa::message::ImageMessage {
-            url: Some("https://cdn.example/img.jpg".into()),
-            mimetype: Some("image/jpeg".into()),
-            ..Default::default()
-        };
+        let mut img = wa::message::ImageMessage::default();
+        img.url = Some("https://cdn.example/img.jpg".into());
+        img.mimetype = Some("image/jpeg".into());
         let kartu = Kartu::baru("body").header(
             oktz_plugin_api::kartu::KartuHeader::baru()
                 .judul("")
@@ -389,9 +388,10 @@ mod tests {
         );
         let msg = kartu_to_message(
             &kartu,
-            Some(wa::Message {
-                image_message: MessageField::some(img),
-                ..Default::default()
+            Some({
+                let mut m = wa::Message::default();
+                m.image_message = MessageField::some(img);
+                m
             }),
             None,
         );
@@ -404,10 +404,8 @@ mod tests {
     fn header_video_masuk_oneof_video_message() {
         // JS `allmenu.js:329` — header video pakai oneof `videoMessage`.
         use wa::message::interactive_message::header::Media;
-        let vid = wa::message::VideoMessage {
-            url: Some("https://cdn.example/v.mp4".into()),
-            ..Default::default()
-        };
+        let mut vid = wa::message::VideoMessage::default();
+        vid.url = Some("https://cdn.example/v.mp4".into());
         let kartu = Kartu::baru("body").header(
             oktz_plugin_api::kartu::KartuHeader::baru()
                 .media(oktz_plugin_api::MediaSource::bytes(vec![1]))
@@ -415,9 +413,10 @@ mod tests {
         );
         let msg = kartu_to_message(
             &kartu,
-            Some(wa::Message {
-                video_message: MessageField::some(vid),
-                ..Default::default()
+            Some({
+                let mut m = wa::Message::default();
+                m.video_message = MessageField::some(vid);
+                m
             }),
             None,
         );

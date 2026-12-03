@@ -3,7 +3,117 @@ use crate::iq::node::{collect_children, required_attr, required_child};
 use crate::iq::spec::IqSpec;
 use crate::protocol::ProtocolNode;
 use crate::request::InfoQuery;
-use anyhow::{Result, anyhow};
+
+#[derive(thiserror::Error)]
+#[non_exhaustive]
+pub enum GroupNodeError {
+    #[error("unknown participant type: {0}")]
+    UnknownParticipantType(String),
+    #[error("expected <{expected}>, got <{actual}>")]
+    UnexpectedTag {
+        expected: &'static str,
+        actual: String,
+    },
+    #[error("expected <group> or <community>, got <{0}>")]
+    UnexpectedGroupTag(String),
+    #[error("expected <groups> or <communities>, got <{0}>")]
+    UnexpectedParticipatingTag(String),
+    #[error("missing <{container}> or direct <{child}> participating result")]
+    MissingParticipating {
+        container: &'static str,
+        child: &'static str,
+    },
+    #[error("missing required attribute id")]
+    MissingId,
+    #[error("missing group or community create result")]
+    MissingCreateResult,
+    #[error("missing group or community invite result")]
+    MissingInviteResult,
+    #[error("missing membership_approval_requests")]
+    MissingMembershipRequests,
+    #[error("invalid jid in membership request: {0}")]
+    InvalidMembershipJid(#[source] wacore_binary::jid::JidError),
+    #[error("invalid group jid: {0}")]
+    InvalidGroupJid(#[source] wacore_binary::jid::JidError),
+    #[error("expected <group>, <community>, or <membership_approval_request> in join response")]
+    MissingJoinResult,
+    #[error("unexpected batch group error code '{0}' (expected 403 or 404)")]
+    UnexpectedBatchError(String),
+    #[error("invalid truncated value '{0}' (expected 'true')")]
+    InvalidTruncated(String),
+    #[error("missing required attribute size on truncated group")]
+    MissingTruncatedSize,
+    #[error("reporter of {message_id} has no {attribute}")]
+    MissingReporterAttribute {
+        message_id: String,
+        attribute: &'static str,
+    },
+    #[error("group-info participant count exceeds {limit}: {0}", limit = GROUP_INFO_PARTICIPANT_LIMIT)]
+    TooManyParticipants(usize),
+    #[error("{node} missing required '{attribute}' attribute")]
+    MissingNodeAttribute {
+        node: &'static str,
+        attribute: &'static str,
+    },
+    #[error("invalid appeal status '{0}'")]
+    InvalidAppealStatus(String),
+    #[error("participant missing required 'jid' attribute")]
+    MissingParticipantJid,
+    #[error("<add_request> missing required '{0}' attribute")]
+    MissingAddRequestAttribute(&'static str),
+    #[error("<add_request> 'expiration' is not a u64: {0}")]
+    InvalidAddRequestExpiration(#[source] std::num::ParseIntError),
+    #[error("invalid '{name}' attribute '{value}': {source}")]
+    InvalidInteger {
+        name: &'static str,
+        value: String,
+        #[source]
+        source: std::num::ParseIntError,
+    },
+    #[error("'{name}' attribute exceeds {maximum}: {value}")]
+    AttributeOverflow {
+        name: &'static str,
+        maximum: u32,
+        value: u64,
+    },
+    #[error("{0}")]
+    Binary(#[source] crate::error::BoxedErrorSource<wacore_binary::BinaryError>),
+    #[error("{0}")]
+    Structure(#[source] crate::error::BoxedErrorSource<crate::iq::node::IqParseError>),
+    #[error("{0}")]
+    Jid(#[from] wacore_binary::jid::JidError),
+    #[error("{0}")]
+    Wire(#[from] crate::protocol::UnknownWireValue),
+    #[error("{0}")]
+    Context(#[source] crate::error::BoxedErrorSource<super::contextual::IqResponseError>),
+    #[error("{0}")]
+    Rejection(#[from] super::spec::ContextualRejection),
+}
+
+impl From<wacore_binary::BinaryError> for GroupNodeError {
+    fn from(error: wacore_binary::BinaryError) -> Self {
+        Self::Binary(crate::error::BoxedErrorSource::new(error))
+    }
+}
+
+impl From<crate::iq::node::IqParseError> for GroupNodeError {
+    fn from(error: crate::iq::node::IqParseError) -> Self {
+        Self::Structure(crate::error::BoxedErrorSource::new(error))
+    }
+}
+
+impl From<super::contextual::IqResponseError> for GroupNodeError {
+    fn from(error: super::contextual::IqResponseError) -> Self {
+        Self::Context(crate::error::BoxedErrorSource::new(error))
+    }
+}
+
+impl std::fmt::Debug for GroupNodeError {
+    #[inline(never)]
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        std::fmt::Display::fmt(self, f)
+    }
+}
 use std::num::NonZeroU32;
 use wacore_binary::builder::NodeBuilder;
 use wacore_binary::{CompactString, Jid, Server};
@@ -52,14 +162,7 @@ pub enum MemberLinkMode {
     AllMemberLink,
 }
 
-/// Member add mode for who can add participants.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, WireEnum)]
-pub enum MemberAddMode {
-    #[wire = "admin_add"]
-    AdminAdd,
-    #[wire = "all_member_add"]
-    AllMemberAdd,
-}
+pub use crate::types::wire_enums::MemberAddMode;
 
 /// Membership approval mode for join requests.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, WireEnum)]
@@ -71,15 +174,7 @@ pub enum MembershipApprovalMode {
     On,
 }
 
-/// Who can share message history with new members.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, WireEnum)]
-pub enum MemberShareHistoryMode {
-    #[wire_default]
-    #[wire = "admin_share"]
-    AdminShare,
-    #[wire = "all_member_share"]
-    AllMemberShare,
-}
+pub use crate::types::wire_enums::MemberShareHistoryMode;
 
 /// Review state for an appeal on a suspended group.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, WireEnum)]
@@ -198,14 +293,14 @@ impl ParticipantType {
 }
 
 impl TryFrom<Option<&str>> for ParticipantType {
-    type Error = anyhow::Error;
+    type Error = GroupNodeError;
 
-    fn try_from(value: Option<&str>) -> Result<Self> {
+    fn try_from(value: Option<&str>) -> Result<Self, Self::Error> {
         match value {
             Some("admin") => Ok(ParticipantType::Admin),
             Some("superadmin") => Ok(ParticipantType::SuperAdmin),
             Some("member") | None => Ok(ParticipantType::Member),
-            Some(other) => Err(anyhow!("unknown participant type: {other}")),
+            Some(other) => Err(GroupNodeError::UnknownParticipantType(other.to_owned())),
         }
     }
 }
@@ -225,6 +320,7 @@ crate::define_validated_string! {
 /// Options for a participant when creating a group.
 #[derive(Debug, Clone, bon::Builder)]
 #[builder(finish_fn = finish)]
+#[non_exhaustive]
 pub struct GroupParticipantOptions {
     pub jid: Jid,
     pub phone_number: Option<Jid>,
@@ -271,6 +367,7 @@ impl GroupParticipantOptions {
 // bare-value setter that shorthand would otherwise have provided.
 #[derive(Debug, Clone, bon::Builder)]
 #[builder(finish_fn = finish)]
+#[non_exhaustive]
 pub struct GroupCreateOptions {
     #[builder(into)]
     pub subject: String,
@@ -303,6 +400,11 @@ pub struct GroupCreateOptions {
     /// creating then linking; mutually exclusive with `is_parent`.
     #[builder(into)]
     pub linked_parent: Option<Jid>,
+    /// Whether this subgroup is hidden from the community's subgroup list.
+    /// Visibility is fixed when the subgroup is created or linked; this is not
+    /// a post-creation group property.
+    #[builder(default)]
+    pub hidden_group: bool,
     /// Inline description carried on the create stanza; avoids a follow-up
     /// SetGroupDescription IQ. Validation (length cap) goes through
     /// [`GroupDescription`] so both create paths share the same contract.
@@ -318,11 +420,25 @@ impl<S: group_create_options_builder::IsComplete> GroupCreateOptionsBuilder<S> {
 }
 
 impl GroupCreateOptions {
-    /// Create new options with just a subject (for backwards compatibility).
+    /// Create options with an explicit subject and the standard group settings.
+    ///
+    /// Participants are initially empty. Public fields can be customized after
+    /// construction; [`Self::builder`] provides the same defaults.
     pub fn new(subject: impl Into<String>) -> Self {
         Self {
             subject: subject.into(),
-            ..Default::default()
+            participants: Vec::new(),
+            member_link_mode: Some(MemberLinkMode::AdminLink),
+            member_add_mode: Some(MemberAddMode::AllMemberAdd),
+            membership_approval_mode: Some(MembershipApprovalMode::Off),
+            ephemeral_expiration: Some(0),
+            is_parent: false,
+            closed: false,
+            allow_non_admin_sub_group_creation: false,
+            create_general_chat: false,
+            linked_parent: None,
+            hidden_group: false,
+            description: None,
         }
     }
 
@@ -349,25 +465,6 @@ impl GroupCreateOptions {
     pub fn with_ephemeral_expiration(mut self, expiration: u32) -> Self {
         self.ephemeral_expiration = Some(expiration);
         self
-    }
-}
-
-impl Default for GroupCreateOptions {
-    fn default() -> Self {
-        Self {
-            subject: String::new(),
-            participants: Vec::new(),
-            member_link_mode: Some(MemberLinkMode::AdminLink),
-            member_add_mode: Some(MemberAddMode::AllMemberAdd),
-            membership_approval_mode: Some(MembershipApprovalMode::Off),
-            ephemeral_expiration: Some(0),
-            is_parent: false,
-            closed: false,
-            allow_non_admin_sub_group_creation: false,
-            create_general_chat: false,
-            linked_parent: None,
-            description: None,
-        }
     }
 }
 
@@ -500,6 +597,9 @@ pub fn build_create_group_node(options: &GroupCreateOptions) -> Node {
             children.push(NodeBuilder::new("create_general_chat").build());
         }
     }
+    if options.hidden_group {
+        children.push(NodeBuilder::new("hidden_group").build());
+    }
 
     // Inline description: WA Web emits `<description id="<token>"><body>{text}</body></description>`.
     if let Some(desc) = &options.description {
@@ -528,24 +628,42 @@ pub struct GroupQueryRequest {
     pub request: GroupQueryRequestType,
 }
 
-fn optional_u64_attr(node: &NodeRef<'_>, name: &str) -> Result<Option<u64>> {
+fn optional_u64_attr(
+    node: &NodeRef<'_>,
+    name: &'static str,
+) -> Result<Option<u64>, GroupNodeError> {
     let Some(value) = node.attrs().optional_string(name) else {
         return Ok(None);
     };
     value
         .parse()
         .map(Some)
-        .map_err(|error| anyhow!("invalid '{name}' attribute '{value}': {error}"))
+        .map_err(|source| GroupNodeError::InvalidInteger {
+            name,
+            value: value.into_owned(),
+            source,
+        })
 }
 
-fn optional_bounded_u32_attr(node: &NodeRef<'_>, name: &str, maximum: u32) -> Result<Option<u32>> {
+fn optional_bounded_u32_attr(
+    node: &NodeRef<'_>,
+    name: &'static str,
+    maximum: u32,
+) -> Result<Option<u32>, GroupNodeError> {
     let Some(value) = optional_u64_attr(node, name)? else {
         return Ok(None);
     };
-    let value = u32::try_from(value)
-        .map_err(|_| anyhow!("'{name}' attribute exceeds {maximum}: {value}"))?;
+    let value = u32::try_from(value).map_err(|_| GroupNodeError::AttributeOverflow {
+        name,
+        maximum,
+        value,
+    })?;
     if value > maximum {
-        return Err(anyhow!("'{name}' attribute exceeds {maximum}: {value}"));
+        return Err(GroupNodeError::AttributeOverflow {
+            name,
+            maximum,
+            value: value.into(),
+        });
     }
     Ok(Some(value))
 }
@@ -582,7 +700,7 @@ impl Default for GroupParticipantDetails {
 }
 
 impl GroupParticipantDetails {
-    fn from_node(node: &NodeRef<'_>) -> Result<Option<Box<Self>>> {
+    fn from_node(node: &NodeRef<'_>) -> Result<Option<Box<Self>>, GroupNodeError> {
         let mut attrs = node.attrs();
         let participant_label = attrs
             .optional_string("participant_label")
@@ -641,6 +759,8 @@ pub struct GroupParticipantResponse {
 }
 
 impl ProtocolNode for GroupParticipantResponse {
+    type Error = GroupNodeError;
+
     fn tag(&self) -> &'static str {
         "participant"
     }
@@ -665,14 +785,18 @@ impl ProtocolNode for GroupParticipantResponse {
         builder.build()
     }
 
-    fn try_from_node_ref(node: &NodeRef<'_>) -> Result<Self> {
+    #[inline(never)]
+    fn try_from_node_ref(node: &NodeRef<'_>) -> Result<Self, Self::Error> {
         if node.tag != "participant" {
-            return Err(anyhow!("expected <participant>, got <{}>", node.tag));
+            return Err(GroupNodeError::UnexpectedTag {
+                expected: "participant",
+                actual: node.tag.to_string(),
+            });
         }
         let mut attrs = node.attrs();
         let jid = attrs
             .optional_jid("jid")
-            .ok_or_else(|| anyhow!("participant missing required 'jid' attribute"))?;
+            .ok_or(GroupNodeError::MissingParticipantJid)?;
         let phone_number = attrs.optional_jid("phone_number");
         let lid = attrs.optional_jid("lid");
         let username = attrs
@@ -703,6 +827,8 @@ pub struct GroupEphemeralSettings {
 }
 
 impl ProtocolNode for GroupEphemeralSettings {
+    type Error = GroupNodeError;
+
     fn tag(&self) -> &'static str {
         "ephemeral"
     }
@@ -718,9 +844,13 @@ impl ProtocolNode for GroupEphemeralSettings {
         builder.build()
     }
 
-    fn try_from_node_ref(node: &NodeRef<'_>) -> Result<Self> {
+    #[inline(never)]
+    fn try_from_node_ref(node: &NodeRef<'_>) -> Result<Self, Self::Error> {
         if node.tag != "ephemeral" {
-            return Err(anyhow!("expected <ephemeral>, got <{}>", node.tag));
+            return Err(GroupNodeError::UnexpectedTag {
+                expected: "ephemeral",
+                actual: node.tag.to_string(),
+            });
         }
 
         Ok(Self {
@@ -735,11 +865,13 @@ impl ProtocolNode for GroupEphemeralSettings {
 }
 
 /// Response from a group info query.
+///
+/// `subject` is optional because the protocol can explicitly omit it.
 #[derive(Debug, Clone)]
 #[non_exhaustive]
-pub struct GroupInfoResponse {
+pub struct GroupMetadataResponse {
     pub id: Jid,
-    pub subject: GroupSubject,
+    pub subject: Option<GroupSubject>,
     /// Optional display notification string (from `notify`).
     pub notify: Option<String>,
     pub addressing_mode: AddressingMode,
@@ -848,7 +980,9 @@ pub struct GroupInfoResponse {
     pub limit_sharing_trigger: Option<u32>,
 }
 
-impl ProtocolNode for GroupInfoResponse {
+impl ProtocolNode for GroupMetadataResponse {
+    type Error = GroupNodeError;
+
     fn tag(&self) -> &'static str {
         "group"
     }
@@ -1034,8 +1168,11 @@ impl ProtocolNode for GroupInfoResponse {
 
         let mut builder = NodeBuilder::new("group")
             .attr("id", self.id)
-            .attr("subject", self.subject.as_str())
             .attr("addressing_mode", self.addressing_mode.as_str());
+
+        if let Some(subject) = self.subject {
+            builder = builder.attr("subject", subject.as_str());
+        }
 
         if let Some(notify) = self.notify {
             builder = builder.attr("notify", notify);
@@ -1083,32 +1220,25 @@ impl ProtocolNode for GroupInfoResponse {
         builder.children(children).build()
     }
 
-    fn try_from_node_ref(node: &NodeRef<'_>) -> Result<Self> {
-        use wacore_binary::NodeContentRef;
+    #[inline(never)]
+    fn try_from_node_ref(node: &NodeRef<'_>) -> Result<Self, Self::Error> {
         if node.tag != "group" && node.tag != "community" {
-            return Err(anyhow!(
-                "expected <group> or <community>, got <{}>",
-                node.tag
-            ));
+            return Err(GroupNodeError::UnexpectedGroupTag(node.tag.to_string()));
         }
 
         let mut attrs = node.attrs();
         let id_str = attrs
             .optional_string("id")
-            .ok_or_else(|| anyhow!("missing required attribute id"))?;
+            .ok_or(GroupNodeError::MissingId)?;
         let id = if id_str.contains('@') {
             id_str.parse()?
         } else {
             Jid::group(id_str.as_ref())
         };
 
-        let subject = GroupSubject::new_unchecked(
-            attrs
-                .optional_string("subject")
-                .as_deref()
-                .unwrap_or_default(),
-        );
-
+        let subject = attrs
+            .optional_string("subject")
+            .map(|value| GroupSubject::new_unchecked(value.as_ref()));
         let notify = attrs
             .optional_string("notify")
             .map(|value| value.into_owned());
@@ -1151,10 +1281,7 @@ impl ProtocolNode for GroupInfoResponse {
 
         let participants = collect_children::<GroupParticipantResponse>(node, "participant")?;
         if participants.len() > GROUP_INFO_PARTICIPANT_LIMIT as usize {
-            return Err(anyhow!(
-                "group-info participant count exceeds {GROUP_INFO_PARTICIPANT_LIMIT}: {}",
-                participants.len()
-            ));
+            return Err(GroupNodeError::TooManyParticipants(participants.len()));
         }
 
         let is_locked = node.get_optional_child_by_tag(&["locked"]).is_some();
@@ -1172,17 +1299,13 @@ impl ProtocolNode for GroupInfoResponse {
 
         let member_add_mode = node
             .get_optional_child_by_tag(&["member_add_mode"])
-            .and_then(|n| match n.content.as_ref() {
-                Some(NodeContentRef::String(s)) => MemberAddMode::try_from(s.as_ref()).ok(),
-                _ => None,
-            });
+            .and_then(|n| n.content_as_string())
+            .and_then(|s| MemberAddMode::try_from(s.as_str()).ok());
 
         let member_link_mode = node
             .get_optional_child_by_tag(&["member_link_mode"])
-            .and_then(|n| match n.content.as_ref() {
-                Some(NodeContentRef::String(s)) => MemberLinkMode::try_from(s.as_ref()).ok(),
-                _ => None,
-            });
+            .and_then(|n| n.content_as_string())
+            .and_then(|s| MemberLinkMode::try_from(s.as_str()).ok());
 
         let description_node = node.get_optional_child_by_tag(&["description"]);
         let description = description_node
@@ -1229,12 +1352,8 @@ impl ProtocolNode for GroupInfoResponse {
 
         let member_share_history_mode = node
             .get_optional_child_by_tag(&["member_share_group_history_mode"])
-            .and_then(|n| match n.content.as_ref() {
-                Some(NodeContentRef::String(s)) => {
-                    MemberShareHistoryMode::try_from(s.as_ref()).ok()
-                }
-                _ => None,
-            });
+            .and_then(|n| n.content_as_string())
+            .and_then(|s| MemberShareHistoryMode::try_from(s.as_str()).ok());
 
         let growth_locked = node.get_optional_child_by_tag(&["growth_locked"]).map(|n| {
             let mut attrs = n.attrs();
@@ -1262,21 +1381,26 @@ impl ProtocolNode for GroupInfoResponse {
                 can_auto_file
             }
         };
-        let appeal_status =
-            node.get_optional_child_by_tag(&["appeal_status"])
-                .map(|appeal| {
-                    let value = appeal.attrs().optional_string("type").ok_or_else(|| {
-                        anyhow!("appeal_status missing required 'type' attribute")
-                    })?;
-                    GroupAppealStatus::try_from(value.as_ref())
-                        .map_err(|_| anyhow!("invalid appeal status '{value}'"))
-                })
-                .transpose()?;
+        let appeal_status = node
+            .get_optional_child_by_tag(&["appeal_status"])
+            .map(|appeal| {
+                let value = appeal.attrs().optional_string("type").ok_or(
+                    GroupNodeError::MissingNodeAttribute {
+                        node: "appeal_status",
+                        attribute: "type",
+                    },
+                )?;
+                GroupAppealStatus::try_from(value.as_ref())
+                    .map_err(|_| GroupNodeError::InvalidAppealStatus(value.into_owned()))
+            })
+            .transpose()?;
         let appeal_update_time = node
             .get_optional_child_by_tag(&["appeal_update_time"])
             .map(|appeal| {
-                optional_u64_attr(appeal, "value")?
-                    .ok_or_else(|| anyhow!("appeal_update_time missing required 'value' attribute"))
+                optional_u64_attr(appeal, "value")?.ok_or(GroupNodeError::MissingNodeAttribute {
+                    node: "appeal_update_time",
+                    attribute: "value",
+                })
             })
             .transpose()?;
         let allow_admin_reports = node
@@ -1289,13 +1413,16 @@ impl ProtocolNode for GroupInfoResponse {
             .get_optional_child_by_tag(&["auto_add_disabled"])
             .is_some();
         let has_capi = node.get_optional_child_by_tag(&["capi"]).is_some();
-        let evolution_version = node
-            .get_optional_child_by_tag(&["evolution_version"])
-            .map(|evolution| {
-                optional_bounded_u32_attr(evolution, "value", GROUP_EVOLUTION_VERSION_MAX)?
-                    .ok_or_else(|| anyhow!("evolution_version missing required 'value' attribute"))
-            })
-            .transpose()?;
+        let evolution_version =
+            node.get_optional_child_by_tag(&["evolution_version"])
+                .map(|evolution| {
+                    optional_bounded_u32_attr(evolution, "value", GROUP_EVOLUTION_VERSION_MAX)?
+                        .ok_or(GroupNodeError::MissingNodeAttribute {
+                            node: "evolution_version",
+                            attribute: "value",
+                        })
+                })
+                .transpose()?;
         let has_group_safety_check = node
             .get_optional_child_by_tag(&["group_safety_check"])
             .is_some();
@@ -1383,6 +1510,17 @@ impl GroupParticipatingRequest {
             include_description: true,
         }
     }
+
+    /// Overview projection (WA Web `hasParticipants` / `hasDescription` presence
+    /// flags unset): the server omits `<participants>` and `<description>`
+    /// children, so an overview list costs wire bytes for neither. Use this for
+    /// [`GroupParticipatingOverviewIq`]; full metadata still uses [`Self::new`].
+    pub fn overview() -> Self {
+        Self {
+            include_participants: false,
+            include_description: false,
+        }
+    }
 }
 
 impl Default for GroupParticipatingRequest {
@@ -1392,6 +1530,8 @@ impl Default for GroupParticipatingRequest {
 }
 
 impl ProtocolNode for GroupParticipatingRequest {
+    type Error = GroupNodeError;
+
     fn tag(&self) -> &'static str {
         "participating"
     }
@@ -1407,9 +1547,12 @@ impl ProtocolNode for GroupParticipatingRequest {
         NodeBuilder::new("participating").children(children).build()
     }
 
-    fn try_from_node_ref(node: &NodeRef<'_>) -> Result<Self> {
+    fn try_from_node_ref(node: &NodeRef<'_>) -> Result<Self, Self::Error> {
         if node.tag != "participating" {
-            return Err(anyhow!("expected <participating>, got <{}>", node.tag));
+            return Err(GroupNodeError::UnexpectedTag {
+                expected: "participating",
+                actual: node.tag.to_string(),
+            });
         }
         Ok(Self {
             include_participants: node.get_optional_child("participants").is_some(),
@@ -1418,14 +1561,126 @@ impl ProtocolNode for GroupParticipatingRequest {
     }
 }
 
+/// Slim per-group projection of a participating/batch response: identity,
+/// subject, size, and the community-hierarchy flags — nothing else.
+///
+/// The parser deliberately never visits `<participant>`, `<description>`,
+/// `<ephemeral>`, or any other detail child, so overview lists never pay to
+/// materialize what they discard. A `<group>` carrying a malformed
+/// `<participant>` (e.g. missing `jid`) still parses as an overview; the
+/// full [`GroupMetadataResponse`] parser rejects it.
+///
+/// The protocol has an explicit unnamed-subject shape, so absence is
+/// distinct from an empty subject.
+#[derive(Debug, Clone, Default)]
+#[non_exhaustive]
+pub struct GroupOverviewData {
+    pub id: Jid,
+    pub subject: Option<String>,
+    pub size: Option<u32>,
+    pub is_parent_group: bool,
+    pub parent_group_jid: Option<Jid>,
+    pub is_default_sub_group: bool,
+    pub is_general_chat: bool,
+}
+
+impl ProtocolNode for GroupOverviewData {
+    type Error = GroupNodeError;
+
+    fn tag(&self) -> &'static str {
+        "group"
+    }
+
+    fn into_node(self) -> Node {
+        let mut builder = NodeBuilder::new("group").attr("id", self.id);
+        if let Some(subject) = self.subject {
+            builder = builder.attr("subject", subject);
+        }
+        if let Some(size) = self.size {
+            builder = builder.attr("size", size);
+        }
+        let mut children = Vec::new();
+        if self.is_parent_group {
+            children.push(NodeBuilder::new("parent").build());
+        }
+        if let Some(parent) = self.parent_group_jid {
+            children.push(
+                NodeBuilder::new("linked_parent")
+                    .attr("jid", parent)
+                    .build(),
+            );
+        }
+        if self.is_default_sub_group {
+            children.push(NodeBuilder::new("default_sub_group").build());
+        }
+        if self.is_general_chat {
+            children.push(NodeBuilder::new("general_chat").build());
+        }
+        builder.children(children).build()
+    }
+
+    #[inline(never)]
+    fn try_from_node_ref(node: &NodeRef<'_>) -> Result<Self, Self::Error> {
+        if node.tag != "group" && node.tag != "community" {
+            return Err(GroupNodeError::UnexpectedGroupTag(node.tag.to_string()));
+        }
+        let mut attrs = node.attrs();
+        let id_str = attrs
+            .optional_string("id")
+            .ok_or(GroupNodeError::MissingId)?;
+        let id = if id_str.contains('@') {
+            id_str.parse()?
+        } else {
+            Jid::group(id_str.as_ref())
+        };
+        let subject = attrs
+            .optional_string("subject")
+            .map(|value| value.into_owned());
+        attrs.finish()?;
+        let size = optional_bounded_u32_attr(node, "size", GROUP_INFO_PARTICIPANT_LIMIT)?;
+        let is_parent_group = node.get_optional_child_by_tag(&["parent"]).is_some();
+        let parent_group_jid = node
+            .get_optional_child_by_tag(&["linked_parent"])
+            .map(|linked_parent| -> Result<Jid, GroupNodeError> {
+                let mut attrs = linked_parent.attrs();
+                let jid = attrs.required_jid("jid")?;
+                attrs.finish()?;
+                Ok(jid)
+            })
+            .transpose()?;
+        let is_default_sub_group = node
+            .get_optional_child_by_tag(&["default_sub_group"])
+            .is_some();
+        let is_general_chat = node.get_optional_child_by_tag(&["general_chat"]).is_some();
+        Ok(Self {
+            id,
+            subject,
+            size,
+            is_parent_group,
+            parent_group_jid,
+            is_default_sub_group,
+            is_general_chat,
+        })
+    }
+}
+
 /// Response containing all groups the user is participating in.
 #[derive(Debug, Clone, Default)]
 #[non_exhaustive]
 pub struct GroupParticipatingResponse {
-    pub groups: Vec<GroupInfoResponse>,
+    pub groups: Vec<GroupMetadataResponse>,
 }
 
-impl ProtocolNode for GroupParticipatingResponse {
+/// Slim participating response: one [`GroupOverviewData`] per group.
+#[derive(Debug, Clone, Default)]
+#[non_exhaustive]
+pub struct GroupParticipatingOverviewResponse {
+    pub groups: Vec<GroupOverviewData>,
+}
+
+impl ProtocolNode for GroupParticipatingOverviewResponse {
+    type Error = GroupNodeError;
+
     fn tag(&self) -> &'static str {
         "groups"
     }
@@ -1435,18 +1690,44 @@ impl ProtocolNode for GroupParticipatingResponse {
         NodeBuilder::new("groups").children(children).build()
     }
 
-    fn try_from_node_ref(node: &NodeRef<'_>) -> Result<Self> {
+    fn try_from_node_ref(node: &NodeRef<'_>) -> Result<Self, Self::Error> {
         let child_tag = match node.tag.as_ref() {
             "groups" => "group",
             "communities" => "community",
             _ => {
-                return Err(anyhow!(
-                    "expected <groups> or <communities>, got <{}>",
-                    node.tag
+                return Err(GroupNodeError::UnexpectedParticipatingTag(
+                    node.tag.to_string(),
                 ));
             }
         };
-        let groups = collect_children::<GroupInfoResponse>(node, child_tag)?;
+        let groups = collect_children::<GroupOverviewData>(node, child_tag)?;
+        Ok(Self { groups })
+    }
+}
+
+impl ProtocolNode for GroupParticipatingResponse {
+    type Error = GroupNodeError;
+
+    fn tag(&self) -> &'static str {
+        "groups"
+    }
+
+    fn into_node(self) -> Node {
+        let children: Vec<Node> = self.groups.into_iter().map(|g| g.into_node()).collect();
+        NodeBuilder::new("groups").children(children).build()
+    }
+
+    fn try_from_node_ref(node: &NodeRef<'_>) -> Result<Self, Self::Error> {
+        let child_tag = match node.tag.as_ref() {
+            "groups" => "group",
+            "communities" => "community",
+            _ => {
+                return Err(GroupNodeError::UnexpectedParticipatingTag(
+                    node.tag.to_string(),
+                ));
+            }
+        };
+        let groups = collect_children::<GroupMetadataResponse>(node, child_tag)?;
 
         Ok(Self { groups })
     }
@@ -1455,8 +1736,8 @@ impl ProtocolNode for GroupParticipatingResponse {
 /// participant `phash` that matched the server's, so it omitted `<group>` (WA Web
 /// queryGroup phash skip) — the caller should reuse its cached metadata.
 #[derive(Debug, Clone)]
-pub enum GroupInfoOutcome {
-    Full(Box<GroupInfoResponse>),
+pub enum GroupMetadataOutcome {
+    Full(Box<GroupMetadataResponse>),
     NotModified,
 }
 
@@ -1464,11 +1745,16 @@ pub enum GroupInfoOutcome {
 ///
 /// When `phash` is set, the query carries `<query request="interactive"
 /// phash="2:.."/>` so an unchanged group is answered with an absent `<group>`
-/// ([`GroupInfoOutcome::NotModified`]).
+/// ([`GroupMetadataOutcome::NotModified`]).
 #[derive(Debug, Clone)]
 pub struct GroupQueryIq {
     pub group_jid: Jid,
-    pub phash: Option<String>,
+    /// A `CompactString` because that is what a phash is everywhere else:
+    /// `MessageUtils::participant_list_hash` produces one, the send memos hold
+    /// one, and a ten-byte value lives inside it with nothing on the heap. A
+    /// `String` here would allocate once to be built and again on the clone
+    /// into the node attribute below.
+    pub phash: Option<CompactString>,
 }
 
 impl GroupQueryIq {
@@ -1481,7 +1767,7 @@ impl GroupQueryIq {
 
     /// Query carrying the cached participant `phash` so the server can answer
     /// "not-modified" by omitting `<group>`.
-    pub fn with_phash(group_jid: &Jid, phash: Option<String>) -> Self {
+    pub fn with_phash(group_jid: &Jid, phash: Option<CompactString>) -> Self {
         Self {
             group_jid: group_jid.clone(),
             phash,
@@ -1490,7 +1776,8 @@ impl GroupQueryIq {
 }
 
 impl IqSpec for GroupQueryIq {
-    type Response = GroupInfoOutcome;
+    type Response = GroupMetadataOutcome;
+    type Error = GroupNodeError;
 
     fn build_iq(&self) -> InfoQuery<'static> {
         let mut query = GroupQueryRequest::default().into_node();
@@ -1504,15 +1791,16 @@ impl IqSpec for GroupQueryIq {
         )
     }
 
-    fn parse_response(&self, response: &NodeRef<'_>) -> Result<Self::Response> {
+    #[inline(never)]
+    fn parse_response(&self, response: &NodeRef<'_>) -> Result<Self::Response, Self::Error> {
         match response
             .get_optional_child("group")
             .or_else(|| response.get_optional_child("community"))
         {
-            Some(group_node) => Ok(GroupInfoOutcome::Full(Box::new(
-                GroupInfoResponse::try_from_node_ref(group_node)?,
+            Some(group_node) => Ok(GroupMetadataOutcome::Full(Box::new(
+                GroupMetadataResponse::try_from_node_ref(group_node)?,
             ))),
-            None => Ok(GroupInfoOutcome::NotModified),
+            None => Ok(GroupMetadataOutcome::NotModified),
         }
     }
 }
@@ -1529,17 +1817,108 @@ impl GroupParticipatingIq {
 
 impl IqSpec for GroupParticipatingIq {
     type Response = GroupParticipatingResponse;
+    type Error = GroupNodeError;
 
     fn build_iq(&self) -> InfoQuery<'static> {
         build_participating_iq()
     }
 
-    fn parse_response(&self, response: &NodeRef<'_>) -> Result<Self::Response> {
+    fn parse_response(&self, response: &NodeRef<'_>) -> Result<Self::Response, Self::Error> {
         if has_participating_shape(response, "groups", "group") {
             parse_participating_response(response, "groups", "group")
         } else {
             parse_community_participating_response(response)
         }
+    }
+}
+
+/// IQ specification for getting slim overviews of all groups the user is
+/// participating in.
+///
+/// Sends the overview projection ([`GroupParticipatingRequest::overview`], no
+/// `<participants>` / `<description>` children) and parses each `<group>`
+/// with the slim [`GroupOverviewData`] parser — participants are never
+/// collected, so a malformed `<participant>` cannot fail the list.
+#[derive(Debug, Clone, Default)]
+pub struct GroupParticipatingOverviewIq;
+
+impl GroupParticipatingOverviewIq {
+    pub fn new() -> Self {
+        Self
+    }
+}
+
+impl IqSpec for GroupParticipatingOverviewIq {
+    type Response = GroupParticipatingOverviewResponse;
+    type Error = GroupNodeError;
+
+    fn build_iq(&self) -> InfoQuery<'static> {
+        InfoQuery::get(
+            GROUP_IQ_NAMESPACE,
+            Jid::new("", Server::Group),
+            Some(NodeContent::Nodes(vec![
+                GroupParticipatingRequest::overview().into_node(),
+            ])),
+        )
+    }
+
+    fn parse_response(&self, response: &NodeRef<'_>) -> Result<Self::Response, Self::Error> {
+        // A response can carry BOTH `<groups>` and `<communities>` (the
+        // shape `participating_iqs_select_their_own_container` covers):
+        // combine both containers instead of returning after the first, or
+        // every parent community would be silently dropped from a list that
+        // promises every group. `<communities>` entries are marked as
+        // parent groups, matching the full parser's overlay.
+        let mut groups = Vec::new();
+        let mut seen_groups_shape = false;
+        if has_participating_shape(response, "groups", "group") {
+            groups
+                .extend(parse_participating_overview_response(response, "groups", "group")?.groups);
+            seen_groups_shape = true;
+        }
+        if has_participating_shape(response, "communities", "community") {
+            groups.extend(parse_community_participating_overview_response(response)?.groups);
+            seen_groups_shape = true;
+        }
+        if seen_groups_shape {
+            return Ok(GroupParticipatingOverviewResponse { groups });
+        }
+        parse_community_participating_overview_response(response)
+    }
+}
+
+/// IQ specification for getting slim overviews of all parent communities the
+/// user participates in. Overview projection on the wire, slim parse locally.
+#[derive(Debug, Clone, Default)]
+pub struct CommunityParticipatingOverviewIq;
+
+impl CommunityParticipatingOverviewIq {
+    pub fn new() -> Self {
+        Self
+    }
+}
+
+impl IqSpec for CommunityParticipatingOverviewIq {
+    type Response = GroupParticipatingOverviewResponse;
+    type Error = GroupNodeError;
+
+    fn build_iq(&self) -> InfoQuery<'static> {
+        InfoQuery::get(
+            GROUP_IQ_NAMESPACE,
+            Jid::new("", Server::Group),
+            Some(NodeContent::Nodes(vec![
+                GroupParticipatingRequest::overview().into_node(),
+            ])),
+        )
+    }
+
+    fn parse_response(&self, response: &NodeRef<'_>) -> Result<Self::Response, Self::Error> {
+        if has_participating_shape(response, "communities", "community") {
+            return parse_community_participating_overview_response(response);
+        }
+        let mut result = parse_participating_overview_response(response, "groups", "group")?;
+        result.groups.retain(|group| group.is_parent_group);
+        Ok(result)
     }
 }
 
@@ -1555,12 +1934,13 @@ impl CommunityParticipatingIq {
 
 impl IqSpec for CommunityParticipatingIq {
     type Response = GroupParticipatingResponse;
+    type Error = GroupNodeError;
 
     fn build_iq(&self) -> InfoQuery<'static> {
         build_participating_iq()
     }
 
-    fn parse_response(&self, response: &NodeRef<'_>) -> Result<Self::Response> {
+    fn parse_response(&self, response: &NodeRef<'_>) -> Result<Self::Response, Self::Error> {
         if has_participating_shape(response, "communities", "community") {
             return parse_community_participating_response(response);
         }
@@ -1573,12 +1953,45 @@ impl IqSpec for CommunityParticipatingIq {
 
 fn parse_community_participating_response(
     response: &NodeRef<'_>,
-) -> Result<GroupParticipatingResponse> {
+) -> Result<GroupParticipatingResponse, GroupNodeError> {
     let mut result = parse_participating_response(response, "communities", "community")?;
     for community in &mut result.groups {
         community.is_parent_group = true;
     }
     Ok(result)
+}
+
+fn parse_community_participating_overview_response(
+    response: &NodeRef<'_>,
+) -> Result<GroupParticipatingOverviewResponse, GroupNodeError> {
+    let mut result = parse_participating_overview_response(response, "communities", "community")?;
+    for community in &mut result.groups {
+        community.is_parent_group = true;
+    }
+    Ok(result)
+}
+
+fn parse_participating_overview_response(
+    response: &NodeRef<'_>,
+    container_tag: &'static str,
+    child_tag: &'static str,
+) -> Result<GroupParticipatingOverviewResponse, GroupNodeError> {
+    if response.tag == container_tag {
+        return GroupParticipatingOverviewResponse::try_from_node_ref(response);
+    }
+
+    if let Some(container) = response.get_optional_child(container_tag) {
+        return GroupParticipatingOverviewResponse::try_from_node_ref(container);
+    }
+
+    let groups = collect_children::<GroupOverviewData>(response, child_tag)?;
+    if groups.is_empty() {
+        return Err(GroupNodeError::MissingParticipating {
+            container: container_tag,
+            child: child_tag,
+        });
+    }
+    Ok(GroupParticipatingOverviewResponse { groups })
 }
 
 fn build_participating_iq() -> InfoQuery<'static> {
@@ -1605,7 +2018,7 @@ fn parse_participating_response(
     response: &NodeRef<'_>,
     container_tag: &'static str,
     child_tag: &'static str,
-) -> Result<GroupParticipatingResponse> {
+) -> Result<GroupParticipatingResponse, GroupNodeError> {
     if response.tag == container_tag {
         return GroupParticipatingResponse::try_from_node_ref(response);
     }
@@ -1614,13 +2027,76 @@ fn parse_participating_response(
         return GroupParticipatingResponse::try_from_node_ref(container);
     }
 
-    let groups = collect_children::<GroupInfoResponse>(response, child_tag)?;
+    let groups = collect_children::<GroupMetadataResponse>(response, child_tag)?;
     if groups.is_empty() {
-        return Err(anyhow!(
-            "missing <{container_tag}> or direct <{child_tag}> participating result"
-        ));
+        return Err(GroupNodeError::MissingParticipating {
+            container: container_tag,
+            child: child_tag,
+        });
     }
     Ok(GroupParticipatingResponse { groups })
+}
+
+/// Community creation without plain-group defaults. The request builder is
+/// generated from whatspec; the existing metadata and IQ error parsers are shared.
+#[derive(Debug, Clone)]
+pub struct CommunityCreateIq<'a> {
+    subject: &'a GroupSubject,
+    closed: bool,
+    allow_non_admin_sub_group_creation: bool,
+    create_general_chat: bool,
+}
+
+impl<'a> CommunityCreateIq<'a> {
+    pub fn new(
+        subject: &'a GroupSubject,
+        closed: bool,
+        allow_non_admin_sub_group_creation: bool,
+        create_general_chat: bool,
+    ) -> Self {
+        Self {
+            subject,
+            closed,
+            allow_non_admin_sub_group_creation,
+            create_general_chat,
+        }
+    }
+}
+
+impl IqSpec for CommunityCreateIq<'_> {
+    type Response = GroupMetadataResponse;
+    type Error = GroupNodeError;
+
+    fn build_iq(&self) -> InfoQuery<'static> {
+        super::community_create::build_community_create(
+            super::community_create::CommunityCreateRequest {
+                any_subject: self.subject.as_str(),
+                has_parent_group_default_membership_approval_mode: self.closed.then_some(()),
+                has_allow_non_admin_sub_group_creation: self.allow_non_admin_sub_group_creation,
+                has_create_general_chat: self.create_general_chat,
+            },
+        )
+    }
+
+    fn parse_response(&self, response: &NodeRef<'_>) -> Result<Self::Response, Self::Error> {
+        let mut info = parse_create_group_response(response)?;
+        if info.parent_group_jid.is_none() {
+            info.is_parent_group = true;
+            info.parent_membership_approval_required |= self.closed;
+            info.allow_non_admin_sub_group_creation |= self.allow_non_admin_sub_group_creation;
+        }
+        Ok(info)
+    }
+}
+
+fn parse_create_group_response(
+    response: &NodeRef<'_>,
+) -> Result<GroupMetadataResponse, GroupNodeError> {
+    let group_node = response
+        .get_optional_child("group")
+        .or_else(|| response.get_optional_child("community"))
+        .ok_or(GroupNodeError::MissingCreateResult)?;
+    GroupMetadataResponse::try_from_node_ref(group_node)
 }
 
 /// IQ specification for creating a new group.
@@ -1637,8 +2113,9 @@ impl GroupCreateIq {
 
 impl IqSpec for GroupCreateIq {
     // Server's `<create>` reply carries the full `<group>` node, so callers
-    // can skip a follow-up `get_metadata` IQ. Mirrors WA Web's CreateJob.
-    type Response = GroupInfoResponse;
+    // can skip a follow-up `fetch_metadata` IQ. Mirrors WA Web's CreateJob.
+    type Response = GroupMetadataResponse;
+    type Error = GroupNodeError;
 
     fn build_iq(&self) -> InfoQuery<'static> {
         InfoQuery::set(
@@ -1650,15 +2127,11 @@ impl IqSpec for GroupCreateIq {
         )
     }
 
-    fn parse_response(&self, response: &NodeRef<'_>) -> Result<Self::Response> {
-        let group_node = response
-            .get_optional_child("group")
-            .or_else(|| response.get_optional_child("community"))
-            .ok_or_else(|| anyhow!("missing group or community create result"))?;
-        let mut info = GroupInfoResponse::try_from_node_ref(group_node)?;
+    fn parse_response(&self, response: &NodeRef<'_>) -> Result<Self::Response, Self::Error> {
+        let mut info = parse_create_group_response(response)?;
 
         // Server may omit `<parent>` from a community-create reply; overlay
-        // request flags so `group_type()` classifies without a follow-up query.
+        // request flags so metadata hierarchy classifies without a follow-up query.
         // A `linked_parent` (in request or response) means this is a subgroup,
         // so don't promote it to parent even if `is_parent` was requested.
         let is_linked_subgroup =
@@ -1669,6 +2142,7 @@ impl IqSpec for GroupCreateIq {
             info.allow_non_admin_sub_group_creation |=
                 self.options.allow_non_admin_sub_group_creation;
         }
+        info.is_hidden_group |= self.options.hidden_group;
 
         Ok(info)
     }
@@ -1708,6 +2182,8 @@ impl ParticipantChangeResponse {
 }
 
 impl ProtocolNode for ParticipantChangeResponse {
+    type Error = GroupNodeError;
+
     fn tag(&self) -> &'static str {
         "participant"
     }
@@ -1736,17 +2212,17 @@ impl ProtocolNode for ParticipantChangeResponse {
         builder.build()
     }
 
-    fn try_from_node_ref(node: &::wacore_binary::node::NodeRef<'_>) -> ::anyhow::Result<Self> {
+    fn try_from_node_ref(node: &::wacore_binary::node::NodeRef<'_>) -> Result<Self, Self::Error> {
         if node.tag != "participant" {
-            return Err(::anyhow::anyhow!(
-                "expected <participant>, got <{}>",
-                node.tag
-            ));
+            return Err(GroupNodeError::UnexpectedTag {
+                expected: "participant",
+                actual: node.tag.to_string(),
+            });
         }
         let mut attrs = node.attrs();
         let jid = attrs
             .optional_jid("jid")
-            .ok_or_else(|| ::anyhow::anyhow!("participant missing required 'jid' attribute"))?;
+            .ok_or(GroupNodeError::MissingParticipantJid)?;
         let status = attrs.optional_string("type").map(|c| c.into_owned());
         let error = attrs.optional_string("error").map(|c| c.into_owned());
         let phone_number = attrs.optional_jid("phone_number");
@@ -1756,23 +2232,17 @@ impl ProtocolNode for ParticipantChangeResponse {
         // drop of the V4 invite token doesn't silently disappear.
         let add_request = node
             .get_optional_child("add_request")
-            .map(|n| -> ::anyhow::Result<AddRequestInfo> {
+            .map(|n| -> Result<AddRequestInfo, GroupNodeError> {
                 let mut a = n.attrs();
                 let code = a
                     .optional_string("code")
-                    .ok_or_else(|| {
-                        ::anyhow::anyhow!("<add_request> missing required 'code' attribute")
-                    })?
+                    .ok_or(GroupNodeError::MissingAddRequestAttribute("code"))?
                     .into_owned();
                 let expiration = a
                     .optional_string("expiration")
-                    .ok_or_else(|| {
-                        ::anyhow::anyhow!("<add_request> missing required 'expiration' attribute")
-                    })?
+                    .ok_or(GroupNodeError::MissingAddRequestAttribute("expiration"))?
                     .parse::<u64>()
-                    .map_err(|e| {
-                        ::anyhow::anyhow!("<add_request> 'expiration' is not a u64: {e}")
-                    })?;
+                    .map_err(GroupNodeError::InvalidAddRequestExpiration)?;
                 Ok(AddRequestInfo { code, expiration })
             })
             .transpose()?;
@@ -1813,21 +2283,39 @@ impl SetGroupSubjectIq {
 
 impl IqSpec for SetGroupSubjectIq {
     type Response = ();
+    type Error = GroupNodeError;
 
     fn build_iq(&self) -> InfoQuery<'static> {
-        InfoQuery::set_ref(
-            GROUP_IQ_NAMESPACE,
-            &self.group_jid,
-            Some(NodeContent::Nodes(vec![
-                NodeBuilder::new("subject")
-                    .string_content(self.subject.as_str())
-                    .build(),
-            ])),
-        )
+        super::pilots::build_set_subject(super::pilots::SetSubjectRequest {
+            iq_to: &self.group_jid,
+            subject_element_value: self.subject.as_str(),
+        })
     }
 
-    fn parse_response(&self, _response: &NodeRef<'_>) -> Result<Self::Response> {
-        Ok(())
+    fn parse_response(&self, response: &NodeRef<'_>) -> Result<Self::Response, Self::Error> {
+        match super::pilots::parse_set_subject_payload(response) {
+            super::pilots::SetSubjectSuccess::Success => Ok(()),
+        }
+    }
+
+    fn uses_contextual_response(&self) -> bool {
+        true
+    }
+
+    fn handles_iq_errors(&self) -> bool {
+        true
+    }
+
+    fn parse_response_with_context(
+        &self,
+        response: &NodeRef<'_>,
+        request: &NodeRef<'_>,
+    ) -> Result<Self::Response, Self::Error> {
+        use super::contextual::w_g2::{MakeSetSubjectRequestResponse, MakeSetSubjectRequestSpec};
+        match MakeSetSubjectRequestSpec::parse_sent_response(response, request)? {
+            MakeSetSubjectRequestResponse::Success(_) => Ok(()),
+            _ => Err(super::spec::contextual_rejection(response).into()),
+        }
     }
 }
 
@@ -1868,6 +2356,7 @@ impl SetGroupDescriptionIq {
 
 impl IqSpec for SetGroupDescriptionIq {
     type Response = ();
+    type Error = std::convert::Infallible;
 
     fn build_iq(&self) -> InfoQuery<'static> {
         let desc_node = if let Some(ref desc) = self.description {
@@ -1897,7 +2386,7 @@ impl IqSpec for SetGroupDescriptionIq {
         )
     }
 
-    fn parse_response(&self, _response: &NodeRef<'_>) -> Result<Self::Response> {
+    fn parse_response(&self, _response: &NodeRef<'_>) -> Result<Self::Response, Self::Error> {
         Ok(())
     }
 }
@@ -1925,6 +2414,7 @@ impl LeaveGroupIq {
 
 impl IqSpec for LeaveGroupIq {
     type Response = ();
+    type Error = std::convert::Infallible;
 
     fn build_iq(&self) -> InfoQuery<'static> {
         let group_node = NodeBuilder::new("group")
@@ -1939,7 +2429,7 @@ impl IqSpec for LeaveGroupIq {
         )
     }
 
-    fn parse_response(&self, _response: &NodeRef<'_>) -> Result<Self::Response> {
+    fn parse_response(&self, _response: &NodeRef<'_>) -> Result<Self::Response, Self::Error> {
         Ok(())
     }
 }
@@ -1995,12 +2485,13 @@ macro_rules! define_group_participant_iq {
 
         impl IqSpec for $name {
             type Response = Vec<ParticipantChangeResponse>;
+            type Error = GroupNodeError;
 
             fn build_iq(&self) -> InfoQuery<'static> {
                 build_participant_action_iq(&self.group_jid, $action, &self.participants, false)
             }
 
-            fn parse_response(&self, response: &NodeRef<'_>) -> Result<Self::Response> {
+            fn parse_response(&self, response: &NodeRef<'_>) -> Result<Self::Response, Self::Error> {
                 let action_node = required_child(response, $action)?;
                 collect_children::<ParticipantChangeResponse>(action_node, "participant")
             }
@@ -2028,12 +2519,13 @@ macro_rules! define_group_participant_iq {
 
         impl IqSpec for $name {
             type Response = ();
+            type Error = std::convert::Infallible;
 
             fn build_iq(&self) -> InfoQuery<'static> {
                 build_participant_action_iq(&self.group_jid, $action, &self.participants, false)
             }
 
-            fn parse_response(&self, _response: &NodeRef<'_>) -> Result<Self::Response> {
+            fn parse_response(&self, _response: &NodeRef<'_>) -> Result<Self::Response, Self::Error> {
                 Ok(())
             }
         }
@@ -2071,6 +2563,7 @@ impl AddParticipantsIq {
 
 impl IqSpec for AddParticipantsIq {
     type Response = Vec<ParticipantChangeResponse>;
+    type Error = GroupNodeError;
 
     fn build_iq(&self) -> InfoQuery<'static> {
         let children: Vec<Node> = self
@@ -2106,7 +2599,7 @@ impl IqSpec for AddParticipantsIq {
         )
     }
 
-    fn parse_response(&self, response: &NodeRef<'_>) -> Result<Self::Response> {
+    fn parse_response(&self, response: &NodeRef<'_>) -> Result<Self::Response, Self::Error> {
         let action_node = required_child(response, "add")?;
         collect_children::<ParticipantChangeResponse>(action_node, "participant")
     }
@@ -2143,12 +2636,13 @@ impl RemoveParticipantsIncludingLinkedGroupsIq {
 
 impl IqSpec for RemoveParticipantsIncludingLinkedGroupsIq {
     type Response = Vec<ParticipantChangeResponse>;
+    type Error = GroupNodeError;
 
     fn build_iq(&self) -> InfoQuery<'static> {
         build_participant_action_iq(&self.group_jid, "remove", &self.participants, true)
     }
 
-    fn parse_response(&self, response: &NodeRef<'_>) -> Result<Self::Response> {
+    fn parse_response(&self, response: &NodeRef<'_>) -> Result<Self::Response, Self::Error> {
         let action_node = required_child(response, "remove")?;
         collect_children::<ParticipantChangeResponse>(action_node, "participant")
     }
@@ -2201,6 +2695,7 @@ impl GetGroupInviteLinkIq {
 
 impl IqSpec for GetGroupInviteLinkIq {
     type Response = String;
+    type Error = crate::iq::node::IqParseError;
 
     fn build_iq(&self) -> InfoQuery<'static> {
         let content = Some(NodeContent::Nodes(vec![NodeBuilder::new("invite").build()]));
@@ -2211,7 +2706,7 @@ impl IqSpec for GetGroupInviteLinkIq {
         }
     }
 
-    fn parse_response(&self, response: &NodeRef<'_>) -> Result<Self::Response> {
+    fn parse_response(&self, response: &NodeRef<'_>) -> Result<Self::Response, Self::Error> {
         let invite_node = required_child(response, "invite")?;
         let code = required_attr(invite_node, "code")?;
         Ok(format!("https://chat.whatsapp.com/{code}"))
@@ -2261,6 +2756,7 @@ impl SetGroupLockedIq {
 
 impl IqSpec for SetGroupLockedIq {
     type Response = ();
+    type Error = std::convert::Infallible;
 
     fn build_iq(&self) -> InfoQuery<'static> {
         build_property_toggle_iq(
@@ -2269,7 +2765,7 @@ impl IqSpec for SetGroupLockedIq {
         )
     }
 
-    fn parse_response(&self, _response: &NodeRef<'_>) -> Result<Self::Response> {
+    fn parse_response(&self, _response: &NodeRef<'_>) -> Result<Self::Response, Self::Error> {
         Ok(())
     }
 }
@@ -2308,6 +2804,7 @@ impl SetGroupAnnouncementIq {
 
 impl IqSpec for SetGroupAnnouncementIq {
     type Response = ();
+    type Error = std::convert::Infallible;
 
     fn build_iq(&self) -> InfoQuery<'static> {
         build_property_toggle_iq(
@@ -2320,7 +2817,7 @@ impl IqSpec for SetGroupAnnouncementIq {
         )
     }
 
-    fn parse_response(&self, _response: &NodeRef<'_>) -> Result<Self::Response> {
+    fn parse_response(&self, _response: &NodeRef<'_>) -> Result<Self::Response, Self::Error> {
         Ok(())
     }
 }
@@ -2390,6 +2887,7 @@ impl SetGroupEphemeralIq {
 
 impl IqSpec for SetGroupEphemeralIq {
     type Response = ();
+    type Error = std::convert::Infallible;
 
     fn build_iq(&self) -> InfoQuery<'static> {
         let node = match self.expiration {
@@ -2414,7 +2912,7 @@ impl IqSpec for SetGroupEphemeralIq {
         )
     }
 
-    fn parse_response(&self, _response: &NodeRef<'_>) -> Result<Self::Response> {
+    fn parse_response(&self, _response: &NodeRef<'_>) -> Result<Self::Response, Self::Error> {
         Ok(())
     }
 }
@@ -2448,6 +2946,7 @@ impl SetGroupMembershipApprovalIq {
 
 impl IqSpec for SetGroupMembershipApprovalIq {
     type Response = ();
+    type Error = std::convert::Infallible;
 
     fn build_iq(&self) -> InfoQuery<'static> {
         let node = NodeBuilder::new("membership_approval_mode")
@@ -2462,7 +2961,7 @@ impl IqSpec for SetGroupMembershipApprovalIq {
         )
     }
 
-    fn parse_response(&self, _response: &NodeRef<'_>) -> Result<Self::Response> {
+    fn parse_response(&self, _response: &NodeRef<'_>) -> Result<Self::Response, Self::Error> {
         Ok(())
     }
 }
@@ -2501,12 +3000,13 @@ macro_rules! define_group_property_toggle_iq {
 
         impl IqSpec for $name {
             type Response = ();
+            type Error = std::convert::Infallible;
 
             fn build_iq(&self) -> InfoQuery<'static> {
                 build_property_toggle_iq(&self.group_jid, if self.enabled { $on } else { $off })
             }
 
-            fn parse_response(&self, _response: &NodeRef<'_>) -> Result<Self::Response> {
+            fn parse_response(&self, _response: &NodeRef<'_>) -> Result<Self::Response, Self::Error> {
                 Ok(())
             }
         }
@@ -2546,6 +3046,32 @@ pub struct LinkedGroupResult {
     pub error: Option<u32>,
 }
 
+/// A group and its visibility when it is linked to a community.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LinkSubgroup {
+    pub jid: Jid,
+    /// Emit `<hidden_group/>` inside this group's link node.
+    pub hidden_group: bool,
+}
+
+impl LinkSubgroup {
+    /// Create a visible link entry.
+    pub fn visible(jid: Jid) -> Self {
+        Self {
+            jid,
+            hidden_group: false,
+        }
+    }
+
+    /// Create a hidden link entry.
+    pub fn hidden(jid: Jid) -> Self {
+        Self {
+            jid,
+            hidden_group: true,
+        }
+    }
+}
+
 /// Response from linking subgroups to a community.
 #[derive(Debug, Clone)]
 pub struct LinkSubgroupsResponse {
@@ -2573,26 +3099,46 @@ pub struct UnlinkSubgroupsResponse {
 #[derive(Debug, Clone)]
 pub struct LinkSubgroupsIq {
     pub parent_jid: Jid,
-    pub subgroup_jids: Vec<Jid>,
+    pub groups: Vec<LinkSubgroup>,
 }
 
 impl LinkSubgroupsIq {
+    /// Build a visible-only link request for backwards compatibility.
     pub fn new(parent_jid: &Jid, subgroup_jids: &[Jid]) -> Self {
+        Self::new_with_groups(
+            parent_jid,
+            &subgroup_jids
+                .iter()
+                .cloned()
+                .map(LinkSubgroup::visible)
+                .collect::<Vec<_>>(),
+        )
+    }
+
+    /// Build a link request with per-group visibility.
+    pub fn new_with_groups(parent_jid: &Jid, groups: &[LinkSubgroup]) -> Self {
         Self {
             parent_jid: parent_jid.clone(),
-            subgroup_jids: subgroup_jids.to_vec(),
+            groups: groups.to_vec(),
         }
     }
 }
 
 impl IqSpec for LinkSubgroupsIq {
     type Response = LinkSubgroupsResponse;
+    type Error = GroupNodeError;
 
     fn build_iq(&self) -> InfoQuery<'static> {
         let group_nodes: Vec<Node> = self
-            .subgroup_jids
+            .groups
             .iter()
-            .map(|jid| NodeBuilder::new("group").attr("jid", jid).build())
+            .map(|group| {
+                let mut builder = NodeBuilder::new("group").attr("jid", &group.jid);
+                if group.hidden_group {
+                    builder = builder.children([NodeBuilder::new("hidden_group").build()]);
+                }
+                builder.build()
+            })
             .collect();
 
         let link_node = NodeBuilder::new("link")
@@ -2609,7 +3155,7 @@ impl IqSpec for LinkSubgroupsIq {
         )
     }
 
-    fn parse_response(&self, response: &NodeRef<'_>) -> Result<Self::Response> {
+    fn parse_response(&self, response: &NodeRef<'_>) -> Result<Self::Response, Self::Error> {
         let links_node = required_child(response, "links")?;
         let link_node = required_child(links_node, "link")?;
 
@@ -2657,6 +3203,7 @@ impl UnlinkSubgroupsIq {
 
 impl IqSpec for UnlinkSubgroupsIq {
     type Response = UnlinkSubgroupsResponse;
+    type Error = GroupNodeError;
 
     fn build_iq(&self) -> InfoQuery<'static> {
         let group_nodes: Vec<Node> = self
@@ -2683,7 +3230,7 @@ impl IqSpec for UnlinkSubgroupsIq {
         )
     }
 
-    fn parse_response(&self, response: &NodeRef<'_>) -> Result<Self::Response> {
+    fn parse_response(&self, response: &NodeRef<'_>) -> Result<Self::Response, Self::Error> {
         let unlink_node = required_child(response, "unlink")?;
 
         let mut groups = Vec::new();
@@ -2724,6 +3271,7 @@ impl DeleteCommunityIq {
 
 impl IqSpec for DeleteCommunityIq {
     type Response = ();
+    type Error = std::convert::Infallible;
 
     fn build_iq(&self) -> InfoQuery<'static> {
         InfoQuery::set_ref(
@@ -2735,7 +3283,7 @@ impl IqSpec for DeleteCommunityIq {
         )
     }
 
-    fn parse_response(&self, _response: &NodeRef<'_>) -> Result<Self::Response> {
+    fn parse_response(&self, _response: &NodeRef<'_>) -> Result<Self::Response, Self::Error> {
         Ok(())
     }
 }
@@ -2764,7 +3312,8 @@ impl QueryLinkedGroupIq {
 }
 
 impl IqSpec for QueryLinkedGroupIq {
-    type Response = GroupInfoResponse;
+    type Response = GroupMetadataResponse;
+    type Error = GroupNodeError;
 
     fn build_iq(&self) -> InfoQuery<'static> {
         let query_node = NodeBuilder::new("query_linked")
@@ -2779,10 +3328,10 @@ impl IqSpec for QueryLinkedGroupIq {
         )
     }
 
-    fn parse_response(&self, response: &NodeRef<'_>) -> Result<Self::Response> {
+    fn parse_response(&self, response: &NodeRef<'_>) -> Result<Self::Response, Self::Error> {
         let linked_node = required_child(response, "linked_group")?;
         let group_node = required_child(linked_node, "group")?;
-        GroupInfoResponse::try_from_node_ref(group_node)
+        GroupMetadataResponse::try_from_node_ref(group_node)
     }
 }
 
@@ -2810,7 +3359,8 @@ impl JoinLinkedGroupIq {
 }
 
 impl IqSpec for JoinLinkedGroupIq {
-    type Response = GroupInfoResponse;
+    type Response = JoinGroupResult;
+    type Error = GroupNodeError;
 
     fn build_iq(&self) -> InfoQuery<'static> {
         let node = NodeBuilder::new("join_linked_group")
@@ -2824,10 +3374,59 @@ impl IqSpec for JoinLinkedGroupIq {
         )
     }
 
-    fn parse_response(&self, response: &NodeRef<'_>) -> Result<Self::Response> {
-        let linked_node = required_child(response, "linked_group")?;
-        let group_node = required_child(linked_node, "group")?;
-        GroupInfoResponse::try_from_node_ref(group_node)
+    fn parse_response(&self, response: &NodeRef<'_>) -> Result<Self::Response, Self::Error> {
+        // Bare joins the request's own subgroup (same shape pair as the V4
+        // accept — see the generated shapes).
+        if response.content.is_none() {
+            return Ok(JoinGroupResult::Joined(self.subgroup_jid.clone()));
+        }
+        // Compatibility allowance, not a bundle shape: some servers answer
+        // with the query-shaped `<linked_group><group id/></linked_group>`
+        // metadata instead of the bare result. It carries a real group
+        // identity (the same `id` the query parser reads), so joining it
+        // cannot misreport a non-joined state — but only as the complete
+        // shape: siblings beside the wrapper (an approval request, unknown
+        // nodes) fall through to the strict parser below instead of being
+        // silently ignored.
+        //
+        // TODO: drop this allowance once servers answer the bare result and
+        // re-tighten to bare-or-approval only; the wrapper exists for a
+        // transitional server behavior, not the protocol.
+        if let Some([linked]) = response.children()
+            && linked.tag.as_ref() == "linked_group"
+            && let Some([group]) = linked.children()
+            && group.tag.as_ref() == "group"
+            && let Ok(id_str) = required_attr(group, "id")
+            && let Ok(jid) = parse_group_id(&id_str)
+        {
+            return Ok(JoinGroupResult::Joined(jid));
+        }
+        parse_join_group_response(response)
+    }
+
+    fn uses_contextual_response(&self) -> bool {
+        true
+    }
+
+    fn handles_iq_errors(&self) -> bool {
+        true
+    }
+
+    fn parse_response_with_context(
+        &self,
+        response: &NodeRef<'_>,
+        request: &NodeRef<'_>,
+    ) -> Result<Self::Response, Self::Error> {
+        use super::contextual::w_g2::{
+            MakeJoinLinkedGroupRequestResponse, MakeJoinLinkedGroupRequestSpec,
+        };
+        match MakeJoinLinkedGroupRequestSpec::parse_sent_response(response, request)? {
+            MakeJoinLinkedGroupRequestResponse::GroupJoinRequestSuccess(_) => {
+                Ok(JoinGroupResult::PendingApproval(self.subgroup_jid.clone()))
+            }
+            MakeJoinLinkedGroupRequestResponse::Success(_) => self.parse_response(response),
+            _ => Err(super::spec::contextual_rejection(response).into()),
+        }
     }
 }
 
@@ -2854,6 +3453,7 @@ impl GetLinkedGroupsParticipantsIq {
 
 impl IqSpec for GetLinkedGroupsParticipantsIq {
     type Response = Vec<GroupParticipantResponse>;
+    type Error = GroupNodeError;
 
     fn build_iq(&self) -> InfoQuery<'static> {
         InfoQuery::get_ref(
@@ -2865,7 +3465,7 @@ impl IqSpec for GetLinkedGroupsParticipantsIq {
         )
     }
 
-    fn parse_response(&self, response: &NodeRef<'_>) -> Result<Self::Response> {
+    fn parse_response(&self, response: &NodeRef<'_>) -> Result<Self::Response, Self::Error> {
         let container = required_child(response, "linked_groups_participants")?;
 
         // Participants may be direct children or nested inside <group> nodes.
@@ -2904,36 +3504,38 @@ impl JoinGroupResult {
     }
 }
 
-fn parse_group_id(id_str: &str) -> Result<Jid> {
+fn parse_group_id(id_str: &str) -> Result<Jid, wacore_binary::jid::JidError> {
     if id_str.contains('@') {
-        id_str.parse().map_err(Into::into)
+        id_str.parse()
     } else {
         Ok(Jid::group(id_str))
     }
 }
 
+/// Child tags of the join-response shapes, shared by the strict parser and
+/// the bare-result fallbacks below so the two cannot drift apart.
+const JOIN_GROUP_CHILD: &str = "group";
+const JOIN_COMMUNITY_CHILD: &str = "community";
+const JOIN_APPROVAL_CHILD: &str = "membership_approval_request";
+
 /// Shared response parser for group join IQs (both code-based and V4 invite).
-fn parse_join_group_response(response: &NodeRef<'_>) -> Result<JoinGroupResult> {
+fn parse_join_group_response(response: &NodeRef<'_>) -> Result<JoinGroupResult, GroupNodeError> {
     if let Some(group_node) = response
-        .get_optional_child("group")
-        .or_else(|| response.get_optional_child("community"))
+        .get_optional_child(JOIN_GROUP_CHILD)
+        .or_else(|| response.get_optional_child(JOIN_COMMUNITY_CHILD))
     {
         let jid_str = required_attr(group_node, "jid")?;
-        let jid: Jid = jid_str
-            .parse()
-            .map_err(|e| anyhow!("invalid group jid: {e}"))?;
+        let jid: Jid = jid_str.parse().map_err(GroupNodeError::InvalidGroupJid)?;
         return Ok(JoinGroupResult::Joined(jid));
     }
-    if let Some(approval_node) = response.get_optional_child("membership_approval_request") {
+    if let Some(approval_node) = response.get_optional_child(JOIN_APPROVAL_CHILD) {
         let jid_str = required_attr(approval_node, "jid")?;
-        let jid: Jid = jid_str
-            .parse()
-            .map_err(|e| anyhow!("invalid group jid: {e}"))?;
+        let jid: Jid = jid_str.parse().map_err(GroupNodeError::InvalidGroupJid)?;
         return Ok(JoinGroupResult::PendingApproval(jid));
     }
-    Err(anyhow!(
-        "expected <group>, <community>, or <membership_approval_request> in join response"
-    ))
+    // NOTE: this message is matched downstream (bridge/baileyrs surfaces it);
+    // keep it byte-identical when touching the tags above.
+    Err(GroupNodeError::MissingJoinResult)
 }
 
 /// ```xml
@@ -2954,6 +3556,7 @@ impl AcceptGroupInviteIq {
 
 impl IqSpec for AcceptGroupInviteIq {
     type Response = JoinGroupResult;
+    type Error = GroupNodeError;
 
     fn build_iq(&self) -> InfoQuery<'static> {
         let to = Jid::new("", Server::Group);
@@ -2966,7 +3569,7 @@ impl IqSpec for AcceptGroupInviteIq {
         )
     }
 
-    fn parse_response(&self, response: &NodeRef<'_>) -> Result<Self::Response> {
+    fn parse_response(&self, response: &NodeRef<'_>) -> Result<Self::Response, Self::Error> {
         parse_join_group_response(response)
     }
 }
@@ -2997,23 +3600,61 @@ impl AcceptGroupInviteV4Iq {
 
 impl IqSpec for AcceptGroupInviteV4Iq {
     type Response = JoinGroupResult;
+    type Error = GroupNodeError;
 
     fn build_iq(&self) -> InfoQuery<'static> {
-        InfoQuery::set_ref(
-            GROUP_IQ_NAMESPACE,
-            &self.group_jid,
-            Some(NodeContent::Nodes(vec![
-                NodeBuilder::new("accept")
-                    .attr("code", &self.code)
-                    .attr("expiration", self.expiration)
-                    .attr("admin", &self.admin_jid)
-                    .build(),
-            ])),
-        )
+        super::pilots::build_accept_group_add(super::pilots::AcceptGroupAddRequest {
+            iq_to: &self.group_jid,
+            accept_code: &self.code,
+            accept_expiration: self.expiration,
+            accept_admin: &self.admin_jid,
+        })
     }
 
-    fn parse_response(&self, response: &NodeRef<'_>) -> Result<Self::Response> {
-        parse_join_group_response(response)
+    fn parse_response(&self, response: &NodeRef<'_>) -> Result<Self::Response, Self::Error> {
+        // Retain the SDK's explicit group/community result extension and its
+        // errors. The official V4 contract has no group payload in either
+        // success outcome; its approval child is only a presence gate.
+        if response.get_optional_child(JOIN_GROUP_CHILD).is_some()
+            || response.get_optional_child(JOIN_COMMUNITY_CHILD).is_some()
+        {
+            return parse_join_group_response(response);
+        }
+        match super::pilots::parse_accept_group_add_payload(response) {
+            super::pilots::AcceptGroupAddSuccess::GroupJoinRequestSuccess => {
+                Ok(JoinGroupResult::PendingApproval(self.group_jid.clone()))
+            }
+            super::pilots::AcceptGroupAddSuccess::Success => {
+                Ok(JoinGroupResult::Joined(self.group_jid.clone()))
+            }
+        }
+    }
+
+    fn uses_contextual_response(&self) -> bool {
+        true
+    }
+
+    fn handles_iq_errors(&self) -> bool {
+        true
+    }
+
+    fn parse_response_with_context(
+        &self,
+        response: &NodeRef<'_>,
+        request: &NodeRef<'_>,
+    ) -> Result<Self::Response, Self::Error> {
+        use super::contextual::w_g2::{
+            MakeAcceptGroupAddRequestResponse, MakeAcceptGroupAddRequestSpec,
+        };
+        match MakeAcceptGroupAddRequestSpec::parse_sent_response(response, request)? {
+            // An approval outcome already won the official ordered cascade;
+            // compatibility metadata cannot turn it into a joined result.
+            MakeAcceptGroupAddRequestResponse::GroupJoinRequestSuccess(_) => {
+                Ok(JoinGroupResult::PendingApproval(self.group_jid.clone()))
+            }
+            MakeAcceptGroupAddRequestResponse::Success(_) => self.parse_response(response),
+            _ => Err(super::spec::contextual_rejection(response).into()),
+        }
     }
 }
 
@@ -3040,7 +3681,8 @@ impl GetGroupInviteInfoIq {
 }
 
 impl IqSpec for GetGroupInviteInfoIq {
-    type Response = GroupInfoResponse;
+    type Response = GroupMetadataResponse;
+    type Error = GroupNodeError;
 
     fn build_iq(&self) -> InfoQuery<'static> {
         let to = Jid::new("", Server::Group);
@@ -3053,12 +3695,12 @@ impl IqSpec for GetGroupInviteInfoIq {
         )
     }
 
-    fn parse_response(&self, response: &NodeRef<'_>) -> Result<Self::Response> {
+    fn parse_response(&self, response: &NodeRef<'_>) -> Result<Self::Response, Self::Error> {
         let group_node = response
             .get_optional_child("group")
             .or_else(|| response.get_optional_child("community"))
-            .ok_or_else(|| anyhow!("missing group or community invite result"))?;
-        GroupInfoResponse::try_from_node_ref(group_node)
+            .ok_or(GroupNodeError::MissingInviteResult)?;
+        GroupMetadataResponse::try_from_node_ref(group_node)
     }
 }
 
@@ -3095,6 +3737,7 @@ pub struct MembershipRequest {
 
 impl IqSpec for GetMembershipRequestsIq {
     type Response = Vec<MembershipRequest>;
+    type Error = GroupNodeError;
 
     fn build_iq(&self) -> InfoQuery<'static> {
         InfoQuery::get_ref(
@@ -3106,17 +3749,17 @@ impl IqSpec for GetMembershipRequestsIq {
         )
     }
 
-    fn parse_response(&self, response: &NodeRef<'_>) -> Result<Self::Response> {
+    fn parse_response(&self, response: &NodeRef<'_>) -> Result<Self::Response, Self::Error> {
         let requests_node = response
             .get_optional_child("membership_approval_requests")
-            .ok_or_else(|| anyhow!("missing membership_approval_requests"))?;
+            .ok_or(GroupNodeError::MissingMembershipRequests)?;
 
         let mut requests = Vec::new();
         for child in requests_node.get_children_by_tag("membership_approval_request") {
             let jid_str = required_attr(child, "jid")?;
             let jid: Jid = jid_str
                 .parse()
-                .map_err(|e| anyhow!("invalid jid in membership request: {e}"))?;
+                .map_err(GroupNodeError::InvalidMembershipJid)?;
             let request_time = child
                 .attrs()
                 .optional_string("request_time")
@@ -3165,6 +3808,7 @@ impl MembershipRequestActionIq {
 
 impl IqSpec for MembershipRequestActionIq {
     type Response = Vec<ParticipantChangeResponse>;
+    type Error = GroupNodeError;
 
     fn build_iq(&self) -> InfoQuery<'static> {
         let action_tag = if self.approve { "approve" } else { "reject" };
@@ -3189,7 +3833,7 @@ impl IqSpec for MembershipRequestActionIq {
         )
     }
 
-    fn parse_response(&self, response: &NodeRef<'_>) -> Result<Self::Response> {
+    fn parse_response(&self, response: &NodeRef<'_>) -> Result<Self::Response, Self::Error> {
         let action_node = required_child(response, "membership_requests_action")?;
         let action_tag = if self.approve { "approve" } else { "reject" };
         let inner = required_child(action_node, action_tag)?;
@@ -3225,6 +3869,7 @@ impl SetMemberAddModeIq {
 
 impl IqSpec for SetMemberAddModeIq {
     type Response = ();
+    type Error = std::convert::Infallible;
 
     fn build_iq(&self) -> InfoQuery<'static> {
         InfoQuery::set_ref(
@@ -3238,7 +3883,7 @@ impl IqSpec for SetMemberAddModeIq {
         )
     }
 
-    fn parse_response(&self, _response: &NodeRef<'_>) -> Result<Self::Response> {
+    fn parse_response(&self, _response: &NodeRef<'_>) -> Result<Self::Response, Self::Error> {
         Ok(())
     }
 }
@@ -3305,6 +3950,7 @@ impl AcknowledgeGroupIq {
 
 impl IqSpec for AcknowledgeGroupIq {
     type Response = ();
+    type Error = std::convert::Infallible;
 
     fn build_iq(&self) -> InfoQuery<'static> {
         InfoQuery::set_ref(
@@ -3314,7 +3960,7 @@ impl IqSpec for AcknowledgeGroupIq {
         )
     }
 
-    fn parse_response(&self, _response: &NodeRef<'_>) -> Result<Self::Response> {
+    fn parse_response(&self, _response: &NodeRef<'_>) -> Result<Self::Response, Self::Error> {
         Ok(())
     }
 }
@@ -3323,14 +3969,60 @@ impl IqSpec for AcknowledgeGroupIq {
 // Batch get group info
 // ---------------------------------------------------------------------------
 
+/// Which refusal a batch `<group error=".."/>` node carries.
+///
+/// The official response union has exactly two closed discriminators —
+/// `GroupForbidden` (`error="403"`) and `GroupNotExist` (`error="404"`) —
+/// so any other code is not a documented shape and must not be silently
+/// mapped onto one of them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum BatchGroupRefusal {
+    Forbidden(Jid),
+    NotFound(Jid),
+}
+
+/// Classify a batch `<group>` refusal, shared by the metadata and overview
+/// batch parsers so their error handling cannot drift.
+///
+/// An unrecognized `error` code is an error rather than a `NotFound`: mapping
+/// it to `NotFound` would report a group as nonexistent when the server said
+/// something else entirely.
+fn parse_batch_group_refusal(
+    group_node: &NodeRef<'_>,
+    code: &str,
+) -> Result<BatchGroupRefusal, GroupNodeError> {
+    let id_str = required_attr(group_node, "id")?;
+    let id = parse_group_id(&id_str)?;
+    match code {
+        "403" => Ok(BatchGroupRefusal::Forbidden(id)),
+        "404" => Ok(BatchGroupRefusal::NotFound(id)),
+        other => Err(GroupNodeError::UnexpectedBatchError(other.to_owned())),
+    }
+}
+
 /// Result for a single group in a batch query.
 #[derive(Debug, Clone)]
-pub enum BatchGroupInfoResult {
-    Full(Box<GroupInfoResponse>),
-    /// Truncated response (only id and size available).
+pub enum BatchGroupMetadataResult {
+    Full(Box<GroupMetadataResponse>),
+    /// Truncated response (only id and required size available).
     Truncated {
         id: Jid,
-        size: Option<u32>,
+        size: u32,
+    },
+    Forbidden(Jid),
+    NotFound(Jid),
+}
+
+/// Slim result for a single group in a batch overview query: the full case
+/// carries only [`GroupOverviewData`], parsed without ever visiting
+/// `<participant>` or detail children.
+#[derive(Debug, Clone)]
+pub enum BatchGroupOverviewResult {
+    Full(Box<GroupOverviewData>),
+    /// Truncated response (only id and required size available).
+    Truncated {
+        id: Jid,
+        size: u32,
     },
     Forbidden(Jid),
     NotFound(Jid),
@@ -3360,7 +4052,8 @@ impl BatchGetGroupInfoIq {
 }
 
 impl IqSpec for BatchGetGroupInfoIq {
-    type Response = Vec<BatchGroupInfoResult>;
+    type Response = Vec<BatchGroupMetadataResult>;
+    type Error = GroupNodeError;
 
     fn build_iq(&self) -> InfoQuery<'static> {
         let children: Vec<Node> = self
@@ -3378,36 +4071,120 @@ impl IqSpec for BatchGetGroupInfoIq {
         )
     }
 
-    fn parse_response(&self, response: &NodeRef<'_>) -> Result<Self::Response> {
+    fn parse_response(&self, response: &NodeRef<'_>) -> Result<Self::Response, Self::Error> {
         let groups_node = required_child(response, "groups")?;
         let mut results = Vec::new();
 
         for group_node in groups_node.get_children_by_tag("group") {
             let mut attrs = group_node.attrs();
 
-            // Check error attribute first (403=forbidden, 404=not found)
+            // A refusal is one of the union's closed discriminators; an
+            // unrecognized code is an error, not a NotFound.
             if let Some(error_code) = attrs.optional_string("error") {
-                let id_str = required_attr(group_node, "id")?;
-                let id = parse_group_id(&id_str)?;
-                match error_code.as_ref() {
-                    "403" => results.push(BatchGroupInfoResult::Forbidden(id)),
-                    _ => results.push(BatchGroupInfoResult::NotFound(id)),
+                match parse_batch_group_refusal(group_node, error_code.as_ref())? {
+                    BatchGroupRefusal::Forbidden(id) => {
+                        results.push(BatchGroupMetadataResult::Forbidden(id))
+                    }
+                    BatchGroupRefusal::NotFound(id) => {
+                        results.push(BatchGroupMetadataResult::NotFound(id))
+                    }
                 };
                 continue;
             }
 
-            let is_truncated = attrs
-                .optional_string("truncated")
-                .is_some_and(|s| s == "true");
+            let is_truncated = match attrs.optional_string("truncated") {
+                Some(value) if value.as_ref() == "true" => true,
+                Some(value) => {
+                    return Err(GroupNodeError::InvalidTruncated(value.into_owned()));
+                }
+                None => false,
+            };
+            attrs.finish()?;
 
             if is_truncated {
                 let id_str = required_attr(group_node, "id")?;
                 let id = parse_group_id(&id_str)?;
-                let size = attrs.optional_string("size").and_then(|s| s.parse().ok());
-                results.push(BatchGroupInfoResult::Truncated { id, size });
+                let size =
+                    optional_bounded_u32_attr(group_node, "size", GROUP_INFO_PARTICIPANT_LIMIT)?
+                        .ok_or(GroupNodeError::MissingTruncatedSize)?;
+                results.push(BatchGroupMetadataResult::Truncated { id, size });
             } else {
-                let info = GroupInfoResponse::try_from_node_ref(group_node)?;
-                results.push(BatchGroupInfoResult::Full(Box::new(info)));
+                let info = GroupMetadataResponse::try_from_node_ref(group_node)?;
+                results.push(BatchGroupMetadataResult::Full(Box::new(info)));
+            }
+        }
+
+        Ok(results)
+    }
+}
+
+/// Batch query group overviews for up to 10,000 groups.
+///
+/// Same wire shape as [`BatchGetGroupInfoIq`] — the batch request carries no
+/// overview projection flags, so the server answers full `<group>` nodes —
+/// but each node is parsed with the slim [`GroupOverviewData`] parser, so
+/// `<participant>` and detail children are skipped instead of materialized.
+#[derive(Debug, Clone)]
+pub struct BatchGetGroupOverviewIq {
+    pub group_jids: Vec<Jid>,
+}
+
+impl BatchGetGroupOverviewIq {
+    pub fn new(group_jids: &[Jid]) -> Self {
+        Self {
+            group_jids: group_jids.to_vec(),
+        }
+    }
+}
+
+impl IqSpec for BatchGetGroupOverviewIq {
+    type Response = Vec<BatchGroupOverviewResult>;
+    type Error = GroupNodeError;
+
+    fn build_iq(&self) -> InfoQuery<'static> {
+        BatchGetGroupInfoIq::new(&self.group_jids).build_iq()
+    }
+
+    fn parse_response(&self, response: &NodeRef<'_>) -> Result<Self::Response, Self::Error> {
+        let groups_node = required_child(response, "groups")?;
+        let mut results = Vec::new();
+
+        for group_node in groups_node.get_children_by_tag("group") {
+            let mut attrs = group_node.attrs();
+
+            // Same refusal classification as the metadata batch, so the two
+            // cannot drift on what an unexpected code means.
+            if let Some(error_code) = attrs.optional_string("error") {
+                match parse_batch_group_refusal(group_node, error_code.as_ref())? {
+                    BatchGroupRefusal::Forbidden(id) => {
+                        results.push(BatchGroupOverviewResult::Forbidden(id))
+                    }
+                    BatchGroupRefusal::NotFound(id) => {
+                        results.push(BatchGroupOverviewResult::NotFound(id))
+                    }
+                };
+                continue;
+            }
+
+            let is_truncated = match attrs.optional_string("truncated") {
+                Some(value) if value.as_ref() == "true" => true,
+                Some(value) => {
+                    return Err(GroupNodeError::InvalidTruncated(value.into_owned()));
+                }
+                None => false,
+            };
+            attrs.finish()?;
+
+            if is_truncated {
+                let id_str = required_attr(group_node, "id")?;
+                let id = parse_group_id(&id_str)?;
+                let size =
+                    optional_bounded_u32_attr(group_node, "size", GROUP_INFO_PARTICIPANT_LIMIT)?
+                        .ok_or(GroupNodeError::MissingTruncatedSize)?;
+                results.push(BatchGroupOverviewResult::Truncated { id, size });
+            } else {
+                let info = GroupOverviewData::try_from_node_ref(group_node)?;
+                results.push(BatchGroupOverviewResult::Full(Box::new(info)));
             }
         }
 
@@ -3419,8 +4196,25 @@ impl IqSpec for BatchGetGroupInfoIq {
 // Get group profile pictures (batch)
 // ---------------------------------------------------------------------------
 
-/// A single group profile picture result.
-#[derive(Debug, Clone)]
+/// Detailed outcome of a single group profile picture entry.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum GroupProfilePictureOutcome {
+    /// Found group profile picture.
+    Found {
+        url: String,
+        direct_path: Option<String>,
+        photo_id: Option<String>,
+    },
+    /// Picture unchanged (status 304).
+    Unchanged,
+    /// Picture not found / no picture set (status 204 or missing).
+    NotFound,
+    /// Server or permission error for this item (status 500, 405, etc.).
+    Error { code: u16 },
+}
+
+/// Profile picture information for a group in a batch query.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GroupProfilePicture {
     pub group_jid: Jid,
     /// Direct URL to the picture.
@@ -3429,6 +4223,46 @@ pub struct GroupProfilePicture {
     pub direct_path: Option<String>,
     /// Photo ID / version tag.
     pub photo_id: Option<String>,
+    /// HTTP-like status code returned by the server for this entry (e.g. 200, 304, 204, 500, 405).
+    pub status: Option<u16>,
+}
+
+impl GroupProfilePicture {
+    /// Returns `true` if the server returned status 304 (picture unchanged).
+    pub fn is_unchanged(&self) -> bool {
+        self.status == Some(304)
+    }
+
+    /// Returns `true` if the server returned status 204 (picture not found).
+    pub fn is_not_found(&self) -> bool {
+        self.status == Some(204)
+    }
+
+    /// Returns `true` if a picture URL was returned.
+    pub fn is_found(&self) -> bool {
+        self.url.is_some()
+    }
+
+    /// Converts this item into a typed outcome.
+    pub fn outcome(&self) -> GroupProfilePictureOutcome {
+        if self.status == Some(304) {
+            GroupProfilePictureOutcome::Unchanged
+        } else if self.status == Some(204) {
+            GroupProfilePictureOutcome::NotFound
+        } else if let Some(code) = self.status
+            && code >= 400
+        {
+            GroupProfilePictureOutcome::Error { code }
+        } else if let Some(url) = &self.url {
+            GroupProfilePictureOutcome::Found {
+                url: url.clone(),
+                direct_path: self.direct_path.clone(),
+                photo_id: self.photo_id.clone(),
+            }
+        } else {
+            GroupProfilePictureOutcome::NotFound
+        }
+    }
 }
 
 /// Profile picture query type.
@@ -3438,78 +4272,176 @@ pub enum PictureType {
     Image,
 }
 
+/// Single group request item in a batch profile picture query.
+#[derive(Debug, Clone)]
+pub struct GroupPictureEntry {
+    pub jid: Jid,
+    pub picture_type: PictureType,
+    pub existing_id: Option<String>,
+    pub is_parent_group: bool,
+}
+
+impl GroupPictureEntry {
+    pub fn new(jid: &Jid, picture_type: PictureType) -> Self {
+        Self {
+            jid: jid.clone(),
+            picture_type,
+            existing_id: None,
+            is_parent_group: false,
+        }
+    }
+
+    pub fn with_existing_id(mut self, id: impl Into<String>) -> Self {
+        self.existing_id = Some(id.into());
+        self
+    }
+
+    pub fn as_parent_group(mut self, is_parent_group: bool) -> Self {
+        self.is_parent_group = is_parent_group;
+        self
+    }
+}
+
 /// Batch fetch group profile pictures.
 ///
+/// In WhatsApp Web (`WASmaxOutGroupsGetGroupProfilePicturesRequest`):
 /// ```xml
 /// <iq type="get" xmlns="w:g2" to="@g.us">
 ///   <pictures>
-///     <picture jid="{group_jid}" type="preview"/>
+///     <picture sub_group_jid="{group_jid}" type="preview" query="url"/>
 ///   </pictures>
 /// </iq>
 /// ```
 #[derive(Debug, Clone)]
 pub struct GetGroupProfilePicturesIq {
-    pub groups: Vec<(Jid, PictureType)>,
+    pub entries: Vec<GroupPictureEntry>,
+    /// Target destination: either the group server `@g.us` or a community parent JID.
+    pub to_jid: Option<Jid>,
+    /// Optional linked groups membership hint on `<pictures>`.
+    pub membership_hint: Option<Jid>,
 }
 
 impl GetGroupProfilePicturesIq {
     pub fn new(group_jids: &[Jid]) -> Self {
         Self {
-            groups: group_jids
+            entries: group_jids
                 .iter()
-                .map(|jid| (jid.clone(), PictureType::Preview))
+                .map(|jid| GroupPictureEntry::new(jid, PictureType::Preview))
                 .collect(),
+            to_jid: None,
+            membership_hint: None,
         }
     }
 
     pub fn with_type(groups: &[(Jid, PictureType)]) -> Self {
         Self {
-            groups: groups.to_vec(),
+            entries: groups
+                .iter()
+                .map(|(jid, pic_type)| GroupPictureEntry::new(jid, *pic_type))
+                .collect(),
+            to_jid: None,
+            membership_hint: None,
         }
+    }
+
+    pub fn with_entries(entries: Vec<GroupPictureEntry>) -> Self {
+        Self {
+            entries,
+            to_jid: None,
+            membership_hint: None,
+        }
+    }
+
+    /// Set the destination JID (e.g. community parent JID). Defaults to `@g.us`.
+    pub fn with_to_jid(mut self, to: Jid) -> Self {
+        self.to_jid = Some(to);
+        self
+    }
+
+    /// Set the linked groups membership hint.
+    pub fn with_membership_hint(mut self, hint: Jid) -> Self {
+        self.membership_hint = Some(hint);
+        self
     }
 }
 
 impl IqSpec for GetGroupProfilePicturesIq {
     type Response = Vec<GroupProfilePicture>;
+    type Error = GroupNodeError;
 
     fn build_iq(&self) -> InfoQuery<'static> {
         let children: Vec<Node> = self
-            .groups
+            .entries
             .iter()
-            .map(|(jid, pic_type)| {
-                let type_str = match pic_type {
+            .map(|entry| {
+                let type_str = match entry.picture_type {
                     PictureType::Preview => "preview",
                     PictureType::Image => "image",
                 };
-                NodeBuilder::new("picture")
-                    .attr("jid", jid)
+                let mut b = NodeBuilder::new("picture")
                     .attr("type", type_str)
-                    .build()
+                    .attr("query", "url");
+
+                if entry.is_parent_group {
+                    b = b.attr("parent_group_jid", &entry.jid);
+                } else {
+                    b = b.attr("sub_group_jid", &entry.jid);
+                }
+
+                if let Some(id) = &entry.existing_id {
+                    b = b.attr("id", id);
+                }
+
+                b.build()
             })
             .collect();
 
-        let pictures_node = NodeBuilder::new("pictures").children(children).build();
+        let mut pictures_builder = NodeBuilder::new("pictures").children(children);
+        if let Some(hint) = &self.membership_hint {
+            pictures_builder = pictures_builder.attr("linked_groups_membership_hint", hint);
+        }
+
+        let to_jid = self
+            .to_jid
+            .clone()
+            .unwrap_or_else(|| Jid::new("", Server::Group));
 
         InfoQuery::get(
             GROUP_IQ_NAMESPACE,
-            Jid::new("", Server::Group),
-            Some(NodeContent::Nodes(vec![pictures_node])),
+            to_jid,
+            Some(NodeContent::Nodes(vec![pictures_builder.build()])),
         )
     }
 
-    fn parse_response(&self, response: &NodeRef<'_>) -> Result<Self::Response> {
+    fn parse_response(&self, response: &NodeRef<'_>) -> Result<Self::Response, Self::Error> {
         let pictures_node = required_child(response, "pictures")?;
         let mut results = Vec::new();
 
         for pic_node in pictures_node.get_children_by_tag("picture") {
             let mut attrs = pic_node.attrs();
-            if let Some(jid_str) = attrs.optional_string("jid") {
-                let jid = parse_group_id(&jid_str)?;
+            // Protocol ground truth: WhatsApp Web uses sub_group_jid or parent_group_jid,
+            // with jid supported as a legacy/compatibility fallback.
+            let group_jid = attrs
+                .optional_string("sub_group_jid")
+                .or_else(|| attrs.optional_string("parent_group_jid"))
+                .or_else(|| attrs.optional_string("jid"))
+                .map(|jid_str| parse_group_id(&jid_str))
+                .transpose()?;
+
+            if let Some(jid) = group_jid {
+                let status = attrs
+                    .optional_string("status")
+                    .and_then(|s| s.parse::<u16>().ok());
+                let url = attrs.optional_string("url").map(|s| s.to_string());
+                let direct_path = attrs.optional_string("direct_path").map(|s| s.to_string());
+                let photo_id = attrs.optional_string("id").map(|s| s.to_string());
+
                 results.push(GroupProfilePicture {
                     group_jid: jid,
-                    url: attrs.optional_string("url").map(|s| s.to_string()),
-                    direct_path: attrs.optional_string("direct_path").map(|s| s.to_string()),
-                    photo_id: attrs.optional_string("id").map(|s| s.to_string()),
+                    url,
+                    direct_path,
+                    photo_id,
+                    status,
                 });
             }
         }
@@ -3518,15 +4450,418 @@ impl IqSpec for GetGroupProfilePicturesIq {
     }
 }
 
+// ---------------------------------------------------------------------------
+// Report-to-admin IQ Specs
+// ---------------------------------------------------------------------------
+
+/// One account that reported a message to a group's admins.
+///
+/// The identity attributes are a mixin the server may attach to the same node,
+/// so a `<reporter>` addressed by LID can also carry the reporter's phone
+/// number and username. Both are absent as often as not, and neither is
+/// verified here beyond parsing.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GroupMessageReporter {
+    /// The reporting account, in whatever addressing the response declares.
+    pub jid: Jid,
+    /// When the report was filed, in seconds since the Unix epoch.
+    pub timestamp: u64,
+    /// The reporter's phone-number JID, when the identity mixin carries one.
+    pub phone_number: Option<Jid>,
+    /// The reporter's username, when the identity mixin carries one.
+    pub username: Option<String>,
+}
+
+/// One reported message and everyone who reported it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ReportedGroupMessage {
+    /// The reported message's stanza id. Nothing guarantees this device holds
+    /// the message it names.
+    pub message_id: String,
+    pub reporters: Vec<GroupMessageReporter>,
+}
+
+/// The outstanding reports an admin can see for a group.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ReportedGroupMessages {
+    /// The addressing the server used for the JIDs in this response, when it
+    /// declared one.
+    pub addressing_mode: Option<AddressingMode>,
+    pub reports: Vec<ReportedGroupMessage>,
+}
+
+/// Report messages to a group's admins.
+///
+/// Distinct from the `spam` IQ in [`crate::iq::spam_report`], which reports to
+/// WhatsApp: this one stays inside the group and is what the group's own
+/// `allow_admin_reports` property gates (see [`SetAllowAdminReportsIq`]).
+///
+/// ```xml
+/// <iq type="set" xmlns="w:g2" to="{group_jid}">
+///   <reports><report message_id="{id}"/></reports>
+/// </iq>
+/// ```
+///
+/// The server answers an empty result, so nothing here reports which of the
+/// listed ids it accepted. A refusal arrives as an IQ error instead: 403
+/// (`forbidden`) for a group that does not allow admin reports or a sender who
+/// may not report in it, 429 (`rate-overlimit`) for too many reports in
+/// sequence, 404 (`item-not-found`) for an unknown group or message, 423
+/// (`locked`) for a locked group, 400 (`bad-request`) for a malformed list.
+#[derive(Debug, Clone)]
+pub struct ReportGroupMessagesIq {
+    pub group_jid: Jid,
+    pub message_ids: Vec<String>,
+}
+
+impl ReportGroupMessagesIq {
+    pub fn new(group_jid: &Jid, message_ids: &[String]) -> Self {
+        Self {
+            group_jid: group_jid.clone(),
+            message_ids: message_ids.to_vec(),
+        }
+    }
+}
+
+impl IqSpec for ReportGroupMessagesIq {
+    type Response = ();
+    type Error = std::convert::Infallible;
+
+    fn build_iq(&self) -> InfoQuery<'static> {
+        let reports = NodeBuilder::new("reports")
+            .children(self.message_ids.iter().map(|id| {
+                NodeBuilder::new("report")
+                    .attr("message_id", id.as_str())
+                    .build()
+            }))
+            .build();
+
+        InfoQuery::set_ref(
+            GROUP_IQ_NAMESPACE,
+            &self.group_jid,
+            Some(NodeContent::Nodes(vec![reports])),
+        )
+    }
+
+    fn parse_response(&self, _response: &NodeRef<'_>) -> Result<Self::Response, Self::Error> {
+        Ok(())
+    }
+}
+
+/// Fetch the messages already reported to a group's admins.
+///
+/// ```xml
+/// <iq type="get" xmlns="w:g2" to="{group_jid}"><reports/></iq>
+/// ```
+#[derive(Debug, Clone)]
+pub struct GetReportedGroupMessagesIq {
+    pub group_jid: Jid,
+}
+
+impl GetReportedGroupMessagesIq {
+    pub fn new(group_jid: &Jid) -> Self {
+        Self {
+            group_jid: group_jid.clone(),
+        }
+    }
+}
+
+impl IqSpec for GetReportedGroupMessagesIq {
+    type Response = ReportedGroupMessages;
+    type Error = GroupNodeError;
+
+    fn build_iq(&self) -> InfoQuery<'static> {
+        InfoQuery::get_ref(
+            GROUP_IQ_NAMESPACE,
+            &self.group_jid,
+            Some(NodeContent::Nodes(vec![
+                NodeBuilder::new("reports").build(),
+            ])),
+        )
+    }
+
+    fn parse_response(&self, response: &NodeRef<'_>) -> Result<Self::Response, Self::Error> {
+        let addressing_mode = response
+            .attrs()
+            .optional_string("addressing_mode")
+            .and_then(|s| AddressingMode::try_from(s.as_ref()).ok());
+
+        let reports_node = required_child(response, "reports")?;
+        let mut reports = Vec::new();
+        for report in reports_node.get_children_by_tag("report") {
+            let message_id = required_attr(report, "message_id")?;
+            let mut reporters = Vec::new();
+            for reporter in report.get_children_by_tag("reporter") {
+                let mut attrs = reporter.attrs();
+                let jid = attrs.optional_jid("jid").ok_or_else(|| {
+                    GroupNodeError::MissingReporterAttribute {
+                        message_id: message_id.clone(),
+                        attribute: "jid",
+                    }
+                })?;
+                let timestamp = attrs.optional_u64("timestamp").ok_or_else(|| {
+                    GroupNodeError::MissingReporterAttribute {
+                        message_id: message_id.clone(),
+                        attribute: "timestamp",
+                    }
+                })?;
+                reporters.push(GroupMessageReporter {
+                    jid,
+                    timestamp,
+                    phone_number: attrs.optional_jid("phone_number"),
+                    username: attrs.optional_string("username").map(|s| s.into_owned()),
+                });
+            }
+            reports.push(ReportedGroupMessage {
+                message_id,
+                reporters,
+            });
+        }
+
+        Ok(ReportedGroupMessages {
+            addressing_mode,
+            reports,
+        })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::request::InfoQueryType;
 
+    /// Whether a `w:g2` request is addressed to the group server or to one
+    /// group's own JID, checked against what the whatspec IR resolves for each
+    /// upstream builder.
+    ///
+    /// The IR only started answering this in schema 4: before it, every `w:g2`
+    /// stanza reported the namespace's base target of `s.whatsapp.net`, so a
+    /// request sent to the wrong one of the two looked exactly like a request
+    /// sent to the right one. It now splits them (26 `group_jid`, 6 `g.us`),
+    /// and a mistake here is otherwise silent -- the server ignores the IQ and
+    /// the caller waits out its timeout.
+    ///
+    /// This is a regression lock, not a derivation: the expectations below were
+    /// read off the IR by hand, since the IR is not available at test time.
+    #[test]
+    fn group_requests_are_addressed_the_way_the_ir_resolves_them() {
+        use crate::iq::targets::{self, IqTarget};
+
+        let group: Jid = "120363000000000001@g.us".parse().unwrap();
+        let server = Jid::new("", Server::Group);
+
+        // The expectation comes from the generated constants, so a request
+        // upstream moves between the two targets flips the constant on the next
+        // sync and fails here, rather than turning into a silent timeout.
+        let expect = |actual: Jid, want: IqTarget, spec: &str| {
+            let addressed = match want {
+                IqTarget::GroupServer => server.clone(),
+                IqTarget::GroupJid => group.clone(),
+                IqTarget::MainServer => Jid::new("", Server::Pn),
+            };
+            assert_eq!(actual, addressed, "{spec} is addressed to the wrong target");
+        };
+
+        expect(
+            LeaveGroupIq::new(&group).build_iq().to,
+            targets::LEAVE_GROUP,
+            "LeaveGroupIq",
+        );
+        expect(
+            GroupParticipatingIq::new().build_iq().to,
+            targets::GROUP_PARTICIPATING,
+            "GroupParticipatingIq",
+        );
+        expect(
+            BatchGetGroupInfoIq::new(std::slice::from_ref(&group))
+                .build_iq()
+                .to,
+            targets::BATCH_GET_GROUP_INFO,
+            "BatchGetGroupInfoIq",
+        );
+        expect(
+            GetGroupInviteInfoIq::new("ABC123").build_iq().to,
+            targets::GET_GROUP_INVITE_INFO,
+            "GetGroupInviteInfoIq",
+        );
+        expect(
+            GroupQueryIq::new(&group).build_iq().to,
+            targets::GROUP_QUERY,
+            "GroupQueryIq",
+        );
+        expect(
+            SetGroupSubjectIq::new(&group, GroupSubject::new("x").unwrap())
+                .build_iq()
+                .to,
+            targets::SET_GROUP_SUBJECT,
+            "SetGroupSubjectIq",
+        );
+        expect(
+            SetGroupDescriptionIq::new(&group, None, None).build_iq().to,
+            targets::SET_GROUP_DESCRIPTION,
+            "SetGroupDescriptionIq",
+        );
+        expect(
+            SetGroupLockedIq::lock(&group).build_iq().to,
+            targets::SET_GROUP_LOCKED,
+            "SetGroupLockedIq",
+        );
+        expect(
+            ReportGroupMessagesIq::new(&group, &["M1".to_string()])
+                .build_iq()
+                .to,
+            targets::REPORT_GROUP_MESSAGES,
+            "ReportGroupMessagesIq",
+        );
+        expect(
+            GetReportedGroupMessagesIq::new(&group).build_iq().to,
+            targets::GET_REPORTED_GROUP_MESSAGES,
+            "GetReportedGroupMessagesIq",
+        );
+        expect(
+            GetMembershipRequestsIq::new(&group).build_iq().to,
+            targets::GET_MEMBERSHIP_REQUESTS,
+            "GetMembershipRequestsIq",
+        );
+        expect(
+            MembershipRequestActionIq::approve(&group, &[])
+                .build_iq()
+                .to,
+            targets::MEMBERSHIP_REQUEST_ACTION,
+            "MembershipRequestActionIq",
+        );
+
+        // Still hand-asserted: `resetGroupInviteCode` has two entries in
+        // `WAWebGroupInviteJob` resolving to different targets, so the emitter
+        // refuses to pin either. Ours is the `group_jid` overload, the one with
+        // an empty `<invite/>`; the `g.us` overload carries a code and is a call
+        // this repository does not make.
+        assert_eq!(
+            GetGroupInviteLinkIq::new(&group, false).build_iq().to,
+            group
+        );
+        assert_eq!(GetGroupInviteLinkIq::new(&group, true).build_iq().to, group);
+    }
+
+    #[test]
+    fn report_messages_iq_matches_the_group_report_shape() {
+        let jid: Jid = "120363000000000001@g.us".parse().unwrap();
+        let iq = ReportGroupMessagesIq::new(&jid, &["MSG-AAA".to_string(), "MSG-BBB".to_string()])
+            .build_iq();
+
+        assert_eq!(iq.namespace, GROUP_IQ_NAMESPACE);
+        assert_eq!(iq.query_type, InfoQueryType::Set);
+        assert_eq!(iq.to, jid, "a group report is addressed to the group");
+
+        let Some(NodeContent::Nodes(nodes)) = &iq.content else {
+            panic!("expected NodeContent::Nodes");
+        };
+        assert_eq!(nodes.len(), 1);
+        assert_eq!(nodes[0].tag, "reports");
+        let Some(NodeContent::Nodes(reports)) = &nodes[0].content else {
+            panic!("expected <report> children");
+        };
+        let ids: Vec<_> = reports
+            .iter()
+            .map(|report| {
+                assert_eq!(report.tag, "report");
+                report.attrs.get("message_id").expect("message_id").as_str()
+            })
+            .collect();
+        assert_eq!(ids, ["MSG-AAA", "MSG-BBB"]);
+    }
+
+    #[test]
+    fn get_reported_messages_iq_is_an_empty_reports_get() {
+        let jid: Jid = "120363000000000001@g.us".parse().unwrap();
+        let iq = GetReportedGroupMessagesIq::new(&jid).build_iq();
+
+        assert_eq!(iq.namespace, GROUP_IQ_NAMESPACE);
+        assert_eq!(iq.query_type, InfoQueryType::Get);
+        assert_eq!(iq.to, jid);
+        let Some(NodeContent::Nodes(nodes)) = &iq.content else {
+            panic!("expected NodeContent::Nodes");
+        };
+        assert_eq!(nodes.len(), 1);
+        assert_eq!(nodes[0].tag, "reports");
+        assert!(nodes[0].content.is_none(), "the get carries no children");
+    }
+
+    #[test]
+    fn reported_messages_response_parses_repeats_and_the_identity_mixin() {
+        let jid: Jid = "120363000000000001@g.us".parse().unwrap();
+        let spec = GetReportedGroupMessagesIq::new(&jid);
+
+        let response = NodeBuilder::new("iq")
+            .attr("type", "result")
+            .attr("addressing_mode", "lid")
+            .children([NodeBuilder::new("reports")
+                .children([
+                    NodeBuilder::new("report")
+                        .attr("message_id", "MSG-AAA")
+                        .children([
+                            NodeBuilder::new("reporter")
+                                .attr("jid", "100000000000001@lid")
+                                .attr("timestamp", "1777415965")
+                                .attr("phone_number", "559980000001@s.whatsapp.net")
+                                .attr("username", "reporter.one")
+                                .build(),
+                            NodeBuilder::new("reporter")
+                                .attr("jid", "100000000000002@lid")
+                                .attr("timestamp", "1777415999")
+                                .build(),
+                        ])
+                        .build(),
+                    NodeBuilder::new("report")
+                        .attr("message_id", "MSG-BBB")
+                        .children([NodeBuilder::new("reporter")
+                            .attr("jid", "100000000000003@lid")
+                            .attr("timestamp", "1777416100")
+                            .build()])
+                        .build(),
+                ])
+                .build()])
+            .build();
+
+        let parsed = spec
+            .parse_response(&response.as_node_ref())
+            .expect("a well-formed reports response should parse");
+
+        assert_eq!(parsed.addressing_mode, Some(AddressingMode::Lid));
+        assert_eq!(parsed.reports.len(), 2);
+        assert_eq!(parsed.reports[0].message_id, "MSG-AAA");
+        assert_eq!(parsed.reports[0].reporters.len(), 2);
+
+        let first = &parsed.reports[0].reporters[0];
+        assert_eq!(first.jid.user, "100000000000001");
+        assert_eq!(first.timestamp, 1_777_415_965);
+        assert_eq!(
+            first.phone_number.as_ref().map(|pn| pn.user.as_str()),
+            Some("559980000001"),
+            "the identity mixin is the LID to PN mapping this response carries"
+        );
+        assert_eq!(first.username.as_deref(), Some("reporter.one"));
+
+        let second = &parsed.reports[0].reporters[1];
+        assert_eq!(second.phone_number, None);
+        assert_eq!(second.username, None);
+
+        assert_eq!(parsed.reports[1].message_id, "MSG-BBB");
+        assert_eq!(parsed.reports[1].reporters.len(), 1);
+    }
+
+    #[test]
+    fn reported_messages_response_without_reports_is_rejected() {
+        let jid: Jid = "120363000000000001@g.us".parse().unwrap();
+        let spec = GetReportedGroupMessagesIq::new(&jid);
+        let response = NodeBuilder::new("iq").attr("type", "result").build();
+        assert!(spec.parse_response(&response.as_node_ref()).is_err());
+    }
+
     #[test]
     fn group_query_iq_with_phash_emits_attr() {
         let jid: Jid = "120363000000000001@g.us".parse().unwrap();
-        let iq = GroupQueryIq::with_phash(&jid, Some("2:abc123".to_string())).build_iq();
+        let iq = GroupQueryIq::with_phash(&jid, Some(CompactString::from("2:abc123"))).build_iq();
         let Some(NodeContent::Nodes(nodes)) = &iq.content else {
             panic!("expected NodeContent::Nodes");
         };
@@ -3564,14 +4899,14 @@ mod tests {
             .build();
         assert!(matches!(
             spec.parse_response(&full.as_node_ref()).unwrap(),
-            GroupInfoOutcome::Full(_)
+            GroupMetadataOutcome::Full(_)
         ));
 
         // Absent <group> → NotModified (server confirmed the phash matched).
         let nm = NodeBuilder::new("iq").build();
         assert!(matches!(
             spec.parse_response(&nm.as_node_ref()).unwrap(),
-            GroupInfoOutcome::NotModified
+            GroupMetadataOutcome::NotModified
         ));
     }
 
@@ -3602,9 +4937,18 @@ mod tests {
             .unwrap();
 
         assert_eq!(groups.groups.len(), 1);
-        assert_eq!(groups.groups[0].subject.as_str(), "Regular group");
+        assert_eq!(
+            groups.groups[0].subject.as_ref().map(GroupSubject::as_str),
+            Some("Regular group")
+        );
         assert_eq!(communities.groups.len(), 1);
-        assert_eq!(communities.groups[0].subject.as_str(), "Parent group");
+        assert_eq!(
+            communities.groups[0]
+                .subject
+                .as_ref()
+                .map(GroupSubject::as_str),
+            Some("Parent group")
+        );
         assert!(communities.groups[0].is_parent_group);
     }
 
@@ -3655,7 +4999,13 @@ mod tests {
 
         assert_eq!(groups.groups.len(), 2);
         assert_eq!(communities.groups.len(), 1);
-        assert_eq!(communities.groups[0].subject.as_str(), "Parent group");
+        assert_eq!(
+            communities.groups[0]
+                .subject
+                .as_ref()
+                .map(GroupSubject::as_str),
+            Some("Parent group")
+        );
     }
 
     #[test]
@@ -3711,6 +5061,16 @@ mod tests {
 
         let over_limit = "a".repeat(GROUP_SUBJECT_MAX_LENGTH + 1);
         assert!(GroupSubject::new(&over_limit).is_err());
+
+        let unicode = "é".repeat(GROUP_SUBJECT_MAX_LENGTH);
+        assert!(GroupSubject::new(&unicode).is_ok());
+        let error = GroupSubject::new(format!("{unicode}é")).unwrap_err();
+        assert_eq!(error.max, GROUP_SUBJECT_MAX_LENGTH);
+        assert_eq!(error.actual, GROUP_SUBJECT_MAX_LENGTH + 1);
+        assert_eq!(
+            error.to_string(),
+            format!("Group subject exceeds {GROUP_SUBJECT_MAX_LENGTH} characters")
+        );
     }
 
     #[test]
@@ -3793,6 +5153,27 @@ mod tests {
             }),
             Some("all_member_link")
         );
+    }
+
+    #[test]
+    fn test_create_group_hidden_presence_is_direct_child() {
+        let visible = build_create_group_node(&GroupCreateOptions::new("Visible"));
+        assert!(
+            visible
+                .get_optional_child_by_tag(&["hidden_group"])
+                .is_none()
+        );
+
+        let parent: Jid = "120363000000000001@g.us".parse().unwrap();
+        let hidden = GroupCreateOptions {
+            linked_parent: Some(parent.clone()),
+            hidden_group: true,
+            ..GroupCreateOptions::new("Hidden")
+        };
+        let node = build_create_group_node(&hidden);
+        assert!(node.get_optional_child_by_tag(&["linked_parent"]).is_some());
+        assert!(node.get_optional_child_by_tag(&["hidden_group"]).is_some());
+        assert_eq!(node.get_children_by_tag("hidden_group").count(), 1);
     }
 
     #[test]
@@ -4398,6 +5779,169 @@ mod tests {
     // -----------------------------------------------------------------------
 
     #[test]
+    fn overview_participating_request_omits_participants_and_description() {
+        let node = GroupParticipatingRequest::overview().into_node();
+        assert!(node.get_optional_child("participants").is_none());
+        assert!(node.get_optional_child("description").is_none());
+        let full = GroupParticipatingRequest::new().into_node();
+        assert!(full.get_optional_child("participants").is_some());
+        assert!(full.get_optional_child("description").is_some());
+    }
+
+    #[test]
+    fn overview_parser_rejects_malformed_linked_parent() {
+        for linked_parent in [
+            NodeBuilder::new("linked_parent").build(),
+            NodeBuilder::new("linked_parent")
+                .attr("jid", "not-a-jid")
+                .build(),
+        ] {
+            let node = NodeBuilder::new("group")
+                .attr("id", "120363000000000041@g.us")
+                .children([linked_parent])
+                .build();
+            assert!(
+                GroupOverviewData::try_from_node(&node).is_err(),
+                "malformed linked_parent must not be treated as standalone"
+            );
+        }
+    }
+
+    #[test]
+    fn overview_parser_ignores_malformed_participants() {
+        // A `<participant>` without `jid`: the full parser rejects it, the
+        // slim overview parser skips it and still succeeds.
+        let node = NodeBuilder::new("group")
+            .attr("id", "120363000000000041@g.us")
+            .attr("subject", "Overview probe")
+            .children([NodeBuilder::new("participant").build()])
+            .build();
+        let overview = GroupOverviewData::try_from_node(&node).unwrap();
+        assert_eq!(overview.subject.as_deref(), Some("Overview probe"));
+        let full_err = GroupMetadataResponse::try_from_node(&node).unwrap_err();
+        assert!(full_err.to_string().contains("jid"));
+    }
+
+    #[test]
+    fn overview_participating_combines_groups_and_communities() {
+        // Both containers present: the overview list must contain both,
+        // with `<communities>` entries marked as parent groups.
+        let response = NodeBuilder::new("iq")
+            .children([
+                NodeBuilder::new("groups")
+                    .children([NodeBuilder::new("group")
+                        .attr("id", "120363000000000041@g.us")
+                        .attr("subject", "Regular group")
+                        .build()])
+                    .build(),
+                NodeBuilder::new("communities")
+                    .children([NodeBuilder::new("community")
+                        .attr("id", "120363000000000042@g.us")
+                        .attr("subject", "Parent group")
+                        .build()])
+                    .build(),
+            ])
+            .build();
+        let overviews = GroupParticipatingOverviewIq::new()
+            .parse_response(&response.as_node_ref())
+            .unwrap()
+            .groups;
+        assert_eq!(overviews.len(), 2);
+        assert_eq!(overviews[0].subject.as_deref(), Some("Regular group"));
+        assert!(!overviews[0].is_parent_group);
+        assert_eq!(overviews[1].subject.as_deref(), Some("Parent group"));
+        assert!(overviews[1].is_parent_group);
+    }
+
+    #[test]
+    fn batch_group_parsers_reject_unexpected_error_codes() {
+        let response = NodeBuilder::new("iq")
+            .children([NodeBuilder::new("groups")
+                .children([NodeBuilder::new("group")
+                    .attr("id", "120363000000000041@g.us")
+                    .attr("error", "500")
+                    .build()])
+                .build()])
+            .build();
+        let response = response.as_node_ref();
+
+        let metadata_error = BatchGetGroupInfoIq::new(&[])
+            .parse_response(&response)
+            .unwrap_err();
+        assert!(
+            metadata_error
+                .to_string()
+                .contains("unexpected batch group error code '500'")
+        );
+
+        let overview_error = BatchGetGroupOverviewIq::new(&[])
+            .parse_response(&response)
+            .unwrap_err();
+        assert!(
+            overview_error
+                .to_string()
+                .contains("unexpected batch group error code '500'")
+        );
+    }
+
+    #[test]
+    fn overview_batch_requires_protocol_truncated_size() {
+        let parse = |truncated: &str, size: Option<&str>| {
+            let mut group = NodeBuilder::new("group")
+                .attr("id", "120363000000000042@g.us")
+                .attr("truncated", truncated);
+            if let Some(size) = size {
+                group = group.attr("size", size);
+            }
+            let response = NodeBuilder::new("iq")
+                .children([NodeBuilder::new("groups").children([group.build()]).build()])
+                .build();
+            BatchGetGroupOverviewIq::new(&[]).parse_response(&response.as_node_ref())
+        };
+
+        let results = parse("true", Some("42")).unwrap();
+        assert!(matches!(
+            results.as_slice(),
+            [BatchGroupOverviewResult::Truncated { size: 42, .. }]
+        ));
+        assert!(parse("true", None).is_err());
+        assert!(parse("not-a-boolean", None).is_err());
+        assert!(parse("true", Some("not-a-number")).is_err());
+        assert!(
+            parse(
+                "true",
+                Some(&(GROUP_INFO_PARTICIPANT_LIMIT + 1).to_string())
+            )
+            .is_err()
+        );
+    }
+
+    #[test]
+    fn overview_batch_parses_slim_without_participants() {
+        let response = NodeBuilder::new("iq")
+            .children([NodeBuilder::new("groups")
+                .children([NodeBuilder::new("group")
+                    .attr("id", "120363000000000041@g.us")
+                    .attr("subject", "Batch probe")
+                    .attr("size", "5")
+                    .children([NodeBuilder::new("participant").build()])
+                    .build()])
+                .build()])
+            .build();
+        let results = BatchGetGroupOverviewIq::new(&[])
+            .parse_response(&response.as_node_ref())
+            .unwrap();
+        assert_eq!(results.len(), 1);
+        match &results[0] {
+            BatchGroupOverviewResult::Full(info) => {
+                assert_eq!(info.subject.as_deref(), Some("Batch probe"));
+                assert_eq!(info.size, Some(5));
+            }
+            other => panic!("expected Full, got {other:?}"),
+        }
+    }
+
+    #[test]
     fn participating_groups_accepts_current_and_legacy_envelopes() {
         let spec = GroupParticipatingIq::new();
         for (container_tag, item_tag) in [("groups", "group"), ("communities", "community")] {
@@ -4425,7 +5969,7 @@ mod tests {
             closed: true,
             allow_non_admin_sub_group_creation: true,
             create_general_chat: true,
-            ..Default::default()
+            ..GroupCreateOptions::new("My Community")
         };
 
         let node = build_create_group_node(&options);
@@ -4458,7 +6002,7 @@ mod tests {
         let options = GroupCreateOptions {
             subject: "Regular Group".to_string(),
             is_parent: false,
-            ..Default::default()
+            ..GroupCreateOptions::new("Regular Group")
         };
 
         let node = build_create_group_node(&options);
@@ -4493,6 +6037,40 @@ mod tests {
     }
 
     #[test]
+    fn test_link_subgroups_iq_build_mixes_visibility_per_group() {
+        let parent: Jid = "120363000000000001@g.us".parse().unwrap();
+        let visible: Jid = "120363000000000002@g.us".parse().unwrap();
+        let hidden: Jid = "120363000000000003@g.us".parse().unwrap();
+        let spec = LinkSubgroupsIq::new_with_groups(
+            &parent,
+            &[
+                LinkSubgroup::visible(visible.clone()),
+                LinkSubgroup::hidden(hidden.clone()),
+            ],
+        );
+        let iq = spec.build_iq();
+        let Some(NodeContent::Nodes(nodes)) = &iq.content else {
+            panic!("expected nodes content");
+        };
+        let link = nodes[0].get_children_by_tag("link").next().unwrap();
+        let mut groups = link.get_children_by_tag("group");
+        let visible_node = groups.next().unwrap();
+        let hidden_node = groups.next().unwrap();
+        assert_eq!(visible_node.attrs().optional_jid("jid"), Some(visible));
+        assert!(
+            visible_node
+                .get_optional_child_by_tag(&["hidden_group"])
+                .is_none()
+        );
+        assert_eq!(hidden_node.attrs().optional_jid("jid"), Some(hidden));
+        assert!(
+            hidden_node
+                .get_optional_child_by_tag(&["hidden_group"])
+                .is_some()
+        );
+    }
+
+    #[test]
     fn test_link_subgroups_iq_parse_response() {
         let parent: Jid = "120363000000000001@g.us".parse().unwrap();
         let sub: Jid = "120363000000000002@g.us".parse().unwrap();
@@ -4513,6 +6091,35 @@ mod tests {
         assert_eq!(result.groups.len(), 1);
         assert_eq!(result.groups[0].jid, sub);
         assert!(result.groups[0].error.is_none());
+    }
+
+    #[test]
+    fn link_subgroups_missing_links_preserves_parser_cause() {
+        let parent = Jid::new("120363000000000001", Server::Group);
+        let response = NodeBuilder::new("iq").build();
+        let error = LinkSubgroupsIq::new(&parent, &[])
+            .parse_response(&response.as_node_ref())
+            .unwrap_err();
+        let source = std::error::Error::source(&error).unwrap();
+        assert!(matches!(
+            source.downcast_ref::<crate::iq::node::IqParseError>(),
+            Some(crate::iq::node::IqParseError::MissingChild { tag }) if tag == "links"
+        ));
+        let binary = GroupNodeError::from(wacore_binary::BinaryError::MissingAttr("id".into()));
+        assert!(
+            std::error::Error::source(&binary)
+                .unwrap()
+                .is::<wacore_binary::BinaryError>()
+        );
+        let context =
+            GroupNodeError::from(super::super::contextual::IqResponseError::MissingChild {
+                tag: "group",
+            });
+        assert!(
+            std::error::Error::source(&context)
+                .unwrap()
+                .is::<super::super::contextual::IqResponseError>()
+        );
     }
 
     #[test]
@@ -4644,7 +6251,7 @@ mod tests {
             ])
             .build();
 
-        let response = GroupInfoResponse::try_from_node(&node).unwrap();
+        let response = GroupMetadataResponse::try_from_node(&node).unwrap();
         assert!(response.is_parent_group);
         assert!(response.allow_non_admin_sub_group_creation);
         assert!(response.parent_group_jid.is_none());
@@ -4666,7 +6273,7 @@ mod tests {
             ])
             .build();
 
-        let response = GroupInfoResponse::try_from_node(&node).unwrap();
+        let response = GroupMetadataResponse::try_from_node(&node).unwrap();
         assert!(!response.is_parent_group);
         assert!(response.is_default_sub_group);
         assert_eq!(response.parent_group_jid, Some(parent_jid.parse().unwrap()));
@@ -4687,7 +6294,7 @@ mod tests {
                 .build()])
             .build();
 
-        let response = GroupInfoResponse::try_from_node(&node).unwrap();
+        let response = GroupMetadataResponse::try_from_node(&node).unwrap();
         assert_eq!(response.description.as_deref(), Some("Hello world"));
         assert_eq!(response.description_id.as_deref(), Some("desc123"));
         assert_eq!(
@@ -4775,7 +6382,7 @@ mod tests {
             ])
             .build();
 
-        let response = GroupInfoResponse::try_from_node(&node).unwrap();
+        let response = GroupMetadataResponse::try_from_node(&node).unwrap();
         assert_eq!(response.notify.as_deref(), Some("Fixture notification"));
         assert_eq!(
             response.creator_pn,
@@ -4866,7 +6473,7 @@ mod tests {
             Some("fixture.fallback")
         );
 
-        let round_trip = GroupInfoResponse::try_from_node(&response.into_node()).unwrap();
+        let round_trip = GroupMetadataResponse::try_from_node(&response.into_node()).unwrap();
         assert_eq!(round_trip.ephemeral.unwrap().expiration, Some(0));
         assert_eq!(
             round_trip.description_owner_username.as_deref(),
@@ -4896,7 +6503,7 @@ mod tests {
                 .build()])
             .build();
 
-        let response = GroupInfoResponse::try_from_node(&node).unwrap();
+        let response = GroupMetadataResponse::try_from_node(&node).unwrap();
         assert!(response.is_parent_group);
         assert!(!response.parent_membership_approval_required);
     }
@@ -4932,9 +6539,41 @@ mod tests {
                 .build()])
             .build();
 
-        let response = GroupInfoResponse::try_from_node(&node).unwrap();
+        let response = GroupMetadataResponse::try_from_node(&node).unwrap();
         assert!(response.is_suspended);
         assert!(!response.suspension_can_auto_file);
+    }
+
+    #[test]
+    fn test_group_info_response_defaults_absent_subject() {
+        let absent = NodeBuilder::new("group")
+            .attr("id", "120363000000000025@g.us")
+            .build();
+        let empty = NodeBuilder::new("group")
+            .attr("id", "120363000000000026@g.us")
+            .attr("subject", "")
+            .build();
+
+        let absent = GroupMetadataResponse::try_from_node(&absent).unwrap();
+        let empty = GroupMetadataResponse::try_from_node(&empty).unwrap();
+
+        assert!(absent.subject.is_none());
+        assert_eq!(empty.subject.as_ref().map(GroupSubject::as_str), Some(""));
+        assert!(
+            absent
+                .into_node()
+                .attrs()
+                .optional_string("subject")
+                .is_none()
+        );
+        assert_eq!(
+            empty
+                .into_node()
+                .attrs()
+                .optional_string("subject")
+                .as_deref(),
+            Some("")
+        );
     }
 
     #[test]
@@ -4949,8 +6588,8 @@ mod tests {
             .children([NodeBuilder::new("ephemeral").build()])
             .build();
 
-        let absent = GroupInfoResponse::try_from_node(&without_ephemeral).unwrap();
-        let empty = GroupInfoResponse::try_from_node(&with_empty_ephemeral).unwrap();
+        let absent = GroupMetadataResponse::try_from_node(&without_ephemeral).unwrap();
+        let empty = GroupMetadataResponse::try_from_node(&with_empty_ephemeral).unwrap();
 
         assert!(absent.ephemeral.is_none());
         assert_eq!(empty.ephemeral, Some(GroupEphemeralSettings::default()));
@@ -4992,7 +6631,7 @@ mod tests {
 
         for fixture in fixtures {
             assert!(
-                GroupInfoResponse::try_from_node(&fixture).is_err(),
+                GroupMetadataResponse::try_from_node(&fixture).is_err(),
                 "out-of-range group metadata must be rejected: {fixture:?}"
             );
         }
@@ -5009,7 +6648,7 @@ mod tests {
                 .build()])
             .build();
 
-        let response = GroupInfoResponse::try_from_node(&node).unwrap();
+        let response = GroupMetadataResponse::try_from_node(&node).unwrap();
         let serialized = response.into_node();
         let description = serialized
             .get_optional_child("description")
@@ -5028,6 +6667,80 @@ mod tests {
         );
     }
 
+    /// Community creation restores omitted parent markers from the requested
+    /// settings without elevating explicit false values, for both reply tags.
+    #[test]
+    fn test_community_create_iq_success_restores_parent_options() {
+        let subject = GroupSubject::new("Community fixture").unwrap();
+        for tag in ["group", "community"] {
+            for closed in [false, true] {
+                for allow in [false, true] {
+                    for general in [false, true] {
+                        let spec = CommunityCreateIq::new(&subject, closed, allow, general);
+                        let iq = NodeBuilder::new("iq")
+                            .children([NodeBuilder::new(tag)
+                                .attr("id", "120363000000000001")
+                                .attr("subject", "Server subject")
+                                .build()])
+                            .build();
+                        let response = spec.parse_response(&iq.as_node_ref()).unwrap();
+                        assert!(response.is_parent_group);
+                        assert!(response.parent_group_jid.is_none());
+                        assert_eq!(response.parent_membership_approval_required, closed);
+                        assert_eq!(response.allow_non_admin_sub_group_creation, allow);
+                        assert_eq!(
+                            response.subject.as_ref().unwrap().as_str(),
+                            "Server subject"
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    /// A false request preference never erases affirmative server metadata.
+    #[test]
+    fn test_community_create_iq_success_keeps_server_parent_options() {
+        let subject = GroupSubject::new("Community fixture").unwrap();
+        let spec = CommunityCreateIq::new(&subject, false, false, false);
+        let iq = NodeBuilder::new("iq")
+            .children([NodeBuilder::new("group")
+                .attr("id", "120363000000000001")
+                .children([
+                    NodeBuilder::new("parent")
+                        .attr("default_membership_approval_mode", "request_required")
+                        .build(),
+                    NodeBuilder::new("allow_non_admin_sub_group_creation").build(),
+                ])
+                .build()])
+            .build();
+        let response = spec.parse_response(&iq.as_node_ref()).unwrap();
+        assert!(response.is_parent_group);
+        assert!(response.parent_membership_approval_required);
+        assert!(response.allow_non_admin_sub_group_creation);
+    }
+
+    /// Server-supplied subgroup identity prevents the parent fallback overlay.
+    #[test]
+    fn test_community_create_iq_success_keeps_linked_subgroup_identity() {
+        let subject = GroupSubject::new("Community fixture").unwrap();
+        let spec = CommunityCreateIq::new(&subject, true, true, true);
+        let parent = Jid::group("120363000000000001");
+        let iq = NodeBuilder::new("iq")
+            .children([NodeBuilder::new("group")
+                .attr("id", "120363000000000002")
+                .children([NodeBuilder::new("linked_parent")
+                    .attr("jid", &parent)
+                    .build()])
+                .build()])
+            .build();
+        let response = spec.parse_response(&iq.as_node_ref()).unwrap();
+        assert_eq!(response.parent_group_jid, Some(parent));
+        assert!(!response.is_parent_group);
+        assert!(!response.parent_membership_approval_required);
+        assert!(!response.allow_non_admin_sub_group_creation);
+    }
+
     /// `parse_response` should overlay parent settings from the request when
     /// the server omits `<parent>` from a community-create reply (WA Web's
     /// CreateJob never reads parent markers from the response either).
@@ -5038,7 +6751,7 @@ mod tests {
             is_parent: true,
             closed: true,
             allow_non_admin_sub_group_creation: true,
-            ..Default::default()
+            ..GroupCreateOptions::new("My Community")
         };
         let spec = GroupCreateIq::new(options);
 
@@ -5066,7 +6779,7 @@ mod tests {
             subject: "Closed Community".into(),
             is_parent: true,
             allow_non_admin_sub_group_creation: false,
-            ..Default::default()
+            ..GroupCreateOptions::new("Closed Community")
         };
         let spec = GroupCreateIq::new(options);
 
@@ -5091,7 +6804,7 @@ mod tests {
             subject: "Community".into(),
             is_parent: true,
             allow_non_admin_sub_group_creation: false,
-            ..Default::default()
+            ..GroupCreateOptions::new("Community")
         };
         let spec = GroupCreateIq::new(options);
 
@@ -5114,7 +6827,7 @@ mod tests {
         let options = GroupCreateOptions {
             subject: "Subgroup".into(),
             linked_parent: Some(parent.clone()),
-            ..Default::default()
+            ..GroupCreateOptions::new("Subgroup")
         };
         let iq = GroupCreateIq::new(options).build_iq();
         let Some(NodeContent::Nodes(nodes)) = &iq.content else {
@@ -5143,7 +6856,7 @@ mod tests {
             allow_non_admin_sub_group_creation: true,
             create_general_chat: true,
             linked_parent: Some(parent.clone()),
-            ..Default::default()
+            ..GroupCreateOptions::new("Conflicting")
         };
         let iq = GroupCreateIq::new(options).build_iq();
         let Some(NodeContent::Nodes(nodes)) = &iq.content else {
@@ -5167,7 +6880,7 @@ mod tests {
             is_parent: true,
             allow_non_admin_sub_group_creation: true,
             linked_parent: Some(parent.clone()),
-            ..Default::default()
+            ..GroupCreateOptions::new("Subgroup")
         };
         let spec = GroupCreateIq::new(options);
 
@@ -5192,7 +6905,7 @@ mod tests {
         let options = GroupCreateOptions {
             subject: "Group with desc".into(),
             description: Some(GroupDescription::new("Hello, group").unwrap()),
-            ..Default::default()
+            ..GroupCreateOptions::new("Group with desc")
         };
         let iq = GroupCreateIq::new(options).build_iq();
         let Some(NodeContent::Nodes(nodes)) = &iq.content else {
@@ -5242,7 +6955,7 @@ mod tests {
             subject: "Plain Group".into(),
             is_parent: false,
             allow_non_admin_sub_group_creation: false,
-            ..Default::default()
+            ..GroupCreateOptions::new("Plain Group")
         };
         let spec = GroupCreateIq::new(options);
 
@@ -5256,6 +6969,37 @@ mod tests {
 
         assert!(!response.is_parent_group);
         assert!(!response.allow_non_admin_sub_group_creation);
+    }
+
+    /// Mode values are not in the token dictionary, so on the wire they
+    /// arrive as raw bytes (BINARY_8), not as `String` content.
+    #[test]
+    fn test_group_info_response_parses_modes_from_bytes_content() {
+        let node = NodeBuilder::new("group")
+            .attr("id", "120363000000000001")
+            .attr("subject", "test")
+            .attr("creation", "1700000000")
+            .children([
+                NodeBuilder::new("member_link_mode")
+                    .bytes(b"admin_link".to_vec())
+                    .build(),
+                NodeBuilder::new("member_add_mode")
+                    .bytes(b"admin_add".to_vec())
+                    .build(),
+                NodeBuilder::new("member_share_group_history_mode")
+                    .bytes(b"all_member_share".to_vec())
+                    .build(),
+            ])
+            .build();
+
+        let response = GroupMetadataResponse::try_from_node(&node).unwrap();
+
+        assert_eq!(response.member_link_mode, Some(MemberLinkMode::AdminLink));
+        assert_eq!(response.member_add_mode, Some(MemberAddMode::AdminAdd));
+        assert_eq!(
+            response.member_share_history_mode,
+            Some(MemberShareHistoryMode::AllMemberShare)
+        );
     }
 
     /// Mirrors the wire-format shape of a real `<create>` IQ result for a LID
@@ -5298,10 +7042,13 @@ mod tests {
             ])
             .build();
 
-        let response = GroupInfoResponse::try_from_node(&node).unwrap();
+        let response = GroupMetadataResponse::try_from_node(&node).unwrap();
 
         assert_eq!(response.id.to_string(), "120363000000000001@g.us");
-        assert_eq!(response.subject.as_str(), "test");
+        assert_eq!(
+            response.subject.as_ref().map(GroupSubject::as_str),
+            Some("test")
+        );
         assert_eq!(response.addressing_mode, AddressingMode::Lid);
         assert_eq!(response.creation_time, Some(1700000000));
         assert_eq!(response.subject_time, Some(1700000000));
@@ -5327,7 +7074,7 @@ mod tests {
             .attr("subject", "Test Group")
             .build();
 
-        let response = GroupInfoResponse::try_from_node(&node).unwrap();
+        let response = GroupMetadataResponse::try_from_node(&node).unwrap();
         assert!(response.description.is_none());
         assert!(response.description_id.is_none());
         assert!(response.description_owner.is_none());
@@ -5369,5 +7116,409 @@ mod tests {
             accept.attrs().optional_string("admin").as_deref(),
             Some("5511999887766@s.whatsapp.net"),
         );
+    }
+
+    const TEST_GROUP_JID: &str = "120363000000000042@g.us";
+    const TEST_PARENT_JID: &str = "120363000000000001@g.us";
+    const TEST_ADMIN_JID: &str = "5511999887766@s.whatsapp.net";
+    const TEST_INVITE_CODE: &str = "A1B2C3D4";
+    const TEST_INVITE_EXPIRATION: i64 = 1_700_000_123;
+
+    fn v4_spec() -> (Jid, AcceptGroupInviteV4Iq) {
+        let group_jid: Jid = TEST_GROUP_JID.parse().unwrap();
+        let admin_jid: Jid = TEST_ADMIN_JID.parse().unwrap();
+        let spec = AcceptGroupInviteV4Iq::new(
+            &group_jid,
+            TEST_INVITE_CODE,
+            TEST_INVITE_EXPIRATION,
+            &admin_jid,
+        );
+        (group_jid, spec)
+    }
+
+    /// `<iq type="result" from=...>` carrying `children` (empty means a bare
+    /// result: no content at all, not an empty child list).
+    fn result_iq(from: &str, children: Vec<Node>) -> Node {
+        let mut iq = NodeBuilder::new("iq")
+            .attr("type", "result")
+            .attr("from", from);
+        if !children.is_empty() {
+            iq = iq.children(children);
+        }
+        iq.build()
+    }
+
+    fn bare_join_result() -> Node {
+        result_iq(TEST_GROUP_JID, Vec::new())
+    }
+
+    fn approval_child(jid: &str) -> Node {
+        NodeBuilder::new(JOIN_APPROVAL_CHILD)
+            .attr("jid", jid)
+            .build()
+    }
+
+    /// Locks the parser above to the generated join-shape constants: if the next
+    /// sync flips them, this fails and the parser owes a re-read.
+    #[test]
+    fn test_join_success_shapes_match_the_ir_lock() {
+        use crate::iq::join_shapes;
+        assert_eq!(
+            join_shapes::ACCEPT_GROUP_ADD_SUCCESS,
+            &[
+                (
+                    "AcceptGroupAddResponseGroupJoinRequestSuccess",
+                    &["membership_approval_request"][..]
+                ),
+                ("AcceptGroupAddResponseSuccess", &[][..]),
+            ]
+        );
+    }
+
+    /// A bare result joins with the request's group JID.
+    #[test]
+    fn test_accept_group_invite_v4_bare_result_joins() {
+        let (group_jid, spec) = v4_spec();
+        let iq = bare_join_result();
+        let result = spec.parse_response(&iq.as_node_ref()).unwrap();
+        assert_eq!(result, JoinGroupResult::Joined(group_jid));
+    }
+
+    /// Reject an unrecognized child.
+    #[test]
+    fn test_join_linked_group_unknown_child_is_rejected() {
+        let (_, spec) = linked_spec();
+        let iq = result_iq(
+            TEST_PARENT_JID,
+            vec![NodeBuilder::new("unexpected").build()],
+        );
+        assert!(spec.parse_response(&iq.as_node_ref()).is_err());
+    }
+
+    #[test]
+    fn test_join_linked_group_wrapper_with_sibling_is_not_enough() {
+        // The tolerance covers exactly the wrapper shape; an approval request
+        // beside it still reports pending, and any other sibling still fails.
+        let (subgroup, spec) = linked_spec();
+        let wrapper = NodeBuilder::new("linked_group")
+            .children([NodeBuilder::new(JOIN_GROUP_CHILD)
+                .attr("id", "120363000000000042")
+                .build()])
+            .build();
+        let approval = approval_child(TEST_GROUP_JID);
+        let iq = result_iq(TEST_PARENT_JID, vec![wrapper, approval]);
+        let result = spec.parse_response(&iq.as_node_ref()).unwrap();
+        assert_eq!(result, JoinGroupResult::PendingApproval(subgroup));
+
+        let (_, spec) = linked_spec();
+        let wrapper = NodeBuilder::new("linked_group")
+            .children([NodeBuilder::new(JOIN_GROUP_CHILD)
+                .attr("id", "120363000000000042")
+                .build()])
+            .build();
+        let iq = result_iq(
+            TEST_PARENT_JID,
+            vec![wrapper, NodeBuilder::new("unexpected").build()],
+        );
+        assert!(spec.parse_response(&iq.as_node_ref()).is_err());
+    }
+
+    /// The official bare success does not inspect content after a failed gate.
+    #[test]
+    fn test_accept_group_invite_v4_scalar_content_reaches_bare_success() {
+        let (group, spec) = v4_spec();
+        let iq = NodeBuilder::new("iq")
+            .attr("type", "result")
+            .attr("from", TEST_GROUP_JID)
+            .apply_content(Some(NodeContent::String("unexpected payload".into())))
+            .build();
+        assert_eq!(
+            spec.parse_response(&iq.as_node_ref()).unwrap(),
+            JoinGroupResult::Joined(group)
+        );
+    }
+
+    #[test]
+    fn test_accept_group_invite_v4_group_child_still_joins() {
+        let (group_jid, spec) = v4_spec();
+        let group = NodeBuilder::new(JOIN_GROUP_CHILD)
+            .attr("jid", TEST_GROUP_JID)
+            .build();
+        let iq = result_iq(TEST_GROUP_JID, vec![group]);
+        let result = spec.parse_response(&iq.as_node_ref()).unwrap();
+        assert_eq!(result, JoinGroupResult::Joined(group_jid));
+    }
+
+    #[test]
+    fn test_accept_group_invite_v4_approval_child_stays_pending() {
+        let (group_jid, spec) = v4_spec();
+        let iq = result_iq(TEST_GROUP_JID, vec![approval_child(TEST_GROUP_JID)]);
+        let result = spec.parse_response(&iq.as_node_ref()).unwrap();
+        assert_eq!(result, JoinGroupResult::PendingApproval(group_jid));
+    }
+
+    fn linked_spec() -> (Jid, JoinLinkedGroupIq) {
+        let parent: Jid = TEST_PARENT_JID.parse().unwrap();
+        let subgroup: Jid = TEST_GROUP_JID.parse().unwrap();
+        let spec = JoinLinkedGroupIq::new(&parent, &subgroup);
+        (subgroup, spec)
+    }
+
+    /// Locks the linked-group join parser to its generated shapes: a bare
+    /// result and an approval-gated variant, like the V4 accept.
+    #[test]
+    fn test_join_linked_group_shapes_match_the_ir_lock() {
+        use crate::iq::join_shapes;
+        assert_eq!(
+            join_shapes::JOIN_LINKED_GROUP_SUCCESS,
+            &[
+                (
+                    "JoinLinkedGroupResponseGroupJoinRequestSuccess",
+                    &["membership_approval_request"][..]
+                ),
+                ("JoinLinkedGroupResponseSuccess", &[][..]),
+            ]
+        );
+    }
+
+    #[test]
+    fn test_join_linked_group_bare_result_joins_subgroup() {
+        let (subgroup, spec) = linked_spec();
+        let iq = result_iq(TEST_PARENT_JID, Vec::new());
+        let result = spec.parse_response(&iq.as_node_ref()).unwrap();
+        assert_eq!(result, JoinGroupResult::Joined(subgroup));
+    }
+
+    #[test]
+    fn test_join_linked_group_approval_child_stays_pending() {
+        let (subgroup, spec) = linked_spec();
+        let iq = result_iq(TEST_PARENT_JID, vec![approval_child(TEST_GROUP_JID)]);
+        let result = spec.parse_response(&iq.as_node_ref()).unwrap();
+        assert_eq!(result, JoinGroupResult::PendingApproval(subgroup));
+    }
+
+    #[test]
+    fn test_join_linked_group_linked_group_wrapper_is_tolerated() {
+        // Compatibility allowance: a query-shaped answer joins its inner group.
+        let (_, spec) = linked_spec();
+        let group = NodeBuilder::new(JOIN_GROUP_CHILD)
+            .attr("id", "120363000000000042")
+            .build();
+        let linked = NodeBuilder::new("linked_group")
+            .attr("jid", TEST_GROUP_JID)
+            .children([group])
+            .build();
+        let iq = result_iq(TEST_PARENT_JID, vec![linked]);
+        let result = spec.parse_response(&iq.as_node_ref()).unwrap();
+        assert_eq!(
+            result,
+            JoinGroupResult::Joined(TEST_GROUP_JID.parse().unwrap())
+        );
+    }
+
+    #[test]
+    fn test_get_group_profile_pictures_build_iq_server_routing() {
+        let group1: Jid = "120363000000000001@g.us".parse().unwrap();
+        let group2: Jid = "120363000000000002@g.us".parse().unwrap();
+
+        let iq = GetGroupProfilePicturesIq::with_type(&[
+            (group1.clone(), PictureType::Preview),
+            (group2.clone(), PictureType::Image),
+        ])
+        .build_iq();
+
+        assert_eq!(iq.namespace, GROUP_IQ_NAMESPACE);
+        assert_eq!(iq.to, Jid::new("", Server::Group));
+
+        let Some(NodeContent::Nodes(nodes)) = &iq.content else {
+            panic!("expected NodeContent::Nodes");
+        };
+        assert_eq!(nodes.len(), 1);
+        assert_eq!(nodes[0].tag, "pictures");
+
+        let pics: Vec<_> = nodes[0].get_children_by_tag("picture").collect();
+        assert_eq!(pics.len(), 2);
+
+        assert_eq!(
+            pics[0]
+                .attrs
+                .get("sub_group_jid")
+                .map(|v| v.as_str())
+                .as_deref(),
+            Some("120363000000000001@g.us")
+        );
+        assert_eq!(
+            pics[0].attrs.get("type").map(|v| v.as_str()).as_deref(),
+            Some("preview")
+        );
+        assert_eq!(
+            pics[0].attrs.get("query").map(|v| v.as_str()).as_deref(),
+            Some("url")
+        );
+
+        assert_eq!(
+            pics[1]
+                .attrs
+                .get("sub_group_jid")
+                .map(|v| v.as_str())
+                .as_deref(),
+            Some("120363000000000002@g.us")
+        );
+        assert_eq!(
+            pics[1].attrs.get("type").map(|v| v.as_str()).as_deref(),
+            Some("image")
+        );
+        assert_eq!(
+            pics[1].attrs.get("query").map(|v| v.as_str()).as_deref(),
+            Some("url")
+        );
+    }
+
+    #[test]
+    fn test_get_group_profile_pictures_build_iq_community_routing() {
+        let community: Jid = "120363000000000099@g.us".parse().unwrap();
+        let entry = GroupPictureEntry::new(&community, PictureType::Image)
+            .with_existing_id("photo-42")
+            .as_parent_group(true);
+
+        let iq = GetGroupProfilePicturesIq::with_entries(vec![entry])
+            .with_to_jid(community.clone())
+            .build_iq();
+
+        assert_eq!(iq.namespace, GROUP_IQ_NAMESPACE);
+        assert_eq!(iq.to, community);
+
+        let Some(NodeContent::Nodes(nodes)) = &iq.content else {
+            panic!("expected NodeContent::Nodes");
+        };
+        assert_eq!(nodes[0].tag, "pictures");
+
+        let pics: Vec<_> = nodes[0].get_children_by_tag("picture").collect();
+        assert_eq!(pics.len(), 1);
+        assert_eq!(
+            pics[0]
+                .attrs
+                .get("parent_group_jid")
+                .map(|v| v.as_str())
+                .as_deref(),
+            Some("120363000000000099@g.us")
+        );
+        assert_eq!(
+            pics[0].attrs.get("id").map(|v| v.as_str()).as_deref(),
+            Some("photo-42")
+        );
+        assert_eq!(
+            pics[0].attrs.get("type").map(|v| v.as_str()).as_deref(),
+            Some("image")
+        );
+        assert_eq!(
+            pics[0].attrs.get("query").map(|v| v.as_str()).as_deref(),
+            Some("url")
+        );
+    }
+
+    #[test]
+    fn test_get_group_profile_pictures_parse_response_with_status_codes() {
+        let group1: Jid = "120363000000000001@g.us".parse().unwrap();
+        let group2: Jid = "120363000000000002@g.us".parse().unwrap();
+        let group3: Jid = "120363000000000003@g.us".parse().unwrap();
+        let group4: Jid = "120363000000000004@g.us".parse().unwrap();
+
+        let spec = GetGroupProfilePicturesIq::new(&[
+            group1.clone(),
+            group2.clone(),
+            group3.clone(),
+            group4.clone(),
+        ]);
+
+        let response = NodeBuilder::new("iq")
+            .attr("type", "result")
+            .children([NodeBuilder::new("pictures")
+                .children([
+                    // 1. Success
+                    NodeBuilder::new("picture")
+                        .attr("sub_group_jid", "120363000000000001@g.us")
+                        .attr("id", "pic-1")
+                        .attr("url", "https://pps.whatsapp.net/pic1.jpg")
+                        .attr("direct_path", "/v/pic1.jpg")
+                        .build(),
+                    // 2. Unchanged (status 304)
+                    NodeBuilder::new("picture")
+                        .attr("sub_group_jid", "120363000000000002@g.us")
+                        .attr("status", "304")
+                        .build(),
+                    // 3. Not found (status 204)
+                    NodeBuilder::new("picture")
+                        .attr("sub_group_jid", "120363000000000003@g.us")
+                        .attr("status", "204")
+                        .build(),
+                    // 4. Server error (status 500)
+                    NodeBuilder::new("picture")
+                        .attr("parent_group_jid", "120363000000000004@g.us")
+                        .attr("status", "500")
+                        .build(),
+                ])
+                .build()])
+            .build();
+
+        let results = spec.parse_response(&response.as_node_ref()).unwrap();
+        assert_eq!(results.len(), 4);
+
+        // Group 1: Found
+        assert_eq!(results[0].group_jid, group1);
+        assert!(results[0].is_found());
+        assert!(!results[0].is_unchanged());
+        assert!(!results[0].is_not_found());
+        assert_eq!(
+            results[0].url.as_deref(),
+            Some("https://pps.whatsapp.net/pic1.jpg")
+        );
+        assert_eq!(results[0].photo_id.as_deref(), Some("pic-1"));
+        assert_eq!(
+            results[0].outcome(),
+            GroupProfilePictureOutcome::Found {
+                url: "https://pps.whatsapp.net/pic1.jpg".to_string(),
+                direct_path: Some("/v/pic1.jpg".to_string()),
+                photo_id: Some("pic-1".to_string()),
+            }
+        );
+
+        // Group 2: Unchanged (304)
+        assert_eq!(results[1].group_jid, group2);
+        assert!(results[1].is_unchanged());
+        assert_eq!(results[1].status, Some(304));
+        assert_eq!(results[1].outcome(), GroupProfilePictureOutcome::Unchanged);
+
+        // Group 3: NotFound (204)
+        assert_eq!(results[2].group_jid, group3);
+        assert!(results[2].is_not_found());
+        assert_eq!(results[2].status, Some(204));
+        assert_eq!(results[2].outcome(), GroupProfilePictureOutcome::NotFound);
+
+        // Group 4: Server Error (500)
+        assert_eq!(results[3].group_jid, group4);
+        assert_eq!(results[3].status, Some(500));
+        assert_eq!(
+            results[3].outcome(),
+            GroupProfilePictureOutcome::Error { code: 500 }
+        );
+    }
+
+    #[test]
+    fn test_get_group_profile_pictures_parse_malformed_jid_fails() {
+        let group: Jid = "120363000000000001@g.us".parse().unwrap();
+        let spec = GetGroupProfilePicturesIq::new(&[group]);
+
+        let response = NodeBuilder::new("iq")
+            .attr("type", "result")
+            .children([NodeBuilder::new("pictures")
+                .children([NodeBuilder::new("picture")
+                    .attr("sub_group_jid", "invalid@@@")
+                    .attr("status", "200")
+                    .build()])
+                .build()])
+            .build();
+
+        assert!(spec.parse_response(&response.as_node_ref()).is_err());
     }
 }

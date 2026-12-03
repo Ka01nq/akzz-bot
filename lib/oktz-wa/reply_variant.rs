@@ -45,10 +45,10 @@ use std::path::{Path, PathBuf};
 use oktz_core::config::Runtime;
 use whatsapp_rust::prelude::wa;
 use whatsapp_rust::wacore::proto_helpers::MessageBuilderExt;
-use whatsapp_rust::waproto::buffa::MessageField;
-use whatsapp_rust::waproto::whatsapp::__buffa::oneof::message::interactive_message::InteractiveMessage as ImOneof;
+use whatsapp_rust::waproto::protobuf::MessageField;
 use whatsapp_rust::waproto::whatsapp::context_info::ForwardedNewsletterMessageInfo;
 use whatsapp_rust::waproto::whatsapp::message::extended_text_message::PreviewType;
+use whatsapp_rust::waproto::whatsapp::message::interactive_message::InteractiveMessage as ImOneof;
 use whatsapp_rust::waproto::whatsapp::message::interactive_message::header::Media as HeaderMedia;
 use whatsapp_rust::waproto::whatsapp::message::interactive_message::native_flow_message::NativeFlowButton;
 use whatsapp_rust::waproto::whatsapp::message::interactive_message::{Body, Header};
@@ -282,17 +282,17 @@ fn nomor(sender: &str) -> &str {
 /// `sendEphemeral: true` di JS tidak punya padanan proto di `ContactMessage`
 /// (`whatsapp.proto:3105-3110`), jadi memang tidak ada di wire.
 fn kontak_palsu(input: &VariantInput<'_>) -> QuoteSource {
+    let mut msg = wa::Message::default();
+    msg.contact_message = MessageField::some({
+        let mut c = wa::message::ContactMessage::default();
+        c.display_name = Some(format!("{EMAIL_BATU_KARANG} {}", nama_bot(input.config)));
+        c.vcard = Some(VCARD_KONTAK_PALSU.to_string());
+        c
+    });
     QuoteSource {
         stanza_id: String::new(),
         participant: Some("0@s.whatsapp.net".into()),
-        message: Box::new(wa::Message {
-            contact_message: MessageField::some(wa::message::ContactMessage {
-                display_name: Some(format!("{EMAIL_BATU_KARANG} {}", nama_bot(input.config))),
-                vcard: Some(VCARD_KONTAK_PALSU.to_string()),
-                ..Default::default()
-            }),
-            ..Default::default()
-        }),
+        message: Box::new(msg),
     }
 }
 
@@ -377,24 +377,22 @@ fn link_preview(input: &VariantInput<'_>) -> PendingMedia {
         true,
     ));
 
-    let ext = wa::message::ExtendedTextMessage {
-        text: Some(format!("{website}\n\n{}", input.text)),
-        matched_text: Some(website.to_string()),
-        // `canonicalUrl` hanya ada di `ConsumerApplication.ExtendedTextMessage`,
-        // BUKAN di `Message.ExtendedTextMessage` yang dipakai oneof pesan
-        // (`waproto-0.7.0/src/whatsapp.proto:3209-3241`) — `matchedText` yang
-        // membawa URL yang sama di wire, seperti `sendPreview` JS
-        // (`socket.js:1207-1211`).
-        title: Some(nama_bot(input.config)),
-        description: Some(format!(
-            "Pengembang: {} | Versi: {}",
-            input.config.bot.developer, input.config.bot.version
-        )),
-        preview_type: Some(PreviewType::NONE),
-        jpeg_thumbnail: Some(thumbnail(input, "foto", FOTO)),
-        context_info: MessageField::some(ci),
-        ..Default::default()
-    };
+    let mut ext = wa::message::ExtendedTextMessage::default();
+    ext.text = Some(format!("{website}\n\n{}", input.text));
+    ext.matched_text = Some(website.to_string());
+    // `canonicalUrl` hanya ada di `ConsumerApplication.ExtendedTextMessage`,
+    // BUKAN di `Message.ExtendedTextMessage` yang dipakai oneof pesan
+    // (`waproto-0.7.0/src/whatsapp.proto:3209-3241`) — `matchedText` yang
+    // membawa URL yang sama di wire, seperti `sendPreview` JS
+    // (`socket.js:1207-1211`).
+    ext.title = Some(nama_bot(input.config));
+    ext.description = Some(format!(
+        "Pengembang: {} | Versi: {}",
+        input.config.bot.developer, input.config.bot.version
+    ));
+    ext.preview_type = Some(PreviewType::NONE);
+    ext.jpeg_thumbnail = Some(thumbnail(input, "foto", FOTO));
+    ext.context_info = MessageField::some(ci);
 
     let bytes = ext.jpeg_thumbnail.clone().unwrap_or_default();
     PendingMedia {
@@ -409,9 +407,10 @@ fn link_preview(input: &VariantInput<'_>) -> PendingMedia {
         jpeg_thumbnail: None,
         file_length: None,
         preview: Some(crate::pipeline::PendingPreview {
-            message: wa::Message {
-                extended_text_message: MessageField::some(ext),
-                ..Default::default()
+            message: {
+                let mut m = wa::Message::default();
+                m.extended_text_message = MessageField::some(ext);
+                m
             },
             bytes,
             src: None,
@@ -431,32 +430,32 @@ fn link_preview(input: &VariantInput<'_>) -> PendingMedia {
 /// `serialize.js:1078-1113` — balasannya teks BIASA, tapi kutipannya
 /// `orderMessage` palsu berisi nilai statis.
 fn order_palsu_teks(input: &VariantInput<'_>) -> wa::Message {
-    let order = wa::message::OrderMessage {
-        order_id: Some("123456".into()),
+    let order = {
+        let mut o = wa::message::OrderMessage::default();
+        o.order_id = Some("123456".into());
         // `sharp(thumbnailBuf).resize(300, 300)` — di-resize lewat `thumbnail`.
-        thumbnail: Some(thumbnail(input, "foto", FOTO)),
-        item_count: Some(999),
-        status: Some(OrderStatus::Inquiry),
-        surface: Some(OrderSurface::Catalog),
-        message: Some(nama_bot(input.config)),
-        order_title: Some("System Notification".into()),
-        seller_jid: Some("0@s.whatsapp.net".into()),
-        token: Some("ARU1+".into()),
+        o.thumbnail = Some(thumbnail(input, "foto", FOTO));
+        o.item_count = Some(999);
+        o.status = Some(OrderStatus::Inquiry);
+        o.surface = Some(OrderSurface::Catalog);
+        o.message = Some(nama_bot(input.config));
+        o.order_title = Some("System Notification".into());
+        o.seller_jid = Some("0@s.whatsapp.net".into());
+        o.token = Some("ARU1+".into());
         // JS menulis string "1000000"; proto-nya int64.
-        total_amount1000: Some(1_000_000),
-        total_currency_code: Some("IDR".into()),
+        o.total_amount1000 = Some(1_000_000);
+        o.total_currency_code = Some("IDR".into());
         // V9 (order yang dirender klien) memakai messageVersion 1; tanpa ini
         // kutipan order palsu V5 diabaikan klien dan balasan tampak teks polos.
-        message_version: Some(1),
-        ..Default::default()
+        o.message_version = Some(1);
+        o
     };
+    let mut msg = wa::Message::default();
+    msg.order_message = MessageField::some(order);
     let quote = QuoteSource {
         stanza_id: String::new(),
         participant: Some("0@s.whatsapp.net".into()),
-        message: Box::new(wa::Message {
-            order_message: MessageField::some(order),
-            ..Default::default()
-        }),
+        message: Box::new(msg),
     };
     crate::pipeline::text_message(input.text, &mentions(input), Some(&quote))
 }
@@ -482,42 +481,39 @@ fn kartu_lokasi(input: &VariantInput<'_>) -> wa::Message {
     // di JS (`:1146-1153`) adalah `Message.LocationMessage` — field latitude
     // ada langsung di sana, BUKAN `ConsumerApplication.Location`
     // (`waproto-0.7.0/src/whatsapp.proto:3663-3676` vs `:1518-1521`).
-    let lokasi = wa::message::LocationMessage {
-        degrees_latitude: Some(0.0),
-        degrees_longitude: Some(0.0),
-        name: Some(nama_bot(input.config)),
-        address: Some(ALAMAT_BOT.to_string()),
-        jpeg_thumbnail: Some(thumbnail(input, "foto", FOTO)),
-        ..Default::default()
+    let lokasi = {
+        let mut l = wa::message::LocationMessage::default();
+        l.degrees_latitude = Some(0.0);
+        l.degrees_longitude = Some(0.0);
+        l.name = Some(nama_bot(input.config));
+        l.address = Some(ALAMAT_BOT.to_string());
+        l.jpeg_thumbnail = Some(thumbnail(input, "foto", FOTO));
+        l
     };
-    let inner = wa::Message {
-        message_context_info: MessageField::some(wa::MessageContextInfo::default()),
-        interactive_message: MessageField::some(wa::message::InteractiveMessage {
-            header: MessageField::some(Header {
-                has_media_attachment: Some(true),
-                media: Some(HeaderMedia::LocationMessage(Box::new(lokasi))),
-                ..Default::default()
-            }),
-            body: MessageField::some(Body {
-                text: Some(input.text.to_string()),
-            }),
-            context_info: MessageField::some(ci),
-            interactive_message: Some(ImOneof::NativeFlowMessage(Box::new(
-                wa::message::interactive_message::NativeFlowMessage {
-                    buttons: Vec::new(),
-                    ..Default::default()
-                },
-            ))),
-            ..Default::default()
-        }),
-        ..Default::default()
-    };
-    wa::Message {
-        view_once_message: MessageField::some(wa::message::FutureProofMessage {
-            message: MessageField::some(inner),
-        }),
-        ..Default::default()
-    }
+    let mut inner_msg = wa::message::InteractiveMessage::default();
+    inner_msg.header = MessageField::some({
+        let mut h = Header::default();
+        h.has_media_attachment = Some(true);
+        h.media = Some(HeaderMedia::LocationMessage(Box::new(lokasi)));
+        h
+    });
+    inner_msg.body = MessageField::some({
+        let mut b = Body::default();
+        b.text = Some(input.text.to_string());
+        b
+    });
+    inner_msg.context_info = MessageField::some(ci);
+    inner_msg.interactive_message = Some(ImOneof::NativeFlowMessage(Box::default()));
+    let mut inner = wa::Message::default();
+    inner.message_context_info = MessageField::some(wa::MessageContextInfo::default());
+    inner.interactive_message = MessageField::some(inner_msg);
+    let mut out = wa::Message::default();
+    out.view_once_message = MessageField::some({
+        let mut fpm = wa::message::FutureProofMessage::default();
+        fpm.message = MessageField::some(inner);
+        fpm
+    });
+    out
 }
 
 // ---------------------------------------------------------------------------
@@ -527,68 +523,74 @@ fn kartu_lokasi(input: &VariantInput<'_>) -> wa::Message {
 /// `serialize.js:1175-1223` — tombol `inapp_signup`, dan `quotedMessage` yang
 /// isinya `m?.body` (teks MENTAH pemicu, bukan teks balasan).
 fn kartu_signup(input: &VariantInput<'_>) -> wa::Message {
-    let order = wa::message::OrderMessage {
-        order_id: Some("8999999999999".into()),
-        thumbnail: Some(thumbnail(input, "foto", FOTO)),
-        item_count: Some(999),
-        status: Some(OrderStatus::Inquiry),
-        surface: Some(OrderSurface::Catalog),
-        message: Some(input.target.body.clone()),
-        order_title: Some("blablabla".into()),
-        seller_jid: Some("0@s.whatsapp.net".into()),
-        total_amount1000: Some(0),
-        total_currency_code: Some("IDR".into()),
-        ..Default::default()
+    let order = {
+        let mut o = wa::message::OrderMessage::default();
+        o.order_id = Some("8999999999999".into());
+        o.thumbnail = Some(thumbnail(input, "foto", FOTO));
+        o.item_count = Some(999);
+        o.status = Some(OrderStatus::Inquiry);
+        o.surface = Some(OrderSurface::Catalog);
+        o.message = Some(input.target.body.clone());
+        o.order_title = Some("blablabla".into());
+        o.seller_jid = Some("0@s.whatsapp.net".into());
+        o.total_amount1000 = Some(0);
+        o.total_currency_code = Some("IDR".into());
+        o
     };
-    let ci = wa::ContextInfo {
-        mentioned_jid: mentions(input),
-        participant: jid_atau_kosong(&input.target.sender),
-        quoted_message: MessageField::some(wa::Message {
-            order_message: MessageField::some(order),
-            ..Default::default()
-        }),
-        remote_jid: jid_atau_kosong(&input.target.chat),
-        forwarding_score: Some(SKOR_KARTU),
-        is_forwarded: Some(true),
-        ..Default::default()
+    let ci = {
+        let mut c = wa::ContextInfo::default();
+        c.mentioned_jid = mentions(input);
+        c.participant = jid_atau_kosong(&input.target.sender);
+        c.quoted_message = MessageField::some({
+            let mut q = wa::Message::default();
+            q.order_message = MessageField::some(order);
+            q
+        });
+        c.remote_jid = jid_atau_kosong(&input.target.chat);
+        c.forwarding_score = Some(SKOR_KARTU);
+        c.is_forwarded = Some(true);
+        c
     };
-    let inner = wa::Message {
-        // Amplop viewOnce interactive wajib membawa messageContextInfo +
-        // deviceListMetadata (kartu native-flow terbukti, `cards.rs`); tanpa
-        // ini kirim V8 ditolak dan tidak terkirim apa-apa.
-        message_context_info: MessageField::some(wa::MessageContextInfo {
-            device_list_metadata: MessageField::some(wa::DeviceListMetadata::default()),
-            device_list_metadata_version: Some(2),
-            ..Default::default()
-        }),
-        interactive_message: MessageField::some(wa::message::InteractiveMessage {
-            header: MessageField::some(Header {
-                title: Some(nama_bot(input.config)),
-                ..Default::default()
-            }),
-            body: MessageField::some(Body {
-                text: Some(input.text.to_string()),
-            }),
-            context_info: MessageField::some(ci),
-            interactive_message: Some(ImOneof::NativeFlowMessage(Box::new(
-                wa::message::interactive_message::NativeFlowMessage {
-                    buttons: vec![NativeFlowButton {
-                        name: Some("inapp_signup".into()),
-                        button_params_json: Some("{}".into()),
-                    }],
-                    ..Default::default()
-                },
-            ))),
-            ..Default::default()
-        }),
-        ..Default::default()
-    };
-    wa::Message {
-        view_once_message: MessageField::some(wa::message::FutureProofMessage {
-            message: MessageField::some(inner),
-        }),
-        ..Default::default()
-    }
+    let mut interactive = wa::message::InteractiveMessage::default();
+    interactive.header = MessageField::some({
+        let mut h = Header::default();
+        h.title = Some(nama_bot(input.config));
+        h
+    });
+    interactive.body = MessageField::some({
+        let mut b = Body::default();
+        b.text = Some(input.text.to_string());
+        b
+    });
+    interactive.context_info = MessageField::some(ci);
+    interactive.interactive_message = Some(ImOneof::NativeFlowMessage(Box::new({
+        let mut nf = wa::message::interactive_message::NativeFlowMessage::default();
+        nf.buttons = vec![{
+            let mut btn = NativeFlowButton::default();
+            btn.name = Some("inapp_signup".into());
+            btn.button_params_json = Some("{}".into());
+            btn
+        }];
+        nf
+    })));
+    let mut inner = wa::Message::default();
+    // Amplop viewOnce interactive wajib membawa messageContextInfo +
+    // deviceListMetadata (kartu native-flow terbukti, `cards.rs`); tanpa
+    // ini kirim V8 ditolak dan tidak terkirim apa-apa.
+    inner.message_context_info = MessageField::some({
+        let mut mci = wa::MessageContextInfo::default();
+        mci.device_list_metadata = MessageField::some(wa::DeviceListMetadata::default());
+        mci.device_list_metadata_version = Some(2);
+        mci
+    });
+    inner.interactive_message = MessageField::some(interactive);
+    let mut out = wa::Message::default();
+    out.view_once_message = MessageField::some({
+        let mut fpm = wa::message::FutureProofMessage::default();
+        fpm.message = MessageField::some(inner);
+        fpm
+    });
+    out
 }
 
 // ---------------------------------------------------------------------------
@@ -611,24 +613,24 @@ fn order(input: &VariantInput<'_>) -> wa::Message {
         None => wa::Message::text(&input.target.text),
     });
 
-    wa::Message {
-        order_message: MessageField::some(wa::message::OrderMessage {
-            order_id: Some("WXX".into()),
-            thumbnail: Some(thumbnail(input, "foto", FOTO)),
-            item_count: Some(1),
-            status: Some(OrderStatus::Inquiry),
-            surface: Some(OrderSurface::Catalog),
-            message: Some(input.text.to_string()),
-            order_title: Some("CONTOL".into()),
-            token: Some("SDsdafma".into()),
-            total_amount1000: Some(0),
-            total_currency_code: Some("IDR".into()),
-            message_version: Some(1),
-            context_info: MessageField::some(ci),
-            ..Default::default()
-        }),
-        ..Default::default()
-    }
+    let mut msg = wa::Message::default();
+    msg.order_message = MessageField::some({
+        let mut o = wa::message::OrderMessage::default();
+        o.order_id = Some("WXX".into());
+        o.thumbnail = Some(thumbnail(input, "foto", FOTO));
+        o.item_count = Some(1);
+        o.status = Some(OrderStatus::Inquiry);
+        o.surface = Some(OrderSurface::Catalog);
+        o.message = Some(input.text.to_string());
+        o.order_title = Some("CONTOL".into());
+        o.token = Some("SDsdafma".into());
+        o.total_amount1000 = Some(0);
+        o.total_currency_code = Some("IDR".into());
+        o.message_version = Some(1);
+        o.context_info = MessageField::some(ci);
+        o
+    });
+    msg
 }
 
 /// Varian 12 — `orderMessage` dengan `participant` akun resmi WhatsApp
@@ -641,24 +643,24 @@ fn order_resmi(input: &VariantInput<'_>) -> wa::Message {
         None => wa::Message::text(&input.target.text),
     });
 
-    wa::Message {
-        order_message: MessageField::some(wa::message::OrderMessage {
-            order_id: Some("WXX".into()),
-            thumbnail: Some(thumbnail(input, "foto", FOTO)),
-            item_count: Some(1),
-            status: Some(OrderStatus::Inquiry),
-            surface: Some(OrderSurface::Catalog),
-            message: Some(input.text.to_string()),
-            order_title: Some("CONTOL".into()),
-            token: Some("SDsdafma".into()),
-            total_amount1000: Some(0),
-            total_currency_code: Some("IDR".into()),
-            message_version: Some(1),
-            context_info: MessageField::some(ci),
-            ..Default::default()
-        }),
-        ..Default::default()
-    }
+    let mut msg = wa::Message::default();
+    msg.order_message = MessageField::some({
+        let mut o = wa::message::OrderMessage::default();
+        o.order_id = Some("WXX".into());
+        o.thumbnail = Some(thumbnail(input, "foto", FOTO));
+        o.item_count = Some(1);
+        o.status = Some(OrderStatus::Inquiry);
+        o.surface = Some(OrderSurface::Catalog);
+        o.message = Some(input.text.to_string());
+        o.order_title = Some("CONTOL".into());
+        o.token = Some("SDsdafma".into());
+        o.total_amount1000 = Some(0);
+        o.total_currency_code = Some("IDR".into());
+        o.message_version = Some(1);
+        o.context_info = MessageField::some(ci);
+        o
+    });
+    msg
 }
 
 /// Tanda tangan lama yang dipakai `main.rs --kind order9`: varian 9 tanpa
@@ -700,27 +702,29 @@ fn pembayaran(input: &VariantInput<'_>) -> wa::Message {
         Some(m) => (**m).clone(),
         None => wa::Message::text(&input.target.text),
     });
-    let note = wa::message::ExtendedTextMessage {
-        text: Some(input.text.to_string()),
-        context_info: MessageField::some(ci),
-        ..Default::default()
+    let note = {
+        let mut n = wa::message::ExtendedTextMessage::default();
+        n.text = Some(input.text.to_string());
+        n.context_info = MessageField::some(ci);
+        n
     };
-    wa::Message {
-        request_payment_message: MessageField::some(wa::message::RequestPaymentMessage {
-            currency_code_iso4217: Some("IDR".into()),
-            amount1000: Some(75_000_000),
-            // `m?.sender || "0@s.whatsapp.net"`.
-            request_from: Some(
-                jid_atau_kosong(&input.target.sender).unwrap_or_else(|| "0@s.whatsapp.net".into()),
-            ),
-            note_message: MessageField::some(wa::Message {
-                extended_text_message: MessageField::some(note),
-                ..Default::default()
-            }),
-            ..Default::default()
-        }),
-        ..Default::default()
-    }
+    let mut msg = wa::Message::default();
+    msg.request_payment_message = MessageField::some({
+        let mut p = wa::message::RequestPaymentMessage::default();
+        p.currency_code_iso4217 = Some("IDR".into());
+        p.amount1000 = Some(75_000_000);
+        // `m?.sender || "0@s.whatsapp.net"`.
+        p.request_from = Some(
+            jid_atau_kosong(&input.target.sender).unwrap_or_else(|| "0@s.whatsapp.net".into()),
+        );
+        p.note_message = MessageField::some({
+            let mut nm = wa::Message::default();
+            nm.extended_text_message = MessageField::some(note);
+            nm
+        });
+        p
+    });
+    msg
 }
 
 // ---------------------------------------------------------------------------
@@ -741,17 +745,16 @@ fn favicon(input: &VariantInput<'_>) -> PendingMedia {
     ci.forwarding_score = Some(SKOR_KARTU);
     ci.forwarded_newsletter_message_info =
         MessageField::some(newsletter_info(input, config.saluran.name.clone(), false));
-    let kontak = wa::Message {
-        contact_message: MessageField::some(wa::message::ContactMessage {
-            display_name: Some(bot.clone()),
-            vcard: Some(format!(
-                "BEGIN:VCARD\nVERSION:3.0\nFN:{bot}\nTEL;type=CELL;type=VOICE;waid={nomor}:+{nomor}\nEND:VCARD",
-                nomor = nomor(&input.target.sender)
-            )),
-            ..Default::default()
-        }),
-        ..Default::default()
-    };
+    let mut kontak = wa::Message::default();
+    kontak.contact_message = MessageField::some({
+        let mut c = wa::message::ContactMessage::default();
+        c.display_name = Some(bot.clone());
+        c.vcard = Some(format!(
+            "BEGIN:VCARD\nVERSION:3.0\nFN:{bot}\nTEL;type=CELL;type=VOICE;waid={nomor}:+{nomor}\nEND:VCARD",
+            nomor = nomor(&input.target.sender)
+        ));
+        c
+    });
     ci.participant = Some("0@s.whatsapp.net".into());
     ci.quoted_message = MessageField::some(kontak);
     // Kutipan kontak palsu tidak punya `key.id` — `quoted.key` JS varian 11
@@ -761,24 +764,22 @@ fn favicon(input: &VariantInput<'_>) -> PendingMedia {
     // menunjuk stanza pesan asli.
     ci.stanza_id = None;
 
-    let ext = wa::message::ExtendedTextMessage {
-        text: Some(format!("{}\n{}", config.info.website, input.text)),
-        matched_text: Some(config.info.website.clone()),
-        title: Some(bot),
-        // `Hello ${m.pushName || "User"}`.
-        description: Some(format!(
-            "Hello {}",
-            if input.target.push_name.is_empty() {
-                "User"
-            } else {
-                input.target.push_name.as_str()
-            }
-        )),
-        preview_type: Some(PreviewType::VIDEO),
-        jpeg_thumbnail: Some(thumbnail(input, "foto", FOTO)),
-        context_info: MessageField::some(ci),
-        ..Default::default()
-    };
+    let mut ext = wa::message::ExtendedTextMessage::default();
+    ext.text = Some(format!("{}\n{}", config.info.website, input.text));
+    ext.matched_text = Some(config.info.website.clone());
+    ext.title = Some(bot);
+    // `Hello ${m.pushName || "User"}`.
+    ext.description = Some(format!(
+        "Hello {}",
+        if input.target.push_name.is_empty() {
+            "User"
+        } else {
+            input.target.push_name.as_str()
+        }
+    ));
+    ext.preview_type = Some(PreviewType::VIDEO);
+    ext.jpeg_thumbnail = Some(thumbnail(input, "foto", FOTO));
+    ext.context_info = MessageField::some(ci);
     let bytes = ext.jpeg_thumbnail.clone().unwrap_or_default();
     PendingMedia {
         kind: MediaKind::Image,
@@ -792,9 +793,10 @@ fn favicon(input: &VariantInput<'_>) -> PendingMedia {
         jpeg_thumbnail: None,
         file_length: None,
         preview: Some(crate::pipeline::PendingPreview {
-            message: wa::Message {
-                extended_text_message: MessageField::some(ext),
-                ..Default::default()
+            message: {
+                let mut m = wa::Message::default();
+                m.extended_text_message = MessageField::some(ext);
+                m
             },
             bytes,
             src: None,
@@ -821,12 +823,11 @@ fn newsletter_info(
     nama: String,
     server_message_id: bool,
 ) -> ForwardedNewsletterMessageInfo {
-    ForwardedNewsletterMessageInfo {
-        newsletter_jid: jid_atau_kosong(&input.config.saluran.id),
-        newsletter_name: jid_atau_kosong(&nama),
-        server_message_id: server_message_id.then(|| pseudo_random_index(1_000_000) as i32),
-        ..Default::default()
-    }
+    let mut info = ForwardedNewsletterMessageInfo::default();
+    info.newsletter_jid = jid_atau_kosong(&input.config.saluran.id);
+    info.newsletter_name = jid_atau_kosong(&nama);
+    info.server_message_id = server_message_id.then(|| pseudo_random_index(1_000_000) as i32);
+    info
 }
 
 /// `config.saluran?.name || config.bot?.name || "Bot"` (`:1072`).

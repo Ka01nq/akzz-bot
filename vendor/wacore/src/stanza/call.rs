@@ -6,16 +6,64 @@
 //! call-terminate (SIG-14), call-ack (SIG-07). The `<offer>` child order is
 //! server-enforced; a mis-ordered offer is rejected with error 439.
 
-use anyhow::{Result, anyhow};
 use wacore_binary::builder::NodeBuilder;
 use wacore_binary::{Jid, Node, NodeRef};
 
 use crate::time::from_secs;
 use crate::types::call::{CallAction, CallActionTag, CallAudioCodec, IncomingCall, VideoState};
 
-pub fn parse_call_stanza(node: &NodeRef<'_>) -> Result<Option<IncomingCall>> {
+#[derive(thiserror::Error)]
+#[non_exhaustive]
+pub enum CallParseError {
+    #[error("expected <call>, got <{actual}>")]
+    UnexpectedTag { actual: String },
+    #[error("<call> missing 'from' attribute")]
+    MissingFrom,
+    #[error("<call> invalid 't' attribute")]
+    InvalidTimestamp,
+    #[error("<call> 't'={0} out of range")]
+    TimestampOutOfRange(i64),
+    #[error("<call> missing 't' attribute")]
+    MissingTimestamp,
+    #[error("<{node}> attrs: {source}")]
+    Attributes {
+        node: &'static str,
+        #[source]
+        source: crate::error::BoxedErrorSource<wacore_binary::BinaryError>,
+    },
+    #[error("<audio> missing 'enc': {0}")]
+    MissingAudioEncoding(#[source] crate::error::BoxedErrorSource<wacore_binary::BinaryError>),
+    #[error("<audio enc={encoding}> missing or invalid 'rate'")]
+    InvalidAudioRate { encoding: String },
+    #[error("<audio enc={encoding}> 'rate'={rate} overflows u32")]
+    AudioRateOverflow { encoding: String, rate: u64 },
+    #[error("<{node}> missing 'call-id': {source}")]
+    MissingCallId {
+        node: String,
+        #[source]
+        source: crate::error::BoxedErrorSource<wacore_binary::BinaryError>,
+    },
+    #[error("<{node}> missing 'call-creator'")]
+    MissingCallCreator { node: String },
+    #[error("<video> missing or non-numeric 'state'")]
+    InvalidVideoState,
+    #[error("{0}")]
+    Group(#[source] crate::error::BoxedErrorSource<super::group_call::GroupCallParseError>),
+}
+
+impl From<super::group_call::GroupCallParseError> for CallParseError {
+    fn from(error: super::group_call::GroupCallParseError) -> Self {
+        Self::Group(crate::error::BoxedErrorSource::new(error))
+    }
+}
+
+debug_as_display!(CallParseError);
+
+pub fn parse_call_stanza(node: &NodeRef<'_>) -> Result<Option<IncomingCall>, CallParseError> {
     if node.tag != "call" {
-        return Err(anyhow!("expected <call>, got <{}>", node.tag));
+        return Err(CallParseError::UnexpectedTag {
+            actual: node.tag.to_string(),
+        });
     }
 
     // Find a known action child first so unknown/future actions short-circuit
@@ -33,7 +81,7 @@ pub fn parse_call_stanza(node: &NodeRef<'_>) -> Result<Option<IncomingCall>> {
     let mut attrs = node.attrs();
     let from = attrs
         .optional_jid("from")
-        .ok_or_else(|| anyhow!("<call> missing 'from' attribute"))?;
+        .ok_or(CallParseError::MissingFrom)?;
     // whatsmeow doesn't require an id on <call>, and the signaling-only actions (transport,
     // relaylatency) can arrive without one. Only the offer-ack consumes stanza_id and real offers
     // always carry it, so default a missing id to empty rather than rejecting the whole stanza --
@@ -49,24 +97,66 @@ pub fn parse_call_stanza(node: &NodeRef<'_>) -> Result<Option<IncomingCall>> {
     let version = attrs.optional_string("version").map(|s| s.into_owned());
     let participant = attrs.optional_jid("participant");
     let recipient = attrs.optional_jid("recipient");
-    let ts = attrs
-        .optional_unix_time("t")
-        .ok_or_else(|| anyhow!("<call> missing or invalid 't' attribute"))?;
-    let timestamp = from_secs(ts).ok_or_else(|| anyhow!("<call> 't'={ts} out of range"))?;
+    // WA Web's callParser accepts an absent `t`, including on enc_rekey. Rekey
+    // processing uses the transaction id, not wall time. Keep absence explicit
+    // instead of inventing a call-log date; retain the other actions' contract.
+    let timestamp = if node.get_attr("t").is_some() {
+        let ts = attrs
+            .optional_unix_time("t")
+            .ok_or(CallParseError::InvalidTimestamp)?;
+        Some(from_secs(ts).ok_or(CallParseError::TimestampOutOfRange(ts))?)
+    } else if action_tag == CallActionTag::EncRekey {
+        None
+    } else {
+        return Err(CallParseError::MissingTimestamp);
+    };
     // Server-set presence flag marking an offline-queue replay (WA Web `hasAttr("offline")`), the
     // same idiom we already use for messages/receipts. NOT the `e` attr, which is an offer timestamp.
     let offline = attrs.optional_string("offline").is_some();
 
-    attrs.finish().map_err(|e| anyhow!("<call> attrs: {e}"))?;
+    attrs
+        .finish()
+        .map_err(|source| CallParseError::Attributes {
+            node: "call",
+            source: crate::error::BoxedErrorSource::new(source),
+        })?;
 
     let is_offer = action_tag == CallActionTag::Offer;
+    let caller_username = if is_offer {
+        child
+            .attrs()
+            .optional_string("username")
+            .map(|s| s.into_owned())
+    } else {
+        None
+    };
+    // Read before `parse_action` consumes the child: an <offer> and an <accept>
+    // are the only actions whose <video> child announces the sending device's
+    // camera rotation, and the value belongs on the payload rather than in
+    // either action variant (see `IncomingCall::video_orientation`).
+    let video_orientation = matches!(action_tag, CallActionTag::Offer | CallActionTag::Accept)
+        .then(|| {
+            child
+                .get_optional_child("video")
+                .and_then(|video| parse_video_orientation(video))
+        })
+        .flatten();
+    let relay_latency = (action_tag == CallActionTag::RelayLatency)
+        .then(|| super::relay_latency::parse_relay_latency_entries(child))
+        .filter(|entries| !entries.is_empty())
+        .map(|entries| {
+            crate::types::relay_latency::RelayLatencyReport::builder()
+                .entries(entries)
+                .build()
+        })
+        .map(Box::new);
     let action = parse_action(child, action_tag)?;
     let group = if is_offer {
         super::group_call::parse_group_invite_snapshot(child)?.map(Box::new)
     } else {
         None
     };
-    #[cfg(feature = "voip")]
+    #[cfg(feature = "voip-control")]
     let media = is_offer
         .then(|| parse_media_offer(node, child, participant.as_ref().unwrap_or(&from)))
         .flatten()
@@ -80,22 +170,27 @@ pub fn parse_call_stanza(node: &NodeRef<'_>) -> Result<Option<IncomingCall>> {
         .maybe_version(version)
         .maybe_participant(participant)
         .maybe_recipient(recipient)
-        .timestamp(timestamp)
+        .maybe_timestamp(timestamp)
         .offline(offline)
         .action(action)
+        .maybe_relay_latency(relay_latency)
+        .maybe_caller_username(caller_username)
+        .maybe_video_orientation(video_orientation)
         .maybe_group(group);
+    let call = call.build();
     // The media facade (decrypt callKey + connect relay) needs the offer's <enc>/<relay>;
-    // capture it only on an <offer> and only when `voip` is on (RelayData lives there).
-    #[cfg(feature = "voip")]
-    let call = call.maybe_media(media);
+    // capture it only on an <offer> and only when `voip-control` is on, because `MediaOffer`
+    // carries the neutral `RelayData` and the control plane is what turns it into a media spec.
+    #[cfg(feature = "voip-control")]
+    let call = call.with_media(media);
 
-    Ok(Some(call.build()))
+    Ok(Some(call))
 }
 
 /// Extract the media material from an `<offer>`: the `<enc>` addressed to us (direct child or under
 /// `<destination><to><enc>`) and the `<relay>` block (searched anywhere in the `<call>` subtree, as
 /// the example does). Returns `None` when the offer carries no `<enc>` for us (nothing to decrypt).
-#[cfg(feature = "voip")]
+#[cfg(feature = "voip-control")]
 fn parse_media_offer(
     call: &NodeRef<'_>,
     offer: &NodeRef<'_>,
@@ -139,7 +234,7 @@ fn parse_media_offer(
         return None;
     }
 
-    let relay = find_relay(call).and_then(crate::voip::relay_parse::parse_relay_data);
+    let relay = find_relay(call).and_then(crate::voip_control::relay_parse::parse_relay_data);
     let (peer_abtest_bucket, peer_abtest_bucket_id_list) = offer
         .get_optional_child("metadata")
         .map(|metadata| {
@@ -154,22 +249,24 @@ fn parse_media_offer(
             )
         })
         .unwrap_or_default();
-    let peer_device = offer
-        .get_optional_child("capability")
-        .and_then(|capability| {
-            let bytes = capability.content_bytes()?.to_vec();
-            if bytes.is_empty() {
-                return None;
-            }
-            let capability_version = match capability.get_attr("ver") {
-                None => 1,
-                Some(version) => version.as_str().parse::<u32>().ok()?,
-            };
-            let mut device = GroupCallDevice::new(peer.clone());
-            device.capability_version = Some(capability_version);
-            device.capability = bytes;
-            Some(device)
-        });
+    // A `<capability>` that is PRESENT keeps its device, even when the blob is empty or its `ver`
+    // will not parse. Those are the conditions the official client sends to its version -1 fallback,
+    // against which every query answers false -- so they have to reach `capability_bit` as an
+    // unreadable blob and read `Clear`. Dropping the node here would collapse them into "the peer
+    // announced nothing", which resets nothing and keeps MLOW on against a peer that cannot decode
+    // it: the exact shape of issue #1105. Absence, and only absence, is the absent case.
+    let peer_device = offer.get_optional_child("capability").map(|capability| {
+        let mut device = GroupCallDevice::new(peer.clone());
+        // `None` for absent AND for unparseable, so both read as an unreadable blob. The official
+        // client's deserializer treats a missing `ver` as an error and rebuilds the capability with
+        // a version that answers false for every index; its own writer always emits `ver="1"`, so a
+        // node without one is not something a conforming peer sends.
+        device.capability_version = capability
+            .get_attr("ver")
+            .and_then(|version| version.as_str().parse::<u32>().ok());
+        device.capability = capability.content_bytes().unwrap_or_default().to_vec();
+        device
+    });
     Some(MediaOffer {
         encs,
         relay,
@@ -180,7 +277,7 @@ fn parse_media_offer(
 }
 
 /// Parse one `<enc>` node into the ciphertext plus the wire `type`/`v` needed to decrypt the callKey.
-#[cfg(feature = "voip")]
+#[cfg(feature = "voip-control")]
 fn parse_offer_enc(enc_node: &NodeRef<'_>) -> Option<crate::types::call::OfferEnc> {
     use crate::types::call::OfferEnc;
     let ciphertext = enc_node.content_bytes()?.to_vec();
@@ -201,38 +298,78 @@ fn parse_offer_enc(enc_node: &NodeRef<'_>) -> Option<crate::types::call::OfferEn
 
 /// Find the first `<relay>` node anywhere in the subtree (the offer's relay may sit under `<call>`
 /// or `<offer>` depending on server framing).
-#[cfg(feature = "voip")]
-pub fn find_relay<'a, 'b>(nr: &'b NodeRef<'a>) -> Option<&'b NodeRef<'a>> {
-    if nr.tag.as_ref() == "relay" {
-        return Some(nr);
-    }
-    nr.children().and_then(|cs| cs.iter().find_map(find_relay))
+#[cfg(feature = "voip-control")]
+pub use crate::voip_control::relay_parse::find_relay;
+
+/// The `device_orientation` a `<video>` advertisement child carries, in quarter
+/// turns.
+///
+/// One definition for the offer and the accept, and deliberately the same
+/// filter the mid-call `<video>` parser applies: a value outside `0..=3` is a
+/// peer counting something other than quarter turns, and folding it into range
+/// would stamp every frame with a rotation nobody announced. `None` there means
+/// "not announced", which the caller already has to handle for a `<video>` that
+/// carries no rotation at all.
+fn parse_video_orientation(node: &NodeRef<'_>) -> Option<u8> {
+    node.attrs()
+        .optional_string("device_orientation")
+        .and_then(|s| s.parse::<u8>().ok())
+        .filter(|orientation| *orientation <= 3)
 }
 
-fn parse_audio_codec(node: &NodeRef<'_>) -> Result<CallAudioCodec> {
+fn parse_audio_codec(node: &NodeRef<'_>) -> Result<CallAudioCodec, CallParseError> {
     let mut a = node.attrs();
     let enc = a
         .required_string("enc")
-        .map_err(|e| anyhow!("<audio> missing 'enc': {e}"))?
+        .map_err(|source| {
+            CallParseError::MissingAudioEncoding(crate::error::BoxedErrorSource::new(source))
+        })?
         .into_owned();
     let rate_raw = a
         .optional_u64("rate")
-        .ok_or_else(|| anyhow!("<audio enc={enc}> missing or invalid 'rate'"))?;
-    let rate = u32::try_from(rate_raw)
-        .map_err(|_| anyhow!("<audio enc={enc}> 'rate'={rate_raw} overflows u32"))?;
-    a.finish().map_err(|e| anyhow!("<audio> attrs: {e}"))?;
+        .ok_or_else(|| CallParseError::InvalidAudioRate {
+            encoding: enc.clone(),
+        })?;
+    let rate = u32::try_from(rate_raw).map_err(|_| CallParseError::AudioRateOverflow {
+        encoding: enc.clone(),
+        rate: rate_raw,
+    })?;
+    a.finish().map_err(|source| CallParseError::Attributes {
+        node: "audio",
+        source: crate::error::BoxedErrorSource::new(source),
+    })?;
     Ok(CallAudioCodec { enc, rate })
 }
 
-fn parse_action(node: &NodeRef<'_>, action_tag: CallActionTag) -> Result<CallAction> {
+#[inline(never)]
+fn finish_call_attrs(
+    attrs: &mut wacore_binary::AttrParserRef<'_>,
+    node: &'static str,
+) -> Result<(), CallParseError> {
+    attrs.finish().map_err(|source| CallParseError::Attributes {
+        node,
+        source: crate::error::BoxedErrorSource::new(source),
+    })
+}
+
+fn parse_action(
+    node: &NodeRef<'_>,
+    action_tag: CallActionTag,
+) -> Result<CallAction, CallParseError> {
     let mut attrs = node.attrs();
     let call_id = attrs
         .required_string("call-id")
-        .map_err(|e| anyhow!("<{}> missing 'call-id': {e}", node.tag))?
+        .map_err(|source| CallParseError::MissingCallId {
+            node: node.tag.to_string(),
+            source: crate::error::BoxedErrorSource::new(source),
+        })?
         .into_owned();
-    let call_creator = attrs
-        .optional_jid("call-creator")
-        .ok_or_else(|| anyhow!("<{}> missing 'call-creator'", node.tag))?;
+    let call_creator =
+        attrs
+            .optional_jid("call-creator")
+            .ok_or_else(|| CallParseError::MissingCallCreator {
+                node: node.tag.to_string(),
+            })?;
 
     // The group parsers re-read the action identity and finish their own attribute readers because
     // they also own the action-specific attributes.
@@ -270,7 +407,7 @@ fn parse_action(node: &NodeRef<'_>, action_tag: CallActionTag) -> Result<CallAct
                 .unwrap_or(false);
             let group_jid = attrs.optional_jid("group-jid");
 
-            attrs.finish().map_err(|e| anyhow!("<offer> attrs: {e}"))?;
+            finish_call_attrs(&mut attrs, "offer")?;
 
             let children = node.children().unwrap_or_default();
             let is_video = children.iter().any(|c| c.tag == "video");
@@ -278,7 +415,7 @@ fn parse_action(node: &NodeRef<'_>, action_tag: CallActionTag) -> Result<CallAct
                 .iter()
                 .filter(|c| c.tag == "audio")
                 .map(parse_audio_codec)
-                .collect::<Result<Vec<_>>>()?;
+                .collect::<Result<Vec<_>, _>>()?;
 
             CallAction::Offer {
                 call_id,
@@ -295,9 +432,7 @@ fn parse_action(node: &NodeRef<'_>, action_tag: CallActionTag) -> Result<CallAct
         CallActionTag::OfferNotice => {
             let is_video = attrs.optional_string("media").is_some_and(|s| s == "video");
             let is_group = attrs.optional_string("type").is_some_and(|s| s == "group");
-            attrs
-                .finish()
-                .map_err(|e| anyhow!("<offer_notice> attrs: {e}"))?;
+            finish_call_attrs(&mut attrs, "offer_notice")?;
             CallAction::OfferNotice {
                 call_id,
                 call_creator,
@@ -306,16 +441,14 @@ fn parse_action(node: &NodeRef<'_>, action_tag: CallActionTag) -> Result<CallAct
             }
         }
         CallActionTag::PreAccept => {
-            attrs
-                .finish()
-                .map_err(|e| anyhow!("<preaccept> attrs: {e}"))?;
+            finish_call_attrs(&mut attrs, "preaccept")?;
             let audio = node
                 .children()
                 .unwrap_or_default()
                 .iter()
                 .filter(|child| child.tag == "audio")
                 .map(parse_audio_codec)
-                .collect::<Result<Vec<_>>>()?;
+                .collect::<Result<Vec<_>, _>>()?;
             CallAction::PreAccept {
                 call_id,
                 call_creator,
@@ -329,9 +462,7 @@ fn parse_action(node: &NodeRef<'_>, action_tag: CallActionTag) -> Result<CallAct
             let transport_message_type = attrs
                 .optional_string("transport-message-type")
                 .map(|s| s.into_owned());
-            attrs
-                .finish()
-                .map_err(|e| anyhow!("<transport> attrs: {e}"))?;
+            finish_call_attrs(&mut attrs, "transport")?;
             CallAction::Transport {
                 call_id,
                 call_creator,
@@ -340,23 +471,20 @@ fn parse_action(node: &NodeRef<'_>, action_tag: CallActionTag) -> Result<CallAct
             }
         }
         CallActionTag::RelayLatency => {
-            attrs
-                .finish()
-                .map_err(|e| anyhow!("<relaylatency> attrs: {e}"))?;
+            finish_call_attrs(&mut attrs, "relaylatency")?;
             CallAction::RelayLatency {
                 call_id,
                 call_creator,
             }
         }
         CallActionTag::Accept => {
-            attrs.finish().map_err(|e| anyhow!("<accept> attrs: {e}"))?;
-            let audio = node
-                .children()
-                .unwrap_or_default()
+            finish_call_attrs(&mut attrs, "accept")?;
+            let children = node.children().unwrap_or_default();
+            let audio = children
                 .iter()
                 .filter(|child| child.tag == "audio")
                 .map(parse_audio_codec)
-                .collect::<Result<Vec<_>>>()?;
+                .collect::<Result<Vec<_>, _>>()?;
             CallAction::Accept {
                 call_id,
                 call_creator,
@@ -364,11 +492,11 @@ fn parse_action(node: &NodeRef<'_>, action_tag: CallActionTag) -> Result<CallAct
             }
         }
         CallActionTag::Reject => {
-            // `reason` distinguishes a device that CANNOT take the call (`busy`) from the callee
-            // actually declining; dropping it made both look identical and ended calls the peer's
-            // other devices were still answering.
+            // `reason` distinguishes a device that CANNOT take the call (`busy`, `enc`) from the
+            // callee actually declining; dropping it made both look identical and ended calls the
+            // peer's other devices were still answering.
             let reason = attrs.optional_string("reason").map(|c| c.into_owned());
-            attrs.finish().map_err(|e| anyhow!("<reject> attrs: {e}"))?;
+            finish_call_attrs(&mut attrs, "reject")?;
             CallAction::Reject {
                 call_id,
                 call_creator,
@@ -379,16 +507,13 @@ fn parse_action(node: &NodeRef<'_>, action_tag: CallActionTag) -> Result<CallAct
             let state_raw = attrs
                 .optional_string("state")
                 .and_then(|s| s.parse::<i32>().ok())
-                .ok_or_else(|| anyhow!("<video> missing or non-numeric 'state'"))?;
-            let orientation = attrs
-                .optional_string("device_orientation")
-                .and_then(|s| s.parse::<u8>().ok())
-                .filter(|orientation| *orientation <= 3);
+                .ok_or(CallParseError::InvalidVideoState)?;
+            let orientation = parse_video_orientation(node);
             let dec = attrs.optional_string("dec").map(|s| s.into_owned());
             // The upgrade-request marker attr and the server-enriched knobs; consumed (their
             // semantics ride on `state`), plus a possible `<voip_settings>` blob child we ignore.
             let _ = attrs.optional_string("voip_settings");
-            attrs.finish().map_err(|e| anyhow!("<video> attrs: {e}"))?;
+            finish_call_attrs(&mut attrs, "video")?;
             CallAction::VideoState {
                 call_id,
                 call_creator,
@@ -407,9 +532,7 @@ fn parse_action(node: &NodeRef<'_>, action_tag: CallActionTag) -> Result<CallAct
             let audio_duration = attrs
                 .optional_u64("audio_duration")
                 .and_then(|v| u32::try_from(v).ok());
-            attrs
-                .finish()
-                .map_err(|e| anyhow!("<terminate> attrs: {e}"))?;
+            finish_call_attrs(&mut attrs, "terminate")?;
             CallAction::Terminate {
                 call_id,
                 call_creator,
@@ -466,15 +589,146 @@ pub const CAPABILITY_OFFER: [u8; 7] = [0x01, 0x05, 0xf7, 0x09, 0xe0, 0xbb, 0x13]
 pub const CAPABILITY_PREACCEPT: [u8; 7] = [0x01, 0x05, 0xf7, 0x09, 0xe0, 0xbb, 0x07];
 /// Legacy offer order observed on WhatsApp Web.
 pub const DEFAULT_AUDIO_RATES: &[&str] = &["8000", "16000"];
-/// Capability blob a client places in a VIDEO `<offer>`: byte 5 is `0xfa` (video) vs the audio
-/// `0xbb`. Observed in a real from-start video offer. A video CALLEE preaccepts with [`CAPABILITY_OFFER`]
-/// (`0xbb`), not this.
-pub const CAPABILITY_VIDEO_OFFER: [u8; 7] = [0x01, 0x05, 0xf7, 0x09, 0xe0, 0xfa, 0x13];
+/// Capability blob a client places in a VIDEO `<offer>`, byte-matching the captured J engine driven
+/// with the video flag set (`JgwtTQVeWPm.wasm`, `video_offer_matches_the_vendor_engine`). The `0xfa`
+/// byte 5 seen in one early capture belongs to another platform's offer and must not be sent here:
+/// against Android it left callees answering a call whose video never rendered, while every flow
+/// that renders — our own video preaccepts, audio offers, and the engine's audio and video offers —
+/// stays in the `0xbb` family. A video CALLEE preaccepts with [`CAPABILITY_OFFER`], not this.
+pub const CAPABILITY_VIDEO_OFFER: [u8; 7] = [0x01, 0x05, 0xf7, 0x09, 0xe0, 0xbb, 0x53];
+
+/// Capability index for `use_mlow_codec_v1`.
+///
+/// Recovered from the WhatsApp Web VoIP module, not guessed: the index the client's
+/// `reset_voip_params_if_no_capability` consults before zeroing the parameter at offset 2736 is 31,
+/// and that parameter registers under the name `use_mlow_codec_v1`.
+pub const CAPABILITY_INDEX_MLOW_V1: u32 = 31;
+
+/// Capability blob version this client speaks. The official client builds its own with
+/// `capabilities_create(1, ..)`, so an index carries an implicit version of 1.
+const CAPABILITY_VERSION: u32 = 1;
+
+/// Bytes of `[version][len]` that precede the bitmask inside a `<capability>` blob.
+const CAPABILITY_HEADER_LEN: usize = 2;
 
 const fn without_mlow_capability(mut capability: [u8; 7]) -> [u8; 7] {
-    // Capability 31 is the peer gate for `use_mlow_codec_v1`.
+    // Capability 31 is the peer gate for `use_mlow_codec_v1`: byte `31 / 8` of the bitmask, which
+    // starts at index 2, is `capability[5]`, and the bit within it is `1 << (31 % 8)` = 0x80.
     capability[5] &= 0x7f;
     capability
+}
+
+/// What the peer's `<capability>` says about one index.
+///
+/// Three states, not `Option<bool>`, because the official client treats two of them in **opposite**
+/// directions and writing them the same way is an easy and expensive mistake:
+///
+/// - a peer that sends no `<capability>` at all is skipped entirely, and nothing is reset, so a
+///   feature stays on. Our own video `<accept>` omits the blob, so this is not hypothetical;
+/// - a peer whose blob is unparseable falls back to a capability of version -1, against which every
+///   query answers false, so **everything** resets.
+///
+/// Deliberately NOT `#[non_exhaustive]`, unlike its neighbours in this change: a bit is set, clear,
+/// or unstated, and there is no fourth answer for a future version to add. Callers benefit from the
+/// compiler forcing them to decide all three, because getting the last two the same way round is
+/// the bug this type exists to prevent.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CapabilityBit {
+    /// The peer announced the index.
+    Set,
+    /// The peer announced a valid blob that does not carry the index, or announced a blob this
+    /// client cannot read, which the official client treats the same way.
+    Clear,
+    /// The peer announced nothing. Not evidence either way.
+    Unknown,
+}
+
+/// Read one index out of a peer `<capability>` blob.
+///
+/// `version` is the `ver` attribute of the node, and `bytes` its content. The bit lives at byte
+/// `index / 8` of the bitmask, LSB-first within the byte, which is the same arithmetic the
+/// `CAPABILITY_STANDARD_OPUS_*` blobs assume: clearing index 31 is `capability[5] &= 0x7f`.
+///
+/// A blob whose declared length runs past its content, or whose version is below the one the index
+/// belongs to, reads as [`CapabilityBit::Clear`]: the official client's version gate is
+/// `if caps.version < (code >> 16) { return false }`, and its invalid-blob fallback installs
+/// version -1, so both paths answer false rather than "unknown".
+///
+/// **An empty `bytes` is `Clear`, not `Unknown`.** The client's fallback fires on
+/// `blob == null || ver <= 0 || len <= 0`, so a `<capability>` that is present and carries nothing
+/// resets everything. Only an ABSENT node is `Unknown`, and that distinction belongs to the caller,
+/// which is the one that can see whether the node existed: pass [`CapabilityBit::Unknown`] yourself
+/// when there was no node. Getting this backwards keeps MLow enabled against a peer the client
+/// would have downgraded, which is the exact shape of issue #1105.
+#[must_use]
+pub fn capability_bit(version: Option<u32>, bytes: &[u8], index: u32) -> CapabilityBit {
+    // An unparseable `ver` is not the same as a missing one: the client rebuilds the capability
+    // with a version that fails every query, so it must read as Clear.
+    let Some(version) = version else {
+        return CapabilityBit::Clear;
+    };
+    if version < CAPABILITY_VERSION {
+        return CapabilityBit::Clear;
+    }
+    // The blob's OWN version, which is not the attribute's: the header is `[version][len]`, and a
+    // client that cannot write a blob it believes in writes one that reads as nothing. Skipping this
+    // let `[0, 5, ..]` answer `Set` for index 31 -- MLOW kept enabled against a peer that had fallen
+    // back to native Opus, which is then sent MLOW and hears silence. The exact shape of #1105,
+    // reached through the one byte the parse did not look at.
+    // The blob's OWN version, which is not the attribute's: the header is `[version][len]`, and a
+    // client that cannot write a blob it believes in writes one that reads as nothing. Skipping this
+    // let `[0, 5, ..]` answer `Set` for index 31 -- MLOW kept enabled against a peer that had fallen
+    // back to native Opus, which is then sent MLOW and hears silence. The exact shape of #1105,
+    // reached through the one byte the parse did not look at.
+    let Some(&embedded_version) = bytes.first() else {
+        return CapabilityBit::Clear;
+    };
+    if u32::from(embedded_version) != CAPABILITY_VERSION {
+        return CapabilityBit::Clear;
+    }
+    let Some(&declared_len) = bytes.get(1) else {
+        return CapabilityBit::Clear;
+    };
+    let mask = &bytes[CAPABILITY_HEADER_LEN..];
+    // A blob that promises more mask bytes than it carries is truncated, and a truncated blob is
+    // one the peer never wrote: reading the prefix that did arrive would report a bit as set on the
+    // strength of bytes whose sender we cannot vouch for. The client's parser fails the whole blob
+    // and installs the version -1 fallback, which answers false for every index, so refuse before
+    // touching the mask rather than after clamping to what is there.
+    if usize::from(declared_len) > mask.len() {
+        return CapabilityBit::Clear;
+    }
+    let mask_len = usize::from(declared_len);
+    let byte = (index / 8) as usize;
+    // `contain()` masks the byte index with 31 before indexing, so an index past 255 aliases onto a
+    // low one rather than reading out of range. Mirrored here so a blob is read the way the peer
+    // that built it reads it, not the way a reasonable person would.
+    let byte = byte & 31;
+    match mask.get(..mask_len).and_then(|mask| mask.get(byte)) {
+        Some(value) => {
+            if value & (1 << (index % 8)) != 0 {
+                CapabilityBit::Set
+            } else {
+                CapabilityBit::Clear
+            }
+        }
+        None => CapabilityBit::Clear,
+    }
+}
+
+/// Apply one peer's capability to the locally-enabled MLow setting.
+///
+/// The official client runs `set_voip_params_from_capability` and then
+/// `reset_voip_params_if_no_capability`, and the second one walks every participant: if **any** of
+/// them fails to announce the index, the parameter drops to its safe default. So the effective
+/// value is `local && every peer announced it`, and the result is a single boolean that drives both
+/// the encoder and the receive-side decoder registration, not a pair of per-direction flags.
+///
+/// [`CapabilityBit::Unknown`] deliberately does not reset: a peer that sent no blob is skipped by
+/// the client rather than treated as a refusal.
+#[must_use]
+pub fn mlow_after_peer_capability(local: bool, peer: CapabilityBit) -> bool {
+    local && peer != CapabilityBit::Clear
 }
 
 /// Audio offer/accept capability selecting WhatsApp's standard Opus fallback instead of MLOW.
@@ -498,6 +752,9 @@ pub const TERMINATE_REASON_GROUP_CALL_ENDED: &str = "group_call_ended";
 /// companion that does not do voice at all. It is a statement about ONE DEVICE, not the callee's
 /// decision: the peer's remaining devices go on ringing and may still answer.
 pub const REJECT_REASON_BUSY: &str = "busy";
+
+/// Like `busy`, but the device could not decrypt the offer (stale registration). Per-device.
+pub const REJECT_REASON_ENC: &str = "enc";
 
 /// Relay latency wire encoding: `0x2000000 + rtt_ms`.
 pub fn encode_latency(rtt_ms: u32) -> String {
@@ -680,27 +937,66 @@ pub fn build_accept(p: &AcceptParams<'_>) -> Node {
     )
 }
 
-/// Default initiator-side geometry used by the WaCalls reference.
-const VIDEO_SCREEN_WIDTH: &str = "1920";
-const VIDEO_SCREEN_HEIGHT: &str = "1080";
+/// The rotation an offer, accept or preaccept announces.
+///
+/// Upright, and not a parameter: none of them has a `CallHandle` yet, so no
+/// rotation can have been set for the call they open. `CallHandle::set_video_orientation`
+/// is where one is set and what carries it from there.
+const INITIAL_DEVICE_ORIENTATION: &str = "0";
 
-/// `<video>` for an `<offer>`: full decoder + geometry advertisement (the initiator side).
+/// A 1:1 video offer carries no geometry: the captured J engine
+/// (`JgwtTQVeWPm.wasm`, SHA-256
+/// `97259423aea19cc30c1771478e035105cb0d0e64ab4b0297741b62d01deac8db`,
+/// driven via `startVoipCall` with the video flag set) emits
+/// `screen_width="0" screen_height="0"`, and the captured JS never patches
+/// those attributes before the wire. The `1920x1080` we used to send is the
+/// group-call shape (`group_call.rs` keeps it); on a 1:1 offer it left the
+/// callee answering while never rendering our stream.
+///
+/// The codec names a `<video>` advertisement carries. The two attributes use
+/// *different* spellings of the same codec, which is not a typo on either side.
+///
+/// `enc` names an encoding, and WA Web's `<video>` parser (`fill_video`, in
+/// `call_xml_utils.h`) accepts exactly `h.264` and `vp8/h.264` — anything else
+/// takes its `fill_video: unknown video encoding %s` path. The dotless `h264`
+/// we used to send is one of those anything-elses.
+///
+/// `dec` names decoder *capabilities*, built by
+/// `vid_codec_bitmask_to_capability_string` (`codec_utils.cc`) as a
+/// comma-joined list over a five-entry table: `H264`, `VP8`, `VP9`, `H265`,
+/// `AV1`. Upper-case, no dot. We list only `H264`, because a callee that takes
+/// a wider list at its word and encodes H.265 leaves us with a stream we cannot
+/// decode.
+const VIDEO_ENC_H264: &str = "h.264";
+const VIDEO_DEC_H264: &str = "H264";
+
+/// `<video>` for an `<offer>`: codec + geometry advertisement (the initiator side).
+///
+/// Rebuilt against WA Web's own `<video>` reader after the hand-written version
+/// was found to be silently discarded: a video offer carrying it was delivered
+/// and acked and then never rang, while an audio offer to the same callee —
+/// byte-identical apart from this child — was answered in three seconds.
+///
+/// The attribute set is `fill_video`'s: `enc`/`dec` (at least one is required),
+/// `device_orientation`, `screen_width`, `screen_height`, `enc_supported`.
+/// There is no `orientation` — the rotation rides `device_orientation`, and the
+/// spare attribute we used to send is not in the grammar at all. See
+/// [`VIDEO_ENC_H264`] for why the two codec attributes are spelled differently.
 fn video_offer_node() -> Node {
     NodeBuilder::new("video")
-        .attr("enc", "h264")
-        .attr("dec", "h264")
-        .attr("orientation", "0")
-        .attr("screen_width", VIDEO_SCREEN_WIDTH)
-        .attr("screen_height", VIDEO_SCREEN_HEIGHT)
-        .attr("device_orientation", "0")
+        .attr("enc", VIDEO_ENC_H264)
+        .attr("dec", VIDEO_DEC_H264)
+        .attr("screen_width", "0")
+        .attr("screen_height", "0")
+        .attr("device_orientation", INITIAL_DEVICE_ORIENTATION)
         .build()
 }
 
 /// `<video>` byte-matching a captured from-start video callee.
 fn video_accept_node() -> Node {
     NodeBuilder::new("video")
-        .attr("dec", "H264")
-        .attr("device_orientation", "0")
+        .attr("dec", VIDEO_DEC_H264)
+        .attr("device_orientation", INITIAL_DEVICE_ORIENTATION)
         .build()
 }
 
@@ -708,8 +1004,8 @@ fn video_accept_node() -> Node {
 /// `device_orientation` + `screen_width="0" screen_height="0"` (the real client sends zero here).
 fn video_preaccept_node() -> Node {
     NodeBuilder::new("video")
-        .attr("dec", "H264")
-        .attr("device_orientation", "0")
+        .attr("dec", VIDEO_DEC_H264)
+        .attr("device_orientation", INITIAL_DEVICE_ORIENTATION)
         .attr("screen_width", "0")
         .attr("screen_height", "0")
         .build()
@@ -738,7 +1034,7 @@ fn capability_node(blob: &[u8]) -> Node {
 
 /// `<preaccept>`: audio → \[video\] → encopt → capability. `id` is the random call-wrapper id. A video
 /// callee advertises the `<video>` decoder here; the default capability stays the `0xbb`
-/// [`CAPABILITY_OFFER`] blob (the `0xfa` variant is the caller's offer).
+/// [`CAPABILITY_OFFER`] blob (a video offer carries [`CAPABILITY_VIDEO_OFFER`]).
 pub fn build_preaccept(
     call_id: &str,
     to: &Jid,
@@ -854,6 +1150,57 @@ pub fn build_relay_latency(p: &RelayLatencyParams<'_>) -> Node {
     )
 }
 
+/// A report preserves packed values and normal/xpop attributes verbatim.
+pub struct RelayLatencyReportParams<'a> {
+    pub call_id: &'a str,
+    pub to: &'a Jid,
+    pub call_creator: &'a Jid,
+    pub entries: &'a [crate::types::relay_latency::RelayLatencyEntry],
+    pub devices: &'a [Jid],
+}
+
+#[derive(Debug, thiserror::Error, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum RelayLatencyReportError {
+    #[error("too many relay latency entries")]
+    TooManyEntries,
+    #[error("invalid relay latency address length")]
+    InvalidAddressLength,
+}
+
+/// Serialize measurement metadata; this does not select or connect a relay.
+pub fn build_relay_latency_report(
+    p: &RelayLatencyReportParams<'_>,
+) -> Result<Node, RelayLatencyReportError> {
+    if p.entries.len() > super::relay_latency::MAX_RELAY_LATENCY_ENTRIES {
+        return Err(RelayLatencyReportError::TooManyEntries);
+    }
+    let mut children = Vec::with_capacity(p.entries.len() + 1);
+    for entry in p.entries {
+        if !matches!(entry.address.len(), 6 | 18) {
+            return Err(RelayLatencyReportError::InvalidAddressLength);
+        }
+        let mut te = NodeBuilder::new("te")
+            .attr(
+                entry.kind.as_str(),
+                (entry.latency.raw() as i32).to_string(),
+            )
+            .bytes(entry.address.clone());
+        if let Some(name) = &entry.relay_name {
+            te = te.attr("relay_name", name.clone());
+        }
+        children.push(te.build());
+    }
+    if !p.devices.is_empty() {
+        children.push(destination_to(p.devices));
+    }
+    Ok(call_wrap(
+        p.to,
+        None,
+        offer_action("relaylatency", p.call_id, p.call_creator, children),
+    ))
+}
+
 /// `<call to={call_id}@call id=…><heartbeat call-id call-creator/></call>`.
 pub fn build_heartbeat(call_id: &str, call_creator: &Jid, wrapper_id: &str) -> Node {
     let action = NodeBuilder::new("heartbeat")
@@ -957,13 +1304,22 @@ pub(crate) fn build_typed_call_ack(original: &NodeRef<'_>, action_type: &str) ->
     Some(ack.build())
 }
 
-pub fn build_mute_v2(call_id: &str, to: &Jid, call_creator: &Jid, mute_state: &str) -> Node {
+/// `<call to=peer id=wrapper_id><mute_v2 call-id call-creator mute-state="1|0"/></call>`: this
+/// side announcing its own microphone state. `mute-state` is the boolean sibling of
+/// `raise-hand-state`, which the same signaling carries in the same shape.
+pub fn build_mute_v2(
+    call_id: &str,
+    to: &Jid,
+    call_creator: &Jid,
+    wrapper_id: &str,
+    muted: bool,
+) -> Node {
     let action = NodeBuilder::new("mute_v2")
         .attr("call-id", call_id)
         .attr("call-creator", call_creator)
-        .attr("mute-state", mute_state.to_string())
+        .attr("mute-state", if muted { "1" } else { "0" })
         .build();
-    call_wrap(to, None, action)
+    call_wrap(to, Some(wrapper_id), action)
 }
 
 /// `<call to=peer id=wrapper_id><reject call-id call-creator count="0"/></call>`.
@@ -1005,10 +1361,169 @@ fn call_wrap(to: &Jid, id: Option<&str>, action: Node) -> Node {
 }
 
 #[cfg(test)]
+mod capability_tests {
+    use super::*;
+
+    /// The one blob this repository has from a real capture, and the one derived from it.
+    #[test]
+    fn the_captured_blobs_read_the_way_without_mlow_capability_writes_them() {
+        assert_eq!(
+            capability_bit(Some(1), &CAPABILITY_OFFER, CAPABILITY_INDEX_MLOW_V1),
+            CapabilityBit::Set,
+            "a real offer announces MLow"
+        );
+        assert_eq!(
+            capability_bit(
+                Some(1),
+                &CAPABILITY_STANDARD_OPUS_OFFER,
+                CAPABILITY_INDEX_MLOW_V1
+            ),
+            CapabilityBit::Clear,
+            "clearing the bit must be observable by the same reader"
+        );
+        for blob in [CAPABILITY_PREACCEPT, CAPABILITY_VIDEO_OFFER] {
+            assert_eq!(
+                capability_bit(Some(1), &blob, CAPABILITY_INDEX_MLOW_V1),
+                CapabilityBit::Set
+            );
+        }
+        for blob in [
+            CAPABILITY_STANDARD_OPUS_PREACCEPT,
+            CAPABILITY_STANDARD_OPUS_VIDEO_OFFER,
+        ] {
+            assert_eq!(
+                capability_bit(Some(1), &blob, CAPABILITY_INDEX_MLOW_V1),
+                CapabilityBit::Clear
+            );
+        }
+    }
+
+    /// The bit index maps to the byte the const-fn edits. If these two ever disagree the client
+    /// would announce one thing and read another, which is unfalsifiable in a round-trip test.
+    #[test]
+    fn the_index_and_the_hand_written_mask_agree() {
+        let mut blob = CAPABILITY_OFFER;
+        blob[5] &= 0x7f;
+        assert_eq!(blob, CAPABILITY_STANDARD_OPUS_OFFER);
+        assert_eq!(
+            (CAPABILITY_INDEX_MLOW_V1 / 8) as usize + CAPABILITY_HEADER_LEN,
+            5
+        );
+        assert_eq!(1u8 << (CAPABILITY_INDEX_MLOW_V1 % 8), 0x80);
+    }
+
+    // Absent and invalid are treated in OPPOSITE directions by the official client, and the whole
+    // reason `CapabilityBit` has three states is that writing them the same way is easy.
+    #[test]
+    fn an_absent_blob_is_unknown_and_an_unreadable_one_is_clear() {
+        // A node that is present and carries nothing is one of the three conditions that send the
+        // client to its version -1 fallback, against which every query answers false. Reading it as
+        // "no evidence" would keep MLow on against a peer that cannot decode it.
+        assert_eq!(
+            capability_bit(Some(1), &[], CAPABILITY_INDEX_MLOW_V1),
+            CapabilityBit::Clear,
+            "an empty blob is an unreadable one, not an absent one"
+        );
+        assert_eq!(
+            capability_bit(None, &CAPABILITY_OFFER, CAPABILITY_INDEX_MLOW_V1),
+            CapabilityBit::Clear,
+            "an unparseable ver falls back to a capability that answers false for everything"
+        );
+        assert_eq!(
+            capability_bit(Some(0), &CAPABILITY_OFFER, CAPABILITY_INDEX_MLOW_V1),
+            CapabilityBit::Clear,
+            "a version below the index's own answers false"
+        );
+    }
+
+    #[test]
+    fn a_truncated_or_short_mask_reads_clear_rather_than_panicking() {
+        assert_eq!(
+            capability_bit(Some(1), &[0x01, 0x05], CAPABILITY_INDEX_MLOW_V1),
+            CapabilityBit::Clear,
+            "a header with no mask"
+        );
+        assert_eq!(
+            capability_bit(Some(1), &[0x01, 0x40, 0xff], CAPABILITY_INDEX_MLOW_V1),
+            CapabilityBit::Clear,
+            "a declared length longer than the content"
+        );
+        assert_eq!(
+            capability_bit(Some(1), &[0x01], CAPABILITY_INDEX_MLOW_V1),
+            CapabilityBit::Clear,
+            "a blob with no length byte"
+        );
+        // The dangerous truncation is the one that still carries the byte the index lives in: the
+        // normal offer blob with its last byte lost. Clamping to the surviving prefix would read
+        // index 31 out of it and report Set for a blob the peer's own parser rejects wholesale.
+        let mut truncated = CAPABILITY_OFFER.to_vec();
+        truncated.pop();
+        assert_eq!(
+            capability_bit(Some(1), &truncated, CAPABILITY_INDEX_MLOW_V1),
+            CapabilityBit::Clear,
+            "a truncated blob is unreadable even where the index's own byte survived"
+        );
+    }
+
+    // The official reader masks the byte index with 31, so an index past 255 aliases onto a low
+    // one. Pinned so nobody "fixes" it into a bounds check and diverges from the peer.
+    #[test]
+    fn an_index_past_the_readable_space_aliases_the_way_the_client_does() {
+        let blob = [0x01, 0x05, 0x01, 0x00, 0x00, 0x00, 0x00];
+        assert_eq!(capability_bit(Some(1), &blob, 0), CapabilityBit::Set);
+        assert_eq!(capability_bit(Some(1), &blob, 256), CapabilityBit::Set);
+    }
+
+    #[test]
+    fn the_mutual_and_only_drops_mlow_on_an_explicit_clear() {
+        assert!(mlow_after_peer_capability(true, CapabilityBit::Set));
+        assert!(
+            mlow_after_peer_capability(true, CapabilityBit::Unknown),
+            "a peer that announced nothing does not reset anything"
+        );
+        assert!(!mlow_after_peer_capability(true, CapabilityBit::Clear));
+        assert!(
+            !mlow_after_peer_capability(false, CapabilityBit::Set),
+            "the local setting is the other half of the AND"
+        );
+    }
+
+    // A peer outside the MLow rollout is exactly the #1105 case, and the whole call hinges on this
+    // one boolean coming out false.
+    #[test]
+    fn a_peer_outside_the_mlow_rollout_selects_standard_opus() {
+        let peer = capability_bit(
+            Some(1),
+            &CAPABILITY_STANDARD_OPUS_OFFER,
+            CAPABILITY_INDEX_MLOW_V1,
+        );
+        assert!(!mlow_after_peer_capability(true, peer));
+    }
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use wacore_binary::builder::NodeBuilder;
     use wacore_binary::{Jid, Server};
+
+    #[test]
+    fn call_parse_errors_expose_boxed_concrete_causes() {
+        let error = CallParseError::MissingAudioEncoding(crate::error::BoxedErrorSource::new(
+            wacore_binary::BinaryError::MissingAttr("enc".into()),
+        ));
+        assert!(
+            std::error::Error::source(&error)
+                .unwrap()
+                .is::<wacore_binary::BinaryError>()
+        );
+        let group = CallParseError::from(super::super::group_call::GroupCallParseError::MissingEnc);
+        assert!(
+            std::error::Error::source(&group)
+                .unwrap()
+                .is::<super::super::group_call::GroupCallParseError>()
+        );
+    }
 
     fn fake_caller_lid() -> Jid {
         Jid::new("111111111111111", Server::Lid)
@@ -1039,7 +1554,7 @@ mod tests {
         n.as_node_ref()
     }
 
-    #[cfg(feature = "voip")]
+    #[cfg(feature = "voip-control")]
     fn parsed_peer_capability(
         version: Option<&str>,
     ) -> Option<crate::types::group_call::GroupCallDevice> {
@@ -1066,34 +1581,77 @@ mod tests {
         parse_call_stanza(&as_ref(&node))
             .expect("offer parses")
             .expect("recognized call")
-            .media
+            .media()
             .expect("media offer")
             .peer_device
+            .clone()
     }
 
-    #[cfg(feature = "voip")]
+    /// A `<capability>` that is present keeps its device whatever its `ver` says.
+    ///
+    /// Absence and unreadability are opposite states downstream: an absent node resets nothing,
+    /// while an unreadable blob resets every capability-gated parameter. Discarding the device for a
+    /// malformed `ver` collapsed the second into the first, which keeps MLOW enabled against a peer
+    /// that cannot decode it. See `capability_bit`.
+    #[cfg(feature = "voip-control")]
     #[test]
-    fn capability_version_defaults_only_when_absent() {
-        assert_eq!(
-            parsed_peer_capability(None).and_then(|device| device.capability_version),
-            Some(1)
-        );
+    fn a_present_capability_survives_an_unreadable_version() {
         assert_eq!(
             parsed_peer_capability(Some("7")).and_then(|device| device.capability_version),
             Some(7)
         );
-        assert!(
-            parsed_peer_capability(Some("invalid")).is_none(),
-            "an explicitly malformed version must discard the entire capability"
+        for unreadable in [None, Some("invalid"), Some("4294967296")] {
+            let device = parsed_peer_capability(unreadable)
+                .expect("a present node keeps its device so the blob can read as unreadable");
+            assert_eq!(
+                device.capability_version, None,
+                "ver {unreadable:?} is not readable"
+            );
+            assert_eq!(
+                capability_bit(
+                    device.capability_version,
+                    device.capability(),
+                    CAPABILITY_INDEX_MLOW_V1
+                ),
+                CapabilityBit::Clear,
+                "an unreadable blob must reset, not be mistaken for absence"
+            );
+        }
+    }
+
+    // The blob's header is `[version][len]`, and only the second byte was ever read. A client that
+    // cannot build a capability it believes in writes one that must read as nothing -- but a blob
+    // whose own version byte is wrong still answered `Set` for index 31, keeping MLOW enabled
+    // against a peer that had fallen back to native Opus. That peer is then sent MLOW and hears
+    // silence: #1105 again, reached through the one byte the parse did not look at.
+    #[test]
+    fn a_blob_whose_embedded_version_is_wrong_reads_as_nothing() {
+        // A well-formed mask with index 31 set, under each embedded version byte.
+        let mut mask = [0u8; 4];
+        mask[(CAPABILITY_INDEX_MLOW_V1 / 8) as usize] = 1 << (CAPABILITY_INDEX_MLOW_V1 % 8);
+
+        let good: Vec<u8> = [1u8, 4].iter().copied().chain(mask).collect();
+        assert_eq!(
+            capability_bit(Some(1), &good, CAPABILITY_INDEX_MLOW_V1),
+            CapabilityBit::Set,
+            "the version the header declares is the one this crate writes"
         );
-        assert!(parsed_peer_capability(Some("4294967296")).is_none());
+
+        for wrong in [0u8, 2, 255] {
+            let blob: Vec<u8> = [wrong, 4].iter().copied().chain(mask).collect();
+            assert_eq!(
+                capability_bit(Some(1), &blob, CAPABILITY_INDEX_MLOW_V1),
+                CapabilityBit::Clear,
+                "embedded version {wrong} is not one we can read, so the blob resets"
+            );
+        }
     }
 
     // An offer carrying an <enc> (the encrypted callKey) and a <relay> must surface both on
     // IncomingCall.media so the media facade can decrypt the callKey and connect the relay without
     // re-walking the raw stanza. Covers the bare-<enc> form; the <destination><to><enc> form is the
     // multi-device variant the parser also accepts.
-    #[cfg(feature = "voip")]
+    #[cfg(feature = "voip-control")]
     #[test]
     fn offer_captures_enc_and_relay_for_media() {
         let relay = NodeBuilder::new("relay")
@@ -1138,7 +1696,7 @@ mod tests {
             .build();
 
         let call = parse_call_stanza(&as_ref(&node)).unwrap().unwrap();
-        let media = call.media.expect("offer with <enc> must capture media");
+        let media = call.media().expect("offer with <enc> must capture media");
         let enc = media
             .enc_for(None)
             .expect("a bare <enc> is addressed to us");
@@ -1157,13 +1715,13 @@ mod tests {
         assert_eq!(peer_device.jid, fake_caller_lid());
         assert_eq!(peer_device.capability_version, Some(1));
         assert_eq!(peer_device.capability, CAPABILITY_OFFER);
-        let rd = media.relay.expect("the <relay> must be parsed");
+        let rd = media.relay.as_ref().expect("the <relay> must be parsed");
         assert_eq!(rd.warp_mi_tag_len, Some(4));
         assert_eq!(rd.relay_tokens[0], vec![0xaa, 0xbb]);
         assert_eq!(rd.endpoints[0].relay_name, "gru1c02");
     }
 
-    #[cfg(feature = "voip")]
+    #[cfg(feature = "voip-control")]
     #[test]
     fn peer_capability_binds_to_the_routed_participant() {
         let participant = fake_caller_lid().with_device(3);
@@ -1186,16 +1744,17 @@ mod tests {
         let device = parse_call_stanza(&as_ref(&node))
             .unwrap()
             .unwrap()
-            .media
+            .media()
             .expect("media offer")
             .peer_device
+            .clone()
             .expect("peer capability");
         assert_eq!(device.jid, participant);
     }
 
     // An offer with no <enc> for us (e.g. a different device's destination) yields media=None: there
     // is nothing to decrypt, so the media facade has nothing to drive.
-    #[cfg(feature = "voip")]
+    #[cfg(feature = "voip-control")]
     #[test]
     fn offer_without_enc_has_no_media() {
         let node = base_call_builder()
@@ -1207,13 +1766,13 @@ mod tests {
                 .build()])
             .build();
         let call = parse_call_stanza(&as_ref(&node)).unwrap().unwrap();
-        assert!(call.media.is_none());
+        assert!(call.media().is_none());
     }
 
     // A multi-device offer lists one <to jid><enc> per recipient device. The parser keeps every
     // entry, and enc_for selects by OUR device jid, not by child order, so a linked (non-first)
     // device decrypts its own callKey instead of another device's.
-    #[cfg(feature = "voip")]
+    #[cfg(feature = "voip-control")]
     #[test]
     fn offer_multi_device_selects_enc_for_our_device() {
         let dev1: Jid = "111111111111111:3@lid".parse().unwrap();
@@ -1241,7 +1800,7 @@ mod tests {
             .build();
 
         let call = parse_call_stanza(&as_ref(&node)).unwrap().unwrap();
-        let media = call.media.expect("multi-device offer captures media");
+        let media = call.media().expect("multi-device offer captures media");
         // Selected by device jid, not by child order: dev2 is second but resolves to its own enc.
         assert_eq!(media.enc_for(Some(&dev2)).unwrap().ciphertext, vec![0xB2]);
         assert_eq!(media.enc_for(Some(&dev2)).unwrap().enc_type, "msg");
@@ -1258,7 +1817,7 @@ mod tests {
     // server. The stanza goes through marshal/unmarshal here so the `<to jid>` is
     // produced by the real AD-JID decode rather than handed to the parser as an
     // already-built value.
-    #[cfg(feature = "voip")]
+    #[cfg(feature = "voip-control")]
     #[test]
     fn offer_to_jid_matches_our_own_jid_field_for_field() {
         let wire_to = Jid {
@@ -1282,11 +1841,10 @@ mod tests {
                 .build()])
             .build();
 
-        // marshal writes a leading format byte that unmarshal_ref does not expect.
         let bytes = wacore_binary::marshal::marshal(&node).unwrap();
-        let decoded = wacore_binary::marshal::unmarshal_ref(&bytes[1..]).unwrap();
+        let decoded = wacore_binary::marshal::unmarshal_packed_ref(&bytes).unwrap();
         let call = parse_call_stanza(&decoded).unwrap().unwrap();
-        let media = call.media.expect("offer captures media");
+        let media = call.media().expect("offer captures media");
 
         let from_wire = media.encs[0].to.as_ref().expect("<to jid> survives decode");
         let from_text: Jid = "111111111111111:7@lid".parse().unwrap();
@@ -1303,6 +1861,100 @@ mod tests {
                 .ciphertext,
             vec![0xB2],
         );
+    }
+
+    fn rekey_call_node(timestamp: Option<&str>) -> Node {
+        let mut call = NodeBuilder::new("call")
+            .attr("from", fake_caller_lid())
+            .attr("id", "REKEY-STANZA");
+        if let Some(timestamp) = timestamp {
+            call = call.attr("t", timestamp.to_string());
+        }
+        call.children([NodeBuilder::new("enc_rekey")
+            .attr("call-id", "CID")
+            .attr("call-creator", fake_caller_lid())
+            .attr("transaction-id", "9")
+            .children([
+                NodeBuilder::new("encopt").attr("keygen", "2").build(),
+                NodeBuilder::new("enc")
+                    .attr("type", "msg")
+                    .attr("v", "2")
+                    .bytes(vec![1, 2, 3])
+                    .build(),
+            ])
+            .build()])
+            .build()
+    }
+
+    #[test]
+    fn enc_rekey_without_timestamp_reaches_action_parser() {
+        let node = rekey_call_node(None);
+        let call = parse_call_stanza(&node.as_node_ref()).unwrap().unwrap();
+        assert_eq!(call.timestamp, None);
+        let serialized = serde_json::to_value(&call).unwrap();
+        assert!(serialized.get("timestamp").is_none());
+        let CallAction::EncRekey { rekey } = call.action else {
+            panic!("expected enc_rekey");
+        };
+        assert_eq!(rekey.transaction_id, 9);
+        assert_eq!(rekey.ciphertext, [1, 2, 3]);
+    }
+
+    #[test]
+    fn rekey_timestamp_preserves_valid_values_and_rejects_invalid_values() {
+        for ts in ["0", "-1", "1766847151"] {
+            let node = rekey_call_node(Some(ts));
+            let call = parse_call_stanza(&node.as_node_ref()).unwrap().unwrap();
+            assert_eq!(
+                call.timestamp.unwrap().as_secs(),
+                ts.parse::<i64>().unwrap()
+            );
+            let serialized = serde_json::to_value(&call).unwrap();
+            assert_eq!(serialized["timestamp"], ts.parse::<i64>().unwrap());
+        }
+        for ts in [
+            "",
+            "garbage",
+            "1.5",
+            "123junk",
+            "9223372036854775808",
+            "9223372036854775807",
+        ] {
+            let node = rekey_call_node(Some(ts));
+            assert!(parse_call_stanza(&node.as_node_ref()).is_err(), "t={ts:?}");
+        }
+    }
+
+    #[test]
+    fn other_call_actions_still_require_timestamp() {
+        for tag in [
+            "offer",
+            "offer_notice",
+            "preaccept",
+            "accept",
+            "reject",
+            "terminate",
+            "transport",
+            "relaylatency",
+            "video",
+            "group_update",
+            "waiting_room_update",
+            "user_action",
+            "screen_share",
+        ] {
+            // The wrapper contract must fail before reading action-specific fields.
+            let node = NodeBuilder::new("call")
+                .attr("from", fake_caller_lid())
+                .children([NodeBuilder::new(tag).build()])
+                .build();
+            let error = parse_call_stanza(&node.as_node_ref()).unwrap_err();
+            assert!(matches!(error, CallParseError::MissingTimestamp));
+            assert!(error.to_string().contains("missing 't'"), "{tag}: {error}");
+        }
+        let unknown = NodeBuilder::new("call")
+            .children([NodeBuilder::new("future_action").build()])
+            .build();
+        assert!(parse_call_stanza(&unknown.as_node_ref()).unwrap().is_none());
     }
 
     #[test]
@@ -1329,7 +1981,7 @@ mod tests {
         let call = parse_call_stanza(&as_ref(&node)).unwrap().unwrap();
         assert_eq!(call.stanza_id, "STANZA-ID-0001");
         assert_eq!(call.from, fake_caller_lid());
-        assert_eq!(call.timestamp.timestamp(), 1766847151);
+        assert_eq!(call.timestamp.unwrap().as_secs(), 1766847151);
         assert!(!call.offline);
         assert_eq!(call.notify.as_deref(), Some("Test Caller"));
         assert_eq!(call.platform.as_deref(), Some("android"));
@@ -1347,6 +1999,10 @@ mod tests {
                 group_jid,
             } => {
                 assert_eq!(call_id, "CALL-ID-0001");
+                assert_eq!(
+                    call.video_orientation, None,
+                    "this fixture carries no <video>"
+                );
                 assert_eq!(call_creator, fake_caller_lid());
                 assert_eq!(caller_pn, Some(fake_caller_pn()));
                 assert_eq!(caller_country_code.as_deref(), Some("BR"));
@@ -1608,6 +2264,33 @@ mod tests {
         }
     }
 
+    /// A `<reject>` from a device that could not decrypt the offer carries `reason="enc"`. The
+    /// pinned whatspec IR models `reason` as an opaque string (`WAWebHandleVoipCall` dispatcher,
+    /// `WAWebHandleVoipCallReceipt` parser; no reject-reason wire enum in the catalog), so the
+    /// parser must preserve it verbatim for the handler's per-device dispatch.
+    #[test]
+    fn reject_preserves_an_enc_reason() {
+        let node = base_call_builder()
+            .children([NodeBuilder::new("reject")
+                .attr("call-creator", fake_caller_lid())
+                .attr("call-id", "CID")
+                .attr("count", "0")
+                .attr("reason", "enc")
+                .children([NodeBuilder::new("registration")
+                    .bytes(0x12345678u32.to_be_bytes().to_vec())
+                    .build()])
+                .build()])
+            .build();
+
+        let call = parse_call_stanza(&as_ref(&node)).unwrap().unwrap();
+        match call.action {
+            CallAction::Reject { reason, .. } => {
+                assert_eq!(reason.as_deref(), Some(REJECT_REASON_ENC));
+            }
+            other => panic!("expected Reject, got {other:?}"),
+        }
+    }
+
     /// The failure case for the above: an explicit decline carries no `reason`, and must not be
     /// confused with a busy device.
     #[test]
@@ -1661,6 +2344,132 @@ mod tests {
             .build();
         let call = parse_call_stanza(&as_ref(&relaylatency)).unwrap().unwrap();
         assert!(matches!(call.action, CallAction::RelayLatency { .. }));
+    }
+
+    #[test]
+    fn relay_latency_report_survives_dispatch_and_typed_serialization() {
+        use crate::types::relay_latency::{
+            PackedRelayLatency, RelayLatencyEntry, RelayLatencyKind,
+        };
+        let mut entries = Vec::new();
+        let mut children = Vec::new();
+        for (name, kind, raw) in [
+            ("normal-a", RelayLatencyKind::Normal, 33_554_468u32),
+            ("normal-b", RelayLatencyKind::Normal, 33_554_485),
+            ("peer-only", RelayLatencyKind::Xpop, 33_554_688),
+        ] {
+            for address in [vec![192, 0, 2, 1, 13, 150], vec![0; 18]] {
+                let attr = if kind == RelayLatencyKind::Normal {
+                    "latency"
+                } else {
+                    "xlatency"
+                };
+                children.push(
+                    NodeBuilder::new("te")
+                        .attr("relay_name", name)
+                        .attr(attr, raw.to_string())
+                        .bytes(address.clone())
+                        .build(),
+                );
+                entries.push(
+                    RelayLatencyEntry::builder()
+                        .kind(kind)
+                        .latency(PackedRelayLatency::new(raw))
+                        .relay_name(name.into())
+                        .address(address)
+                        .build(),
+                );
+            }
+        }
+        let node = base_call_builder()
+            .children([NodeBuilder::new("relaylatency")
+                .attr("call-creator", fake_caller_lid())
+                .attr("call-id", "CID")
+                .children(children)
+                .build()])
+            .build();
+        let call = parse_call_stanza(&as_ref(&node)).unwrap().unwrap();
+        assert!(matches!(call.action, CallAction::RelayLatency { .. }));
+        assert_eq!(call.relay_latency.as_ref().unwrap().entries, entries);
+        let serialized = serde_json::to_value(&call).unwrap();
+        assert_eq!(
+            serialized["relay_latency"]["entries"][4]["kind"],
+            "xlatency"
+        );
+        let peer = Jid::lid("2");
+        let creator = Jid::lid("1");
+        let report = build_relay_latency_report(&RelayLatencyReportParams {
+            call_id: "CID",
+            to: &peer,
+            call_creator: &creator,
+            entries: &entries,
+            devices: &[],
+        })
+        .unwrap();
+        let nr = report.as_node_ref();
+        let action = nr.get_optional_child("relaylatency").unwrap();
+        assert_eq!(
+            super::super::relay_latency::parse_relay_latency_entries(action),
+            entries
+        );
+        let mut invalid = entries[0].clone();
+        invalid.address = vec![0; 7];
+        assert!(matches!(
+            build_relay_latency_report(&RelayLatencyReportParams {
+                call_id: "CID",
+                to: &peer,
+                call_creator: &creator,
+                entries: &[invalid],
+                devices: &[],
+            }),
+            Err(RelayLatencyReportError::InvalidAddressLength)
+        ));
+        let too_many = vec![entries[0].clone(); 9];
+        assert!(matches!(
+            build_relay_latency_report(&RelayLatencyReportParams {
+                call_id: "CID",
+                to: &peer,
+                call_creator: &creator,
+                entries: &too_many,
+                devices: &[],
+            }),
+            Err(RelayLatencyReportError::TooManyEntries)
+        ));
+        let signed = RelayLatencyEntry::builder()
+            .kind(RelayLatencyKind::Xpop)
+            .latency(PackedRelayLatency::new(u32::MAX))
+            .relay_name("synthetic".into())
+            .address(vec![0; 6])
+            .build();
+        let signed_report = build_relay_latency_report(&RelayLatencyReportParams {
+            call_id: "CID",
+            to: &peer,
+            call_creator: &creator,
+            entries: std::slice::from_ref(&signed),
+            devices: &[],
+        })
+        .unwrap();
+        let signed_nr = signed_report.as_node_ref();
+        assert_eq!(
+            super::super::relay_latency::parse_relay_latency_entries(
+                signed_nr.get_optional_child("relaylatency").unwrap()
+            ),
+            [signed]
+        );
+        let empty = base_call_builder()
+            .children([NodeBuilder::new("relaylatency")
+                .attr("call-creator", fake_caller_lid())
+                .attr("call-id", "CID")
+                .build()])
+            .build();
+        let empty_call = parse_call_stanza(&as_ref(&empty)).unwrap().unwrap();
+        assert!(empty_call.relay_latency.is_none());
+        assert!(
+            serde_json::to_value(empty_call)
+                .unwrap()
+                .get("relay_latency")
+                .is_none()
+        );
     }
 
     #[test]
@@ -2183,7 +2992,7 @@ mod tests {
             video.attrs().optional_string("screen_width").as_deref(),
             Some("0")
         );
-        // A video callee preaccepts with the 0xbb CAPABILITY_OFFER blob, not the 0xfa offer blob.
+        // A video callee preaccepts with the 0xbb CAPABILITY_OFFER blob, not the video offer blob.
         let cap = action.get_optional_child("capability").unwrap();
         assert_eq!(cap.content_bytes().unwrap(), &CAPABILITY_OFFER);
 
@@ -2519,6 +3328,96 @@ mod tests {
         ));
     }
 
+    /// The rotation a video-from-start peer announces rides the `<offer>`'s and
+    /// `<accept>`'s `<video>` child, not only the mid-call `<video>` stanza.
+    /// Both were parsed for `is_video` alone, so a caller holding the phone
+    /// sideways had every frame stamped upright until they happened to turn it.
+    ///
+    /// The offer shape is the one a real Android client sent us; the accept
+    /// mirrors what we ourselves send.
+    #[test]
+    fn offer_and_accept_carry_the_peers_device_orientation() {
+        let offer = NodeBuilder::new("call")
+            .attr("from", "5511999990000@lid")
+            .attr("id", "STANZA-1")
+            .attr("t", "1766847151")
+            .children([NodeBuilder::new("offer")
+                .attr("call-id", "CID")
+                .attr("call-creator", "5511999990000@lid")
+                .children([
+                    NodeBuilder::new("audio")
+                        .attr("rate", "16000")
+                        .attr("enc", "opus")
+                        .build(),
+                    NodeBuilder::new("video")
+                        .attr("screen_width", "1280")
+                        .attr("dec", "H264,H265,AV1")
+                        .attr("screen_height", "2772")
+                        .attr("device_orientation", "1")
+                        .attr("enc", "h.264")
+                        .build(),
+                ])
+                .build()])
+            .build();
+        let parsed = parse_call_stanza(&offer.as_node_ref())
+            .expect("parse")
+            .expect("a call");
+        assert_eq!(parsed.video_orientation, Some(1));
+        match parsed.action {
+            CallAction::Offer { is_video, .. } => assert!(is_video),
+            other => panic!("expected an offer, got {other:?}"),
+        }
+
+        let accept = NodeBuilder::new("call")
+            .attr("from", "5511999990000:3@lid")
+            .attr("id", "STANZA-2")
+            .attr("t", "1766847151")
+            .children([NodeBuilder::new("accept")
+                .attr("call-id", "CID")
+                .attr("call-creator", "5511999990000@lid")
+                .children([NodeBuilder::new("video")
+                    .attr("dec", "H264")
+                    .attr("device_orientation", "3")
+                    .build()])
+                .build()])
+            .build();
+        let parsed = parse_call_stanza(&accept.as_node_ref())
+            .expect("parse")
+            .expect("a call");
+        assert_eq!(parsed.video_orientation, Some(3));
+        assert!(matches!(parsed.action, CallAction::Accept { .. }));
+    }
+
+    /// Out of range is "not announced", never a folded-in value: `4` is a peer
+    /// counting something other than quarter turns, and answering it with `0`
+    /// would stamp an upright picture that stays wrong for the whole call.
+    #[test]
+    fn an_out_of_range_offer_orientation_is_dropped_not_folded() {
+        let offer = NodeBuilder::new("call")
+            .attr("from", "5511999990000@lid")
+            .attr("id", "STANZA-3")
+            .attr("t", "1766847151")
+            .children([NodeBuilder::new("offer")
+                .attr("call-id", "CID")
+                .attr("call-creator", "5511999990000@lid")
+                .children([NodeBuilder::new("video")
+                    .attr("dec", "H264")
+                    .attr("device_orientation", "4")
+                    .build()])
+                .build()])
+            .build();
+        let parsed = parse_call_stanza(&offer.as_node_ref())
+            .expect("parse")
+            .expect("a call");
+        assert_eq!(parsed.video_orientation, None);
+        match parsed.action {
+            CallAction::Offer { is_video, .. } => {
+                assert!(is_video, "the <video> child still means a video offer")
+            }
+            other => panic!("expected an offer, got {other:?}"),
+        }
+    }
+
     #[test]
     fn offer_and_accept_video_advertisement() {
         let peer = peer();
@@ -2592,7 +3491,11 @@ mod tests {
         );
         assert_eq!(vr.attrs().optional_string("screen_width"), None);
 
-        // The offer's <video> carries the decoder/geometry advertisement (WaCalls reference form).
+        // The offer's <video> carries the codec/geometry advertisement in the
+        // shape WA Web's `fill_video` reads: `enc` one of the two encodings it
+        // accepts, `dec` from its five-name capability table, and no
+        // `orientation` — the hand-written form had all three the other way and
+        // its offers were delivered, acked and never rung.
         let ovnode = offer.as_node_ref().children().unwrap()[0]
             .children()
             .unwrap()
@@ -2601,8 +3504,25 @@ mod tests {
             .unwrap()
             .to_owned();
         let ovr = ovnode.as_node_ref();
-        assert_eq!(ovr.attrs().optional_string("enc").as_deref(), Some("h264"));
-        assert_eq!(ovr.attrs().optional_string("dec").as_deref(), Some("h264"));
+        assert_eq!(ovr.attrs().optional_string("enc").as_deref(), Some("h.264"));
+        assert_eq!(ovr.attrs().optional_string("dec").as_deref(), Some("H264"));
+        assert_eq!(
+            ovr.attrs().optional_string("orientation"),
+            None,
+            "the real client sends no `orientation`; the rotation rides `device_orientation`"
+        );
+        assert_eq!(
+            ovr.attrs().optional_string("device_orientation").as_deref(),
+            Some("0")
+        );
+        assert_eq!(
+            ovr.attrs().optional_string("screen_width").as_deref(),
+            Some("0")
+        );
+        assert_eq!(
+            ovr.attrs().optional_string("screen_height").as_deref(),
+            Some("0")
+        );
 
         let accept = build_accept(&AcceptParams {
             call_id: "CID",

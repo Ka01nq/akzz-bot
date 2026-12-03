@@ -1,3 +1,7 @@
+use crate::adv::{
+    ADV_HOSTED_PREFIX_ACCOUNT_SIGNATURE, ADV_PREFIX_ACCOUNT_SIGNATURE, AccountSignatureMessage,
+    DeviceSignatureKind,
+};
 use crate::companion_reg::CompanionWebClientType;
 use crate::libsignal::crypto::aes_256_gcm_encrypt;
 use crate::libsignal::protocol::{KeyPair, PublicKey};
@@ -12,12 +16,6 @@ use wacore_binary::{Node, NodeRef};
 use waproto::whatsapp as wa;
 use waproto::whatsapp::ADVEncryptionType;
 
-// Prefixes from whatsmeow/pair.go, crucial for signature verification
-const ADV_PREFIX_ACCOUNT_SIGNATURE: &[u8] = &[6, 0];
-const ADV_PREFIX_DEVICE_SIGNATURE_GENERATE: &[u8] = &[6, 1];
-const ADV_HOSTED_PREFIX_ACCOUNT_SIGNATURE: &[u8] = &[6, 5];
-const ADV_HOSTED_PREFIX_DEVICE_SIGNATURE_VERIFICATION: &[u8] = &[6, 6];
-
 // Aliases for HMAC-SHA256
 type HmacSha256 = Hmac<Sha256>;
 
@@ -25,7 +23,74 @@ type HmacSha256 = Hmac<Sha256>;
 pub struct PairCryptoError {
     pub code: u16,
     pub text: &'static str,
-    pub source: anyhow::Error,
+    pub source: PairCryptoCause,
+}
+
+#[derive(Debug, thiserror::Error)]
+#[non_exhaustive]
+pub enum PairCryptoCause {
+    #[error("{0}")]
+    Decode(#[from] waproto::protobuf::DecodeError),
+    #[error("{0}")]
+    Curve(#[from] crate::libsignal::core::CurveError),
+    #[error("{0}")]
+    HmacInit(hmac::digest::InvalidLength),
+    #[error("HMAC container missing details")]
+    MissingHmacDetails,
+    #[error("HMAC container missing hmac")]
+    MissingHmac,
+    #[error("ADV signed-device-identity HMAC verification failed")]
+    HmacMismatch,
+    #[error("ADVSignedDeviceIdentity missing details")]
+    MissingIdentityDetails,
+    #[error("libsignal signature verification failed")]
+    SignatureMismatch,
+    #[error("ADVDeviceIdentity missing key_index")]
+    MissingKeyIndex,
+}
+
+#[derive(thiserror::Error)]
+#[non_exhaustive]
+pub enum PairQrError {
+    #[error("Invalid QR code format: expected at least 4 comma-separated fields, got {0}")]
+    TooFewFields(usize),
+    #[error("Invalid QR code format: all comma-separated fields must be non-empty")]
+    EmptyField,
+    #[error("Invalid QR noise public key base64: {0}")]
+    NoiseBase64(base64::DecodeError),
+    #[error("Invalid QR identity public key base64: {0}")]
+    IdentityBase64(base64::DecodeError),
+    #[error("Invalid noise public key length")]
+    NoiseLength,
+    #[error("Invalid identity public key length")]
+    IdentityLength,
+}
+
+impl std::fmt::Debug for PairQrError {
+    #[inline(never)]
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        std::fmt::Display::fmt(self, f)
+    }
+}
+
+#[derive(thiserror::Error)]
+#[non_exhaustive]
+pub enum MasterPairingError {
+    #[error("Failed to init HMAC for master pairing: {0}")]
+    HmacInit(hmac::digest::InvalidLength),
+    #[error("{0}")]
+    Curve(#[from] crate::libsignal::core::CurveError),
+    #[error("HKDF expand failed")]
+    KeyDerivation,
+    #[error("AES-GCM encryption failed: {0}")]
+    Encryption(#[source] crate::libsignal::crypto::CryptoProviderError),
+}
+
+impl std::fmt::Debug for MasterPairingError {
+    #[inline(never)]
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        std::fmt::Display::fmt(self, f)
+    }
 }
 
 impl std::fmt::Display for PairCryptoError {
@@ -38,7 +103,11 @@ impl std::fmt::Display for PairCryptoError {
     }
 }
 
-impl std::error::Error for PairCryptoError {}
+impl std::error::Error for PairCryptoError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        Some(&self.source)
+    }
+}
 
 /// Device state needed for pairing operations
 pub struct DeviceState {
@@ -55,30 +124,36 @@ impl PairUtils {
     /// (`WAWebLinkDeviceQrcode.react`); 4-field form rejected since
     /// tulir/whatsmeow#1110.
     pub fn make_qr_data(
-        device_state: &DeviceState,
+        noise_public_key: &PublicKey,
+        identity_public_key: &PublicKey,
+        adv_secret_key: &[u8; 32],
         ref_str: &str,
         client_type: CompanionWebClientType,
     ) -> String {
-        let noise_b64 =
-            BASE64_STANDARD.encode(device_state.noise_key.public_key.public_key_bytes());
-        let identity_b64 =
-            BASE64_STANDARD.encode(device_state.identity_key.public_key.public_key_bytes());
-        let adv_b64 = BASE64_STANDARD.encode(device_state.adv_secret_key);
+        let noise_b64 = BASE64_STANDARD.encode(noise_public_key.public_key_bytes());
+        let identity_b64 = BASE64_STANDARD.encode(identity_public_key.public_key_bytes());
+        let adv_b64 = BASE64_STANDARD.encode(adv_secret_key);
 
         format!("{ref_str},{noise_b64},{identity_b64},{adv_b64},{client_type}")
     }
 
     /// Builds acknowledgment node for a pairing request
+    ///
+    /// The attributes are carried over by value rather than through
+    /// `to_string()`: a `NodeValue` already holds either an inline
+    /// `CompactString` or a structured `Jid`, so cloning it copies what is
+    /// there, while rendering it to a `String` first heap-allocates a buffer
+    /// per attribute only to hand the bytes straight back to a `CompactString`.
+    /// `"result"` is short enough to live inline, so it needs no owned `String`
+    /// either.
     pub fn build_ack_node(request_node: &Node) -> Option<Node> {
         if let (Some(to), Some(id)) = (request_node.attrs.get("from"), request_node.attrs.get("id"))
         {
             Some(
                 NodeBuilder::new("iq")
-                    .attrs([
-                        ("to", to.to_string()),
-                        ("id", id.to_string()),
-                        ("type", "result".to_string()),
-                    ])
+                    .attr("to", to.clone())
+                    .attr("id", id.clone())
+                    .attr("type", "result")
                     .build(),
             )
         } else {
@@ -87,16 +162,20 @@ impl PairUtils {
     }
 
     /// Builds acknowledgment node for a pairing request from a NodeRef.
+    ///
+    /// `to_node_value` keeps a decoded JID attribute a JID instead of routing
+    /// it through its rendered form. The encoder classifies a JID-shaped string
+    /// back into a JID token, so the `from` a pairing IQ carries -- the server,
+    /// with no device and no integrator -- encodes to the same bytes either
+    /// way; this only drops the round trip. See [`Self::build_ack_node`].
     pub fn build_ack_node_ref(request_node: &NodeRef<'_>) -> Option<Node> {
-        let to = request_node.get_attr("from").map(|v| v.as_str())?;
-        let id = request_node.get_attr("id").map(|v| v.as_str())?;
+        let to = request_node.get_attr("from")?.to_node_value();
+        let id = request_node.get_attr("id")?.to_node_value();
         Some(
             NodeBuilder::new("iq")
-                .attrs([
-                    ("to", to.to_string()),
-                    ("id", id.to_string()),
-                    ("type", "result".to_string()),
-                ])
+                .attr("to", to)
+                .attr("id", id)
+                .attr("type", "result")
                 .build(),
         )
     }
@@ -166,7 +245,21 @@ impl PairUtils {
         device_state: &DeviceState,
         device_identity_bytes: &[u8],
     ) -> Result<(Vec<u8>, u32), PairCryptoError> {
-        // 1. Unmarshal HMAC container and verify HMAC
+        Self::do_pair_crypto_with(
+            &device_state.identity_key,
+            &device_state.adv_secret_key,
+            device_identity_bytes,
+        )
+    }
+
+    /// [`Self::do_pair_crypto`] with only the two secrets it uses, so a
+    /// process that holds the identity key but never the noise key (an
+    /// external Signal store) can complete pairing.
+    pub fn do_pair_crypto_with(
+        identity_key: &KeyPair,
+        adv_secret_key: &[u8; 32],
+        device_identity_bytes: &[u8],
+    ) -> Result<(Vec<u8>, u32), PairCryptoError> {
         let hmac_container = waproto::codec::adv_signed_device_identity_hmac_decode(
             device_identity_bytes,
         )
@@ -176,35 +269,29 @@ impl PairUtils {
             source: e.into(),
         })?;
 
-        // Determine if this is a hosted account
         let is_hosted_account = hmac_container.account_type == Some(ADVEncryptionType::HOSTED);
 
-        let mut mac = <HmacSha256 as hmac::KeyInit>::new_from_slice(&device_state.adv_secret_key)
-            .map_err(|e| PairCryptoError {
+        let mut mac =
+            <HmacSha256 as hmac::KeyInit>::new_from_slice(adv_secret_key).map_err(|e| {
+                PairCryptoError {
+                    code: 500,
+                    text: "internal-error",
+                    source: PairCryptoCause::HmacInit(e),
+                }
+            })?;
+        let details_bytes = hmac_container.details.as_deref().ok_or(PairCryptoError {
             code: 500,
             text: "internal-error",
-            source: e.into(),
+            source: PairCryptoCause::MissingHmacDetails,
         })?;
-        // Get details and hmac as slices, handling potential None values
-        let details_bytes = hmac_container
-            .details
-            .as_deref()
-            .ok_or_else(|| PairCryptoError {
-                code: 500,
-                text: "internal-error",
-                source: anyhow::anyhow!("HMAC container missing details"),
-            })?;
-        let hmac_bytes = hmac_container
-            .hmac
-            .as_deref()
-            .ok_or_else(|| PairCryptoError {
-                code: 500,
-                text: "internal-error",
-                source: anyhow::anyhow!("HMAC container missing hmac"),
-            })?;
+        let hmac_bytes = hmac_container.hmac.as_deref().ok_or(PairCryptoError {
+            code: 500,
+            text: "internal-error",
+            source: PairCryptoCause::MissingHmac,
+        })?;
 
         if is_hosted_account {
-            mac.update(ADV_HOSTED_PREFIX_ACCOUNT_SIGNATURE);
+            mac.update(&ADV_HOSTED_PREFIX_ACCOUNT_SIGNATURE);
         }
         mac.update(details_bytes);
         // adv_secret is shared with the primary out-of-band (QR string or
@@ -214,10 +301,9 @@ impl PairUtils {
         mac.verify_slice(hmac_bytes).map_err(|_| PairCryptoError {
             code: 401,
             text: "hmac-mismatch",
-            source: anyhow::anyhow!("ADV signed-device-identity HMAC verification failed"),
+            source: PairCryptoCause::HmacMismatch,
         })?;
 
-        // 2. Unmarshal inner container and verify account signature
         let mut signed_identity = waproto::codec::adv_signed_device_identity_decode(details_bytes)
             .map_err(|e| PairCryptoError {
                 code: 500,
@@ -233,23 +319,23 @@ impl PairUtils {
             .account_signature
             .as_deref()
             .unwrap_or_default();
-        let inner_details_bytes = signed_identity
-            .details
-            .as_deref()
-            .unwrap_or_default()
-            .to_vec();
+        let inner_details_bytes = signed_identity.details.as_deref().ok_or(PairCryptoError {
+            code: 500,
+            text: "internal-error",
+            source: PairCryptoCause::MissingIdentityDetails,
+        })?;
+        let identity_details = waproto::codec::adv_device_identity_decode(inner_details_bytes)
+            .map_err(|e| PairCryptoError {
+                code: 500,
+                text: "internal-error",
+                source: e.into(),
+            })?;
 
-        let account_sig_prefix = if is_hosted_account {
-            ADV_HOSTED_PREFIX_ACCOUNT_SIGNATURE
-        } else {
-            ADV_PREFIX_ACCOUNT_SIGNATURE
-        };
-
-        let msg_to_verify = Self::concat_bytes(&[
-            account_sig_prefix,
-            &inner_details_bytes,
-            device_state.identity_key.public_key.public_key_bytes(),
-        ]);
+        let msg_to_verify = AccountSignatureMessage::new(
+            inner_details_bytes,
+            &identity_key.public_key,
+            identity_details.device_type,
+        );
 
         let account_public_key = PublicKey::from_djb_public_key_bytes(account_sig_key_bytes)
             .map_err(|e| PairCryptoError {
@@ -258,29 +344,24 @@ impl PairUtils {
                 source: e.into(),
             })?;
 
-        if !account_public_key.verify_signature(&msg_to_verify, account_sig_bytes) {
+        if !account_public_key.verify_signature(msg_to_verify.as_bytes(), account_sig_bytes) {
             return Err(PairCryptoError {
                 code: 401,
                 text: "signature-mismatch",
-                source: anyhow::anyhow!("libsignal signature verification failed"),
+                source: PairCryptoCause::SignatureMismatch,
             });
         }
 
-        // 3. Generate our device signature
-        let device_sig_prefix = if is_hosted_account {
-            ADV_HOSTED_PREFIX_DEVICE_SIGNATURE_VERIFICATION
-        } else {
-            ADV_PREFIX_DEVICE_SIGNATURE_GENERATE
-        };
+        let key_index = identity_details.key_index.ok_or(PairCryptoError {
+            code: 500,
+            text: "internal-error",
+            source: PairCryptoCause::MissingKeyIndex,
+        })?;
 
-        let msg_to_sign = Self::concat_bytes(&[
-            device_sig_prefix,
-            &inner_details_bytes,
-            device_state.identity_key.public_key.public_key_bytes(),
-            account_sig_key_bytes,
-        ]);
-        let device_signature = device_state
-            .identity_key
+        // WAWebAdvSignatureApi.generateDeviceSignature always signs a regular companion.
+        let msg_to_sign =
+            msg_to_verify.for_device(&account_public_key, DeviceSignatureKind::Companion);
+        let device_signature = identity_key
             .private_key
             .calculate_signature(&msg_to_sign, &mut rand::make_rng::<rand::rngs::StdRng>())
             .map_err(|e| PairCryptoError {
@@ -290,20 +371,6 @@ impl PairUtils {
             })?;
         signed_identity.device_signature = Some(device_signature.to_vec());
 
-        // 4. Unmarshal final details to get key_index
-        let identity_details = waproto::codec::adv_device_identity_decode(&inner_details_bytes)
-            .map_err(|e| PairCryptoError {
-                code: 500,
-                text: "internal-error",
-                source: e.into(),
-            })?;
-        let key_index = identity_details.key_index.ok_or_else(|| PairCryptoError {
-            code: 500,
-            text: "internal-error",
-            source: anyhow::anyhow!("ADVDeviceIdentity missing key_index"),
-        })?;
-
-        // 5. Marshal the modified signed_identity to send back
         let self_signed_identity_bytes =
             waproto::codec::adv_signed_device_identity_to_vec(&signed_identity);
 
@@ -336,16 +403,13 @@ impl PairUtils {
     /// `https://wa.me/settings/linked_devices#` prefix, trailing FAQ URL,
     /// or any combination (used by e2e replay; WA Web only emits one shape
     /// at a time).
-    pub fn parse_qr_code(qr_code: &str) -> Result<(String, [u8; 32], [u8; 32]), anyhow::Error> {
+    pub fn parse_qr_code(qr_code: &str) -> Result<(String, [u8; 32], [u8; 32]), PairQrError> {
         let body = qr_code
             .strip_prefix(crate::companion_reg::NATIVE_CAMERA_DEEP_LINK_PREFIX)
             .unwrap_or(qr_code);
         let parts: Vec<&str> = body.split(',').collect();
         if parts.len() < 4 {
-            return Err(anyhow::anyhow!(
-                "Invalid QR code format: expected at least 4 comma-separated fields, got {}",
-                parts.len()
-            ));
+            return Err(PairQrError::TooFewFields(parts.len()));
         }
         let pairing_ref = parts[0].to_string();
         let dut_noise_pub_b64 = parts[1];
@@ -356,23 +420,21 @@ impl PairUtils {
             || parts[3].is_empty()
             || parts.iter().skip(4).any(|p| p.is_empty())
         {
-            return Err(anyhow::anyhow!(
-                "Invalid QR code format: all comma-separated fields must be non-empty"
-            ));
+            return Err(PairQrError::EmptyField);
         }
         let dut_noise_pub_bytes = BASE64_STANDARD
             .decode(dut_noise_pub_b64)
-            .map_err(|e| anyhow::anyhow!("Invalid QR noise public key base64: {e}"))?;
+            .map_err(PairQrError::NoiseBase64)?;
         let dut_identity_pub_bytes = BASE64_STANDARD
             .decode(dut_identity_pub_b64)
-            .map_err(|e| anyhow::anyhow!("Invalid QR identity public key base64: {e}"))?;
+            .map_err(PairQrError::IdentityBase64)?;
 
         let dut_noise_pub: [u8; 32] = dut_noise_pub_bytes
             .try_into()
-            .map_err(|_| anyhow::anyhow!("Invalid noise public key length"))?;
+            .map_err(|_| PairQrError::NoiseLength)?;
         let dut_identity_pub: [u8; 32] = dut_identity_pub_bytes
             .try_into()
-            .map_err(|_| anyhow::anyhow!("Invalid identity public key length"))?;
+            .map_err(|_| PairQrError::IdentityLength)?;
 
         Ok((pairing_ref, dut_noise_pub, dut_identity_pub))
     }
@@ -384,14 +446,14 @@ impl PairUtils {
         dut_noise_pub: &[u8; 32],
         dut_identity_pub: &[u8; 32],
         master_ephemeral: KeyPair,
-    ) -> Result<Vec<u8>, anyhow::Error> {
+    ) -> Result<Vec<u8>, MasterPairingError> {
         // Perform the cryptographic exchange to create the shared secrets
         let adv_key = &device_state.adv_secret_key;
         let identity_key = &device_state.identity_key;
 
         let mut mac = <HmacSha256 as hmac::KeyInit>::new_from_slice(adv_key)
-            .map_err(|e| anyhow::anyhow!("Failed to init HMAC for master pairing: {e}"))?;
-        mac.update(ADV_PREFIX_ACCOUNT_SIGNATURE);
+            .map_err(MasterPairingError::HmacInit)?;
+        mac.update(&ADV_PREFIX_ACCOUNT_SIGNATURE);
         mac.update(dut_identity_pub);
         mac.update(master_ephemeral.public_key.public_key_bytes());
         let account_signature = mac.finalize().into_bytes();
@@ -409,7 +471,7 @@ impl PairUtils {
         // Encrypt the final message
         let mut encryption_key = [0u8; 32];
         crate::crypto::hkdf_sha256_into(&shared_secret, None, b"WA-Ads-Key", &mut encryption_key)
-            .map_err(|_| anyhow::anyhow!("HKDF expand failed"))?;
+            .map_err(|_| MasterPairingError::KeyDerivation)?;
         let nonce = [0u8; 12];
         let mut encrypted = Vec::with_capacity(final_message.len() + 16);
         aes_256_gcm_encrypt(
@@ -419,7 +481,7 @@ impl PairUtils {
             &final_message,
             &mut encrypted,
         )
-        .map_err(|e| anyhow::anyhow!("AES-GCM encryption failed: {e}"))?;
+        .map_err(MasterPairingError::Encryption)?;
 
         Ok(encrypted)
     }
@@ -444,19 +506,15 @@ impl PairUtils {
             .children([response_content])
             .build()
     }
-
-    /// Helper to concatenate multiple byte slices into a single Vec.
-    fn concat_bytes(slices: &[&[u8]]) -> Vec<u8> {
-        slices.iter().flat_map(|s| s.iter().cloned()).collect()
-    }
 }
 
 #[cfg(test)]
 #[allow(clippy::disallowed_methods)]
 mod tests {
     use super::*;
-    use buffa::Message;
+    use crate::adv::test_util::{self, ENCRYPTION_TYPES, TEST_PN};
     use rand::RngExt;
+    use waproto::protobuf::Message;
 
     fn dummy_device_state() -> DeviceState {
         let mut rng = rand::make_rng::<rand::rngs::StdRng>();
@@ -472,7 +530,13 @@ mod tests {
     #[test]
     fn make_qr_data_has_five_fields_with_client_type_suffix() {
         let state = dummy_device_state();
-        let qr = PairUtils::make_qr_data(&state, "the-ref", CompanionWebClientType::Chrome);
+        let qr = PairUtils::make_qr_data(
+            &state.noise_key.public_key,
+            &state.identity_key.public_key,
+            &state.adv_secret_key,
+            "the-ref",
+            CompanionWebClientType::Chrome,
+        );
         let parts: Vec<&str> = qr.split(',').collect();
         assert_eq!(parts.len(), 5, "expected 5 fields, got {qr:?}");
         assert_eq!(parts[0], "the-ref");
@@ -496,19 +560,34 @@ mod tests {
             (CompanionWebClientType::AndroidPhone, "e"),
             (CompanionWebClientType::AndroidAmbiguous, "f"),
         ] {
-            let qr = PairUtils::make_qr_data(&state, "r", ct);
+            let qr = PairUtils::make_qr_data(
+                &state.noise_key.public_key,
+                &state.identity_key.public_key,
+                &state.adv_secret_key,
+                "r",
+                ct,
+            );
             assert_eq!(qr.rsplit(',').next(), Some(wire), "{ct:?}");
         }
     }
 
     #[test]
     fn parse_qr_code_accepts_new_five_field_format() {
-        let state = dummy_device_state();
-        let qr = PairUtils::make_qr_data(&state, "the-ref", CompanionWebClientType::OtherWebClient);
+        let noise_bytes = [9; 32];
+        let identity_bytes = [8; 32];
+        let noise_key = PublicKey::from_djb_public_key_bytes(&noise_bytes).unwrap();
+        let identity_key = PublicKey::from_djb_public_key_bytes(&identity_bytes).unwrap();
+        let qr = PairUtils::make_qr_data(
+            &noise_key,
+            &identity_key,
+            &[7; 32],
+            "the-ref",
+            CompanionWebClientType::OtherWebClient,
+        );
         let (pairing_ref, noise, identity) = PairUtils::parse_qr_code(&qr).unwrap();
         assert_eq!(pairing_ref, "the-ref");
-        assert_eq!(noise, *state.noise_key.public_key.public_key_bytes());
-        assert_eq!(identity, *state.identity_key.public_key.public_key_bytes());
+        assert_eq!(noise, noise_bytes);
+        assert_eq!(identity, identity_bytes);
     }
 
     #[test]
@@ -530,7 +609,13 @@ mod tests {
     #[test]
     fn parse_qr_code_accepts_native_camera_prefix() {
         let state = dummy_device_state();
-        let inner = PairUtils::make_qr_data(&state, "r", CompanionWebClientType::Chrome);
+        let inner = PairUtils::make_qr_data(
+            &state.noise_key.public_key,
+            &state.identity_key.public_key,
+            &state.adv_secret_key,
+            "r",
+            CompanionWebClientType::Chrome,
+        );
         let prefixed = format!("https://wa.me/settings/linked_devices#{inner}");
         let (pairing_ref, _, _) = PairUtils::parse_qr_code(&prefixed).unwrap();
         assert_eq!(pairing_ref, "r");
@@ -539,7 +624,13 @@ mod tests {
     #[test]
     fn parse_qr_code_accepts_faq_url_suffix() {
         let state = dummy_device_state();
-        let inner = PairUtils::make_qr_data(&state, "r", CompanionWebClientType::Chrome);
+        let inner = PairUtils::make_qr_data(
+            &state.noise_key.public_key,
+            &state.identity_key.public_key,
+            &state.adv_secret_key,
+            "r",
+            CompanionWebClientType::Chrome,
+        );
         let suffixed = format!("{inner},https://faq.whatsapp.com/r/ld");
         let (pairing_ref, _, _) = PairUtils::parse_qr_code(&suffixed).unwrap();
         assert_eq!(pairing_ref, "r");
@@ -622,12 +713,19 @@ mod tests {
         ];
         let state = dummy_device_state();
         for (pt, expected_wire) in cases {
-            let props = wa::DeviceProps {
-                platform_type: Some(pt),
-                ..Default::default()
+            let props = {
+                let mut proto = wa::DeviceProps::default();
+                proto.platform_type = Some(pt);
+                proto
             };
             let ct = companion_web_client_type_for_props(&props);
-            let qr = PairUtils::make_qr_data(&state, "ref", ct);
+            let qr = PairUtils::make_qr_data(
+                &state.noise_key.public_key,
+                &state.identity_key.public_key,
+                &state.adv_secret_key,
+                "ref",
+                ct,
+            );
             let trailing = qr.rsplit(',').next().unwrap();
             assert_eq!(trailing, expected_wire, "{pt:?}");
         }
@@ -640,7 +738,13 @@ mod tests {
 
         let state = dummy_device_state();
         let ct = companion_web_client_type_for_props(&wa::DeviceProps::default());
-        let qr = PairUtils::make_qr_data(&state, "ref", ct);
+        let qr = PairUtils::make_qr_data(
+            &state.noise_key.public_key,
+            &state.identity_key.public_key,
+            &state.adv_secret_key,
+            "ref",
+            ct,
+        );
         let parts: Vec<&str> = qr.split(',').collect();
         assert_eq!(parts.len(), 5);
         assert_eq!(parts[4], "9");
@@ -664,7 +768,13 @@ mod tests {
             CompanionWebClientType::AndroidPhone,
             CompanionWebClientType::AndroidAmbiguous,
         ] {
-            let qr = PairUtils::make_qr_data(&state, "the-ref", ct);
+            let qr = PairUtils::make_qr_data(
+                &state.noise_key.public_key,
+                &state.identity_key.public_key,
+                &state.adv_secret_key,
+                "the-ref",
+                ct,
+            );
             let (pairing_ref, noise, identity) = PairUtils::parse_qr_code(&qr)
                 .unwrap_or_else(|e| panic!("{ct:?} round-trip failed: {e}"));
             assert_eq!(pairing_ref, "the-ref", "{ct:?}");
@@ -673,9 +783,6 @@ mod tests {
         }
     }
 
-    /// Synthesize a signed pair-success payload whose HMAC is keyed by
-    /// `adv_secret_for_hmac`. Mirrors the verifier's hosted/E2EE branching
-    /// for both the account signature and the outer HMAC.
     fn build_pair_success_payload(
         state: &DeviceState,
         adv_secret_for_hmac: &[u8; 32],
@@ -690,56 +797,331 @@ mod tests {
         is_hosted: bool,
         key_index: Option<u32>,
     ) -> Vec<u8> {
-        use buffa::Message;
-        use waproto::whatsapp as wa;
-
-        let mut rng = rand::make_rng::<rand::rngs::StdRng>();
-        let account_kp = KeyPair::generate(&mut rng);
         let account_type = if is_hosted {
             ADVEncryptionType::HOSTED
         } else {
             ADVEncryptionType::E2EE
         };
-        let inner = wa::ADVDeviceIdentity {
-            raw_id: Some(1),
-            timestamp: Some(0),
-            key_index,
-            account_type: Some(account_type),
-            device_type: Some(account_type),
-        }
+        build_pair_success_payload_with_types(state, adv_secret_for_hmac, Some(account_type), {
+            let mut proto = wa::ADVDeviceIdentity::default();
+            proto.raw_id = Some(1);
+            proto.timestamp = Some(0);
+            proto.key_index = key_index;
+            proto.account_type = Some(account_type);
+            proto.device_type = Some(account_type);
+            proto
+        })
+    }
+
+    fn build_pair_success_payload_with_types(
+        state: &DeviceState,
+        adv_secret_for_hmac: &[u8; 32],
+        account_type: Option<ADVEncryptionType>,
+        details: wa::ADVDeviceIdentity,
+    ) -> Vec<u8> {
+        use waproto::protobuf::Message;
+
+        let mut rng = rand::make_rng::<rand::rngs::StdRng>();
+        let account_kp = KeyPair::generate(&mut rng);
+        let mut inner = details.encode_to_vec();
+        // Preserve unknown signed fields byte-for-byte, including noncanonical field order.
+        inner.splice(0..0, [0xa0, 0x06, 0x01]);
+        let signed = test_util::signed_identity(
+            &account_kp,
+            &state.identity_key,
+            &inner,
+            test_util::account_prefix(details.device_type),
+            None,
+            true,
+        )
         .encode_to_vec();
-        let account_sig_prefix: &[u8] = if is_hosted {
-            ADV_HOSTED_PREFIX_ACCOUNT_SIGNATURE
-        } else {
-            ADV_PREFIX_ACCOUNT_SIGNATURE
-        };
-        let mut to_sign = Vec::new();
-        to_sign.extend_from_slice(account_sig_prefix);
-        to_sign.extend_from_slice(&inner);
-        to_sign.extend_from_slice(state.identity_key.public_key.public_key_bytes());
-        let sig = account_kp
-            .private_key
-            .calculate_signature(&to_sign, &mut rng)
-            .unwrap();
-        let signed = wa::ADVSignedDeviceIdentity {
-            details: Some(inner),
-            account_signature_key: Some(account_kp.public_key.public_key_bytes().to_vec()),
-            account_signature: Some(sig.to_vec()),
-            device_signature: None,
-        }
-        .encode_to_vec();
-        let mut mac = <HmacSha256 as hmac::KeyInit>::new_from_slice(adv_secret_for_hmac).unwrap();
-        if is_hosted {
-            mac.update(ADV_HOSTED_PREFIX_ACCOUNT_SIGNATURE);
+        wrap_pair_success(adv_secret_for_hmac, account_type, signed)
+    }
+
+    fn wrap_pair_success(
+        secret: &[u8; 32],
+        account_type: Option<ADVEncryptionType>,
+        signed: Vec<u8>,
+    ) -> Vec<u8> {
+        use waproto::protobuf::Message;
+        let mut mac = <HmacSha256 as hmac::KeyInit>::new_from_slice(secret).unwrap();
+        if account_type == Some(ADVEncryptionType::HOSTED) {
+            mac.update(&[6, 5]);
         }
         mac.update(&signed);
-        let hmac_bytes = mac.finalize().into_bytes().to_vec();
-        wa::ADVSignedDeviceIdentityHMAC {
-            details: Some(signed),
-            hmac: Some(hmac_bytes),
-            account_type: Some(account_type),
+        {
+            let mut proto = wa::ADVSignedDeviceIdentityHMAC::default();
+            proto.details = Some(signed);
+            proto.hmac = Some(mac.finalize().into_bytes().to_vec());
+            proto.account_type = account_type;
+            proto
         }
         .encode_to_vec()
+    }
+
+    #[test]
+    fn pairing_account_and_device_types_are_independent() {
+        use waproto::protobuf::Message;
+        let state = dummy_device_state();
+        let types = ENCRYPTION_TYPES;
+        for outer in types {
+            for account_type in types {
+                for device_type in types {
+                    let payload = build_pair_success_payload_with_types(
+                        &state,
+                        &state.adv_secret_key,
+                        outer,
+                        {
+                            let mut proto = wa::ADVDeviceIdentity::default();
+                            proto.key_index = Some(42);
+                            proto.account_type = account_type;
+                            proto.device_type = device_type;
+                            proto
+                        },
+                    );
+                    let (result, index) = PairUtils::do_pair_crypto(&state, &payload)
+                        .unwrap_or_else(|e| panic!("outer={outer:?} account={account_type:?} device={device_type:?}: {e}"));
+                    assert_eq!(index, 42);
+                    let container =
+                        waproto::codec::adv_signed_device_identity_hmac_decode(&payload).unwrap();
+                    let mut wrong_account_type = container.clone();
+                    wrong_account_type.account_type =
+                        Some(if outer == Some(ADVEncryptionType::HOSTED) {
+                            ADVEncryptionType::E2EE
+                        } else {
+                            ADVEncryptionType::HOSTED
+                        });
+                    let err =
+                        PairUtils::do_pair_crypto(&state, &wrong_account_type.encode_to_vec())
+                            .unwrap_err();
+                    assert_eq!((err.code, err.text), (401, "hmac-mismatch"));
+                    let original = waproto::codec::adv_signed_device_identity_decode(
+                        container.details.as_deref().unwrap(),
+                    )
+                    .unwrap();
+                    let signed =
+                        waproto::codec::adv_signed_device_identity_decode(&result).unwrap();
+                    assert_eq!(signed.details, original.details);
+                    assert_eq!(signed.account_signature, original.account_signature);
+                    assert_eq!(signed.account_signature_key, original.account_signature_key);
+                    assert_eq!(
+                        crate::adv::validate_adv_with_identity_key(
+                            &result,
+                            state.identity_key.public_key.public_key_bytes(),
+                            None,
+                            &Jid::pn_device(TEST_PN, 1),
+                        ),
+                        crate::adv::AdvValidation::Valid
+                    );
+                    let details = signed.details.as_deref().unwrap();
+                    let account_key = signed.account_signature_key.as_deref().unwrap();
+                    let identity = state.identity_key.public_key.public_key_bytes();
+                    let signature = signed.device_signature.as_deref().unwrap();
+                    assert!(state.identity_key.public_key.verify_signature(
+                        &[&[6, 1], details, identity, account_key].concat(),
+                        signature,
+                    ));
+                    assert!(!state.identity_key.public_key.verify_signature(
+                        &[&[6, 6], details, identity, account_key].concat(),
+                        signature,
+                    ));
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn pairing_preserves_signed_details_when_signature_buffers_spill() {
+        let state = dummy_device_state();
+        let account = KeyPair::generate(&mut rand::make_rng::<rand::rngs::StdRng>());
+        let mut details = {
+            let mut proto = wa::ADVDeviceIdentity::default();
+            proto.key_index = Some(0);
+            proto.device_type = Some(ADVEncryptionType::HOSTED);
+            proto
+        }
+        .encode_to_vec();
+        // Unknown field 100 with a 512-byte payload forces both signature buffers to spill.
+        details.extend_from_slice(&[0xa2, 0x06, 0x80, 0x04]);
+        details.extend_from_slice(&[0xab; 512]);
+        let original = test_util::signed_identity(
+            &account,
+            &state.identity_key,
+            &details,
+            &[6, 5],
+            None,
+            true,
+        );
+        let payload = wrap_pair_success(&state.adv_secret_key, None, original.encode_to_vec());
+        let (result, index) = PairUtils::do_pair_crypto(&state, &payload).unwrap();
+        assert_eq!(index, 0);
+        let signed = waproto::codec::adv_signed_device_identity_decode(&result).unwrap();
+        assert_eq!(signed.details.as_deref(), Some(details.as_slice()));
+        assert!(
+            state.identity_key.public_key.verify_signature(
+                &[
+                    &[6, 1],
+                    details.as_slice(),
+                    state.identity_key.public_key.public_key_bytes(),
+                    account.public_key.public_key_bytes()
+                ]
+                .concat(),
+                signed.device_signature.as_deref().unwrap(),
+            )
+        );
+        assert_eq!(
+            crate::adv::validate_adv_with_identity_key(
+                &result,
+                state.identity_key.public_key.public_key_bytes(),
+                None,
+                &Jid::pn_device(TEST_PN, 1),
+            ),
+            crate::adv::AdvValidation::Valid
+        );
+    }
+
+    #[test]
+    fn pairing_rejects_authenticated_invalid_identity() {
+        use waproto::protobuf::Message;
+        #[derive(Debug, Clone, Copy)]
+        enum Corruption {
+            Signature,
+            Details,
+            KeyLength,
+            MissingSignature,
+            MalformedDetails,
+            MissingDetails,
+            SubstitutedKey,
+        }
+        let state = dummy_device_state();
+        for hosted in [false, true] {
+            let payload = build_pair_success_payload(&state, &state.adv_secret_key, hosted);
+            let container =
+                waproto::codec::adv_signed_device_identity_hmac_decode(&payload).unwrap();
+            let original = waproto::codec::adv_signed_device_identity_decode(
+                container.details.as_deref().unwrap(),
+            )
+            .unwrap();
+            for case in [
+                Corruption::Signature,
+                Corruption::Details,
+                Corruption::KeyLength,
+                Corruption::MissingSignature,
+                Corruption::MalformedDetails,
+                Corruption::MissingDetails,
+                Corruption::SubstitutedKey,
+            ] {
+                let mut signed = original.clone();
+                let (code, text) = match case {
+                    Corruption::Signature => {
+                        signed.account_signature.as_mut().unwrap()[0] ^= 1;
+                        (401, "signature-mismatch")
+                    }
+                    Corruption::Details => {
+                        signed.details.as_mut().unwrap()[2] ^= 1;
+                        (401, "signature-mismatch")
+                    }
+                    Corruption::KeyLength => {
+                        signed.account_signature_key = Some(vec![0; 31]);
+                        (401, "invalid-key")
+                    }
+                    Corruption::MissingSignature => {
+                        signed.account_signature = None;
+                        (401, "signature-mismatch")
+                    }
+                    Corruption::MalformedDetails => {
+                        signed.details = Some(vec![0xff]);
+                        (500, "internal-error")
+                    }
+                    Corruption::MissingDetails => {
+                        signed.details = None;
+                        (500, "internal-error")
+                    }
+                    Corruption::SubstitutedKey => {
+                        let key = KeyPair::generate(&mut rand::make_rng::<rand::rngs::StdRng>());
+                        signed.account_signature_key =
+                            Some(key.public_key.public_key_bytes().to_vec());
+                        (401, "signature-mismatch")
+                    }
+                };
+                let payload = wrap_pair_success(
+                    &state.adv_secret_key,
+                    container.account_type,
+                    signed.encode_to_vec(),
+                );
+                let err = PairUtils::do_pair_crypto(&state, &payload)
+                    .expect_err("authenticated invalid identity");
+                assert_eq!(
+                    (err.code, err.text),
+                    (code, text),
+                    "hosted={hosted} case={case:?}"
+                );
+            }
+            let other = dummy_device_state();
+            let other = DeviceState {
+                adv_secret_key: state.adv_secret_key,
+                ..other
+            };
+            let err =
+                PairUtils::do_pair_crypto(&other, &payload).expect_err("identity substitution");
+            assert_eq!(err.text, "signature-mismatch");
+        }
+    }
+
+    #[test]
+    fn pairing_does_not_try_an_alternate_account_signature_prefix() {
+        use waproto::protobuf::Message;
+        let state = dummy_device_state();
+        let mut rng = rand::make_rng::<rand::rngs::StdRng>();
+        let account = KeyPair::generate(&mut rng);
+        for outer in [ADVEncryptionType::E2EE, ADVEncryptionType::HOSTED] {
+            for device_type in [ADVEncryptionType::E2EE, ADVEncryptionType::HOSTED] {
+                let details = {
+                    let mut proto = wa::ADVDeviceIdentity::default();
+                    proto.key_index = Some(0);
+                    proto.device_type = Some(device_type);
+                    proto
+                }
+                .encode_to_vec();
+                let wrong_prefix: &[u8; 2] = if device_type == ADVEncryptionType::HOSTED {
+                    &[6, 0]
+                } else {
+                    &[6, 5]
+                };
+                let signed = test_util::signed_identity(
+                    &account,
+                    &state.identity_key,
+                    &details,
+                    wrong_prefix,
+                    None,
+                    true,
+                );
+                let payload =
+                    wrap_pair_success(&state.adv_secret_key, Some(outer), signed.encode_to_vec());
+                let err = PairUtils::do_pair_crypto(&state, &payload).unwrap_err();
+                assert_eq!((err.code, err.text), (401, "signature-mismatch"));
+            }
+        }
+    }
+
+    #[test]
+    fn pairing_authenticates_container_before_decoding_inner_identity() {
+        use waproto::protobuf::Message;
+        let state = dummy_device_state();
+        for account_type in [
+            None,
+            Some(ADVEncryptionType::E2EE),
+            Some(ADVEncryptionType::HOSTED),
+        ] {
+            let payload = wrap_pair_success(&state.adv_secret_key, account_type, vec![0xff]);
+            let err = PairUtils::do_pair_crypto(&state, &payload).unwrap_err();
+            assert_eq!((err.code, err.text), (500, "internal-error"));
+            let mut container =
+                waproto::codec::adv_signed_device_identity_hmac_decode(&payload).unwrap();
+            container.hmac.as_mut().unwrap()[0] ^= 1;
+            let err = PairUtils::do_pair_crypto(&state, &container.encode_to_vec()).unwrap_err();
+            assert_eq!((err.code, err.text), (401, "hmac-mismatch"));
+        }
     }
 
     #[test]
@@ -751,6 +1133,7 @@ mod tests {
 
     #[test]
     fn do_pair_crypto_rejects_mismatched_hmac() {
+        use std::error::Error;
         let state = dummy_device_state();
         // Different secret than the companion holds: tampered/forged pair-success.
         let wrong_secret = [0xCDu8; 32];
@@ -759,6 +1142,11 @@ mod tests {
             .expect_err("mismatched HMAC must abort pairing");
         assert_eq!(err.code, 401, "expected 401 unauthorized, got {}", err.code);
         assert_eq!(err.text, "hmac-mismatch");
+        assert!(matches!(&err.source, PairCryptoCause::HmacMismatch));
+        assert!(
+            err.source()
+                .is_some_and(|source| source.is::<PairCryptoCause>())
+        );
     }
 
     // A SHORTCAKE_PASSKEY (QR-less) login converges to the SAME pair-success as the
@@ -851,9 +1239,10 @@ mod tests {
                     .build(),
                 NodeBuilder::new("client-props")
                     .bytes(
-                        wa::ClientPairingProps {
-                            is_chat_db_lid_migrated: Some(true),
-                            ..Default::default()
+                        {
+                            let mut proto = wa::ClientPairingProps::default();
+                            proto.is_chat_db_lid_migrated = Some(true);
+                            proto
                         }
                         .encode_to_vec(),
                     )
@@ -871,9 +1260,10 @@ mod tests {
         let pair_success = NodeBuilder::new("pair-success")
             .children([NodeBuilder::new("client-props")
                 .bytes(
-                    wa::ClientPairingProps {
-                        is_chat_db_lid_migrated: Some(false),
-                        ..Default::default()
+                    {
+                        let mut proto = wa::ClientPairingProps::default();
+                        proto.is_chat_db_lid_migrated = Some(false);
+                        proto
                     }
                     .encode_to_vec(),
                 )
@@ -952,7 +1342,13 @@ mod tests {
             CompanionWebClientType::Uwp,
             CompanionWebClientType::AndroidPhone,
         ] {
-            let qr = PairUtils::make_qr_data(&state, "r", ct);
+            let qr = PairUtils::make_qr_data(
+                &state.noise_key.public_key,
+                &state.identity_key.public_key,
+                &state.adv_secret_key,
+                "r",
+                ct,
+            );
             let trailing = qr.rsplit(',').next().unwrap();
             assert_eq!(trailing, &(ct.wire_byte() as char).to_string());
         }

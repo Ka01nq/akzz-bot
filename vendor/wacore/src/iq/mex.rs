@@ -15,10 +15,13 @@
 //!   <result>{"data":{...},"errors":[...]}</result>
 //! </iq>
 //! ```
+//!
+//! Generated shapes and their construction policy live in
+//! [`crate::iq::mex_operations`]. `VARIABLE_KEYS` lists declarations, not
+//! requiredness; execution does not validate key presence.
 
 use crate::iq::spec::IqSpec;
 use crate::request::InfoQuery;
-use anyhow::anyhow;
 use log::warn;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -69,6 +72,34 @@ impl MexGraphQLError {
     pub fn has_error_code(&self) -> bool {
         self.error_code().is_some()
     }
+}
+
+/// Code reported for a fatal MEX error whose payload carried none.
+const DEFAULT_MEX_ERROR_CODE: i32 = 500;
+
+/// A GraphQL error the server marked fatal, raised as a typed error so the
+/// code survives the trip: the IQ layer wraps this in `IqError::ParseError`,
+/// which keeps the source, and a caller that cares about a particular code
+/// (a MEX 404 is how the server says "nothing here") downcasts to it.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("MEX fatal error (query={query}, code={code}): {message}")]
+pub struct MexFatalError {
+    pub query: &'static str,
+    pub code: i32,
+    pub message: String,
+}
+
+#[derive(Debug, thiserror::Error)]
+#[non_exhaustive]
+pub enum MexQueryError {
+    #[error("Missing <result> node in MEX response")]
+    MissingResult,
+    #[error("MEX result node content is not binary or string")]
+    InvalidContent,
+    #[error("{0}")]
+    Json(#[from] serde_json::Error),
+    #[error("{0}")]
+    Fatal(#[from] MexFatalError),
 }
 
 /// MEX GraphQL response.
@@ -156,6 +187,7 @@ fn contains_ascii_ci(haystack: &[u8], needle: &[u8]) -> bool {
 
 impl IqSpec for MexQuerySpec {
     type Response = MexResponse;
+    type Error = MexQueryError;
 
     fn build_iq(&self) -> InfoQuery<'static> {
         let query_node = NodeBuilder::new("query")
@@ -170,16 +202,16 @@ impl IqSpec for MexQuerySpec {
         )
     }
 
-    fn parse_response(&self, response: &NodeRef<'_>) -> Result<Self::Response, anyhow::Error> {
+    fn parse_response(&self, response: &NodeRef<'_>) -> Result<Self::Response, Self::Error> {
         let result_node = response
             .get_optional_child("result")
-            .ok_or_else(|| anyhow!("Missing <result> node in MEX response"))?;
+            .ok_or(MexQueryError::MissingResult)?;
 
         // Handle both binary and string content from the server
         let mex_response: MexResponse = match result_node.content.as_ref() {
             Some(NodeContentRef::Bytes(bytes)) => serde_json::from_slice(bytes)?,
             Some(NodeContentRef::String(s)) => serde_json::from_str(s)?,
-            _ => return Err(anyhow!("MEX result node content is not binary or string")),
+            _ => return Err(MexQueryError::InvalidContent),
         };
 
         if let Some(fatal) = mex_response.fatal_error() {
@@ -191,13 +223,12 @@ impl IqSpec for MexQuerySpec {
                     self.doc.name, self.doc.id, fatal.message
                 );
             }
-            let code = fatal.error_code().unwrap_or(500);
-            return Err(anyhow!(
-                "MEX fatal error (query={}, code={}): {}",
-                self.doc.name,
-                code,
-                fatal.message
-            ));
+            return Err(MexFatalError {
+                query: self.doc.name,
+                code: fatal.error_code().unwrap_or(DEFAULT_MEX_ERROR_CODE),
+                message: fatal.message.clone(),
+            }
+            .into());
         }
 
         Ok(mex_response)
@@ -329,5 +360,36 @@ mod tests {
         assert!(!looks_like_stale_persisted_query(&mk(
             "Group does not exist"
         )));
+    }
+
+    /// The whole point of the typed error: a fatal GraphQL code has to survive
+    /// `parse_response`, because the IQ layer erases everything else about it
+    /// and a caller reads a MEX 404 as "nothing here" rather than as a failure.
+    #[test]
+    fn a_fatal_graphql_code_survives_parse_response() {
+        let spec = MexQuerySpec::new(TEST_DOC, &json!({})).expect("serialize test variables");
+        let payload = json!({
+            "data": null,
+            "errors": [{
+                "message": "no username",
+                "extensions": {"error_code": 404, "is_retryable": false, "severity": "CRITICAL"}
+            }]
+        })
+        .to_string();
+        let response = NodeBuilder::new("iq")
+            .attr("type", "result")
+            .children([NodeBuilder::new("result")
+                .bytes(payload.into_bytes())
+                .build()])
+            .build();
+
+        let error = spec
+            .parse_response(&response.as_node_ref())
+            .expect_err("a fatal error must fail the parse");
+        let MexQueryError::Fatal(fatal) = error else {
+            panic!("the fatal error keeps its type")
+        };
+        assert_eq!(fatal.code, 404);
+        assert_eq!(fatal.query, TEST_DOC.name);
     }
 }

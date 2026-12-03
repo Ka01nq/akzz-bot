@@ -19,6 +19,19 @@ pub const DECRYPT_DURATION: &str = "wa_decrypt_duration_seconds";
 pub const SEND_DURATION: &str = "wa_send_duration_seconds";
 pub const APPSTATE_SYNC_DURATION: &str = "wa_appstate_sync_duration_seconds";
 
+/// Why a live ciphertext was left untouched before decrypt with durability enabled.
+/// Counts refused processing attempts, including repeated server deliveries.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum LiveAdmissionRefusal {
+    /// The live plaintext reservation budget is exhausted after any flush retry.
+    Capacity,
+    /// No receipt scope can be reserved for this arrival.
+    Receipts,
+    /// Recovery of retained plaintext or its durable predecessor did not complete.
+    RetainedWrite,
+}
+
 #[cfg(feature = "metrics")]
 mod imp {
     use metrics::{
@@ -28,6 +41,24 @@ mod imp {
     /// Inbound message by decrypt outcome (`decrypted`/`duplicate`/`undecryptable`/`skmsg`).
     pub fn recv(outcome: &'static str) {
         counter!("wa_recv_total", "outcome" => outcome).increment(1);
+    }
+    /// Live pre-decrypt refusals by a closed reason set. Successful flush retries
+    /// are not refusals; each arrival that stops here increments exactly once.
+    pub fn live_admission_refused(reason: super::LiveAdmissionRefusal) {
+        // Literal labels let the metrics facade cache static keys without
+        // constructing an owned label vector on each refusal.
+        let counter = match reason {
+            super::LiveAdmissionRefusal::Capacity => {
+                counter!("wa_live_admission_refused_total", "reason" => "capacity")
+            }
+            super::LiveAdmissionRefusal::Receipts => {
+                counter!("wa_live_admission_refused_total", "reason" => "receipts")
+            }
+            super::LiveAdmissionRefusal::RetainedWrite => {
+                counter!("wa_live_admission_refused_total", "reason" => "retained_write")
+            }
+        };
+        counter.increment(1);
     }
     /// Outgoing send attempt by kind (`dm`/`group`/`status`).
     pub fn send(kind: &'static str) {
@@ -51,6 +82,15 @@ mod imp {
     /// chronically thrashing peer (WA Web logs this via WALogger.LOG, no WAM).
     pub fn retry_refused() {
         counter!("wa_retry_refused_total").increment(1);
+    }
+    /// Failed attempts to obtain key material for one device, by reason
+    /// (`no_bundle`/`session_setup`/`session_lookup`/`rejected_406`/
+    /// `refused_batch`/`fetch_failed`/`encrypt`/...). Each one is a recipient
+    /// that gets nothing — usually while the send carries on to everyone else,
+    /// and also when the failure aborts the send outright. This is the rate to
+    /// watch after a session-repair change.
+    pub fn unkeyable_device(reason: &'static str, count: u64) {
+        counter!("wa_unkeyable_device_total", "reason" => reason).increment(count);
     }
     /// Base-key collision that forced a fresh session (same base key after a
     /// re-key, so the session was deleted and recreated).
@@ -128,6 +168,11 @@ mod imp {
             "Inbound messages by decrypt outcome"
         );
         describe_counter!(
+            "wa_live_admission_refused_total",
+            Unit::Count,
+            "Live processing attempts refused before decrypt, by reason"
+        );
+        describe_counter!(
             "wa_send_total",
             Unit::Count,
             "Outgoing send attempts by kind"
@@ -151,6 +196,11 @@ mod imp {
             "wa_retry_refused_total",
             Unit::Count,
             "Retries refused at the MAX_RETRY loop guard"
+        );
+        describe_counter!(
+            "wa_unkeyable_device_total",
+            Unit::Count,
+            "Failed device keying attempts, by reason"
         );
         describe_counter!(
             "wa_base_key_collision_total",
@@ -228,6 +278,8 @@ mod imp {
     #[inline]
     pub fn recv(_outcome: &'static str) {}
     #[inline]
+    pub fn live_admission_refused(_reason: super::LiveAdmissionRefusal) {}
+    #[inline]
     pub fn send(_kind: &'static str) {}
     #[inline]
     pub fn retry_receipt(_reason: &'static str) {}
@@ -237,6 +289,8 @@ mod imp {
     pub fn retry_unknown_device(_sender_type: &'static str) {}
     #[inline]
     pub fn retry_refused() {}
+    #[inline]
+    pub fn unkeyable_device(_reason: &'static str, _count: u64) {}
     #[inline]
     pub fn base_key_collision() {}
     #[inline]

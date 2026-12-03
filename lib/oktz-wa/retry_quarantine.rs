@@ -4,7 +4,7 @@
 //! sesinya tidak pernah jadi bisa mengirim retry untuk tiap pesan dan memicu
 //! badai `Resending message` berturut-turut. whatsapp-rust menyediakan hook
 //! [`RetryAdmission`] untuk bot: token bucket per (grup, pengirim). Contoh
-//! resmi di `whatsapp-rust-0.7.0/examples/retry_quarantine.rs`; berkas ini
+//! resmi di `whatsapp-rust-0.8.0/examples/retry_quarantine.rs`; berkas ini
 //! versi produksinya dengan anggaran longgar supaya pemulihan wajar tetap
 //! jalan.
 
@@ -13,8 +13,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
-use whatsapp_rust::prelude::Client;
-use whatsapp_rust::{Jid, RetryAdmission};
+use whatsapp_rust::{Jid, RetryAdmission, RetryContext, RetryDecision};
 
 /// Jatah awal per (grup, pengirim) sebelum kuarantina aktif.
 const BURST: f64 = 2.0;
@@ -49,7 +48,7 @@ struct Kuarantina {
     ditolak: AtomicU64,
 }
 
-impl RetryAdmission for Kuarantina {
+impl Kuarantina {
     fn admit(&self, chat: &Jid, requester: &Jid, _retry_count: u8) -> bool {
         let sekarang = Instant::now();
         let key = (chat.user.to_string(), requester.user.to_string());
@@ -73,12 +72,26 @@ impl RetryAdmission for Kuarantina {
     }
 }
 
-/// Pasang kuarantina pada klien produksi. `false` = policy sudah pernah dipasang.
-pub fn pasang(client: &Arc<Client>) -> bool {
-    client.set_retry_admission(Arc::new(Kuarantina {
+impl RetryAdmission for Kuarantina {
+    fn decide(&self, context: &RetryContext<'_>) -> RetryDecision {
+        if self.admit(context.chat, context.requester, context.retry_count) {
+            RetryDecision::Accept
+        } else {
+            RetryDecision::Drop
+        }
+    }
+}
+
+/// Policy kuarantina baru untuk `Bot::builder().with_retry_admission_arc(...)`.
+///
+/// 0.8 memasang admission hanya saat assembly (tidak ada lagi
+/// `Client::set_retry_admission` post-build); pemanggil di `bot.rs`
+/// (`pasang(&client)` lama) harus pindah ke builder.
+pub fn pasang() -> Arc<dyn RetryAdmission> {
+    Arc::new(Kuarantina {
         buckets: Mutex::new(HashMap::new()),
         ditolak: AtomicU64::new(0),
-    }))
+    })
 }
 
 #[cfg(test)]
@@ -99,9 +112,11 @@ mod tests {
             buckets: Mutex::new(HashMap::new()),
             ditolak: AtomicU64::new(0),
         };
-        assert!(k.admit(&grup(), &orang("111"), 1));
-        assert!(k.admit(&grup(), &orang("111"), 1));
-        assert!(!k.admit(&grup(), &orang("111"), 1));
+        let g = grup();
+        let a = orang("111");
+        assert!(k.admit(&g, &a, 1));
+        assert!(k.admit(&g, &a, 1));
+        assert!(!k.admit(&g, &a, 1));
         assert_eq!(k.ditolak.load(Ordering::Relaxed), 1);
     }
 
@@ -111,7 +126,10 @@ mod tests {
             buckets: Mutex::new(HashMap::new()),
             ditolak: AtomicU64::new(0),
         };
-        assert!(k.admit(&grup(), &orang("111"), 1));
-        assert!(k.admit(&grup(), &orang("222"), 1));
+        let g = grup();
+        let a = orang("111");
+        let b = orang("222");
+        assert!(k.admit(&g, &a, 1));
+        assert!(k.admit(&g, &b, 1));
     }
 }

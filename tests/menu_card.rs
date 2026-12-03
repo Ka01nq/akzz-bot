@@ -75,21 +75,22 @@ fn config_produksi() -> oktz_plugin_api::config::Runtime {
 
 fn inbound(body: &str) -> InboundMessage {
     InboundMessage::builder()
-        .message(Arc::new(Message {
-            conversation: Some(body.to_string()),
-            ..Default::default()
-        }))
-        .info(Arc::new(MessageInfo {
-            source: MessageSource {
-                chat: CHAT.parse::<Jid>().unwrap(),
-                sender: CHAT.parse::<Jid>().unwrap(),
-                is_from_me: false,
-                is_group: false,
-                ..Default::default()
-            },
-            id: "M1".to_string(),
-            ..Default::default()
-        }))
+        .message({
+            let mut msg = Message::default();
+            msg.conversation = Some(body.to_string());
+            Arc::new(msg)
+        })
+        .info({
+            let mut info = MessageInfo::default();
+            let mut source = MessageSource::default();
+            source.chat = CHAT.parse::<Jid>().unwrap();
+            source.sender = CHAT.parse::<Jid>().unwrap();
+            source.is_from_me = false;
+            source.is_group = false;
+            info.source = source;
+            info.id = "M1".to_string().into();
+            Arc::new(info)
+        })
         .build()
 }
 

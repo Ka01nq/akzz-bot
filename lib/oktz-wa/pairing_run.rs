@@ -159,9 +159,7 @@ impl FalseLogoutGuard {
         match decision {
             LogoutDecision::Retry => rearm_after_grace(Arc::clone(client)),
             LogoutDecision::Apply(_) => {
-                // Flag sudah di-clear oleh `handle_stream_error`; store ulang
-                // hanya memastikan tidak ada jalur implisit yang menghidupkannya.
-                client.enable_auto_reconnect.store(false, Ordering::Relaxed);
+                client.set_auto_reconnect(false);
             }
             LogoutDecision::Reconnect => {}
         }
@@ -612,7 +610,7 @@ pub fn logout_marker_path(creds: &Path) -> PathBuf {
 /// Delay `FALSE_LOGOUT_GRACE_MS` supaya percobaan berikutnya jatuh di dalam
 /// grace window, persis seperti ritme retry JS.
 fn rearm_after_grace(client: Arc<Client>) {
-    client.enable_auto_reconnect.store(true, Ordering::Relaxed);
+    client.set_auto_reconnect(true);
     tokio::spawn(async move {
         tokio::time::sleep(std::time::Duration::from_millis(FALSE_LOGOUT_GRACE_MS)).await;
         tracing::info!("grace habis — menjalankan ulang supervision loop");
@@ -636,7 +634,7 @@ pub fn with_logout_guard<B, T, H, R>(
                     None
                 }
                 Event::LoggedOut(info) => {
-                    let info = info.clone();
+                    let info = (**info).clone();
                     let g = Arc::clone(&guard);
                     Some(async move {
                         let decision = g.handle(&info, &client, now_ms());
@@ -718,13 +716,11 @@ where
         // L1 recent_messages: tulis 8MB BLOB (kartu play2) jadi background
         // via Arc shared, bukan await sinkron di jalur kirim (WA Web default
         // capacity 0 = DB-only sinkron).
-        .with_cache_config(whatsapp_rust::CacheConfig {
-            recent_messages: whatsapp_rust::CacheEntryConfig::new(
-                Some(std::time::Duration::from_secs(300)),
-                16,
-            ),
-            ..Default::default()
-        })
+        .with_cache_config(whatsapp_rust::CacheConfig::default().with_recent_messages(
+            whatsapp_rust::CacheEntryConfig::new(Some(std::time::Duration::from_secs(300)), 16),
+        ))
+        // 0.8: admission policy hanya bisa dipasang saat assembly.
+        .with_retry_admission_arc(crate::retry_quarantine::pasang())
         .build()
         .await?;
     Ok((bot.spawn(), guard))
@@ -833,7 +829,7 @@ async fn fresh_store(db_path: &str) -> anyhow::Result<SqliteStore> {
         std::fs::create_dir_all(parent)?;
     }
     let _ = std::fs::remove_file(&db);
-    Ok(SqliteStore::new(
+    Ok(SqliteStore::open(
         db.to_str()
             .ok_or_else(|| anyhow::anyhow!("path db tidak utf8: {}", db.display()))?,
     )
@@ -941,7 +937,7 @@ pub async fn pair_code_flow(db_path: &str, phone: &str, hold_secs: u64) -> anyho
     let client = handle.client();
 
     // Socket harus siap (belum login) sebelum IQ pairing dikirim.
-    if let Err(e) = client.wait_for_socket(SOCKET_TIMEOUT).await {
+    if let Err(e) = client.wait_for_socket_ready(SOCKET_TIMEOUT).await {
         handle.abort();
         anyhow::bail!("socket tidak siap dalam {}s: {e}", SOCKET_TIMEOUT.as_secs());
     }
@@ -1070,7 +1066,7 @@ pub async fn pair_qr_flow(db_path: &str, hold_secs: u64) -> anyhow::Result<Value
 
     let handle = bot.spawn();
     let client = handle.client();
-    if let Err(e) = client.wait_for_socket(SOCKET_TIMEOUT).await {
+    if let Err(e) = client.wait_for_socket_ready(SOCKET_TIMEOUT).await {
         handle.abort();
         anyhow::bail!("socket tidak siap dalam {}s: {e}", SOCKET_TIMEOUT.as_secs());
     }

@@ -4,10 +4,10 @@
 //! keygen-v2 epoch is then derived with the authenticated sender's device id;
 //! keys are never tried across participants.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap};
 
 use subtle::ConstantTimeEq;
-use wacore_binary::{Jid, JidExt};
+use wacore_binary::Jid;
 use zeroize::Zeroize;
 
 use crate::types::group_call::{
@@ -21,8 +21,8 @@ use crate::voip::session::{
     MediaPipeline, MediaPipelineParams, VideoPipeline, VideoPipelineParams,
 };
 use crate::voip::ssrc::{
-    APP_DATA_SSRC_SLOT_WORD, VIDEO_SSRC_SLOT_WORD, derive_video_participant_ssrc,
-    derive_wasm_participant_ssrc, format_e2e_srtp_participant_id,
+    APP_DATA_SSRC_SLOT_WORD, derive_video_participant_ssrc, derive_wasm_participant_ssrc,
+    format_e2e_srtp_participant_id,
 };
 
 const MAX_BUFFERED_EPOCHS: usize = 8;
@@ -102,7 +102,9 @@ pub struct ParticipantVideo {
     pub device_jid: Jid,
     pub pid: Option<u32>,
     pub header: RtpHeader,
-    pub access_units: Vec<Vec<u8>>,
+    pub access_units: Vec<(u32, Vec<u8>)>,
+    pub(crate) orientations: Vec<Option<u8>>,
+    pub(crate) payload_len: usize,
 }
 
 struct ParticipantReceiver {
@@ -123,6 +125,20 @@ struct ParticipantReceiver {
 pub(crate) enum GroupMediaStream {
     Audio,
     Video,
+}
+
+/// Why an inbound group audio packet produced nothing.
+///
+/// Two different things, and only one of them is a fault: a packet whose SSRC is not in the roster
+/// never reaches SRTP at all, so calling it an authentication failure reports a key problem for a
+/// packet no key was tried on. A straggler from a participant an authoritative update just removed
+/// is the ordinary way that happens.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GroupAudioReject {
+    /// No route for this SSRC: not addressed to anyone this call still knows.
+    Unroutable,
+    /// Routed, and the tag did not authenticate.
+    Unprotect,
 }
 
 /// Per-call participant receiver registry with transaction-ordered shared epochs.
@@ -414,12 +430,26 @@ impl GroupMediaRegistry {
         Ok(GroupEpochApply::Installed)
     }
 
-    pub fn unprotect_audio(&mut self, packet: &[u8]) -> Option<ParticipantMedia> {
-        let ssrc = parse_rtp_header(packet)?.ssrc;
-        let participant_id = self.audio_routes.get(&ssrc)?.clone();
-        let receiver = self.receivers.get_mut(&participant_id)?;
-        let (header, payload) = receiver.audio.as_mut()?.unprotect_audio(packet)?;
-        Some(ParticipantMedia {
+    pub fn unprotect_audio(&mut self, packet: &[u8]) -> Result<ParticipantMedia, GroupAudioReject> {
+        let ssrc = parse_rtp_header(packet)
+            .ok_or(GroupAudioReject::Unroutable)?
+            .ssrc;
+        let participant_id = self
+            .audio_routes
+            .get(&ssrc)
+            .ok_or(GroupAudioReject::Unroutable)?
+            .clone();
+        let receiver = self
+            .receivers
+            .get_mut(&participant_id)
+            .ok_or(GroupAudioReject::Unroutable)?;
+        let (header, payload) = receiver
+            .audio
+            .as_mut()
+            .ok_or(GroupAudioReject::Unroutable)?
+            .unprotect_audio(packet)
+            .ok_or(GroupAudioReject::Unprotect)?;
+        Ok(ParticipantMedia {
             participant_id,
             user_jid: receiver.user_jid.clone(),
             device_jid: receiver.device_jid.clone(),
@@ -429,6 +459,22 @@ impl GroupMediaRegistry {
         })
     }
 
+    /// Only authenticated RTP establishes a video source; roster mode and sender reports do not.
+    pub(crate) fn video_streams(&self) -> Vec<(String, u32)> {
+        let mut streams: Vec<_> = self
+            .video_routes
+            .iter()
+            .filter(|(_, id)| {
+                self.receivers.get(*id).is_some_and(|r| {
+                    r.video_enabled && r.video.as_ref().is_some_and(|v| v.inbound_ssrc().is_some())
+                })
+            })
+            .map(|(ssrc, id)| (id.clone(), *ssrc))
+            .collect();
+        streams.sort_unstable_by_key(|(_, ssrc)| *ssrc);
+        streams
+    }
+
     pub fn unprotect_video(&mut self, packet: &[u8]) -> Option<ParticipantVideo> {
         let ssrc = parse_rtp_header(packet)?.ssrc;
         let participant_id = self.video_routes.get(&ssrc)?.clone();
@@ -436,7 +482,15 @@ impl GroupMediaRegistry {
         if !receiver.video_enabled {
             return None;
         }
-        let (header, access_units) = receiver.video.as_mut()?.unprotect_video_packet(packet)?;
+        let (header, access_units, _, payload_len) = receiver
+            .video
+            .as_mut()?
+            .unprotect_video_packet_split(packet)
+            .ok()?;
+        let (access_units, orientations) = access_units
+            .into_iter()
+            .map(|(timestamp, data, orientation)| ((timestamp, data), orientation))
+            .unzip();
         Some(ParticipantVideo {
             participant_id,
             user_jid: receiver.user_jid.clone(),
@@ -444,6 +498,8 @@ impl GroupMediaRegistry {
             pid: receiver.pid,
             header,
             access_units,
+            orientations,
+            payload_len,
         })
     }
 
@@ -713,8 +769,15 @@ impl GroupMediaRegistry {
         if update.call_id != self.call_id || update.call_creator != self.call_creator {
             return Err(GroupMediaError::IdentityMismatch);
         }
-        if update.transaction_id == 0
-            || update.participants.len() > GROUP_CALL_MAX_PARTICIPANTS
+        // Transaction zero is the offer ack's partial roster: no roster transaction has been
+        // ordered, and media startup is where the registry holds no roster either — the same
+        // boundary the control plane draws when it admits that ack. A replay of that same roster
+        // (media startup configures the engine with it, then queues the committed snapshot once
+        // more) must not be refused here: the stale check below reports it `Stale` without
+        // touching state, since zero cannot exceed any roster transaction and can therefore
+        // never replace one. Refusing it instead would publish a rejection for a roster this
+        // registry already accepted.
+        if update.participants.len() > GROUP_CALL_MAX_PARTICIPANTS
             || !matches!(update.media.as_str(), "audio" | "video")
         {
             return Err(GroupMediaError::InvalidSnapshot);
@@ -730,63 +793,13 @@ fn pid_migrated(existing: Option<u32>, incoming: Option<u32>) -> bool {
 pub(crate) fn validate_group_media_snapshot(
     update: &GroupCallUpdate,
 ) -> Result<(), GroupMediaError> {
-    let mut pids = HashSet::new();
-    let mut devices = HashSet::new();
-    let mut audio = HashSet::new();
-    let mut video = HashSet::new();
-    let mut app_data = HashSet::new();
-    let mut rtcp = HashSet::new();
-    for device in update
-        .participants
-        .iter()
-        .filter(|participant| participant.state.as_deref() == Some("connected"))
-        .flat_map(|participant| &participant.devices)
-    {
-        let Some(pid) = device.pid else {
-            continue;
-        };
-        let participant_id = format_e2e_srtp_participant_id(&device.jid.to_string());
-        if pid == 0 || !pids.insert(pid) || !devices.insert(participant_id.clone()) {
-            return Err(GroupMediaError::InvalidSnapshot);
-        }
-        let audio_ssrc = derive_wasm_participant_ssrc(&update.call_id, &participant_id, 0);
-        let video_ssrc =
-            derive_wasm_participant_ssrc(&update.call_id, &participant_id, VIDEO_SSRC_SLOT_WORD);
-        let app_data_ssrc =
-            derive_wasm_participant_ssrc(&update.call_id, &participant_id, APP_DATA_SSRC_SLOT_WORD);
-        if !audio.insert(audio_ssrc) || !video.insert(video_ssrc) || !app_data.insert(app_data_ssrc)
-        {
-            return Err(GroupMediaError::InvalidSnapshot);
-        }
-        for slot_word in 0..RELAY_STREAM_SLOT_COUNT {
-            let rtcp_ssrc =
-                derive_wasm_participant_ssrc(&update.call_id, &participant_id, slot_word);
-            if !rtcp.insert(rtcp_ssrc) {
-                return Err(GroupMediaError::InvalidSnapshot);
-            }
-        }
-    }
-    Ok(())
+    // The SSRC-uniqueness check is pure and lives on the control plane now; this module keeps the
+    // `GroupMediaError` spelling its callers match on.
+    crate::voip_control::group::validate_group_snapshot_for_media(update)
+        .map_err(|()| GroupMediaError::InvalidSnapshot)
 }
 
-pub(crate) fn group_device_is_local(
-    participant: &GroupCallParticipant,
-    device: &GroupCallDevice,
-    local_device: &Jid,
-) -> bool {
-    let owns_local_user = participant.jid.is_same_user_as(local_device)
-        || participant
-            .pn
-            .as_ref()
-            .is_some_and(|pn| pn.is_same_user_as(local_device));
-    owns_local_user
-        && device.jid.device == local_device.device
-        && (device.jid.is_same_user_as(&participant.jid)
-            || participant
-                .pn
-                .as_ref()
-                .is_some_and(|pn| device.jid.is_same_user_as(pn)))
-}
+pub(crate) use crate::voip_control::group::group_device_is_local;
 
 fn active_devices<'a>(
     update: &'a GroupCallUpdate,
@@ -811,6 +824,7 @@ fn active_devices<'a>(
 mod tests {
     use super::*;
     use crate::voip::rtp::VIDEO_TS_STRIDE_15FPS;
+    use crate::voip::ssrc::VIDEO_SSRC_SLOT_WORD;
     use crate::voip::warp::WARP_MI_TAG_LEN;
     use wacore_binary::Server;
 
@@ -820,6 +834,7 @@ mod tests {
             pn: None,
             state: Some("connected".to_string()),
             participant_type: None,
+            error: None,
             devices: vec![GroupCallDevice {
                 jid: Jid::new(user, Server::Lid).with_device(device),
                 platform: None,
@@ -885,6 +900,73 @@ mod tests {
     }
 
     #[test]
+    fn creator_receiver_pid_zero_survives_a_pidless_roster_and_decrypts_media() {
+        use crate::voip_control::group::{GroupCallState, GroupStateApply};
+
+        let epoch = [0x42; 32];
+        let local = Jid::new("100001", Server::Lid).with_device(1);
+        let creator = Jid::new("200002", Server::Lid).with_device(2);
+        let mut first = update(7, vec![device("100001", 1, 1), device("200002", 2, 0)]);
+        first.call_creator = creator.clone();
+        let mut state = GroupCallState::new("CALL", creator.clone());
+        assert_eq!(state.apply_update(first.clone()), GroupStateApply::Applied);
+        let mut media = GroupMediaRegistry::new(
+            "CALL",
+            creator.clone(),
+            &local,
+            960,
+            WARP_MI_TAG_LEN,
+            VIDEO_TS_STRIDE_15FPS,
+        )
+        .unwrap();
+        assert_eq!(
+            media.apply_raw_epoch(7, &epoch).unwrap(),
+            GroupEpochApply::Buffered
+        );
+        assert_eq!(
+            media.apply_group_update(state.snapshot().unwrap()).unwrap(),
+            GroupRosterApply::Applied
+        );
+        assert_eq!(
+            media.active_pids(),
+            [0],
+            "the creator is a genuine remote receiver"
+        );
+        let payload = [0x50, 1, 2, 3, 4, 5, 6, 7];
+        let mut sender = peer_sender(&epoch, &creator);
+        assert_eq!(
+            media
+                .unprotect_audio(&sender.protect_audio(&payload))
+                .unwrap()
+                .payload,
+            payload
+        );
+
+        let mut next = first;
+        next.transaction_id = 8;
+        for participant in &mut next.participants {
+            for device in &mut participant.devices {
+                device.pid = None;
+            }
+        }
+        assert_eq!(state.apply_update(next), GroupStateApply::Applied);
+        assert_eq!(
+            media.apply_group_update(state.snapshot().unwrap()).unwrap(),
+            GroupRosterApply::Applied
+        );
+        assert_eq!(media.active_pids(), [0]);
+        assert_eq!(media.installed_epoch_transaction(), Some(7));
+        let received = media
+            .unprotect_audio(&sender.protect_audio(&payload))
+            .unwrap();
+        assert_eq!(
+            received.device_jid, creator,
+            "crypto keeps the authoritative LID device namespace"
+        );
+        assert_eq!(received.payload, payload);
+    }
+
+    #[test]
     fn future_epoch_activates_when_roster_arrives_and_routes_by_ssrc() {
         let epoch = [0x42; 32];
         let alice = Jid::new("200002", Server::Lid).with_device(2);
@@ -920,7 +1002,7 @@ mod tests {
         assert!(
             registry
                 .unprotect_audio(&unknown.protect_audio(&payload))
-                .is_none()
+                .is_err()
         );
     }
 
@@ -936,7 +1018,7 @@ mod tests {
         assert!(
             registry
                 .unprotect_audio(&sender.protect_audio(&[0x50; 20]))
-                .is_some(),
+                .is_ok(),
             "the direct fallback is active before the first roster"
         );
 
@@ -947,7 +1029,7 @@ mod tests {
         assert!(
             registry
                 .unprotect_audio(&sender.protect_audio(&[0x51; 20]))
-                .is_none(),
+                .is_err(),
             "the first authoritative roster must revoke a departed direct peer"
         );
     }
@@ -964,7 +1046,7 @@ mod tests {
         assert!(
             registry
                 .unprotect_audio(&sender.protect_audio(&[0x50; 20]))
-                .is_some()
+                .is_ok()
         );
 
         registry
@@ -976,7 +1058,7 @@ mod tests {
         assert!(
             registry
                 .unprotect_audio(&sender.protect_audio(&[0x51; 20]))
-                .is_some(),
+                .is_ok(),
             "None-to-Some PID adoption must retain the authenticated direct receiver"
         );
     }
@@ -1036,6 +1118,43 @@ mod tests {
         }
     }
 
+    /// The offer ack's partial roster carries transaction zero, and media startup is where the
+    /// registry holds no roster yet: it is admitted exactly there. Startup then queues that same
+    /// committed roster once more, which must be ignored as a replay — stale, not a rejection of
+    /// a roster this registry already accepted — and zero must never displace an ordered roster.
+    #[test]
+    fn a_transaction_zero_roster_is_admitted_only_as_the_first() {
+        let mut registry = registry();
+        let partial = update(0, vec![device("100001", 1, 1)]);
+        assert_eq!(
+            registry.apply_group_update(&partial),
+            Ok(GroupRosterApply::Applied),
+            "the ack's partial roster is the registry's first roster"
+        );
+        assert_eq!(registry.roster_transaction(), Some(0));
+
+        assert_eq!(
+            registry.apply_group_update(&partial),
+            Ok(GroupRosterApply::Stale),
+            "the startup replay of the accepted roster is stale, not a rejection event"
+        );
+        assert_eq!(registry.roster_transaction(), Some(0));
+
+        assert_eq!(
+            registry.apply_group_update(&update(1, vec![device("100001", 1, 1)])),
+            Ok(GroupRosterApply::Applied),
+            "the first ordered roster still advances it"
+        );
+        assert_eq!(registry.roster_transaction(), Some(1));
+
+        assert_eq!(
+            registry.apply_group_update(&partial),
+            Ok(GroupRosterApply::Stale),
+            "a zero-transaction roster can never replace an ordered one"
+        );
+        assert_eq!(registry.roster_transaction(), Some(1));
+    }
+
     #[test]
     fn same_device_receiver_survives_roster_update_and_departure_removes_route() {
         let epoch = [0x24; 32];
@@ -1050,7 +1169,7 @@ mod tests {
             .unwrap();
         registry.apply_raw_epoch(2, &epoch).unwrap();
         let first = sender.protect_audio(&[0x50; 20]);
-        assert!(registry.unprotect_audio(&first).is_some());
+        assert!(registry.unprotect_audio(&first).is_ok());
 
         registry
             .apply_group_update(&update(
@@ -1063,7 +1182,7 @@ mod tests {
             ))
             .unwrap();
         let second = sender.protect_audio(&[0x51; 20]);
-        assert!(registry.unprotect_audio(&second).is_some());
+        assert!(registry.unprotect_audio(&second).is_ok());
 
         registry
             .apply_group_update(&update(4, vec![device("100001", 1, 1)]))
@@ -1071,7 +1190,7 @@ mod tests {
         assert!(
             registry
                 .unprotect_audio(&sender.protect_audio(&[0x52; 20]))
-                .is_none()
+                .is_err()
         );
     }
 
@@ -1090,7 +1209,7 @@ mod tests {
         assert!(
             registry
                 .unprotect_audio(&first_session.protect_audio(&[0x50; 20]))
-                .is_some()
+                .is_ok()
         );
 
         let mut migrated = participants;
@@ -1103,7 +1222,7 @@ mod tests {
         assert!(
             registry
                 .unprotect_audio(&replacement_session.protect_audio(&[0x51; 20]))
-                .is_some(),
+                .is_ok(),
             "a new PID must start with fresh ROC, replay, and depacketization state"
         );
     }
@@ -1280,7 +1399,9 @@ mod tests {
                 .find_map(|packet| registry.unprotect_video(packet))
                 .expect("participant video packet");
             assert_eq!(decoded.device_jid, *peer);
-            assert_eq!(decoded.access_units, [access_unit.to_vec()]);
+            assert_eq!(decoded.access_units.len(), 1);
+            assert_eq!(decoded.access_units[0].0, decoded.header.timestamp);
+            assert_eq!(decoded.access_units[0].1, access_unit);
         }
     }
 

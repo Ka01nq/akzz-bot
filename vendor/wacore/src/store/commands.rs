@@ -10,6 +10,12 @@ use waproto::whatsapp as wa;
 #[derive(Clone)]
 pub enum DeviceCommand {
     SetId(Option<Jid>),
+    SetMobileSessionBinding(crate::store::MobileSessionBinding),
+    CompleteMobileRegistration {
+        binding: crate::store::MobileSessionBinding,
+        pn: Jid,
+        lid: Option<Jid>,
+    },
     SetLid(Option<Jid>),
     SetPushName(String),
     SetAccount(Option<wa::ADVSignedDeviceIdentity>),
@@ -28,6 +34,7 @@ pub enum DeviceCommand {
     SetAdvSecretKey([u8; 32]),
     SetNctSalt(Option<Vec<u8>>),
     SetNctSaltFromHistorySync(Vec<u8>),
+    SetStatusPrivacy(wa::sync_action_value::StatusPrivacyAction),
     /// Cache the server cert chain extracted from a successful XX (or
     /// XX-fallback) handshake. Enables Noise IK on the next connect.
     SetServerCertChain(CachedServerCertChain),
@@ -42,6 +49,10 @@ pub enum DeviceCommand {
     /// reserved for pair-success, where a fresh pairing must not inherit the
     /// previous account's migration state.
     SetLidMigrated(bool),
+    /// Record or withdraw the server's `<ib><client_expiration>` deadline for
+    /// the running build. Decided by [`crate::store::device::ServerClientExpiration::decide`];
+    /// this command only stores what that returned.
+    SetServerClientExpiration(Option<crate::store::device::ServerClientExpiration>),
     /// Install a freshly rotated signed pre-key (WA Web `RotateKeyJob`). Sets
     /// the current key trio and stamps the rotation clock in one command so the
     /// key and its cadence baseline can never be observed split.
@@ -64,6 +75,10 @@ pub enum DeviceCommand {
 impl std::fmt::Debug for DeviceCommand {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
+            Self::CompleteMobileRegistration { .. } => {
+                f.write_str("CompleteMobileRegistration([REDACTED])")
+            }
+            Self::SetMobileSessionBinding(_) => f.write_str("SetMobileSessionBinding([REDACTED])"),
             Self::SetId(v) => f.debug_tuple("SetId").field(v).finish(),
             Self::SetLid(v) => f.debug_tuple("SetLid").field(v).finish(),
             Self::SetPushName(v) => f.debug_tuple("SetPushName").field(v).finish(),
@@ -85,10 +100,14 @@ impl std::fmt::Debug for DeviceCommand {
             Self::SetNctSaltFromHistorySync(v) => {
                 f.debug_tuple("SetNctSaltFromHistorySync").field(v).finish()
             }
+            Self::SetStatusPrivacy(_) => f.write_str("SetStatusPrivacy(..)"),
             Self::SetServerCertChain(v) => f.debug_tuple("SetServerCertChain").field(v).finish(),
             Self::ClearServerCertChain => f.write_str("ClearServerCertChain"),
             Self::IncrementLoginCounter => f.write_str("IncrementLoginCounter"),
             Self::SetLidMigrated(v) => f.debug_tuple("SetLidMigrated").field(v).finish(),
+            Self::SetServerClientExpiration(v) => {
+                f.debug_tuple("SetServerClientExpiration").field(v).finish()
+            }
             // Redact key material; only the id and cadence stamp are logged.
             Self::SetSignedPreKey {
                 id, rotation_ms, ..
@@ -109,7 +128,27 @@ impl std::fmt::Debug for DeviceCommand {
 }
 
 pub fn apply_command_to_device(device: &mut Device, command: DeviceCommand) {
+    apply_command_with_clock(device, command, crate::time::now_millis);
+}
+
+pub fn apply_command_to_device_at(device: &mut Device, command: DeviceCommand, now_millis: i64) {
+    apply_command_with_clock(device, command, || now_millis);
+}
+
+fn apply_command_with_clock(
+    device: &mut Device,
+    command: DeviceCommand,
+    now: impl FnOnce() -> i64,
+) {
     match command {
+        DeviceCommand::CompleteMobileRegistration { binding, pn, lid } => {
+            device.mobile_session = Some(std::sync::Arc::new(binding));
+            device.pn = Some(pn);
+            device.lid = lid;
+        }
+        DeviceCommand::SetMobileSessionBinding(binding) => {
+            device.mobile_session = Some(std::sync::Arc::new(binding));
+        }
         DeviceCommand::SetId(id) => {
             device.pn = id;
         }
@@ -126,13 +165,16 @@ pub fn apply_command_to_device(device: &mut Device, command: DeviceCommand) {
             device.app_version_primary = p;
             device.app_version_secondary = s;
             device.app_version_tertiary = t;
-            device.app_version_last_fetched_ms = crate::time::now_millis();
+            device.app_version_last_fetched_ms = now();
         }
         DeviceCommand::SetDeviceProps(override_) => {
             device.set_device_props(override_);
         }
         DeviceCommand::SetClientProfile(profile) => {
             device.set_client_profile(profile);
+        }
+        DeviceCommand::SetServerClientExpiration(expiration) => {
+            device.server_client_expiration = expiration;
         }
         DeviceCommand::SetPropsHash(hash) => {
             device.props_hash = hash;
@@ -155,6 +197,9 @@ pub fn apply_command_to_device(device: &mut Device, command: DeviceCommand) {
             if !salt.is_empty() && !device.nct_salt_sync_seen && device.nct_salt.is_none() {
                 device.nct_salt = Some(salt);
             }
+        }
+        DeviceCommand::SetStatusPrivacy(action) => {
+            device.status_privacy = Some(std::sync::Arc::new(action));
         }
         DeviceCommand::SetServerCertChain(chain) => {
             device.server_cert_chain = Some(chain);
@@ -206,6 +251,7 @@ mod tests {
                 not_before: 1_700_000_100,
                 not_after: 1_899_999_900,
             },
+            signature_verified: false,
         }
     }
 
@@ -391,6 +437,45 @@ mod tests {
 
         apply_command_to_device(&mut device, DeviceCommand::SetReadReceiptsDisabled(false));
         assert!(!device.read_receipts_disabled);
+    }
+
+    #[test]
+    fn status_privacy_survives_device_serde_and_legacy_records() {
+        use wa::sync_action_value::status_privacy_action::{CustomList, StatusDistributionMode};
+        use waproto::whatsapp as wa;
+
+        let mut device = Device::new();
+        let action = {
+            let mut proto = wa::sync_action_value::StatusPrivacyAction::default();
+            proto.mode = Some(StatusDistributionMode::CUSTOM_LIST.into());
+            proto.modes = vec![StatusDistributionMode::CLOSE_FRIENDS.into()];
+            proto.user_jid = vec!["120363000000000042@lid".into()];
+            proto.custom_lists = vec![{
+                let mut proto = CustomList::default();
+                proto.list_id = Some("friends".into());
+                proto.user_jid = vec!["120363000000000043@lid".into()];
+                proto
+            }];
+            proto
+        };
+        apply_command_to_device(&mut device, DeviceCommand::SetStatusPrivacy(action.clone()));
+        let mut json = serde_json::to_value(&device).expect("serialize device");
+        let restored: Device = serde_json::from_value(json.clone()).expect("restore device");
+        assert_eq!(restored.status_privacy.as_deref(), Some(&action));
+
+        json["status_privacy"] = serde_json::json!([]);
+        let missing_mode: Device =
+            serde_json::from_value(json.clone()).expect("ignore audience without mode");
+        assert!(missing_mode.status_privacy.is_none());
+
+        json["status_privacy"] = serde_json::json!([10, 255]);
+        let malformed: Device =
+            serde_json::from_value(json.clone()).expect("ignore malformed audience");
+        assert!(malformed.status_privacy.is_none());
+
+        json.as_object_mut().unwrap().remove("status_privacy");
+        let legacy: Device = serde_json::from_value(json).expect("restore legacy device");
+        assert!(legacy.status_privacy.is_none());
     }
 
     #[test]

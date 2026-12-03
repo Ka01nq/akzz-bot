@@ -29,7 +29,7 @@
 
 use oktz_plugin_api::rich::{AiSubMessage, PreparedRich, RichAi, RichList, RichV2};
 use whatsapp_rust::prelude::*;
-use whatsapp_rust::waproto::buffa::MessageField;
+use whatsapp_rust::waproto::protobuf::MessageField;
 use whatsapp_rust::waproto::whatsapp::ai_rich_response_code_metadata::AIRichResponseCodeBlock;
 use whatsapp_rust::waproto::whatsapp::ai_rich_response_table_metadata::AIRichResponseTableRow;
 use whatsapp_rust::waproto::whatsapp::bot_signature_verification_use_case_proof::BotSignatureUseCase;
@@ -127,11 +127,10 @@ fn unique_id() -> String {
 
 /// Submessage teks (`messageType: 2`).
 fn sub_text(text: &str) -> AIRichResponseSubMessage {
-    AIRichResponseSubMessage {
-        message_type: Some(AIRichResponseSubMessageType::AI_RICH_RESPONSE_TEXT),
-        message_text: Some(text.to_string()),
-        ..Default::default()
-    }
+    let mut m = AIRichResponseSubMessage::default();
+    m.message_type = Some(AIRichResponseSubMessageType::AI_RICH_RESPONSE_TEXT);
+    m.message_text = Some(text.to_string());
+    m
 }
 
 /// Submessage tabel (`messageType: 4`).
@@ -141,14 +140,15 @@ fn sub_table(
     baris: &[Vec<String>],
     header_heading: bool,
 ) -> AIRichResponseSubMessage {
-    AIRichResponseSubMessage {
-        message_type: Some(AIRichResponseSubMessageType::AI_RICH_RESPONSE_TABLE),
-        table_metadata: MessageField::some(AIRichResponseTableMetadata {
-            title: Some(title.to_string()),
-            rows: table_rows(header, baris, header_heading),
-        }),
-        ..Default::default()
-    }
+    let mut m = AIRichResponseSubMessage::default();
+    m.message_type = Some(AIRichResponseSubMessageType::AI_RICH_RESPONSE_TABLE);
+    m.table_metadata = MessageField::some({
+        let mut t = AIRichResponseTableMetadata::default();
+        t.title = Some(title.to_string());
+        t.rows = table_rows(header, baris, header_heading);
+        t
+    });
+    m
 }
 
 /// `tableMetadata.rows`. Baris pertama (harga) pakai `is_heading: Some(true)`,
@@ -163,16 +163,16 @@ fn table_rows(
 ) -> Vec<AIRichResponseTableRow> {
     let mut rows = Vec::with_capacity(baris.len() + 1);
     if header_heading {
-        rows.push(AIRichResponseTableRow {
-            items: header.to_vec(),
-            is_heading: Some(true),
-        });
+        let mut r = AIRichResponseTableRow::default();
+        r.items = header.to_vec();
+        r.is_heading = Some(true);
+        rows.push(r);
     }
     for b in baris {
-        rows.push(AIRichResponseTableRow {
-            items: b.clone(),
-            is_heading: None,
-        });
+        let mut r = AIRichResponseTableRow::default();
+        r.items = b.clone();
+        r.is_heading = None;
+        rows.push(r);
     }
     rows
 }
@@ -182,16 +182,18 @@ fn table_rows(
 /// Cuma V2 dan AIRich/prepared yang mengisi outer `messageContextInfo`;
 /// jalur lain meninggalkannya kosong (`None`).
 fn wrap(rich: AIRichResponseMessage, outer: Option<MessageContextInfo>) -> wa::Message {
-    wa::Message {
-        bot_forwarded_message: MessageField::some(wa::message::FutureProofMessage {
-            message: MessageField::some(wa::Message {
-                rich_response_message: MessageField::some(rich),
-                ..Default::default()
-            }),
-        }),
-        message_context_info: fld(outer),
-        ..Default::default()
-    }
+    let mut msg = wa::Message::default();
+    msg.bot_forwarded_message = MessageField::some({
+        let mut fpm = wa::message::FutureProofMessage::default();
+        fpm.message = MessageField::some({
+            let mut inner = wa::Message::default();
+            inner.rich_response_message = MessageField::some(rich);
+            inner
+        });
+        fpm
+    });
+    msg.message_context_info = fld(outer);
+    msg
 }
 
 /// `unifiedResponse.data` — byte JSON mentah (protobufjs `writer.bytes`
@@ -234,14 +236,16 @@ fn rich_with_unified(
     sections: Vec<serde_json::Value>,
     ci: ContextInfo,
 ) -> AIRichResponseMessage {
-    AIRichResponseMessage {
-        message_type: Some(AIRichResponseMessageType::AI_RICH_RESPONSE_TYPE_STANDARD),
-        submessages,
-        unified_response: fld(Some(AIRichResponseUnifiedResponse {
-            data: Some(unified_bytes(response_id, sections)),
-        })),
-        context_info: MessageField::some(ci),
-    }
+    let mut rich = AIRichResponseMessage::default();
+    rich.message_type = Some(AIRichResponseMessageType::AI_RICH_RESPONSE_TYPE_STANDARD);
+    rich.submessages = submessages;
+    rich.unified_response = fld(Some({
+        let mut u = AIRichResponseUnifiedResponse::default();
+        u.data = Some(unified_bytes(response_id, sections));
+        u
+    }));
+    rich.context_info = MessageField::some(ci);
+    rich
 }
 
 // ---------------------------------------------------------------------------
@@ -262,14 +266,15 @@ fn base_context(quoted: Option<&QuoteSource>) -> ContextInfo {
 fn v2_context(quoted: Option<&QuoteSource>) -> ContextInfo {
     let mut ci = base_context(quoted);
     ci.forwarding_score = Some(2);
-    ci.forwarded_ai_bot_message_info = MessageField::some(ForwardedAIBotMessageInfo {
-        bot_jid: Some(bot::V2.to_string()),
-        ..Default::default()
-    });
-    ci.bot_message_sharing_info = fld(Some(BotMessageSharingInfo {
+    let mut info = ForwardedAIBotMessageInfo::default();
+    info.bot_jid = Some(bot::V2.to_string());
+    ci.forwarded_ai_bot_message_info = MessageField::some(info);
+    ci.bot_message_sharing_info = fld(Some({
+        let mut b = BotMessageSharingInfo::default();
         // `botEntryPointOrigin: 1` = FAVICON (enum `BotMetricsEntryPoint`).
-        bot_entry_point_origin: Some(BotMetricsEntryPoint::FAVICON),
-        forward_score: Some(2),
+        b.bot_entry_point_origin = Some(BotMetricsEntryPoint::FAVICON);
+        b.forward_score = Some(2);
+        b
     }));
     ci
 }
@@ -281,10 +286,9 @@ fn v2_context(quoted: Option<&QuoteSource>) -> ContextInfo {
 fn ai_context(quoted: Option<&QuoteSource>) -> ContextInfo {
     let mut ci = base_context(quoted);
     ci.forwarding_score = Some(1);
-    ci.forwarded_ai_bot_message_info = MessageField::some(ForwardedAIBotMessageInfo {
-        bot_jid: Some(bot::AI.to_string()),
-        ..Default::default()
-    });
+    let mut info = ForwardedAIBotMessageInfo::default();
+    info.bot_jid = Some(bot::AI.to_string());
+    ci.forwarded_ai_bot_message_info = MessageField::some(info);
     if quoted.is_some() {
         ci.quoted_type = Some(wa::context_info::QuotedType::EXPLICIT);
     }
@@ -385,24 +389,26 @@ fn v2_sections(input: &RichV2) -> Vec<serde_json::Value> {
 /// pesan dobel di beberapa klien.
 pub fn rich_v2_to_message(input: &RichV2, quote: Option<&QuoteSource>) -> wa::Message {
     let response_id = unique_id();
-    let outer = MessageContextInfo {
+    let outer = {
+        let mut m = MessageContextInfo::default();
         // `deviceListMetadata` (`:1052-1057`): wire JS memuat
         // `recipientKeyHash: ""` (f8, varint 0 di wire) dan
         // `recipientTimestamp` (f9) detik sekarang; indexes kosong.
-        device_list_metadata: fld(Some(DeviceListMetadata {
-            recipient_key_hash: Some(Vec::new()),
-            recipient_timestamp: Some(
+        m.device_list_metadata = fld(Some({
+            let mut d = DeviceListMetadata::default();
+            d.recipient_key_hash = Some(Vec::new());
+            d.recipient_timestamp = Some(
                 std::time::SystemTime::now()
                     .duration_since(std::time::UNIX_EPOCH)
                     .map(|d| d.as_secs())
                     .unwrap_or(0),
-            ),
-            ..Default::default()
-        })),
-        device_list_metadata_version: Some(2),
-        message_secret: Some(secret_32()),
+            );
+            d
+        }));
+        m.device_list_metadata_version = Some(2);
+        m.message_secret = Some(secret_32());
         // `threadId: []` (`:1050`) — repeated kosong, proto tidak menuliskannya.
-        ..Default::default()
+        m
     };
     wrap(
         rich_with_unified(
@@ -431,11 +437,12 @@ pub fn rich_list_to_message(input: &RichList, quote: Option<&QuoteSource>) -> wa
         submessages.push(sub_text(f));
     }
     wrap(
-        AIRichResponseMessage {
-            message_type: Some(AIRichResponseMessageType::AI_RICH_RESPONSE_TYPE_STANDARD),
-            submessages,
-            context_info: MessageField::some(base_context(quote)),
-            ..Default::default()
+        {
+            let mut m = AIRichResponseMessage::default();
+            m.message_type = Some(AIRichResponseMessageType::AI_RICH_RESPONSE_TYPE_STANDARD);
+            m.submessages = submessages;
+            m.context_info = MessageField::some(base_context(quote));
+            m
         },
         None,
     )
@@ -469,36 +476,42 @@ fn ai_submessages(input: &[AiSubMessage]) -> Vec<AIRichResponseSubMessage> {
                 let rows: Vec<AIRichResponseTableRow> = baris
                     .iter()
                     .enumerate()
-                    .map(|(i, r)| AIRichResponseTableRow {
-                        items: r.clone(),
-                        is_heading: (*heading && i == 0).then_some(true),
+                    .map(|(i, r)| {
+                        let mut row = AIRichResponseTableRow::default();
+                        row.items = r.clone();
+                        row.is_heading = (*heading && i == 0).then_some(true);
+                        row
                     })
                     .collect();
-                out.push(AIRichResponseSubMessage {
-                    message_type: Some(AIRichResponseSubMessageType::AI_RICH_RESPONSE_TABLE),
-                    table_metadata: MessageField::some(AIRichResponseTableMetadata {
-                        title: Some(judul.clone()),
-                        rows,
-                    }),
-                    ..Default::default()
+                let mut sub = AIRichResponseSubMessage::default();
+                sub.message_type = Some(AIRichResponseSubMessageType::AI_RICH_RESPONSE_TABLE);
+                sub.table_metadata = MessageField::some({
+                    let mut t = AIRichResponseTableMetadata::default();
+                    t.title = Some(judul.clone());
+                    t.rows = rows;
+                    t
                 });
+                out.push(sub);
             }
             AiSubMessage::Kode { bahasa, blok } => {
                 let code_blocks: Vec<AIRichResponseCodeBlock> = blok
                     .iter()
-                    .map(|t| AIRichResponseCodeBlock {
-                        highlight_type: Some(hl(t.jenis)),
-                        code_content: Some(t.isi.clone()),
+                    .map(|t| {
+                        let mut b = AIRichResponseCodeBlock::default();
+                        b.highlight_type = Some(hl(t.jenis));
+                        b.code_content = Some(t.isi.clone());
+                        b
                     })
                     .collect();
-                out.push(AIRichResponseSubMessage {
-                    message_type: Some(AIRichResponseSubMessageType::AI_RICH_RESPONSE_CODE),
-                    code_metadata: MessageField::some(AIRichResponseCodeMetadata {
-                        code_language: Some(bahasa.clone()),
-                        code_blocks,
-                    }),
-                    ..Default::default()
+                let mut sub = AIRichResponseSubMessage::default();
+                sub.message_type = Some(AIRichResponseSubMessageType::AI_RICH_RESPONSE_CODE);
+                sub.code_metadata = MessageField::some({
+                    let mut m = AIRichResponseCodeMetadata::default();
+                    m.code_language = Some(bahasa.clone());
+                    m.code_blocks = code_blocks;
+                    m
                 });
+                out.push(sub);
             }
         }
     }
@@ -523,22 +536,21 @@ fn ai_submessages(input: &[AiSubMessage]) -> Vec<AIRichResponseSubMessage> {
 /// membelokkan pemrosesan pesan bot di klien. Pola V2 (`.ping2`) mengirim
 /// secret sendiri dan TIDAK boleh ditiru ke sini.
 fn ai_outer(input: &RichAi, response_id: &str) -> MessageContextInfo {
-    MessageContextInfo {
-        device_list_metadata: fld(Some(DeviceListMetadata::default())),
-        device_list_metadata_version: Some(2),
-        bot_metadata: fld(Some(BotMetadata {
-            message_disclaimer_text: input.disclaimer.clone(),
-            // ruby-baileys `:2251` — `botResponseId` SELALU ada (refresh per
-            // build); TANPA `richResponseSourcesMetadata` kecuali diminta
-            // (diagnostik bentuk capture Vanta).
-            bot_response_id: Some(response_id.to_string()),
-            rich_response_sources_metadata: fld(input
-                .sources_metadata
-                .then(BotSourcesMetadata::default)),
-            ..Default::default()
-        })),
-        ..Default::default()
-    }
+    let mut m = MessageContextInfo::default();
+    m.device_list_metadata = fld(Some(DeviceListMetadata::default()));
+    m.device_list_metadata_version = Some(2);
+    m.bot_metadata = fld(Some({
+        let mut b = BotMetadata::default();
+        b.message_disclaimer_text = input.disclaimer.clone();
+        // ruby-baileys `:2251` — `botResponseId` SELALU ada (refresh per
+        // build); TANPA `richResponseSourcesMetadata` kecuali diminta
+        // (diagnostik bentuk capture Vanta).
+        b.bot_response_id = Some(response_id.to_string());
+        b.rich_response_sources_metadata =
+            fld(input.sources_metadata.then(BotSourcesMetadata::default));
+        b
+    }));
+    m
 }
 
 /// `sections` AIRich mentah dari plugin — JS `AIRich.build`
@@ -559,10 +571,9 @@ pub fn rich_ai_to_message(input: &RichAi, quote: Option<&QuoteSource>) -> wa::Me
     // Override botJid context dalam — diagnostik `.cekkartu` (capture Vanta
     // `0@bot`); default tetap `867051314767696@bot`.
     if let Some(jid) = &input.bot_jid {
-        ci.forwarded_ai_bot_message_info = MessageField::some(ForwardedAIBotMessageInfo {
-            bot_jid: Some(jid.clone()),
-            ..Default::default()
-        });
+        let mut info = ForwardedAIBotMessageInfo::default();
+        info.bot_jid = Some(jid.clone());
+        ci.forwarded_ai_bot_message_info = MessageField::some(info);
     }
     wrap(
         rich_with_unified(
@@ -589,23 +600,27 @@ pub fn rich_ai_to_message(input: &RichAi, quote: Option<&QuoteSource>) -> wa::Me
 /// `randomBytes(892)`, `getRandomValues(64)`) dan tidak ditiru — yang dikunci
 /// test hanyalah ADA-nya proof, panjang bytenya, dan `botResponseId`.
 fn prepared_outer(response_id: &str, disclaimer: Option<&str>) -> MessageContextInfo {
-    let proof = BotSignatureVerificationUseCaseProof {
-        version: Some(1),
-        use_case: Some(BotSignatureUseCase::WA_BOT_MSG),
-        signature: Some(secret_32()),
-        certificate_chain: vec![secret_32(), secret_32()],
+    let proof = {
+        let mut p = BotSignatureVerificationUseCaseProof::default();
+        p.version = Some(1);
+        p.use_case = Some(BotSignatureUseCase::WA_BOT_MSG);
+        p.signature = Some(secret_32());
+        p.certificate_chain = vec![secret_32(), secret_32()];
+        p
     };
-    MessageContextInfo {
-        bot_metadata: fld(Some(BotMetadata {
-            message_disclaimer_text: disclaimer.map(str::to_string),
-            bot_response_id: Some(response_id.to_string()),
-            verification_metadata: fld(Some(BotSignatureVerificationMetadata {
-                proofs: vec![proof],
-            })),
-            ..Default::default()
-        })),
-        ..Default::default()
-    }
+    let mut m = MessageContextInfo::default();
+    m.bot_metadata = fld(Some({
+        let mut b = BotMetadata::default();
+        b.message_disclaimer_text = disclaimer.map(str::to_string);
+        b.bot_response_id = Some(response_id.to_string());
+        b.verification_metadata = fld(Some({
+            let mut v = BotSignatureVerificationMetadata::default();
+            v.proofs = vec![proof];
+            v
+        }));
+        b
+    }));
+    m
 }
 
 /// Context dalam prepared rich (`:1622-1627`): score 1, bot JID
@@ -615,10 +630,9 @@ pub fn prepared_rich_to_message(input: &PreparedRich) -> wa::Message {
     let response_id = unique_id();
     let mut ci = crate::tabel::tabel_context_info(&[], None);
     ci.forwarding_score = Some(1);
-    ci.forwarded_ai_bot_message_info = MessageField::some(ForwardedAIBotMessageInfo {
-        bot_jid: Some(bot::RICH.to_string()),
-        ..Default::default()
-    });
+    let mut info = ForwardedAIBotMessageInfo::default();
+    info.bot_jid = Some(bot::RICH.to_string());
+    ci.forwarded_ai_bot_message_info = MessageField::some(info);
     wrap(
         rich_with_unified(
             ai_submessages(&input.submessages),

@@ -18,6 +18,12 @@
 //! mid-measurement. That is why `std::time` separates `SystemTime` from
 //! `Instant`, and we mirror the split here.
 
+mod clock;
+pub use clock::{Clock, ClockError, ClockReading, GlobalClock, VirtualClock};
+mod timestamp;
+pub(crate) use timestamp::serialize_duration;
+pub use timestamp::{ClockDisplay, Timestamp, serde_seconds, serde_seconds_option};
+
 use std::sync::OnceLock;
 
 /// Test-only clock-read accounting, so a budget over the hot path can be
@@ -92,29 +98,35 @@ pub trait TimeProvider: Send + Sync + 'static {
     fn now_millis(&self) -> i64;
 }
 
-/// Default wall-clock provider using `chrono` (native targets only).
-///
-/// cfg-gated off `wasm32` for the same reason the monotonic clock is: there is
-/// no backend for `chrono::Utc::now()` on `wasm32-unknown-unknown` (we don't pull
-/// `wasmbind`), so it falls through to `SystemTime::now()`, which panics. The
-/// wasm default is [`UnsetWasmTimeProvider`].
+/// Native wall clock. Browser WASM must inject its host's clock instead of
+/// calling the unsupported `SystemTime::now()` implementation.
 #[cfg(not(target_arch = "wasm32"))]
-struct ChronoTimeProvider;
+struct SystemTimeProvider;
 
 #[cfg(not(target_arch = "wasm32"))]
-impl TimeProvider for ChronoTimeProvider {
-    // The single legitimate call to `chrono::Utc::now()`: this IS the default
-    // provider backing `wacore::time::now_utc()`. Everywhere else must go
-    // through the abstraction — see clippy.toml.
+impl TimeProvider for SystemTimeProvider {
     #[allow(clippy::disallowed_methods)]
     fn now_millis(&self) -> i64 {
-        chrono::Utc::now().timestamp_millis()
+        system_time_millis(std::time::SystemTime::now())
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn system_time_millis(time: std::time::SystemTime) -> i64 {
+    match time.duration_since(std::time::UNIX_EPOCH) {
+        Ok(duration) => i64::try_from(duration.as_millis()).unwrap_or(i64::MAX),
+        Err(error) => {
+            // Unix milliseconds floor toward the earlier instant. Negating
+            // as_millis() would turn epoch - 1ns into epoch instead of -1ms.
+            let magnitude = error.duration().as_nanos().div_ceil(1_000_000);
+            i64::try_from(magnitude).map_or(i64::MIN, |millis| -millis)
+        }
     }
 }
 
 /// WASM default when no wall-clock provider is registered. Unlike the monotonic
 /// clock, the wall clock has no internal source on `wasm32` (and we won't panic
-/// like `chrono::Utc::now()` would), so this returns epoch (0) and warns once.
+/// like `SystemTime::now()` would), so this returns epoch (0) and warns once.
 /// Embedders MUST call [`set_time_provider`] with a real provider (e.g. backed
 /// by `Date.now()`) before the first timestamp.
 #[cfg(target_arch = "wasm32")]
@@ -172,10 +184,11 @@ pub fn now_millis() -> i64 {
 
 #[cfg(not(target_arch = "wasm32"))]
 fn default_time_provider() -> Box<dyn TimeProvider> {
-    Box::new(ChronoTimeProvider)
+    Box::new(SystemTimeProvider)
 }
 
-/// Current time in seconds since Unix epoch.
+/// Current time in seconds since Unix epoch, truncating subsecond precision
+/// toward zero, as this clock helper has historically done.
 #[inline]
 pub fn now_secs() -> i64 {
     now_millis() / 1000
@@ -192,38 +205,38 @@ pub fn now_secs_u64() -> u64 {
     now_secs().max(0) as u64
 }
 
-/// Current time as `chrono::DateTime<Utc>`.
+/// Current UTC instant with millisecond precision.
 #[inline]
-pub fn now_utc() -> chrono::DateTime<chrono::Utc> {
-    chrono::DateTime::from_timestamp_millis(now_millis())
+pub fn now_utc() -> Timestamp {
+    Timestamp::from_millis(now_millis())
         .expect("time provider returned out-of-range millisecond timestamp")
 }
 
-/// Convert a Unix timestamp (seconds) to `DateTime<Utc>`.
+/// Convert Unix seconds to a [`Timestamp`].
 /// Returns `None` for out-of-range values.
 #[inline]
-pub fn from_secs(ts: i64) -> Option<chrono::DateTime<chrono::Utc>> {
-    chrono::DateTime::from_timestamp(ts, 0)
+pub fn from_secs(ts: i64) -> Option<Timestamp> {
+    Timestamp::from_secs(ts)
 }
 
-/// Convert a Unix timestamp (seconds) to `DateTime<Utc>`,
+/// Convert Unix seconds to a [`Timestamp`],
 /// falling back to `now_utc()` for out-of-range values.
 #[inline]
-pub fn from_secs_or_now(ts: i64) -> chrono::DateTime<chrono::Utc> {
+pub fn from_secs_or_now(ts: i64) -> Timestamp {
     from_secs(ts).unwrap_or_else(now_utc)
 }
 
-/// Convert a Unix timestamp (milliseconds) to `DateTime<Utc>`.
+/// Convert Unix milliseconds to a [`Timestamp`].
 /// Returns `None` for out-of-range values.
 #[inline]
-pub fn from_millis(ts: i64) -> Option<chrono::DateTime<chrono::Utc>> {
-    chrono::DateTime::from_timestamp_millis(ts)
+pub fn from_millis(ts: i64) -> Option<Timestamp> {
+    Timestamp::from_millis(ts)
 }
 
-/// Convert a Unix timestamp (milliseconds) to `DateTime<Utc>`,
+/// Convert Unix milliseconds to a [`Timestamp`],
 /// falling back to `now_utc()` for out-of-range values.
 #[inline]
-pub fn from_millis_or_now(ts: i64) -> chrono::DateTime<chrono::Utc> {
+pub fn from_millis_or_now(ts: i64) -> Timestamp {
     from_millis(ts).unwrap_or_else(now_utc)
 }
 
@@ -293,6 +306,21 @@ impl WallDerivedMonotonicProvider {
 impl MonotonicProvider for WallDerivedMonotonicProvider {
     fn now_nanos(&self) -> u64 {
         use std::sync::atomic::Ordering;
+        // Warn once: a caller on this fallback is measuring timeouts against a
+        // clock that still follows the wall clock forward, so a system-clock
+        // correction can fire the dead-socket watchdog on a healthy socket.
+        // The clamp below only rules out the backwards half of that.
+        {
+            use std::sync::atomic::AtomicBool;
+            static WARNED: AtomicBool = AtomicBool::new(false);
+            if !WARNED.swap(true, Ordering::Relaxed) {
+                log::warn!(
+                    "wacore::time: no monotonic provider set on wasm32; deriving from the \
+                     wall clock, so a forward clock adjustment reads as elapsed time. \
+                     Call set_monotonic_provider() with performance.now() before the first timeout."
+                );
+            }
+        }
         let raw = (now_millis().max(0) as u64).saturating_mul(1_000_000);
         let mut last = self.last.load(Ordering::Relaxed);
         loop {
@@ -358,6 +386,11 @@ impl Instant {
         Self(now_nanos())
     }
 
+    pub fn checked_add(self, duration: std::time::Duration) -> Option<Self> {
+        let nanos = u64::try_from(duration.as_nanos()).ok()?;
+        self.0.checked_add(nanos).map(Self)
+    }
+
     /// Duration elapsed since this instant was captured. Returns
     /// [`Duration::ZERO`](std::time::Duration::ZERO) if the clock somehow reported a smaller value
     /// than at capture time — which a well-behaved monotonic provider
@@ -399,9 +432,147 @@ impl std::ops::Sub<Instant> for Instant {
     }
 }
 
+/// A shared [`Instant`] slot that can also be "unset", for anchors several
+/// tasks stamp and clear.
+///
+/// Exists because the anchors it holds are read on the wire path: storing an
+/// `Instant` behind a mutex would put a lock on every frame written, and the
+/// alternative of a plain `AtomicU64` of milliseconds is what the dead-socket
+/// watchdog used to be, back when a clock adjustment could fire it.
+///
+/// The encoding keeps "unset" distinct from "captured at the clock's origin",
+/// which a bare zero cannot: on `wasm32` with no wall-clock provider the
+/// fallback monotonic source answers 0 forever, so a zero sentinel would read
+/// every fresh stamp as unset.
+#[derive(Debug, Default)]
+pub struct AtomicInstant(portable_atomic::AtomicU64);
+
+impl AtomicInstant {
+    /// Encoded as nanos + 1 so that 0 means unset, which reserves the top
+    /// nanosecond: `u64::MAX` and `u64::MAX - 1` both encode to `u64::MAX`.
+    /// That ceiling is inherited, not introduced -- [`StdMonotonicProvider`]
+    /// already saturates there, 584 years past any process start.
+    fn encode(instant: Instant) -> u64 {
+        instant.0.saturating_add(1)
+    }
+
+    fn decode(raw: u64) -> Option<Instant> {
+        raw.checked_sub(1).map(Instant)
+    }
+
+    /// A slot holding no instant.
+    pub const fn unset() -> Self {
+        Self(portable_atomic::AtomicU64::new(0))
+    }
+
+    /// The stored instant, or `None` while unset.
+    #[inline]
+    pub fn load(&self) -> Option<Instant> {
+        Self::decode(self.0.load(portable_atomic::Ordering::Relaxed))
+    }
+
+    #[inline]
+    pub fn store(&self, instant: Instant) {
+        self.0
+            .store(Self::encode(instant), portable_atomic::Ordering::Relaxed);
+    }
+
+    /// Back to unset.
+    #[inline]
+    pub fn clear(&self) {
+        self.0.store(0, portable_atomic::Ordering::Relaxed);
+    }
+
+    /// Read and unset in one step.
+    #[inline]
+    pub fn take(&self) -> Option<Instant> {
+        Self::decode(self.0.swap(0, portable_atomic::Ordering::Relaxed))
+    }
+
+    /// Store `instant` only while `should_replace` still accepts the value
+    /// actually in the slot, retrying on a racing write. Returns whether the
+    /// store landed.
+    #[inline]
+    pub fn store_if(
+        &self,
+        instant: Instant,
+        mut should_replace: impl FnMut(Option<Instant>) -> bool,
+    ) -> bool {
+        self.0
+            .fetch_update(
+                portable_atomic::Ordering::Relaxed,
+                portable_atomic::Ordering::Relaxed,
+                |current| should_replace(Self::decode(current)).then(|| Self::encode(instant)),
+            )
+            .is_ok()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn native_clock_floors_submillisecond_instants_before_epoch() {
+        use std::time::{Duration, UNIX_EPOCH};
+        for (delta, before, after) in [
+            (Duration::from_micros(1), -1, 0),
+            (Duration::from_micros(500), -1, 0),
+            (Duration::from_millis(1), -1, 1),
+            (Duration::from_micros(1500), -2, 1),
+        ] {
+            assert_eq!(system_time_millis(UNIX_EPOCH - delta), before);
+            assert_eq!(system_time_millis(UNIX_EPOCH + delta), after);
+        }
+    }
+
+    // ── AtomicInstant ────────────────────────────────────────────────────────
+
+    #[test]
+    fn an_atomic_instant_round_trips_and_clears() {
+        let slot = AtomicInstant::unset();
+        assert_eq!(slot.load(), None, "a fresh slot holds nothing");
+
+        let at = Instant::now();
+        slot.store(at);
+        assert_eq!(slot.load(), Some(at));
+
+        assert_eq!(slot.take(), Some(at), "take yields what was there");
+        assert_eq!(slot.load(), None, "and leaves the slot unset");
+
+        slot.store(at);
+        slot.clear();
+        assert_eq!(slot.load(), None);
+    }
+
+    /// The clock's own origin is a real instant, not the absence of one: on
+    /// `wasm32` with no wall-clock provider the fallback monotonic source
+    /// answers zero forever, and a zero sentinel would read every stamp there
+    /// as "never armed" and silently disable the dead-socket watchdog.
+    #[test]
+    fn the_clock_origin_is_a_value_not_an_absence() {
+        let slot = AtomicInstant::unset();
+        slot.store(Instant::ZERO);
+        assert_eq!(slot.load(), Some(Instant::ZERO));
+    }
+
+    #[test]
+    fn store_if_respects_the_predicate() {
+        let slot = AtomicInstant::unset();
+        let first = Instant::now();
+        assert!(slot.store_if(first, |current| current.is_none()));
+        assert_eq!(slot.load(), Some(first));
+
+        // Bad path: the slot is taken, so the second store must not land.
+        let second = first + std::time::Duration::from_secs(1);
+        assert!(!slot.store_if(second, |current| current.is_none()));
+        assert_eq!(
+            slot.load(),
+            Some(first),
+            "an occupied slot is not clobbered"
+        );
+    }
 
     // The native default must yield a real wall-clock time, not the wasm fallback's
     // epoch. Guards the cfg-split refactor that keeps wasm32 from panicking.

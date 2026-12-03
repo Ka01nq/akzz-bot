@@ -21,13 +21,49 @@
 //! - `PollVote` / `EventResponse` → `stanzaId || 0x00 || modificationSenderJid`
 //! - everything else (edits, reactions, comments, poll add option) → empty
 
-use anyhow::{Result, anyhow};
+use smallvec::SmallVec;
 
 use crate::libsignal::crypto::{aes_256_gcm_decrypt, aes_256_gcm_encrypt};
 
 const GCM_IV_SIZE: usize = 12;
 const GCM_TAG_SIZE: usize = 16;
 pub(crate) const MESSAGE_SECRET_SIZE: usize = 32;
+
+/// Error returned by addon encryption and decryption routines.
+#[derive(Clone, PartialEq, Eq, thiserror::Error)]
+#[non_exhaustive]
+pub enum AddonError {
+    #[error("invalid messageSecret size: expected {expected}, got {got}")]
+    InvalidSecretSize { expected: usize, got: usize },
+    #[error("invalid IV size: expected {expected}, got {got}")]
+    InvalidIvSize { expected: usize, got: usize },
+    #[error("encrypted payload too short: need at least {need} bytes for tag, got {got}")]
+    PayloadTooShort { need: usize, got: usize },
+    #[error("HKDF expand failed: {0}")]
+    KeyDerivation(#[source] crate::crypto::CryptoError),
+    #[error("AES-GCM encrypt failed: {0}")]
+    EncryptionFailed(#[source] crate::libsignal::crypto::CryptoProviderError),
+    #[error("addon GCM tag verification failed")]
+    AuthenticationFailed,
+    #[error("protobuf decode failed: {0}")]
+    ProtobufDecode(#[source] waproto::protobuf::DecodeError),
+}
+
+debug_as_display!(AddonError);
+
+/// Stack-backed staging buffer for the HKDF `info` string.
+///
+/// `info` is `stanzaId || parentSender || modificationSender || <usecase>`: a
+/// 32-char stanza id plus two addressed JIDs plus the longest use-case literal
+/// lands near 110 bytes, so 128 covers the real shapes and the derivation runs
+/// without touching the heap. A longer JID pair still works, it just spills.
+type InfoBuffer = SmallVec<[u8; 128]>;
+
+/// Stack-backed AAD buffer, sized for `stanzaId || 0x00 || senderJid`.
+///
+/// Only `AadMode::StanzaAndSender` writes anything; `AadMode::Empty` yields an
+/// empty buffer that never allocates either way.
+pub(crate) type AadBuffer = SmallVec<[u8; 96]>;
 
 /// Use-case literal that goes into the HKDF `info` buffer.
 ///
@@ -96,14 +132,15 @@ pub struct AddonContext<'a> {
 pub fn derive_use_case_secret(
     message_secret: &[u8],
     ctx: &AddonContext<'_>,
-) -> Result<[u8; MESSAGE_SECRET_SIZE]> {
-    anyhow::ensure!(
-        message_secret.len() == MESSAGE_SECRET_SIZE,
-        "Invalid messageSecret size: expected {MESSAGE_SECRET_SIZE}, got {}",
-        message_secret.len()
-    );
+) -> Result<[u8; MESSAGE_SECRET_SIZE], AddonError> {
+    if message_secret.len() != MESSAGE_SECRET_SIZE {
+        return Err(AddonError::InvalidSecretSize {
+            expected: MESSAGE_SECRET_SIZE,
+            got: message_secret.len(),
+        });
+    }
 
-    let mut info = Vec::with_capacity(
+    let mut info = InfoBuffer::with_capacity(
         ctx.stanza_id.len()
             + ctx.parent_msg_original_sender.len()
             + ctx.modification_sender.len()
@@ -116,16 +153,16 @@ pub fn derive_use_case_secret(
 
     let mut key = [0u8; MESSAGE_SECRET_SIZE];
     crate::crypto::hkdf_sha256_into(message_secret, None, &info, &mut key)
-        .map_err(|e| anyhow!("HKDF expand failed: {e}"))?;
+        .map_err(AddonError::KeyDerivation)?;
     Ok(key)
 }
 
-pub(crate) fn build_aad(ctx: &AddonContext<'_>) -> Vec<u8> {
+pub(crate) fn build_aad(ctx: &AddonContext<'_>) -> AadBuffer {
     match ctx.modification_type.aad_mode() {
-        AadMode::Empty => Vec::new(),
+        AadMode::Empty => AadBuffer::new(),
         AadMode::StanzaAndSender => {
             let mut aad =
-                Vec::with_capacity(ctx.stanza_id.len() + 1 + ctx.modification_sender.len());
+                AadBuffer::with_capacity(ctx.stanza_id.len() + 1 + ctx.modification_sender.len());
             aad.extend_from_slice(ctx.stanza_id.as_bytes());
             aad.push(0);
             aad.extend_from_slice(ctx.modification_sender.as_bytes());
@@ -140,7 +177,7 @@ pub fn encrypt_addon(
     plaintext: &[u8],
     message_secret: &[u8],
     ctx: &AddonContext<'_>,
-) -> Result<(Vec<u8>, [u8; GCM_IV_SIZE])> {
+) -> Result<(Vec<u8>, [u8; GCM_IV_SIZE]), AddonError> {
     use rand::Rng;
 
     let key = derive_use_case_secret(message_secret, ctx)?;
@@ -153,7 +190,7 @@ pub fn encrypt_addon(
 
     let mut payload = Vec::with_capacity(plaintext.len() + GCM_TAG_SIZE);
     aes_256_gcm_encrypt(&key, &iv, &aad, plaintext, &mut payload)
-        .map_err(|e| anyhow!("AES-GCM encrypt failed: {e}"))?;
+        .map_err(AddonError::EncryptionFailed)?;
 
     Ok((payload, iv))
 }
@@ -167,15 +204,16 @@ pub fn decrypt_addon(
     iv: &[u8],
     message_secret: &[u8],
     ctx: &AddonContext<'_>,
-) -> Result<Vec<u8>> {
-    let nonce: &[u8; GCM_IV_SIZE] = iv
-        .try_into()
-        .map_err(|_| anyhow!("Invalid IV size: expected {GCM_IV_SIZE}, got {}", iv.len()))?;
+) -> Result<Vec<u8>, AddonError> {
+    let nonce: &[u8; GCM_IV_SIZE] = iv.try_into().map_err(|_| AddonError::InvalidIvSize {
+        expected: GCM_IV_SIZE,
+        got: iv.len(),
+    })?;
     if enc_payload.len() < GCM_TAG_SIZE {
-        return Err(anyhow!(
-            "Encrypted payload too short: need at least {GCM_TAG_SIZE} bytes for tag, got {}",
-            enc_payload.len()
-        ));
+        return Err(AddonError::PayloadTooShort {
+            need: GCM_TAG_SIZE,
+            got: enc_payload.len(),
+        });
     }
 
     let key = derive_use_case_secret(message_secret, ctx)?;
@@ -183,7 +221,7 @@ pub fn decrypt_addon(
 
     let mut plaintext = Vec::with_capacity(enc_payload.len().saturating_sub(GCM_TAG_SIZE));
     aes_256_gcm_decrypt(&key, nonce, &aad, enc_payload, &mut plaintext)
-        .map_err(|_| anyhow!("Addon GCM tag verification failed"))?;
+        .map_err(|_| AddonError::AuthenticationFailed)?;
     Ok(plaintext)
 }
 

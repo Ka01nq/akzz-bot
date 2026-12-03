@@ -20,7 +20,6 @@
 use smallvec::SmallVec;
 use std::{fmt, sync::LazyLock};
 
-use anyhow::{Result, anyhow};
 use hkdf::Hkdf;
 use hmac::{Hmac, KeyInit, Mac};
 use sha2::Sha256;
@@ -28,6 +27,24 @@ use wacore_binary::Jid;
 use wacore_binary::Node;
 use wacore_binary::builder::NodeBuilder;
 use waproto::whatsapp as wa;
+
+#[derive(Debug, thiserror::Error)]
+#[non_exhaustive]
+pub enum ReportingTokenError {
+    #[error("Reporting token HKDF info length overflow")]
+    InfoLengthOverflow,
+    #[error("Failed to format reporting token JIDs")]
+    FormatJid,
+    #[error(
+        "Invalid message secret size: expected {}, got {actual}",
+        MESSAGE_SECRET_SIZE
+    )]
+    InvalidSecretLength { actual: usize },
+    #[error("HKDF expand failed: {0}")]
+    Hkdf(#[source] hkdf::InvalidLength),
+    #[error("Failed to create HMAC")]
+    Hmac,
+}
 
 /// Wire type constants for protobuf parsing
 mod wire_type {
@@ -346,17 +363,17 @@ fn build_hkdf_info_with(
     sender_len: usize,
     remote_len: usize,
     write_jids: impl FnOnce(&mut ReportingTokenInfo) -> fmt::Result,
-) -> Result<ReportingTokenInfo> {
+) -> Result<ReportingTokenInfo, ReportingTokenError> {
     let capacity = stanza_id
         .len()
         .checked_add(sender_len)
         .and_then(|len| len.checked_add(remote_len))
         .and_then(|len| len.checked_add(USE_CASE_REPORT_TOKEN.len()))
-        .ok_or_else(|| anyhow!("Reporting token HKDF info length overflow"))?;
+        .ok_or(ReportingTokenError::InfoLengthOverflow)?;
 
     let mut info = ReportingTokenInfo::with_capacity(capacity);
     info.extend_from_slice(stanza_id.as_bytes());
-    write_jids(&mut info).map_err(|_| anyhow!("Failed to format reporting token JIDs"))?;
+    write_jids(&mut info).map_err(|_| ReportingTokenError::FormatJid)?;
     info.extend_from_slice(USE_CASE_REPORT_TOKEN.as_bytes());
     Ok(info)
 }
@@ -365,7 +382,7 @@ fn build_hkdf_info(
     stanza_id: &str,
     sender_jid: &str,
     remote_jid: &str,
-) -> Result<ReportingTokenInfo> {
+) -> Result<ReportingTokenInfo, ReportingTokenError> {
     build_hkdf_info_with(stanza_id, sender_jid.len(), remote_jid.len(), |info| {
         info.extend_from_slice(sender_jid.as_bytes());
         info.extend_from_slice(remote_jid.as_bytes());
@@ -377,7 +394,7 @@ fn build_hkdf_info_for_jids(
     stanza_id: &str,
     sender_jid: &Jid,
     remote_jid: &Jid,
-) -> Result<ReportingTokenInfo> {
+) -> Result<ReportingTokenInfo, ReportingTokenError> {
     // Start inline and let the infallible writer promote only unusually long
     // protocol inputs. Avoiding a separate sizing pass formats each JID once.
     build_hkdf_info_with(stanza_id, 0, 0, |info| {
@@ -386,22 +403,20 @@ fn build_hkdf_info_for_jids(
     })
 }
 
-fn validate_message_secret(message_secret: &[u8]) -> Result<()> {
+fn validate_message_secret(message_secret: &[u8]) -> Result<(), ReportingTokenError> {
     if message_secret.len() == MESSAGE_SECRET_SIZE {
         return Ok(());
     }
 
-    Err(anyhow!(
-        "Invalid message secret size: expected {}, got {}",
-        MESSAGE_SECRET_SIZE,
-        message_secret.len()
-    ))
+    Err(ReportingTokenError::InvalidSecretLength {
+        actual: message_secret.len(),
+    })
 }
 
 fn derive_reporting_token_key_from_info(
     message_secret: &[u8],
     info: &[u8],
-) -> Result<[u8; REPORTING_TOKEN_KEY_SIZE]> {
+) -> Result<[u8; REPORTING_TOKEN_KEY_SIZE], ReportingTokenError> {
     // No-salt extract via the cached zero-keyed HMAC; output is byte-identical to
     // `Hkdf::new(None, message_secret)` but skips the constant ipad/opad schedule.
     let mut extract = REPORTING_TOKEN_EXTRACT_HMAC.clone();
@@ -411,7 +426,7 @@ fn derive_reporting_token_key_from_info(
     Hkdf::<Sha256>::from_prk(&prk)
         .expect("PRK is hash-sized")
         .expand(info, &mut key)
-        .map_err(|e| anyhow!("HKDF expand failed: {}", e))?;
+        .map_err(ReportingTokenError::Hkdf)?;
 
     Ok(key)
 }
@@ -431,7 +446,7 @@ pub fn derive_reporting_token_key(
     stanza_id: &str,
     sender_jid: &str,
     remote_jid: &str,
-) -> Result<[u8; REPORTING_TOKEN_KEY_SIZE]> {
+) -> Result<[u8; REPORTING_TOKEN_KEY_SIZE], ReportingTokenError> {
     validate_message_secret(message_secret)?;
     let info = build_hkdf_info(stanza_id, sender_jid, remote_jid)?;
     derive_reporting_token_key_from_info(message_secret, info.as_bytes())
@@ -442,7 +457,7 @@ fn derive_reporting_token_key_for_jids(
     stanza_id: &str,
     sender_jid: &Jid,
     remote_jid: &Jid,
-) -> Result<[u8; REPORTING_TOKEN_KEY_SIZE]> {
+) -> Result<[u8; REPORTING_TOKEN_KEY_SIZE], ReportingTokenError> {
     validate_message_secret(message_secret)?;
     let info = build_hkdf_info_for_jids(stanza_id, sender_jid, remote_jid)?;
     derive_reporting_token_key_from_info(message_secret, info.as_bytes())
@@ -714,9 +729,9 @@ pub fn generate_reporting_token_content(message: &wa::Message) -> Option<Vec<u8>
 pub fn calculate_reporting_token(
     reporting_token_key: &[u8; REPORTING_TOKEN_KEY_SIZE],
     content: &[u8],
-) -> Result<[u8; REPORTING_TOKEN_SIZE]> {
+) -> Result<[u8; REPORTING_TOKEN_SIZE], ReportingTokenError> {
     let mut mac = Hmac::<Sha256>::new_from_slice(reporting_token_key)
-        .map_err(|_| anyhow!("Failed to create HMAC"))?;
+        .map_err(|_| ReportingTokenError::Hmac)?;
     mac.update(content);
 
     let result = mac.finalize().into_bytes();
@@ -855,9 +870,14 @@ pub fn build_reporting_node(result: &ReportingTokenResult) -> Node {
     // The integer goes in as an integer: `NodeValue`'s numeric conversion
     // formats through `itoa` into an inline `CompactString`, while a
     // `to_string()` first would heap-allocate a one-byte String per message.
+    //
+    // The token goes in as the fixed-size array it is. `NodeContent::Bytes`
+    // owns a `Vec`, so one allocation is unavoidable, but `Vec::from([u8; N])`
+    // sizes and copies it with the length known at compile time, where the
+    // `to_vec()` on a slice first went through a runtime-length reserve.
     let token_node = NodeBuilder::new("reporting_token")
         .attr("v", result.version)
-        .bytes(result.reporting_token.to_vec())
+        .bytes(result.reporting_token)
         .build();
 
     NodeBuilder::new("reporting").children([token_node]).build()
@@ -872,7 +892,7 @@ pub fn prepare_message_with_context(
     let mut context_info = new_message.message_context_info.take().unwrap_or_default();
     context_info.message_secret = Some(message_secret.to_vec());
     context_info.reporting_token_version = Some(REPORTING_TOKEN_VERSION);
-    new_message.message_context_info = buffa::MessageField::some(context_info);
+    new_message.message_context_info = waproto::protobuf::MessageField::some(context_info);
     new_message
 }
 
@@ -882,10 +902,11 @@ pub fn prepare_message_with_context(
 /// from each other. Sets exactly the fields [`prepare_message_with_context`] does;
 /// the `splice_with_reporting_context_matches_prepare` test pins the two together.
 pub fn reporting_context_info(result: &ReportingTokenResult) -> wa::MessageContextInfo {
-    wa::MessageContextInfo {
-        message_secret: Some(result.message_secret.to_vec()),
-        reporting_token_version: Some(REPORTING_TOKEN_VERSION),
-        ..Default::default()
+    {
+        let mut proto = wa::MessageContextInfo::default();
+        proto.message_secret = Some(result.message_secret.to_vec());
+        proto.reporting_token_version = Some(REPORTING_TOKEN_VERSION);
+        proto
     }
 }
 
@@ -907,12 +928,14 @@ mod tests {
     /// or quoted text.
     #[test]
     fn generating_a_token_collects_the_pieces_once() {
-        let message = wa::Message {
-            extended_text_message: buffa::MessageField::some(wa::message::ExtendedTextMessage {
-                text: Some("nested content owns its bytes".to_string()),
-                ..Default::default()
-            }),
-            ..Default::default()
+        let message = {
+            let mut proto = wa::Message::default();
+            proto.extended_text_message = waproto::protobuf::MessageField::some({
+                let mut proto = wa::message::ExtendedTextMessage::default();
+                proto.text = Some("nested content owns its bytes".to_string());
+                proto
+            });
+            proto
         };
         let encoded = waproto::codec::message_to_vec(&message);
         let sender: Jid = "5511987650001@s.whatsapp.net".parse().expect("sender");
@@ -947,21 +970,22 @@ mod tests {
         let key = [0x5au8; REPORTING_TOKEN_KEY_SIZE];
         let cases: Vec<(&str, Vec<u8>)> = vec![
             ("flat text field", {
-                let m = wa::Message {
-                    conversation: Some("hello reporting".to_string()),
-                    ..Default::default()
+                let m = {
+                    let mut proto = wa::Message::default();
+                    proto.conversation = Some("hello reporting".to_string());
+                    proto
                 };
                 waproto::codec::message_to_vec(&m)
             }),
             ("nested field", {
-                let m = wa::Message {
-                    extended_text_message: buffa::MessageField::some(
-                        wa::message::ExtendedTextMessage {
-                            text: Some("nested body".to_string()),
-                            ..Default::default()
-                        },
-                    ),
-                    ..Default::default()
+                let m = {
+                    let mut proto = wa::Message::default();
+                    proto.extended_text_message = waproto::protobuf::MessageField::some({
+                        let mut proto = wa::message::ExtendedTextMessage::default();
+                        proto.text = Some("nested body".to_string());
+                        proto
+                    });
+                    proto
                 };
                 waproto::codec::message_to_vec(&m)
             }),
@@ -969,22 +993,23 @@ mod tests {
             // With a single piece the concatenation is trivially the same
             // whatever order it is fed in, and this test would prove nothing.
             ("two fields, so order matters", {
-                let m = wa::Message {
-                    conversation: Some("first by field number".to_string()),
-                    extended_text_message: buffa::MessageField::some(
-                        wa::message::ExtendedTextMessage {
-                            text: Some("sixth by field number".to_string()),
-                            ..Default::default()
-                        },
-                    ),
-                    ..Default::default()
+                let m = {
+                    let mut proto = wa::Message::default();
+                    proto.conversation = Some("first by field number".to_string());
+                    proto.extended_text_message = waproto::protobuf::MessageField::some({
+                        let mut proto = wa::message::ExtendedTextMessage::default();
+                        proto.text = Some("sixth by field number".to_string());
+                        proto
+                    });
+                    proto
                 };
                 waproto::codec::message_to_vec(&m)
             }),
             ("multibyte payload", {
-                let m = wa::Message {
-                    conversation: Some("olá 🌍 ünïcode".repeat(4)),
-                    ..Default::default()
+                let m = {
+                    let mut proto = wa::Message::default();
+                    proto.conversation = Some("olá 🌍 ünïcode".repeat(4));
+                    proto
                 };
                 waproto::codec::message_to_vec(&m)
             }),
@@ -1042,13 +1067,15 @@ mod tests {
         // overwrite messageContextInfo.message_secret. Matches WA Web (`p ?? e.messageSecret`),
         // and is what lets a poll creator decrypt later votes with the returned secret.
         let secret = [0x42u8; MESSAGE_SECRET_SIZE];
-        let msg = wa::Message {
-            conversation: Some("hi".into()),
-            message_context_info: buffa::MessageField::some(wa::MessageContextInfo {
-                message_secret: Some(secret.to_vec()),
-                ..Default::default()
-            }),
-            ..Default::default()
+        let msg = {
+            let mut proto = wa::Message::default();
+            proto.conversation = Some("hi".into());
+            proto.message_context_info = waproto::protobuf::MessageField::some({
+                let mut proto = wa::MessageContextInfo::default();
+                proto.message_secret = Some(secret.to_vec());
+                proto
+            });
+            proto
         };
         let to: Jid = "5511999999999@s.whatsapp.net".parse().unwrap();
         let result = generate_reporting_token(&msg, "MID", &to, &to, extract_message_secret(&msg))
@@ -1084,6 +1111,19 @@ mod tests {
         let key3 = derive_reporting_token_key(&secret, "different_id", sender_jid, remote_jid)
             .expect("valid secret should derive key successfully");
         assert_ne!(key, key3);
+    }
+
+    #[test]
+    fn derive_key_reports_invalid_secret_length() {
+        let error = derive_reporting_token_key(&[0; 16], "id", "sender", "remote").unwrap_err();
+        assert!(matches!(
+            error,
+            ReportingTokenError::InvalidSecretLength { actual: 16 }
+        ));
+        assert_eq!(
+            error.to_string(),
+            "Invalid message secret size: expected 32, got 16"
+        );
     }
 
     #[test]
@@ -1199,9 +1239,10 @@ mod tests {
 
     #[test]
     fn test_generate_reporting_token_content_text() {
-        let message = wa::Message {
-            conversation: Some("Hello, World!".to_string()),
-            ..Default::default()
+        let message = {
+            let mut proto = wa::Message::default();
+            proto.conversation = Some("Hello, World!".to_string());
+            proto
         };
 
         let content = generate_reporting_token_content(&message);
@@ -1219,12 +1260,14 @@ mod tests {
 
     #[test]
     fn test_generate_reporting_token_content_extended_text() {
-        let message = wa::Message {
-            extended_text_message: buffa::MessageField::some(wa::message::ExtendedTextMessage {
-                text: Some("Extended text message".to_string()),
-                ..Default::default()
-            }),
-            ..Default::default()
+        let message = {
+            let mut proto = wa::Message::default();
+            proto.extended_text_message = waproto::protobuf::MessageField::some({
+                let mut proto = wa::message::ExtendedTextMessage::default();
+                proto.text = Some("Extended text message".to_string());
+                proto
+            });
+            proto
         };
 
         let content = generate_reporting_token_content(&message);
@@ -1242,28 +1285,31 @@ mod tests {
     #[test]
     fn test_should_include_reporting_token() {
         // Normal message should include token
-        let normal_message = wa::Message {
-            conversation: Some("Hello".to_string()),
-            ..Default::default()
+        let normal_message = {
+            let mut proto = wa::Message::default();
+            proto.conversation = Some("Hello".to_string());
+            proto
         };
         assert!(should_include_reporting_token(&normal_message));
 
         // Reaction message should NOT include token
-        let reaction_message = wa::Message {
-            reaction_message: buffa::MessageField::some(wa::message::ReactionMessage {
-                text: Some("\u{1f44d}".to_string()),
-                ..Default::default()
-            }),
-            ..Default::default()
+        let reaction_message = {
+            let mut proto = wa::Message::default();
+            proto.reaction_message = waproto::protobuf::MessageField::some({
+                let mut proto = wa::message::ReactionMessage::default();
+                proto.text = Some("\u{1f44d}".to_string());
+                proto
+            });
+            proto
         };
         assert!(!should_include_reporting_token(&reaction_message));
 
         // Poll update should NOT include token
-        let poll_update = wa::Message {
-            poll_update_message: buffa::MessageField::some(
-                wa::message::PollUpdateMessage::default(),
-            ),
-            ..Default::default()
+        let poll_update = {
+            let mut proto = wa::Message::default();
+            proto.poll_update_message =
+                waproto::protobuf::MessageField::some(wa::message::PollUpdateMessage::default());
+            proto
         };
         assert!(!should_include_reporting_token(&poll_update));
     }
@@ -1271,9 +1317,10 @@ mod tests {
     #[test]
     fn test_extract_reporting_token_content_simple() {
         // Test with a simple conversation message
-        let message = wa::Message {
-            conversation: Some("Test".to_string()),
-            ..Default::default()
+        let message = {
+            let mut proto = wa::Message::default();
+            proto.conversation = Some("Test".to_string());
+            proto
         };
 
         let message_bytes = waproto::codec::message_to_vec(&message);
@@ -1290,17 +1337,21 @@ mod tests {
     #[test]
     fn test_extract_filters_non_whitelisted_fields() {
         // Create an extended text message with contextInfo that has non-whitelisted fields
-        let message = wa::Message {
-            extended_text_message: buffa::MessageField::some(wa::message::ExtendedTextMessage {
-                text: Some("Hello".to_string()),
-                context_info: buffa::MessageField::some(wa::ContextInfo {
-                    stanza_id: Some("should-be-excluded".to_string()), // Field 1 - NOT in whitelist
-                    is_forwarded: Some(true),                          // Field 22 - in whitelist
-                    ..Default::default()
-                }),
-                ..Default::default()
-            }),
-            ..Default::default()
+        let message = {
+            let mut proto = wa::Message::default();
+            proto.extended_text_message = waproto::protobuf::MessageField::some({
+                let mut proto = wa::message::ExtendedTextMessage::default();
+                proto.text = Some("Hello".to_string());
+                proto.context_info = waproto::protobuf::MessageField::some({
+                    let mut proto = wa::ContextInfo::default();
+                    proto.stanza_id = Some("should-be-excluded".to_string()); // Field 1 - NOT in whitelist
+
+                    proto.is_forwarded = Some(true);
+                    proto
+                });
+                proto
+            });
+            proto
         };
 
         let content = generate_reporting_token_content(&message);
@@ -1334,9 +1385,10 @@ mod tests {
 
     #[test]
     fn test_generate_reporting_token_full() {
-        let message = wa::Message {
-            conversation: Some("Test message".to_string()),
-            ..Default::default()
+        let message = {
+            let mut proto = wa::Message::default();
+            proto.conversation = Some("Test message".to_string());
+            proto
         };
 
         let sender = Jid::pn("5511999887766");
@@ -1351,9 +1403,10 @@ mod tests {
 
     #[test]
     fn test_generate_reporting_token_with_existing_secret() {
-        let message = wa::Message {
-            conversation: Some("Test message".to_string()),
-            ..Default::default()
+        let message = {
+            let mut proto = wa::Message::default();
+            proto.conversation = Some("Test message".to_string());
+            proto
         };
 
         let sender = Jid::pn("5511999887766");
@@ -1380,9 +1433,10 @@ mod tests {
         // Token-bearing message: feeding the message's own encoding to the _from_encoded
         // variant yields the same token the all-in-one path derives — the contract the DM
         // send path relies on when it shares one encode between the token and the plaintext.
-        let message = wa::Message {
-            conversation: Some("Test message".to_string()),
-            ..Default::default()
+        let message = {
+            let mut proto = wa::Message::default();
+            proto.conversation = Some("Test message".to_string());
+            proto
         };
         let encoded = waproto::codec::message_to_vec(&message);
         let direct = generate_reporting_token(&message, "SID", &sender, &remote, Some(&secret))
@@ -1401,12 +1455,14 @@ mod tests {
 
         // Excluded type (reaction): both paths bail before extraction/secret/key (the
         // reorder makes that skip explicit) and return None.
-        let reaction = wa::Message {
-            reaction_message: buffa::MessageField::some(wa::message::ReactionMessage {
-                text: Some("👍".to_string()),
-                ..Default::default()
-            }),
-            ..Default::default()
+        let reaction = {
+            let mut proto = wa::Message::default();
+            proto.reaction_message = waproto::protobuf::MessageField::some({
+                let mut proto = wa::message::ReactionMessage::default();
+                proto.text = Some("👍".to_string());
+                proto
+            });
+            proto
         };
         let reaction_encoded = waproto::codec::message_to_vec(&reaction);
         assert!(
@@ -1487,9 +1543,10 @@ mod tests {
 
     #[test]
     fn test_prepare_message_with_context() {
-        let message = wa::Message {
-            conversation: Some("Test".to_string()),
-            ..Default::default()
+        let message = {
+            let mut proto = wa::Message::default();
+            proto.conversation = Some("Test".to_string());
+            proto
         };
 
         let secret = [0x42u8; MESSAGE_SECRET_SIZE];
@@ -1512,12 +1569,14 @@ mod tests {
     #[test]
     fn test_extract_message_secret() {
         let secret = vec![0x55u8; MESSAGE_SECRET_SIZE];
-        let message = wa::Message {
-            message_context_info: buffa::MessageField::some(wa::MessageContextInfo {
-                message_secret: Some(secret.clone()),
-                ..Default::default()
-            }),
-            ..Default::default()
+        let message = {
+            let mut proto = wa::Message::default();
+            proto.message_context_info = waproto::protobuf::MessageField::some({
+                let mut proto = wa::MessageContextInfo::default();
+                proto.message_secret = Some(secret.clone());
+                proto
+            });
+            proto
         };
 
         let extracted = extract_message_secret(&message);
@@ -1531,9 +1590,7 @@ mod tests {
     #[test]
     fn test_unsupported_message_type_returns_none() {
         // A message with no supported content type
-        let message = wa::Message {
-            ..Default::default()
-        };
+        let message = wa::Message::default();
 
         let sender = Jid::pn("5511999887766");
         let remote = Jid::pn("5511888776655");
@@ -1595,9 +1652,10 @@ mod tests {
     #[test]
     fn test_golden_conversation_content_extraction() {
         // Golden test: conversation message content extraction
-        let message = wa::Message {
-            conversation: Some("Test".to_string()),
-            ..Default::default()
+        let message = {
+            let mut proto = wa::Message::default();
+            proto.conversation = Some("Test".to_string());
+            proto
         };
 
         let content = generate_reporting_token_content(&message)
@@ -1615,12 +1673,14 @@ mod tests {
     #[test]
     fn test_golden_extended_text_content_extraction() {
         // Golden test: extended text message content extraction
-        let message = wa::Message {
-            extended_text_message: buffa::MessageField::some(wa::message::ExtendedTextMessage {
-                text: Some("Hi".to_string()),
-                ..Default::default()
-            }),
-            ..Default::default()
+        let message = {
+            let mut proto = wa::Message::default();
+            proto.extended_text_message = waproto::protobuf::MessageField::some({
+                let mut proto = wa::message::ExtendedTextMessage::default();
+                proto.text = Some("Hi".to_string());
+                proto
+            });
+            proto
         };
 
         let content = generate_reporting_token_content(&message)
@@ -1640,9 +1700,10 @@ mod tests {
     #[test]
     fn test_golden_full_token_generation() {
         // Golden test: complete token generation with fixed secret
-        let message = wa::Message {
-            conversation: Some("Hello".to_string()),
-            ..Default::default()
+        let message = {
+            let mut proto = wa::Message::default();
+            proto.conversation = Some("Hello".to_string());
+            proto
         };
 
         let secret = [0xAA; MESSAGE_SECRET_SIZE];
@@ -1680,19 +1741,25 @@ mod tests {
     #[test]
     fn test_context_info_filtering_only_extracts_whitelisted() {
         // Verify that contextInfo only extracts fields 21 (forwardingScore) and 22 (isForwarded)
-        let message = wa::Message {
-            extended_text_message: buffa::MessageField::some(wa::message::ExtendedTextMessage {
-                text: Some("Test".to_string()),
-                context_info: buffa::MessageField::some(wa::ContextInfo {
-                    stanza_id: Some("SHOULD_BE_EXCLUDED".to_string()), // Field 1
-                    participant: Some("ALSO_EXCLUDED".to_string()),    // Field 2
-                    is_forwarded: Some(true),                          // Field 22 - INCLUDED
-                    forwarding_score: Some(5),                         // Field 21 - INCLUDED
-                    ..Default::default()
-                }),
-                ..Default::default()
-            }),
-            ..Default::default()
+        let message = {
+            let mut proto = wa::Message::default();
+            proto.extended_text_message = waproto::protobuf::MessageField::some({
+                let mut proto = wa::message::ExtendedTextMessage::default();
+                proto.text = Some("Test".to_string());
+                proto.context_info = waproto::protobuf::MessageField::some({
+                    let mut proto = wa::ContextInfo::default();
+                    proto.stanza_id = Some("SHOULD_BE_EXCLUDED".to_string()); // Field 1
+
+                    proto.participant = Some("ALSO_EXCLUDED".to_string()); // Field 2
+
+                    proto.is_forwarded = Some(true); // Field 22 - INCLUDED
+
+                    proto.forwarding_score = Some(5);
+                    proto
+                });
+                proto
+            });
+            proto
         };
 
         let content = generate_reporting_token_content(&message)
@@ -1716,9 +1783,10 @@ mod tests {
     #[test]
     fn test_field_extraction_order_is_deterministic() {
         // Verify that fields are always sorted by field number
-        let message = wa::Message {
-            conversation: Some("Text".to_string()), // Field 1
-            ..Default::default()
+        let message = {
+            let mut proto = wa::Message::default();
+            proto.conversation = Some("Text".to_string());
+            proto
         };
 
         // Generate multiple times and verify same output
@@ -1773,13 +1841,16 @@ mod tests {
     #[test]
     fn test_extraction_handles_empty_nested_message() {
         // An extended text message with empty contextInfo should still extract the text
-        let message = wa::Message {
-            extended_text_message: buffa::MessageField::some(wa::message::ExtendedTextMessage {
-                text: Some("Content".to_string()),
-                context_info: buffa::MessageField::some(wa::ContextInfo::default()), // Empty
-                ..Default::default()
-            }),
-            ..Default::default()
+        let message = {
+            let mut proto = wa::Message::default();
+            proto.extended_text_message = waproto::protobuf::MessageField::some({
+                let mut proto = wa::message::ExtendedTextMessage::default();
+                proto.text = Some("Content".to_string());
+                proto.context_info =
+                    waproto::protobuf::MessageField::some(wa::ContextInfo::default());
+                proto
+            });
+            proto
         };
 
         let content = generate_reporting_token_content(&message);
@@ -2041,37 +2112,39 @@ mod tests {
     fn test_excluded_message_types() {
         // Verify all excluded message types return None/false
 
-        let reaction = wa::Message {
-            reaction_message: buffa::MessageField::some(wa::message::ReactionMessage {
-                text: Some("\u{1f44d}".to_string()),
-                ..Default::default()
-            }),
-            ..Default::default()
+        let reaction = {
+            let mut proto = wa::Message::default();
+            proto.reaction_message = waproto::protobuf::MessageField::some({
+                let mut proto = wa::message::ReactionMessage::default();
+                proto.text = Some("\u{1f44d}".to_string());
+                proto
+            });
+            proto
         };
         assert!(!should_include_reporting_token(&reaction));
         assert!(generate_reporting_token_content(&reaction).is_none());
 
-        let enc_reaction = wa::Message {
-            enc_reaction_message: buffa::MessageField::some(
-                wa::message::EncReactionMessage::default(),
-            ),
-            ..Default::default()
+        let enc_reaction = {
+            let mut proto = wa::Message::default();
+            proto.enc_reaction_message =
+                waproto::protobuf::MessageField::some(wa::message::EncReactionMessage::default());
+            proto
         };
         assert!(!should_include_reporting_token(&enc_reaction));
 
-        let poll_update = wa::Message {
-            poll_update_message: buffa::MessageField::some(
-                wa::message::PollUpdateMessage::default(),
-            ),
-            ..Default::default()
+        let poll_update = {
+            let mut proto = wa::Message::default();
+            proto.poll_update_message =
+                waproto::protobuf::MessageField::some(wa::message::PollUpdateMessage::default());
+            proto
         };
         assert!(!should_include_reporting_token(&poll_update));
 
-        let keep_in_chat = wa::Message {
-            keep_in_chat_message: buffa::MessageField::some(
-                wa::message::KeepInChatMessage::default(),
-            ),
-            ..Default::default()
+        let keep_in_chat = {
+            let mut proto = wa::Message::default();
+            proto.keep_in_chat_message =
+                waproto::protobuf::MessageField::some(wa::message::KeepInChatMessage::default());
+            proto
         };
         assert!(!should_include_reporting_token(&keep_in_chat));
     }
@@ -2093,9 +2166,10 @@ mod tests {
     #[test]
     fn test_message_secret_in_prepared_message() {
         // Verify prepare_message_with_context correctly adds MessageContextInfo
-        let original = wa::Message {
-            conversation: Some("Test".to_string()),
-            ..Default::default()
+        let original = {
+            let mut proto = wa::Message::default();
+            proto.conversation = Some("Test".to_string());
+            proto
         };
 
         let secret = [0x12u8; MESSAGE_SECRET_SIZE];
@@ -2121,13 +2195,15 @@ mod tests {
     #[test]
     fn test_prepare_message_preserves_existing_context_info() {
         // If message already has MessageContextInfo, we should update it, not replace
-        let original = wa::Message {
-            conversation: Some("Test".to_string()),
-            message_context_info: buffa::MessageField::some(wa::MessageContextInfo {
-                device_list_metadata_version: Some(42), // Some existing field
-                ..Default::default()
-            }),
-            ..Default::default()
+        let original = {
+            let mut proto = wa::Message::default();
+            proto.conversation = Some("Test".to_string());
+            proto.message_context_info = waproto::protobuf::MessageField::some({
+                let mut proto = wa::MessageContextInfo::default();
+                proto.device_list_metadata_version = Some(42);
+                proto
+            });
+            proto
         };
 
         let secret = [0x12u8; MESSAGE_SECRET_SIZE];
@@ -2149,9 +2225,10 @@ mod tests {
 
     #[test]
     fn test_invalid_secret_size_generates_new() {
-        let message = wa::Message {
-            conversation: Some("Test".to_string()),
-            ..Default::default()
+        let message = {
+            let mut proto = wa::Message::default();
+            proto.conversation = Some("Test".to_string());
+            proto
         };
 
         let invalid_secret = [0u8; 16]; // Wrong size (16 instead of 32)

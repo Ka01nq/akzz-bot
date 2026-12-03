@@ -1,6 +1,16 @@
 use crate::iq::usync::{parse_usync_response, project_device_list_response};
-use anyhow::Result;
 use wacore_binary::{Jid, Node};
+
+#[derive(thiserror::Error)]
+#[non_exhaustive]
+pub enum UsyncResponseError {
+    #[error("{0}")]
+    Parse(#[from] crate::iq::usync::UsyncParseError),
+    #[error("{0}")]
+    Projection(#[from] crate::iq::usync::UsyncProjectionError),
+}
+
+debug_as_display!(UsyncResponseError);
 
 /// A LID mapping learned from usync response
 #[derive(Debug, Clone)]
@@ -46,14 +56,16 @@ pub struct UserDeviceList {
 
 /// Parse usync response returning devices grouped by user with phash.
 /// This is the full-featured version that includes the participant hash.
-pub fn parse_get_user_devices_response_with_phash(resp_node: &Node) -> Result<Vec<UserDeviceList>> {
+pub fn parse_get_user_devices_response_with_phash(
+    resp_node: &Node,
+) -> Result<Vec<UserDeviceList>, UsyncResponseError> {
     let response = parse_usync_response(&resp_node.as_node_ref())?;
     Ok(project_device_list_response(response)?.device_lists)
 }
 
 /// Parse usync response returning a flat list of device JIDs.
 /// This is a convenience wrapper around `parse_get_user_devices_response_with_phash`.
-pub fn parse_get_user_devices_response(resp_node: &Node) -> Result<Vec<Jid>> {
+pub fn parse_get_user_devices_response(resp_node: &Node) -> Result<Vec<Jid>, UsyncResponseError> {
     Ok(parse_get_user_devices_response_with_phash(resp_node)?
         .into_iter()
         .flat_map(|u| {
@@ -88,18 +100,20 @@ mod tests {
     /// </iq>
     /// Build dummy ADV signed key index bytes for tests.
     fn build_test_key_index_bytes(device_ids: &[u16]) -> Vec<u8> {
-        use buffa::Message;
+        use waproto::protobuf::Message;
         let valid_indexes: Vec<u32> = device_ids.iter().map(|&id| id as u32).collect();
-        let key_index = waproto::whatsapp::ADVKeyIndexList {
-            raw_id: Some(1),
-            timestamp: Some(1000),
-            current_index: Some(valid_indexes.iter().copied().max().unwrap_or(0)),
-            valid_indexes,
-            ..Default::default()
+        let key_index = {
+            let mut proto_ = waproto::whatsapp::ADVKeyIndexList::default();
+            proto_.raw_id = Some(1);
+            proto_.timestamp = Some(1000);
+            proto_.current_index = Some(valid_indexes.iter().copied().max().unwrap_or(0));
+            proto_.valid_indexes = valid_indexes;
+            proto_
         };
-        let signed = waproto::whatsapp::ADVSignedKeyIndexList {
-            details: Some(key_index.encode_to_vec()),
-            ..Default::default()
+        let signed = {
+            let mut proto_ = waproto::whatsapp::ADVSignedKeyIndexList::default();
+            proto_.details = Some(key_index.encode_to_vec());
+            proto_
         };
         signed.encode_to_vec()
     }

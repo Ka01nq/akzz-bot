@@ -611,27 +611,31 @@ fn jid(s: &str) -> Result<Jid> {
 }
 
 pub async fn build_device(c: &creds::Creds) -> Result<whatsapp_rust::wacore::store::Device> {
-    use wacore_libsignal::core::curve::{KeyPair, PrivateKey, PublicKey};
+    use wacore_libsignal::core::{KeyPair, PrivateKey, PublicKey};
     // onigis/Baileys menyimpan public key Curve25519 sebagai 32 byte POLOS.
     // libsignal/wacore memakai bentuk kanonik 33 byte = 0x05 (KeyType::Djb) + 32.
     // Kalau sudah 33 byte, biarkan apa adanya.
     const DJB_PREFIX: u8 = 0x05;
 
     fn kp(j: &creds::KeyPairJson, label: &str) -> Result<KeyPair> {
-        let mut pb = creds::b64(&j.public)?;
+        let pb = creds::b64(&j.public)?;
         let vb = creds::b64(&j.private)?;
-        if pb.len() == 32 {
-            pb.insert(0, DJB_PREFIX);
-        }
+        // 0.8: `from_djb_public_key_bytes` menerima 32 byte POLOS; bentuk
+        // kanonik 33 byte 0x05+32 dilepas prefix-nya dulu.
+        let pub_raw: &[u8] = if pb.len() == 33 && pb[0] == DJB_PREFIX {
+            &pb[1..]
+        } else {
+            &pb
+        };
         Ok(KeyPair {
-            public_key: PublicKey::try_from(&pb[..]).map_err(|e| {
+            public_key: PublicKey::from_djb_public_key_bytes(pub_raw).map_err(|e| {
                 anyhow::anyhow!(
                     "{label}.public (len={} first={:#x}): {e}",
-                    pb.len(),
-                    pb.first().unwrap_or(&0)
+                    pub_raw.len(),
+                    pub_raw.first().unwrap_or(&0)
                 )
             })?,
-            private_key: PrivateKey::try_from(&vb[..]).map_err(|e| {
+            private_key: PrivateKey::deserialize(&vb).map_err(|e| {
                 anyhow::anyhow!(
                     "{label}.private (len={} first={:#x}): {e}",
                     vb.len(),
@@ -685,20 +689,18 @@ pub async fn build_device(c: &creds::Creds) -> Result<whatsapp_rust::wacore::sto
                     Ok(Some(creds::b64(s)?))
                 }
             };
-            d.account = Some(std::sync::Arc::new(
-                whatsapp_rust::waproto::whatsapp::ADVSignedDeviceIdentity {
-                    details: nb(a.details.as_deref().unwrap_or(""))?,
-                    account_signature_key: nb(a.account_signature_key.as_deref().unwrap_or(""))?,
-                    account_signature: match &a.account_signature {
-                        Some(s) => nb(s)?,
-                        None => None,
-                    },
-                    device_signature: match &a.device_signature {
-                        Some(s) => nb(s)?,
-                        None => None,
-                    },
-                },
-            ));
+            let mut acc = whatsapp_rust::waproto::whatsapp::ADVSignedDeviceIdentity::default();
+            acc.details = nb(a.details.as_deref().unwrap_or(""))?;
+            acc.account_signature_key = nb(a.account_signature_key.as_deref().unwrap_or(""))?;
+            acc.account_signature = match &a.account_signature {
+                Some(s) => nb(s)?,
+                None => None,
+            };
+            acc.device_signature = match &a.device_signature {
+                Some(s) => nb(s)?,
+                None => None,
+            };
+            d.account = Some(std::sync::Arc::new(acc));
         }
         Some(_) => {
             tracing::warn!(
@@ -758,14 +760,22 @@ pub async fn prepare_store(creds_path: &str, db_path: &str) -> Result<SqliteStor
 
     if sesi_lama_boleh_dipakai(db_ada, marker_isi.as_deref(), &sidik) {
         tracing::info!(db = %db.display(), "db sesi dipakai ulang (sesi ratchet lama dipertahankan)");
-        return Ok(SqliteStore::new(db.to_str().context("path tidak utf8")?).await?);
+        return Ok(SqliteStore::open(db.to_str().context("path tidak utf8")?).await?);
     }
 
     let _ = std::fs::remove_file(&db);
-    let store = SqliteStore::new(db.to_str().context("path tidak utf8")?).await?;
+    let store = SqliteStore::open(db.to_str().context("path tidak utf8")?).await?;
 
     let device = build_device(&c).await?;
-    store.save_device_data_for_device(1, &device).await?;
+    use whatsapp_rust::store::DeviceStore;
+    // 0.8: `save_device_data_for_device` jadi privat; PersistenceManager
+    // membuat device row lewat `DeviceStore::create` + `save`.
+    if store.exists().await? {
+        store.save(&device).await?;
+    } else {
+        store.create().await?;
+        store.save(&device).await?;
+    }
 
     // Marker gagal ditulis bukan alasan gagal start — efeknya hanya db ini
     // dibangun ulang pada start berikutnya.
@@ -1128,7 +1138,6 @@ where
         PurgePlan::resolve(),
         turso_conn,
         move |client: Arc<Client>| {
-            crate::retry_quarantine::pasang(&client);
             if let Some(w) = &wiring {
                 w.attach(&client);
             }
@@ -1155,14 +1164,26 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn prune_tc_tokens_tanpa_filter_device() {
+    async fn prune_tc_tokens_scoping_per_device() {
         use wacore::store::traits::{ProtocolStore, TcTokenEntry};
         let db = format!(
             "file:memdb_tc_device_{}?mode=memory&cache=shared",
             std::process::id()
         );
-        let a = SqliteStore::new_for_device(&db, 1).await.unwrap();
-        let b = SqliteStore::new_for_device(&db, 2).await.unwrap();
+        let a = whatsapp_rust::store::SqliteDatabase::open(
+            &db,
+            whatsapp_rust::store::SqliteDatabaseConfig::default(),
+        )
+        .await
+        .unwrap()
+        .store(1);
+        let b = whatsapp_rust::store::SqliteDatabase::open(
+            &db,
+            whatsapp_rust::store::SqliteDatabaseConfig::default(),
+        )
+        .await
+        .unwrap()
+        .store(2);
         for (store, jid) in [(&a, "satu@lid"), (&b, "dua@lid")] {
             store
                 .put_tc_token(
@@ -1177,8 +1198,10 @@ mod tests {
                 .unwrap();
         }
 
-        assert_eq!(b.delete_expired_tc_tokens(1000, 1000).await.unwrap(), 2);
-        assert!(a.get_tc_token("satu@lid").await.unwrap().is_none());
+        // 0.8: `delete_expired_tc_tokens` scoping per device_id — prune dari
+        // device 2 hanya menyentuh baris device 2.
+        assert_eq!(b.delete_expired_tc_tokens(1000, 1000).await.unwrap(), 1);
+        assert!(a.get_tc_token("satu@lid").await.unwrap().is_some());
         assert!(b.get_tc_token("dua@lid").await.unwrap().is_none());
     }
 

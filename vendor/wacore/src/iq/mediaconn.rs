@@ -20,12 +20,53 @@ use crate::WireEnum;
 use crate::iq::spec::IqSpec;
 use crate::protocol::ProtocolNode;
 use crate::request::InfoQuery;
-use anyhow::anyhow;
 use wacore_binary::builder::NodeBuilder;
 use wacore_binary::{Jid, Server};
 use wacore_binary::{Node, NodeContent, NodeRef};
 
+#[derive(thiserror::Error)]
+#[non_exhaustive]
+pub enum MediaConnParseError {
+    #[error("expected <{expected}>, got <{actual}>")]
+    UnexpectedTag {
+        expected: &'static str,
+        actual: String,
+    },
+    #[error("missing hostname attribute")]
+    MissingHostname,
+    #[error("missing auth attribute")]
+    MissingAuth,
+    #[error("Missing media_conn node in response")]
+    MissingResponseNode,
+    #[error("Missing 'auth' attribute in media_conn response")]
+    MissingResponseAuth,
+}
+
+debug_as_display!(MediaConnParseError);
+
+/// Media host classification. Unrecognized wire values remain available in
+/// [`HostType::Other`]; future releases may recognize additional classifications.
+///
+/// ```
+/// use wacore::iq::mediaconn::HostType;
+/// let host_type = HostType::from("future-host");
+/// assert_eq!(host_type.as_str(), "future-host");
+/// match host_type {
+///     HostType::Other(value) => assert_eq!(value, "future-host"),
+///     _ => panic!("unexpected classification"),
+/// }
+/// ```
+/// An exhaustive downstream match would prevent recognizing new host types:
+/// ```compile_fail
+/// use wacore::iq::mediaconn::HostType;
+/// fn exhaustive(host: HostType) {
+///     match host {
+///         HostType::Primary | HostType::Fallback | HostType::Other(_) => {}
+///     }
+/// }
+/// ```
 #[derive(Debug, Clone, PartialEq, Eq, WireEnum)]
+#[non_exhaustive]
 pub enum HostType {
     #[wire = "primary"]
     #[wire_default]
@@ -120,6 +161,8 @@ impl MediaConnHostExtended {
 }
 
 impl ProtocolNode for MediaConnHostExtended {
+    type Error = MediaConnParseError;
+
     fn tag(&self) -> &'static str {
         "host"
     }
@@ -189,15 +232,18 @@ impl ProtocolNode for MediaConnHostExtended {
         builder.build()
     }
 
-    fn try_from_node_ref(node: &NodeRef<'_>) -> Result<Self, anyhow::Error> {
+    fn try_from_node_ref(node: &NodeRef<'_>) -> Result<Self, Self::Error> {
         if node.tag != "host" {
-            return Err(anyhow!("expected <host>, got <{}>", node.tag));
+            return Err(MediaConnParseError::UnexpectedTag {
+                expected: "host",
+                actual: node.tag.to_string(),
+            });
         }
 
         let mut attrs = node.attrs();
         let hostname = attrs
             .optional_string("hostname")
-            .ok_or_else(|| anyhow!("missing hostname attribute"))?
+            .ok_or(MediaConnParseError::MissingHostname)?
             .into_owned();
         let host_type = attrs
             .optional_string("type")
@@ -235,7 +281,7 @@ impl ProtocolNode for MediaConnHostExtended {
 }
 
 /// Media connection response containing auth token and hosts.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct MediaConnResponse {
     pub auth: String,
     pub ttl: u64,
@@ -245,7 +291,7 @@ pub struct MediaConnResponse {
 }
 
 /// Extended media connection response with all server-side attributes.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct MediaConnResponseExtended {
     pub auth: String,
     pub ttl: u64,
@@ -254,6 +300,32 @@ pub struct MediaConnResponseExtended {
     pub ip_token: Option<String>,
     pub set_ip_token: Option<u64>,
     pub hosts: Vec<MediaConnHostExtended>,
+}
+
+impl std::fmt::Debug for MediaConnResponse {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("MediaConnResponse")
+            .field("auth", &"[REDACTED]")
+            .field("ttl", &self.ttl)
+            .field("auth_ttl", &self.auth_ttl)
+            .field("max_buckets", &self.max_buckets)
+            .field("hosts", &self.hosts)
+            .finish()
+    }
+}
+
+impl std::fmt::Debug for MediaConnResponseExtended {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("MediaConnResponseExtended")
+            .field("auth", &"[REDACTED]")
+            .field("ttl", &self.ttl)
+            .field("auth_ttl", &self.auth_ttl)
+            .field("max_buckets", &self.max_buckets)
+            .field("ip_token", &self.ip_token.as_ref().map(|_| "[REDACTED]"))
+            .field("set_ip_token", &self.set_ip_token)
+            .field("hosts", &self.hosts)
+            .finish()
+    }
 }
 
 impl MediaConnResponseExtended {
@@ -272,6 +344,8 @@ impl MediaConnResponseExtended {
 }
 
 impl ProtocolNode for MediaConnResponseExtended {
+    type Error = MediaConnParseError;
+
     fn tag(&self) -> &'static str {
         "media_conn"
     }
@@ -300,15 +374,18 @@ impl ProtocolNode for MediaConnResponseExtended {
         builder.build()
     }
 
-    fn try_from_node_ref(node: &NodeRef<'_>) -> Result<Self, anyhow::Error> {
+    fn try_from_node_ref(node: &NodeRef<'_>) -> Result<Self, Self::Error> {
         if node.tag != "media_conn" {
-            return Err(anyhow!("expected <media_conn>, got <{}>", node.tag));
+            return Err(MediaConnParseError::UnexpectedTag {
+                expected: "media_conn",
+                actual: node.tag.to_string(),
+            });
         }
 
         let mut attrs = node.attrs();
         let auth = attrs
             .optional_string("auth")
-            .ok_or_else(|| anyhow!("missing auth attribute"))?
+            .ok_or(MediaConnParseError::MissingAuth)?
             .into_owned();
         let ttl = attrs.optional_u64("ttl").unwrap_or(0);
         let auth_ttl = attrs.optional_u64("auth_ttl");
@@ -345,6 +422,7 @@ impl MediaConnSpec {
 
 impl IqSpec for MediaConnSpec {
     type Response = MediaConnResponse;
+    type Error = MediaConnParseError;
 
     fn build_iq(&self) -> InfoQuery<'static> {
         let media_conn_node = NodeBuilder::new("media_conn").build();
@@ -356,15 +434,15 @@ impl IqSpec for MediaConnSpec {
         )
     }
 
-    fn parse_response(&self, response: &NodeRef<'_>) -> Result<Self::Response, anyhow::Error> {
+    fn parse_response(&self, response: &NodeRef<'_>) -> Result<Self::Response, Self::Error> {
         let media_conn_node = response
             .get_optional_child("media_conn")
-            .ok_or_else(|| anyhow!("Missing media_conn node in response"))?;
+            .ok_or(MediaConnParseError::MissingResponseNode)?;
 
         let mut attrs = media_conn_node.attrs();
         let auth = attrs
             .optional_string("auth")
-            .ok_or_else(|| anyhow!("Missing 'auth' attribute in media_conn response"))?
+            .ok_or(MediaConnParseError::MissingResponseAuth)?
             .to_string();
         let ttl = attrs.optional_u64("ttl").unwrap_or(0);
         let auth_ttl = attrs.optional_u64("auth_ttl");
@@ -404,6 +482,38 @@ impl IqSpec for MediaConnSpec {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn response_debug_redacts_tokens_in_nested_objects() {
+        let response = MediaConnResponse {
+            auth: "synthetic-auth-secret".into(),
+            ttl: 3600,
+            auth_ttl: Some(1800),
+            max_buckets: Some(12),
+            hosts: vec![MediaConnHost::new("cdn.example.com".into())],
+        };
+        let extended = MediaConnResponseExtended {
+            auth: "synthetic-auth-secret".into(),
+            ttl: 3600,
+            auth_ttl: Some(1800),
+            max_buckets: Some(12),
+            ip_token: Some("synthetic-ip-secret".into()),
+            set_ip_token: Some(1),
+            hosts: vec![MediaConnHostExtended::simple(
+                "cdn.example.com".into(),
+                HostType::Primary,
+            )],
+        };
+        let nested = Some((&response, vec![&extended]));
+        for rendered in [format!("{nested:?}"), format!("{nested:#?}")] {
+            assert!(!rendered.contains("synthetic-"), "{rendered}");
+            assert!(rendered.contains("cdn.example.com"), "{rendered}");
+            assert!(rendered.contains("3600"), "{rendered}");
+            assert!(rendered.contains("1800"), "{rendered}");
+        }
+        assert_eq!(response.auth, "synthetic-auth-secret");
+        assert_eq!(extended.ip_token.as_deref(), Some("synthetic-ip-secret"));
+    }
 
     #[test]
     fn test_media_conn_spec_build_iq() {
@@ -461,7 +571,10 @@ mod tests {
         let response = NodeBuilder::new("iq").attr("type", "result").build();
 
         let result = spec.parse_response(&response.as_node_ref());
-        assert!(result.is_err());
+        assert!(matches!(
+            result,
+            Err(MediaConnParseError::MissingResponseNode)
+        ));
     }
 
     #[test]

@@ -17,8 +17,8 @@ use whatsapp_rust::RevokeType;
 use whatsapp_rust::prelude::*;
 use whatsapp_rust::wacore_binary::JidExt;
 use whatsapp_rust::{
-    ChatStateType, GroupCreateOptions, GroupMetadata, GroupParticipant, GroupParticipantOptions,
-    ParticipantType,
+    ChatActivity, GroupCreateOptions, GroupMetadata, GroupParticipant, GroupParticipantOptions,
+    ParticipantType, ProfilePictureRequest, ProfilePictureTarget, ProfilePictureType,
 };
 
 /// `Sock` produksi: meneruskan panggilan sinkron plugin ke klien WhatsApp.
@@ -120,7 +120,7 @@ pub fn metadata_json(m: &GroupMetadata) -> Value {
         "descTime": m.description_time.map(|s| s.saturating_mul(1000)),
         "restrict": m.is_locked,
         "announce": m.is_announcement,
-        "size": m.size.unwrap_or(peserta.len() as u32),
+        "size": m.participant_count.unwrap_or(peserta.len() as u32),
         "isCommunity": m.is_parent_group,
         "isCommunityAnnounce": m.is_default_sub_group,
         "linkedParent": jid_teks(&m.parent_group_jid),
@@ -183,28 +183,51 @@ impl Sock for SockKlien {
     fn foto_profil(&self, jid: &str, tipe: &str) -> Result<Option<String>, SockError> {
         let j = ke_jid(jid, "profilePictureUrl")?;
         // Baileys: "image" (penuh) atau "preview"; selain itu dianggap preview.
-        let preview = tipe != "image";
+        let tipe_gambar = if tipe == "image" {
+            ProfilePictureType::Full
+        } else {
+            ProfilePictureType::Preview
+        };
         let pic = self.jalan(
-            self.client.contacts().get_profile_picture(&j, preview),
+            self.client.pictures().lookup(ProfilePictureRequest::new(
+                ProfilePictureTarget::Contact(&j),
+                tipe_gambar,
+            )),
             "profilePictureUrl",
         )?;
-        Ok(pic.map(|p| p.url))
+        Ok(pic.into_found().map(|p| p.url))
     }
 
     fn metadata_grup(&self, jid: &str) -> Result<Value, SockError> {
         let j = ke_jid(jid, "groupMetadata")?;
-        let meta = self.jalan(self.client.groups().get_metadata(&j), "groupMetadata")?;
+        let meta = self.jalan(self.client.groups().fetch_metadata(&j), "groupMetadata")?;
         Ok(metadata_json(&meta))
     }
 
     fn semua_grup(&self) -> Result<Value, SockError> {
-        let peta = self.jalan(
-            self.client.groups().get_participating(),
+        // 0.8 menghapus `get_participating` (HashMap berisi metadata penuh);
+        // `list_participating` hanya memberi overview tanpa participants.
+        // Bentuk JSON Baileys dipertahankan: metadata penuh di-fetch per grup.
+        let daftar = self.jalan(
+            self.client.groups().list_participating(),
             "groupFetchAllParticipating",
         )?;
+        let jids: Vec<Jid> = daftar.iter().map(|g| g.id.clone()).collect();
+        // 0.8 tidak menyediakan jalur batch metadata; fetch per grup cukup
+        // untuk ukuran roster bot ini.
         let mut out = serde_json::Map::new();
-        for (j, meta) in peta {
-            out.insert(j.to_string(), metadata_json(&meta));
+        for j in jids {
+            match self.jalan(
+                self.client.groups().fetch_metadata(&j),
+                "groupFetchAllParticipating",
+            ) {
+                Ok(meta) => {
+                    out.insert(j.to_string(), metadata_json(&meta));
+                }
+                Err(e) => {
+                    tracing::warn!(error = %e, grup = %j, "gagal fetch metadata grup");
+                }
+            }
         }
         Ok(Value::Object(out))
     }
@@ -331,7 +354,7 @@ impl Sock for SockKlien {
                 "sendPresenceUpdate",
             ),
             "paused" => self.jalan(
-                self.client.chatstate().send(&j, ChatStateType::Paused),
+                self.client.chatstate().send(&j, ChatActivity::Idle),
                 "sendPresenceUpdate",
             ),
             lain => Err(SockError::baru(format!(
@@ -388,7 +411,7 @@ impl Sock for SockKlien {
     /// `sock.updateProfileName(nama)` — push name bot (`features/profile.rs:77`).
     fn set_nama(&self, nama: &str) -> Result<(), SockError> {
         self.jalan(
-            self.client.profile().set_push_name(nama),
+            async { self.client.profile().set_push_name(nama).await.map(|_| ()) },
             "updateProfileName",
         )
     }
@@ -435,7 +458,12 @@ impl Sock for SockKlien {
             }
         };
         self.jalan(
-            self.client.revoke_message(to, message_id.to_string(), tipe),
+            async {
+                self.client
+                    .revoke_message_raw(to, message_id, tipe)
+                    .await
+                    .map(|_| ())
+            },
             "sendMessage{delete}",
         )
     }

@@ -12,7 +12,7 @@
 
 use anyhow::{Context, Result};
 use serde::Deserialize;
-use wacore_libsignal::core::curve::{KeyPair, PrivateKey, PublicKey};
+use wacore_libsignal::core::{KeyPair, PrivateKey, PublicKey};
 
 #[derive(Debug, Deserialize)]
 #[allow(dead_code)] // field dipakai saat constructing Device (tahap berikutnya)
@@ -228,14 +228,18 @@ const DJB_PREFIX: u8 = 0x05;
 
 #[allow(dead_code)] // dipakai saat constructing Device pada tahap berikutnya
 fn kp(j: &KeyPairJson) -> Result<KeyPair> {
-    let mut pub_bytes = b64(&j.public)?;
-    if pub_bytes.len() == 32 {
-        pub_bytes.insert(0, DJB_PREFIX);
-    }
+    let pub_bytes = b64(&j.public)?;
+    // 0.8: `from_djb_public_key_bytes` menerima 32 byte POLOS (tanpa prefix);
+    // bentuk kanonik 33 byte 0x05+32 dilepas prefix-nya dulu.
+    let pub_raw: &[u8] = if pub_bytes.len() == 33 && pub_bytes[0] == DJB_PREFIX {
+        &pub_bytes[1..]
+    } else {
+        &pub_bytes
+    };
     Ok(KeyPair {
-        public_key: PublicKey::try_from(&pub_bytes[..])
-            .with_context(|| format!("public key (len={})", pub_bytes.len()))?,
-        private_key: PrivateKey::try_from(&b64(&j.private)?[..]).context("private key")?,
+        public_key: PublicKey::from_djb_public_key_bytes(pub_raw)
+            .with_context(|| format!("public key (len={})", pub_raw.len()))?,
+        private_key: PrivateKey::deserialize(&b64(&j.private)?).context("private key")?,
     })
 }
 
@@ -308,13 +312,11 @@ pub fn inspect_creds(raw: &str) -> Result<(DeviceMapping, Creds)> {
 mod tests {
     use super::*;
     use serde_json::json;
-    use wacore_libsignal::core::curve::{KeyPair, PrivateKey, PublicKey};
+    use wacore_libsignal::core::{KeyPair, PrivateKey, PublicKey};
 
     fn kp_uji(pubb: u8, privv: u8) -> KeyPair {
-        let mut pb = vec![0x05u8];
-        pb.extend(std::iter::repeat_n(pubb, 32));
         KeyPair {
-            public_key: PublicKey::try_from(&pb[..]).unwrap(),
+            public_key: PublicKey::from_djb_public_key_bytes(&[pubb; 32]).unwrap(),
             private_key: PrivateKey::deserialize(&[privv; 32]).unwrap(),
         }
     }
@@ -363,12 +365,11 @@ mod tests {
     /// dan setiap retry receipt / pkmsg ditolak (`Missing device account info`).
     #[test]
     fn account_adv_ikut_ekspor_dan_terbaca_dari_camel_case() {
-        let account = whatsapp_rust::waproto::whatsapp::ADVSignedDeviceIdentity {
-            details: Some(vec![0x0a, 0x01, 0x02]),
-            account_signature_key: Some(vec![0x09; 32]),
-            account_signature: Some(vec![0x08; 64]),
-            device_signature: Some(vec![0x07; 64]),
-        };
+        let account = whatsapp_rust::waproto::whatsapp::ADVSignedDeviceIdentity::default()
+            .with_details(vec![0x0a, 0x01, 0x02])
+            .with_account_signature_key(vec![0x09; 32])
+            .with_account_signature(vec![0x08; 64])
+            .with_device_signature(vec![0x07; 64]);
         let d = wacore::store::Device {
             account: Some(std::sync::Arc::new(account)),
             ..Default::default()

@@ -1,7 +1,7 @@
-use crate::client::context::{GroupInfo, SendContextResolver};
+use crate::client::context::{GroupRoutingInfo, SendContextResolver};
 use crate::libsignal::protocol::{
-    CiphertextMessage, IdentityChange, ProtocolAddress, SenderKeyMessage, SenderKeyStore,
-    UsePQRatchet, message_encrypt, process_prekey_bundle,
+    CiphertextMessage, IdentityChange, ProtocolAddress, SenderKeyStore, SerializedCiphertext,
+    UsePQRatchet, process_prekey_bundle,
 };
 use crate::libsignal::store::sender_key_name::SenderKeyName;
 use crate::messages::MessageUtils;
@@ -11,9 +11,8 @@ use crate::reporting_token::{
 };
 use crate::runtime::{AbortHandle, Runtime};
 use crate::types::jid::JidExt;
-use crate::types::jid::make_sender_key_name;
+use crate::types::jid::make_sender_key_name_for_jid;
 use crate::types::message::PeerMessageOptions;
-use anyhow::{Result, anyhow, bail};
 use futures::stream::{FuturesUnordered, StreamExt};
 use rand::{CryptoRng, Rng};
 use std::collections::HashSet;
@@ -76,8 +75,18 @@ pub use dm::*;
 pub use encrypt::*;
 pub use group::*;
 pub use peer::*;
-pub use resolved_devices::{ResolvedDmDevices, ResolvedGroupDevices};
+pub use resolved_devices::{DmSignalAddressing, ResolvedDmDevices, ResolvedGroupDevices};
 pub use status::*;
+
+debug_as_display!(
+    DeviceEncryptionError,
+    SessionSetupError,
+    SessionPreflightError,
+    PairwiseRetryError,
+    PeerStanzaError,
+    DmStanzaError,
+    GroupStanzaError,
+);
 
 #[cfg(test)]
 mod tests;

@@ -15,7 +15,9 @@ pub mod account_serde {
         waproto::codec::adv_signed_device_identity_to_vec(account)
     }
 
-    pub fn from_bytes(bytes: &[u8]) -> Result<wa::ADVSignedDeviceIdentity, buffa::DecodeError> {
+    pub fn from_bytes(
+        bytes: &[u8],
+    ) -> Result<wa::ADVSignedDeviceIdentity, waproto::protobuf::DecodeError> {
         waproto::codec::adv_signed_device_identity_decode(bytes)
     }
 
@@ -39,6 +41,54 @@ pub mod account_serde {
                 .map_err(serde::de::Error::custom),
             None => Ok(None),
         }
+    }
+}
+
+/// Preserve the full syncd action, including lists and unknown enum values,
+/// without enabling generated-proto deserialization across the workspace.
+/// Invalid bytes and actions without a mode deserialize as absent optional
+/// state instead of rejecting the rest of the device record.
+pub mod status_privacy_serde {
+    use waproto::whatsapp::sync_action_value::StatusPrivacyAction;
+
+    #[derive(Debug, thiserror::Error)]
+    #[non_exhaustive]
+    pub enum DecodeError {
+        #[error("{0}")]
+        Protobuf(#[from] waproto::protobuf::DecodeError),
+        #[error("status privacy action has no mode")]
+        MissingMode,
+    }
+
+    pub fn to_bytes(action: &StatusPrivacyAction) -> Vec<u8> {
+        waproto::codec::status_privacy_action_to_vec(action)
+    }
+
+    pub fn from_bytes(bytes: &[u8]) -> Result<StatusPrivacyAction, DecodeError> {
+        let action = waproto::codec::status_privacy_action_decode(bytes)?;
+        if action.mode.is_none() {
+            return Err(DecodeError::MissingMode);
+        }
+        Ok(action)
+    }
+
+    pub fn serialize<S: serde::Serializer>(
+        value: &Option<std::sync::Arc<StatusPrivacyAction>>,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        match value {
+            Some(action) => serializer.serialize_some(&to_bytes(action)),
+            None => serializer.serialize_none(),
+        }
+    }
+
+    pub fn deserialize<'de, D: serde::Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<Option<std::sync::Arc<StatusPrivacyAction>>, D::Error> {
+        let bytes: Option<Vec<u8>> = serde::Deserialize::deserialize(deserializer)?;
+        Ok(bytes
+            .and_then(|bytes| from_bytes(&bytes).ok())
+            .map(std::sync::Arc::new))
     }
 }
 
@@ -86,33 +136,36 @@ fn build_base_client_payload(
     // WA Web (`Client/Payload.js`) never sets `UserAgent.phoneId`; a previous
     // audit auto-generated a UUID per build, which the server flagged as a
     // rotating device fingerprint and silently invalidated the session.
-    wa::ClientPayload {
-        user_agent: buffa::MessageField::some(wa::client_payload::UserAgent {
-            platform: Some(profile.user_agent_platform),
-            release_channel: Some(wa::client_payload::user_agent::ReleaseChannel::RELEASE),
-            app_version: buffa::MessageField::some(app_version),
-            mcc: Some("000".to_string()),
-            mnc: Some("000".to_string()),
-            os_version: Some(profile.os_version.clone()),
-            manufacturer: Some(profile.manufacturer.clone()),
-            device: Some(profile.device.clone()),
-            os_build_number: Some(profile.os_version.clone()),
-            locale_language_iso6391: Some(profile.locale_language.clone()),
-            locale_country_iso31661_alpha2: Some(profile.locale_country.clone()),
-            phone_id: profile.phone_id.clone(),
-            ..Default::default()
-        }),
-        web_info: if profile.include_web_info {
-            buffa::MessageField::some(wa::client_payload::WebInfo {
-                web_sub_platform: Some(wa::client_payload::web_info::WebSubPlatform::WEB_BROWSER),
-                ..Default::default()
+    {
+        let mut proto = wa::ClientPayload::default();
+        proto.user_agent = waproto::protobuf::MessageField::some({
+            let mut proto = wa::client_payload::UserAgent::default();
+            proto.platform = Some(profile.user_agent_platform);
+            proto.release_channel = Some(wa::client_payload::user_agent::ReleaseChannel::RELEASE);
+            proto.app_version = waproto::protobuf::MessageField::some(app_version);
+            proto.mcc = Some("000".to_string());
+            proto.mnc = Some("000".to_string());
+            proto.os_version = Some(profile.os_version.clone());
+            proto.manufacturer = Some(profile.manufacturer.clone());
+            proto.device = Some(profile.device.clone());
+            proto.os_build_number = Some(profile.os_version.clone());
+            proto.locale_language_iso6391 = Some(profile.locale_language.clone());
+            proto.locale_country_iso31661_alpha2 = Some(profile.locale_country.clone());
+            proto.phone_id = profile.phone_id.clone();
+            proto
+        });
+        proto.web_info = if profile.include_web_info {
+            waproto::protobuf::MessageField::some({
+                let mut proto = wa::client_payload::WebInfo::default();
+                proto.web_sub_platform = Some(profile.web_sub_platform);
+                proto
             })
         } else {
-            buffa::MessageField::default()
-        },
-        connect_type: Some(wa::client_payload::ConnectType::WIFI_UNKNOWN),
-        connect_reason: Some(wa::client_payload::ConnectReason::USER_ACTIVATED),
-        ..Default::default()
+            waproto::protobuf::MessageField::default()
+        };
+        proto.connect_type = Some(wa::client_payload::ConnectType::WIFI_UNKNOWN);
+        proto.connect_reason = Some(wa::client_payload::ConnectReason::USER_ACTIVATED);
+        proto
     }
 }
 
@@ -158,20 +211,18 @@ impl DevicePropsOverride {
     /// DevicePropsOverride::new()
     ///     .with_platform_type(PlatformType::UWP)
     ///     .with_require_full_sync(true)
-    ///     .with_history_sync_config(wa::device_props::HistorySyncConfig {
-    ///         full_sync_days_limit: Some(365),
-    ///         on_demand_ready: Some(true),
-    ///         complete_on_demand_ready: Some(true),
-    ///         ..default_history_sync_config()
-    ///     })
+    ///     .with_history_sync_config(default_history_sync_config()
+    ///         .with_full_sync_days_limit(365)
+    ///         .with_on_demand_ready(true)
+    ///         .with_complete_on_demand_ready(true))
     /// ```
     pub fn with_require_full_sync(mut self, require_full_sync: bool) -> Self {
         self.require_full_sync = Some(require_full_sync);
         self
     }
 
-    /// Replaces the entire `HistorySyncConfig`. Spread [`default_history_sync_config`]
-    /// into the literal to patch only specific fields while keeping sane defaults.
+    /// Replaces the entire `HistorySyncConfig`. Start with [`default_history_sync_config`]
+    /// and assign fields or use setters to retain the other defaults.
     pub fn with_history_sync_config(
         mut self,
         history_sync_config: wa::device_props::HistorySyncConfig,
@@ -205,20 +256,21 @@ impl DevicePropsOverride {
 /// server which history payload variants the client can ingest, and the
 /// library either handles them or treats them as opaque (no harm).
 pub fn default_history_sync_config() -> wa::device_props::HistorySyncConfig {
-    wa::device_props::HistorySyncConfig {
-        inline_initial_payload_in_e2_ee_msg: Some(true),
-        support_bot_user_agent_chat_history: Some(true),
-        support_cag_reactions_and_polls: Some(true),
-        support_recent_sync_chunk_message_count_tuning: Some(true),
-        support_hosted_group_msg: Some(true),
-        support_biz_hosted_msg: Some(true),
-        support_fbid_bot_chat_history: Some(true),
-        support_message_association: Some(true),
-        support_call_log_history: Some(true),
-        support_group_history: Some(true),
-        support_manus_history: Some(true),
-        support_hatch_history: Some(true),
-        ..Default::default()
+    {
+        let mut proto = wa::device_props::HistorySyncConfig::default();
+        proto.inline_initial_payload_in_e2_ee_msg = Some(true);
+        proto.support_bot_user_agent_chat_history = Some(true);
+        proto.support_cag_reactions_and_polls = Some(true);
+        proto.support_recent_sync_chunk_message_count_tuning = Some(true);
+        proto.support_hosted_group_msg = Some(true);
+        proto.support_biz_hosted_msg = Some(true);
+        proto.support_fbid_bot_chat_history = Some(true);
+        proto.support_message_association = Some(true);
+        proto.support_call_log_history = Some(true);
+        proto.support_group_history = Some(true);
+        proto.support_manus_history = Some(true);
+        proto.support_hatch_history = Some(true);
+        proto
     }
 }
 
@@ -249,21 +301,39 @@ pub fn default_history_sync_config() -> wa::device_props::HistorySyncConfig {
 /// [`DevicePropsOverride`]. Pairing a real identity with the sync row that
 /// belongs to it is the embedder's call; the table is what makes the pairs
 /// legible.
-pub static DEVICE_PROPS: LazyLock<wa::DeviceProps> = LazyLock::new(|| wa::DeviceProps {
-    os: Some("rust".to_string()),
-    version: buffa::MessageField::some(wa::device_props::AppVersion {
-        primary: Some(0),
-        secondary: Some(1),
-        tertiary: Some(0),
-        ..Default::default()
-    }),
-    platform_type: Some(wa::device_props::PlatformType::UNKNOWN),
-    require_full_sync: Some(false),
-    history_sync_config: buffa::MessageField::some(default_history_sync_config()),
-});
+pub static DEVICE_PROPS: LazyLock<wa::DeviceProps> = LazyLock::new(build_default_device_props);
+
+// Client construction must not initialize the legacy owned template as well
+// as this shared default, retaining a duplicate set of nested allocations.
+static SHARED_DEVICE_PROPS: LazyLock<Arc<wa::DeviceProps>> =
+    LazyLock::new(|| Arc::new(build_default_device_props()));
+
+/// Shared default properties. Per-device overrides detach through `Arc::make_mut`.
+pub fn default_device_props() -> Arc<wa::DeviceProps> {
+    Arc::clone(&SHARED_DEVICE_PROPS)
+}
+
+fn build_default_device_props() -> wa::DeviceProps {
+    let mut proto = wa::DeviceProps::default();
+    proto.os = Some("rust".to_string());
+    proto.version = waproto::protobuf::MessageField::some({
+        let mut proto = wa::device_props::AppVersion::default();
+        proto.primary = Some(0);
+        proto.secondary = Some(1);
+        proto.tertiary = Some(0);
+        proto
+    });
+    proto.platform_type = Some(wa::device_props::PlatformType::UNKNOWN);
+    proto.require_full_sync = Some(false);
+    proto.history_sync_config =
+        waproto::protobuf::MessageField::some(default_history_sync_config());
+    proto
+}
 
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Device {
+    #[serde(default)]
+    pub mobile_session: Option<Arc<super::MobileSessionBinding>>,
     pub pn: Option<Jid>,
     pub lid: Option<Jid>,
     pub registration_id: u32,
@@ -323,11 +393,18 @@ pub struct Device {
     /// This prevents stale history sync data from resurrecting a cleared salt.
     #[serde(skip)]
     pub nct_salt_sync_seen: bool,
+    /// Last authoritative status audience received from app-state sync. `None`
+    /// means unknown, not "all contacts". Keep the protobuf intact so newer
+    /// modes and custom lists are never silently widened to a default.
+    #[serde(with = "status_privacy_serde", default)]
+    pub status_privacy: Option<Arc<wa::sync_action_value::StatusPrivacyAction>>,
     /// Server cert chain cached from the last successful XX (or XX-fallback)
     /// handshake. Enables Noise IK on the next connect by exposing
     /// `leaf.key` as the server's static public key, and lets us reject
-    /// stale entries via `not_after` before even attempting IK.
-    /// `None` forces XX on the next connect.
+    /// stale entries via `not_after` before even attempting IK. Only chains
+    /// whose signatures were checked (`signature_verified`) authorize IK;
+    /// `None` — or an unmarked legacy record — forces XX on the next
+    /// connect.
     #[serde(default)]
     pub server_cert_chain: Option<CachedServerCertChain>,
     /// Login counter sent as `ClientPayload.lc` on every login. WA Web's
@@ -350,6 +427,11 @@ pub struct Device {
     /// rotation path treats as "seed the baseline, don't rotate yet".
     #[serde(default)]
     pub last_signed_pre_key_rotation_ms: i64,
+    /// Deadline the server pushed for this build, via `<ib><client_expiration>`.
+    /// `None` until the server says otherwise, which is the common case: the
+    /// stanza is sent when a build is being retired, not on every connect.
+    #[serde(default)]
+    pub server_client_expiration: Option<ServerClientExpiration>,
     /// true means the account's `readreceipts` privacy is `none`, so DM
     /// read/played receipts go out as `*-self` (which don't notify the sender).
     /// Persisted so the value is known on reconnect before the privacy fetch
@@ -370,16 +452,118 @@ pub struct CachedNoiseCert {
     pub not_after: i64,
 }
 
+/// The server's answer to "when does this client build stop being accepted".
+///
+/// Scoped to the build it was issued against, exactly like WA Web's
+/// `setServerClientExpirationOverride(value, VERSION_BASE)`. A deadline learned
+/// for one build says nothing about the next one, so a version change retires
+/// the record rather than carrying it forward.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ServerClientExpiration {
+    /// Unix seconds after which the server expects to stop accepting this build.
+    pub expires_at: i64,
+    /// The `(primary, secondary, tertiary)` build the deadline was issued for.
+    pub version: (u32, u32, u32),
+}
+
+/// Outcome of applying a `<ib><client_expiration>` to what we already hold.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ClientExpirationUpdate {
+    /// Record the new deadline.
+    Set(ServerClientExpiration),
+    /// The stanza carried no `t`: the server withdrew the deadline.
+    Clear,
+    /// The deadline is not sooner than the one we hold, so it changes nothing.
+    Unchanged,
+}
+
+impl ServerClientExpiration {
+    /// WA Web `WATimeUtils.DAY_SECONDS * 3`: the shortest notice a build is
+    /// ever given, however abrupt the server's own answer is.
+    pub const MIN_NOTICE_SECS: i64 = 3 * 86_400;
+
+    /// WA Web's `handleServerClientExpiration`, as a decision over the state we
+    /// already hold.
+    ///
+    /// Scoped to the running build first: see [`Self::held_for`]. What remains
+    /// is two rules, both deliberate. A deadline is only ever brought *forward*:
+    /// the server retiring a build sooner is news, and a later answer -- a
+    /// stale retransmit, or a reconnect to a host that has not caught up --
+    /// must not hand the build an extension. And whatever the server says, the
+    /// recorded deadline is at least [`Self::MIN_NOTICE_SECS`] out, so a client
+    /// told it expires now still gets a window to be updated in.
+    ///
+    /// The comparison is against the stored value, not against the raw `t` that
+    /// produced it, so the two rules interact: an abrupt deadline is stored at
+    /// the floor, and a repeat of that same `t` is still sooner than the stored
+    /// floor and gets re-floored against the new now. A server that keeps
+    /// signalling expiry therefore holds a rolling minimum notice rather than
+    /// pinning one date -- which is WA Web's behaviour, and the reason this is
+    /// not idempotent for an already-elapsed `t`.
+    pub fn decide(
+        current: Option<&Self>,
+        t: Option<i64>,
+        now_secs: i64,
+        version: (u32, u32, u32),
+    ) -> ClientExpirationUpdate {
+        let held = Self::held_for(current, version);
+        let Some(t) = t else {
+            return ClientExpirationUpdate::Clear;
+        };
+        if held.is_some_and(|held| t >= held.expires_at) {
+            return ClientExpirationUpdate::Unchanged;
+        }
+        ClientExpirationUpdate::Set(Self {
+            expires_at: t.max(now_secs.saturating_add(Self::MIN_NOTICE_SECS)),
+            version,
+        })
+    }
+
+    /// The held deadline, but only when it describes the build now running.
+    ///
+    /// A record left from an earlier build is not evidence about this one, so
+    /// every decision treats it as absent. Skipping this is how an upgrade
+    /// silences the new build: the old build's nearer date would read as
+    /// "sooner than the new one" and reject the only notice that applies.
+    ///
+    /// WA Web compares version-blind here, because its stored record is read
+    /// back by a consumer that checks `appVersion` itself. This record is the
+    /// client's own state and is what the comparison above consults, so the
+    /// scoping has to happen at the point of use instead.
+    pub fn held_for(current: Option<&Self>, version: (u32, u32, u32)) -> Option<&Self> {
+        current.filter(|held| held.applies_to(version))
+    }
+
+    /// Whether this deadline describes the build now running. A deadline
+    /// issued against another build says nothing about this one.
+    pub fn applies_to(&self, version: (u32, u32, u32)) -> bool {
+        self.version == version
+    }
+}
+
 /// Cached form of the server's two-cert chain. `leaf.key` is the server
 /// static public key consumed by Noise IK; the intermediate is kept solely
 /// to mirror WA Web's expiry checks.
+///
+/// `signature_verified` records that both XEdDSA signatures were actually
+/// checked when this chain was cached. Only such chains may authorize IK.
+/// Records written before this field existed deserialize it as `false` and
+/// fall back to one XX, which then stores a verified chain. This is upgrade
+/// hygiene, not tamper-proofing: the storage backend remains the trust
+/// boundary, and a backend that rewrites this flag can already rewrite the
+/// keys it guards.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CachedServerCertChain {
     pub intermediate: CachedNoiseCert,
     pub leaf: CachedNoiseCert,
+    #[serde(default)]
+    pub signature_verified: bool,
 }
 
 impl From<wacore_noise::VerifiedServerCertChain> for CachedServerCertChain {
+    /// Marks the chain verified. Only feed this chains that passed strict
+    /// verification: the orchestrator converts only `Some` outcomes, which
+    /// the handshake states produce solely for signature-checked chains.
     fn from(v: wacore_noise::VerifiedServerCertChain) -> Self {
         Self {
             intermediate: CachedNoiseCert {
@@ -392,6 +576,7 @@ impl From<wacore_noise::VerifiedServerCertChain> for CachedServerCertChain {
                 not_before: v.leaf_not_before,
                 not_after: v.leaf_not_after,
             },
+            signature_verified: true,
         }
     }
 }
@@ -404,6 +589,14 @@ impl Default for Device {
 
 impl Device {
     pub fn new() -> Self {
+        Self::new_with_time(crate::time::now_millis)
+    }
+
+    pub fn new_with_clock(clock: &dyn crate::time::Clock) -> Self {
+        Self::new_with_time(|| clock.wall_time_millis())
+    }
+
+    fn new_with_time(now: impl FnOnce() -> i64) -> Self {
         use rand::{Rng, RngExt};
 
         let mut rng = rand::make_rng::<rand::rngs::StdRng>();
@@ -426,6 +619,7 @@ impl Device {
         rng.fill_bytes(&mut adv_secret_key);
 
         Self {
+            mobile_session: None,
             pn: None,
             lid: None,
             registration_id: rng.random_range(1..=2147483647),
@@ -437,11 +631,14 @@ impl Device {
             adv_secret_key,
             account: None,
             push_name: String::new(),
-            app_version_primary: 2,
-            app_version_secondary: 3000,
-            app_version_tertiary: 1042742319,
+            // The build the vendored whatspec artifacts describe, so a device
+            // that never reaches sw.js still announces a version whose stanza
+            // shapes and feature flags this client actually implements.
+            app_version_primary: crate::version::WA_WEB_VERSION.0,
+            app_version_secondary: crate::version::WA_WEB_VERSION.1,
+            app_version_tertiary: crate::version::WA_WEB_VERSION.2,
             app_version_last_fetched_ms: 0,
-            device_props: Arc::new(DEVICE_PROPS.clone()),
+            device_props: default_device_props(),
             client_profile: ClientProfile::web(),
             edge_routing_info: None,
             props_hash: None,
@@ -450,12 +647,173 @@ impl Device {
             server_has_prekeys: false,
             nct_salt: None,
             nct_salt_sync_seen: false,
+            status_privacy: None,
             server_cert_chain: None,
             login_counter: 0,
             lid_migrated: false,
-            last_signed_pre_key_rotation_ms: crate::time::now_millis(),
+            server_client_expiration: None,
+            last_signed_pre_key_rotation_ms: now(),
             read_receipts_disabled: false,
         }
+    }
+
+    pub fn mobile_identity_hash(&self) -> [u8; 32] {
+        use sha2::{Digest, Sha256};
+        let mut hash = Sha256::new();
+        hash.update(b"whatsapp-rust/mobile-registration-identity/v1");
+        hash.update(self.identity_key.public_key.public_key_bytes());
+        hash.update(self.noise_key.public_key.public_key_bytes());
+        hash.finalize().into()
+    }
+
+    /// Validate imported mobile key material and identity binding.
+    pub fn validate_mobile_session(&self) -> super::error::Result<()> {
+        let binding = self
+            .mobile_session
+            .as_deref()
+            .ok_or_else(|| super::error::StoreError::Validation("missing mobile binding".into()))?;
+        self.validate_mobile_session_update(binding, self.pn.as_ref(), self.lid.as_ref())
+    }
+
+    /// Validate a prospective mobile binding and identity without cloning or publishing state.
+    pub fn validate_mobile_session_update(
+        &self,
+        binding: &super::MobileSessionBinding,
+        pn: Option<&Jid>,
+        lid: Option<&Jid>,
+    ) -> super::error::Result<()> {
+        Self::validate_mobile_keys(
+            binding,
+            self.registration_id,
+            &self.noise_key,
+            &self.identity_key,
+            &self.signed_pre_key,
+            self.signed_pre_key_id,
+            &self.signed_pre_key_signature,
+        )?;
+        if let Some(pn) = pn {
+            super::validate_mobile_primary_pn(pn)?;
+        }
+        if lid.is_some_and(|v| {
+            v.server != wacore_binary::Server::Lid
+                || v.device != 0
+                || v.agent != 0
+                || v.integrator != 0
+                || v.user.is_empty()
+                || !v.user.bytes().all(|c| c.is_ascii_digit())
+        }) {
+            return Err(super::error::StoreError::Validation(
+                "invalid mobile LID identity".into(),
+            ));
+        }
+        Ok(())
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn validate_mobile_keys(
+        binding: &super::MobileSessionBinding,
+        registration_id: u32,
+        noise_key: &KeyPair,
+        identity_key: &KeyPair,
+        signed_pre_key: &KeyPair,
+        signed_pre_key_id: u32,
+        signed_pre_key_signature: &[u8; 64],
+    ) -> super::error::Result<()> {
+        binding.validate()?;
+        use sha2::{Digest, Sha256};
+        let mut hash = Sha256::new();
+        hash.update(b"whatsapp-rust/mobile-registration-identity/v1");
+        hash.update(identity_key.public_key.public_key_bytes());
+        hash.update(noise_key.public_key.public_key_bytes());
+        let identity_hash: [u8; 32] = hash.finalize().into();
+        if binding.identity_hash != identity_hash {
+            return Err(super::error::StoreError::Validation(
+                "mobile identity binding mismatch".into(),
+            ));
+        }
+        if registration_id == 0 || registration_id > i32::MAX as u32 || signed_pre_key_id > 0xffffff
+        {
+            return Err(super::error::StoreError::Validation(
+                "invalid mobile key identifiers".into(),
+            ));
+        }
+        for key in [noise_key, identity_key, signed_pre_key] {
+            if key.private_key.public_key().map_err(|_| {
+                super::error::StoreError::Validation("invalid mobile private key".into())
+            })? != key.public_key
+            {
+                return Err(super::error::StoreError::Validation(
+                    "mobile keypair mismatch".into(),
+                ));
+            }
+        }
+        if !identity_key.public_key.verify_signature(
+            &signed_pre_key.public_key.serialize(),
+            signed_pre_key_signature,
+        ) {
+            return Err(super::error::StoreError::Validation(
+                "invalid mobile signed prekey signature".into(),
+            ));
+        }
+        Ok(())
+    }
+
+    /// Construct dedicated mobile state from supplied, validated key material without entropy.
+    #[allow(clippy::too_many_arguments)]
+    pub fn from_mobile_keys(
+        binding: super::MobileSessionBinding,
+        registration_id: u32,
+        noise_key: KeyPair,
+        identity_key: KeyPair,
+        signed_pre_key: KeyPair,
+        signed_pre_key_id: u32,
+        signed_pre_key_signature: [u8; 64],
+        adv_secret_key: [u8; 32],
+    ) -> super::error::Result<Self> {
+        Self::validate_mobile_keys(
+            &binding,
+            registration_id,
+            &noise_key,
+            &identity_key,
+            &signed_pre_key,
+            signed_pre_key_id,
+            &signed_pre_key_signature,
+        )?;
+        Ok(Self {
+            mobile_session: Some(Arc::new(binding)),
+            pn: None,
+            lid: None,
+            registration_id,
+            noise_key,
+            identity_key,
+            signed_pre_key,
+            signed_pre_key_id,
+            signed_pre_key_signature,
+            adv_secret_key,
+            account: None,
+            push_name: String::new(),
+            // Mobile handshake versions come from the explicitly bound login profile.
+            app_version_primary: 0,
+            app_version_secondary: 0,
+            app_version_tertiary: 0,
+            app_version_last_fetched_ms: 0,
+            device_props: default_device_props(),
+            client_profile: ClientProfile::web(),
+            edge_routing_info: None,
+            props_hash: None,
+            next_pre_key_id: 1,
+            first_unupload_pre_key_id: 0,
+            server_has_prekeys: false,
+            nct_salt: None,
+            nct_salt_sync_seen: false,
+            status_privacy: None,
+            server_cert_chain: None,
+            login_counter: 0,
+            lid_migrated: false,
+            server_client_expiration: None,
+            last_signed_pre_key_rotation_ms: 0,
+            read_receipts_disabled: false,
+        })
     }
 
     /// Returns the default OS string used for device props
@@ -465,11 +823,12 @@ impl Device {
 
     /// Returns the default device props version
     pub fn default_device_props_version() -> wa::device_props::AppVersion {
-        wa::device_props::AppVersion {
-            primary: Some(0),
-            secondary: Some(1),
-            tertiary: Some(0),
-            ..Default::default()
+        {
+            let mut proto = wa::device_props::AppVersion::default();
+            proto.primary = Some(0);
+            proto.secondary = Some(1);
+            proto.tertiary = Some(0);
+            proto
         }
     }
 
@@ -485,7 +844,7 @@ impl Device {
             props.os = Some(os);
         }
         if let Some(version) = o.version {
-            props.version = buffa::MessageField::some(version);
+            props.version = waproto::protobuf::MessageField::some(version);
         }
         if let Some(platform_type) = o.platform_type {
             props.platform_type = Some(platform_type);
@@ -494,7 +853,7 @@ impl Device {
             props.require_full_sync = Some(require_full_sync);
         }
         if let Some(history_sync_config) = o.history_sync_config {
-            props.history_sync_config = buffa::MessageField::some(history_sync_config);
+            props.history_sync_config = waproto::protobuf::MessageField::some(history_sync_config);
         }
     }
 
@@ -510,11 +869,12 @@ impl Device {
     }
 
     fn get_login_payload(&self, jid: &Jid) -> wa::ClientPayload {
-        let app_version = wa::client_payload::user_agent::AppVersion {
-            primary: Some(self.app_version_primary),
-            secondary: Some(self.app_version_secondary),
-            tertiary: Some(self.app_version_tertiary),
-            ..Default::default()
+        let app_version = {
+            let mut proto = wa::client_payload::user_agent::AppVersion::default();
+            proto.primary = Some(self.app_version_primary);
+            proto.secondary = Some(self.app_version_secondary);
+            proto.tertiary = Some(self.app_version_tertiary);
+            proto
         };
         let mut payload = build_base_client_payload(app_version, &self.client_profile);
         payload.username = jid.user.parse::<u64>().ok();
@@ -531,11 +891,12 @@ impl Device {
     }
 
     fn get_registration_payload(&self) -> wa::ClientPayload {
-        let app_version = wa::client_payload::user_agent::AppVersion {
-            primary: Some(self.app_version_primary),
-            secondary: Some(self.app_version_secondary),
-            tertiary: Some(self.app_version_tertiary),
-            ..Default::default()
+        let app_version = {
+            let mut proto = wa::client_payload::user_agent::AppVersion::default();
+            proto.primary = Some(self.app_version_primary);
+            proto.secondary = Some(self.app_version_secondary);
+            proto.tertiary = Some(self.app_version_tertiary);
+            proto
         };
         let mut payload = build_base_client_payload(app_version, &self.client_profile);
 
@@ -550,18 +911,20 @@ impl Device {
         );
         let build_hash = crate::crypto::md5_digest(version_str.as_bytes());
 
-        let reg_data = wa::client_payload::DevicePairingRegistrationData {
-            e_regid: Some(self.registration_id.to_be_bytes().to_vec()),
-            e_keytype: Some(vec![5]),
-            e_ident: Some(self.identity_key.public_key.public_key_bytes().to_vec()),
-            e_skey_id: Some(self.signed_pre_key_id.to_be_bytes()[1..].to_vec()),
-            e_skey_val: Some(self.signed_pre_key.public_key.public_key_bytes().to_vec()),
-            e_skey_sig: Some(self.signed_pre_key_signature.to_vec()),
-            build_hash: Some(build_hash.to_vec()),
-            device_props: Some(device_props_bytes),
+        let reg_data = {
+            let mut proto = wa::client_payload::DevicePairingRegistrationData::default();
+            proto.e_regid = Some(self.registration_id.to_be_bytes().to_vec());
+            proto.e_keytype = Some(vec![5]);
+            proto.e_ident = Some(self.identity_key.public_key.public_key_bytes().to_vec());
+            proto.e_skey_id = Some(self.signed_pre_key_id.to_be_bytes()[1..].to_vec());
+            proto.e_skey_val = Some(self.signed_pre_key.public_key.public_key_bytes().to_vec());
+            proto.e_skey_sig = Some(self.signed_pre_key_signature.to_vec());
+            proto.build_hash = Some(build_hash.to_vec());
+            proto.device_props = Some(device_props_bytes);
+            proto
         };
 
-        payload.device_pairing_data = buffa::MessageField::some(reg_data);
+        payload.device_pairing_data = waproto::protobuf::MessageField::some(reg_data);
         payload.passive = Some(false);
         payload.pull = Some(false);
 
@@ -577,8 +940,18 @@ impl Device {
 #[cfg(test)]
 #[allow(clippy::disallowed_methods)]
 mod tests {
+    #[test]
+    fn fresh_devices_share_default_props() {
+        let first = Device::new();
+        let second = Device::new();
+        assert!(Arc::ptr_eq(&first.device_props, &second.device_props));
+        assert_eq!(first.device_props.os.as_deref(), Some("rust"));
+        let third = Device::new();
+        assert!(Arc::ptr_eq(&first.device_props, &third.device_props));
+        assert_eq!(first.device_props.as_ref(), &*DEVICE_PROPS);
+    }
     use super::*;
-    use buffa::Message;
+    use waproto::protobuf::Message;
 
     #[test]
     fn test_registration_id_range() {
@@ -623,11 +996,26 @@ mod tests {
                 not_before: 1_700_000_500,
                 not_after: 1_899_999_500,
             },
+            signature_verified: true,
         });
 
         let json = serde_json::to_string(&device).expect("serialize should succeed");
         let restored: Device = serde_json::from_str(&json).expect("deserialize should succeed");
         assert_eq!(device.server_cert_chain, restored.server_cert_chain);
+    }
+
+    #[test]
+    fn test_device_chain_without_provenance_deserializes_untrusted() {
+        // Records written before `signature_verified` existed — including
+        // chains cached while a global bypass was enabled — must load as
+        // untrusted so the next connect falls back to XX.
+        let legacy = r#"{"intermediate":{"key":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"not_before":1700000000,"not_after":1900000000},"leaf":{"key":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"not_before":1700000500,"not_after":1899999500}}"#;
+        let chain: CachedServerCertChain =
+            serde_json::from_str(legacy).expect("legacy record should deserialize");
+        assert!(
+            !chain.signature_verified,
+            "absent provenance must mean untrusted"
+        );
     }
 
     #[test]
@@ -650,11 +1038,13 @@ mod tests {
     #[test]
     fn test_device_serde_preserves_account() {
         let mut device = Device::new();
-        device.account = Some(Arc::new(wa::ADVSignedDeviceIdentity {
-            details: Some(b"test-details".to_vec()),
-            account_signature_key: Some(vec![1; 32]),
-            account_signature: Some(vec![2; 64]),
-            device_signature: Some(vec![3; 64]),
+        device.account = Some(Arc::new({
+            let mut proto = wa::ADVSignedDeviceIdentity::default();
+            proto.details = Some(b"test-details".to_vec());
+            proto.account_signature_key = Some(vec![1; 32]);
+            proto.account_signature = Some(vec![2; 64]);
+            proto.device_signature = Some(vec![3; 64]);
+            proto
         }));
 
         let json = serde_json::to_string(&device).expect("serialize should succeed");
@@ -745,11 +1135,12 @@ mod tests {
             DevicePropsOverride::new()
                 .with_platform_type(wa::device_props::PlatformType::UWP)
                 .with_require_full_sync(true)
-                .with_history_sync_config(wa::device_props::HistorySyncConfig {
-                    full_sync_days_limit: Some(365),
-                    on_demand_ready: Some(true),
-                    complete_on_demand_ready: Some(true),
-                    ..default_history_sync_config()
+                .with_history_sync_config({
+                    let mut proto = default_history_sync_config();
+                    proto.full_sync_days_limit = Some(365);
+                    proto.on_demand_ready = Some(true);
+                    proto.complete_on_demand_ready = Some(true);
+                    proto
                 }),
         );
 
@@ -780,18 +1171,17 @@ mod tests {
         );
     }
 
-    /// `HistorySyncConfig` override is delivered whole — users patch by
-    /// spreading [`default_history_sync_config`] into the literal.
+    /// A `HistorySyncConfig` override retains the defaults of fields the caller
+    /// did not change.
     #[test]
     fn history_sync_config_override_reaches_registration_payload() {
         let mut device = Device::new();
-        device.set_device_props(DevicePropsOverride::new().with_history_sync_config(
-            wa::device_props::HistorySyncConfig {
-                full_sync_days_limit: Some(365),
-                support_group_history: Some(true),
-                ..default_history_sync_config()
-            },
-        ));
+        device.set_device_props(DevicePropsOverride::new().with_history_sync_config({
+            let mut proto = default_history_sync_config();
+            proto.full_sync_days_limit = Some(365);
+            proto.support_group_history = Some(true);
+            proto
+        }));
 
         let payload = device.get_client_payload();
         let bytes = payload
@@ -853,6 +1243,84 @@ mod tests {
             web_info.web_sub_platform,
             Some(wa::client_payload::web_info::WebSubPlatform::WEB_BROWSER)
         );
+    }
+
+    fn encoded_client_payload(device: &Device) -> wa::ClientPayload {
+        let bytes = device.get_client_payload().encode_to_vec();
+        wa::ClientPayload::decode_from_slice(bytes.as_slice()).expect("decode ClientPayload")
+    }
+
+    fn device_with_profile(profile: ClientProfile, id: Option<&str>) -> Device {
+        futures::executor::block_on(async {
+            use crate::store::PersistenceManager;
+            use crate::store::commands::DeviceCommand;
+            use crate::store::in_memory::InMemoryBackend;
+
+            let manager = PersistenceManager::new(Arc::new(InMemoryBackend::new()))
+                .await
+                .expect("persistence manager");
+            manager
+                .process_command(DeviceCommand::SetClientProfile(profile))
+                .await;
+            if let Some(id) = id {
+                manager
+                    .process_command(DeviceCommand::SetId(Some(id.parse().expect("device id"))))
+                    .await;
+            }
+            manager.get_device_snapshot().await
+        })
+    }
+
+    #[test]
+    fn desktop_web_sub_platform_reaches_encoded_registration_payload() {
+        let device = device_with_profile(
+            ClientProfile::web_with_sub_platform(
+                wa::client_payload::web_info::WebSubPlatform::WIN_HYBRID,
+            ),
+            None,
+        );
+
+        let payload = encoded_client_payload(&device);
+        assert_eq!(
+            payload.user_agent.as_option().expect("user_agent").platform,
+            Some(wa::client_payload::user_agent::Platform::WEB),
+            "desktop web profile must not switch to the native Windows user agent"
+        );
+        assert_eq!(
+            payload
+                .web_info
+                .as_option()
+                .expect("web_info")
+                .web_sub_platform,
+            Some(wa::client_payload::web_info::WebSubPlatform::WIN_HYBRID)
+        );
+        assert!(payload.device_pairing_data.is_set());
+    }
+
+    #[test]
+    fn desktop_web_sub_platform_reaches_encoded_login_payload() {
+        let device = device_with_profile(
+            ClientProfile::web_with_sub_platform(
+                wa::client_payload::web_info::WebSubPlatform::WIN_HYBRID,
+            ),
+            Some("12345:0@s.whatsapp.net"),
+        );
+
+        let payload = encoded_client_payload(&device);
+        assert_eq!(
+            payload.user_agent.as_option().expect("user_agent").platform,
+            Some(wa::client_payload::user_agent::Platform::WEB),
+            "desktop web profile must not switch to the native Windows user agent"
+        );
+        assert_eq!(
+            payload
+                .web_info
+                .as_option()
+                .expect("web_info")
+                .web_sub_platform,
+            Some(wa::client_payload::web_info::WebSubPlatform::WIN_HYBRID)
+        );
+        assert!(payload.device_pairing_data.is_unset());
     }
 
     #[test]
@@ -1079,5 +1547,164 @@ mod tests {
         let restored: Device =
             serde_json::from_value(val).expect("deserialize without account field");
         assert!(restored.account.is_none());
+    }
+}
+
+#[cfg(test)]
+mod client_expiration_tests {
+    use super::*;
+
+    const V: (u32, u32, u32) = (2, 3000, 1044659339);
+    const NOW: i64 = 1_800_000_000;
+    /// Anything past `NOW + MIN_NOTICE_SECS` is recorded verbatim.
+    const FAR: i64 = NOW + ServerClientExpiration::MIN_NOTICE_SECS + 10_000;
+
+    fn held(expires_at: i64) -> ServerClientExpiration {
+        ServerClientExpiration {
+            expires_at,
+            version: V,
+        }
+    }
+
+    #[test]
+    fn a_first_deadline_is_recorded_against_the_running_build() {
+        assert_eq!(
+            ServerClientExpiration::decide(None, Some(FAR), NOW, V),
+            ClientExpirationUpdate::Set(held(FAR))
+        );
+    }
+
+    /// The floor is the whole point: a server that says "now" still has to
+    /// leave a window in which the build can be replaced.
+    #[test]
+    fn an_abrupt_deadline_is_held_off_by_the_minimum_notice() {
+        let floor = NOW + ServerClientExpiration::MIN_NOTICE_SECS;
+        for abrupt in [0, NOW, NOW + 60] {
+            assert_eq!(
+                ServerClientExpiration::decide(None, Some(abrupt), NOW, V),
+                ClientExpirationUpdate::Set(held(floor)),
+                "t={abrupt} must not land sooner than the minimum notice"
+            );
+        }
+    }
+
+    /// A deadline only ever moves closer. A later answer is a stale retransmit
+    /// or a host that has not caught up, and honouring it would hand the build
+    /// an extension the server never granted.
+    #[test]
+    fn a_later_deadline_never_extends_the_one_held() {
+        for later in [FAR + 1, FAR + 86_400] {
+            assert_eq!(
+                ServerClientExpiration::decide(Some(&held(FAR)), Some(later), NOW, V),
+                ClientExpirationUpdate::Unchanged,
+                "t={later} must not push the deadline out"
+            );
+        }
+        assert_eq!(
+            ServerClientExpiration::decide(Some(&held(FAR)), Some(FAR), NOW, V),
+            ClientExpirationUpdate::Unchanged,
+            "an equal deadline is not sooner either"
+        );
+    }
+
+    #[test]
+    fn a_sooner_deadline_replaces_the_one_held() {
+        let sooner = FAR - 5_000;
+        assert_eq!(
+            ServerClientExpiration::decide(Some(&held(FAR)), Some(sooner), NOW, V),
+            ClientExpirationUpdate::Set(held(sooner))
+        );
+    }
+
+    /// The comparison is against the stored (floored) value, so an already
+    /// elapsed `t` stays sooner than it and is re-floored against the new now.
+    /// A server that keeps signalling expiry holds a rolling minimum notice
+    /// rather than pinning one date.
+    #[test]
+    fn repeating_an_abrupt_deadline_rolls_the_notice_forward() {
+        let ClientExpirationUpdate::Set(first) =
+            ServerClientExpiration::decide(None, Some(NOW), NOW, V)
+        else {
+            panic!("the first abrupt deadline is recorded");
+        };
+        assert_eq!(
+            first.expires_at,
+            NOW + ServerClientExpiration::MIN_NOTICE_SECS
+        );
+
+        assert_eq!(
+            ServerClientExpiration::decide(Some(&first), Some(NOW), NOW + 600, V),
+            ClientExpirationUpdate::Set(held(NOW + 600 + ServerClientExpiration::MIN_NOTICE_SECS))
+        );
+    }
+
+    /// A dated deadline, by contrast, settles: once stored it is not sooner
+    /// than itself, so restating it changes nothing however often it arrives.
+    #[test]
+    fn repeating_a_dated_deadline_settles() {
+        let ClientExpirationUpdate::Set(first) =
+            ServerClientExpiration::decide(None, Some(FAR), NOW, V)
+        else {
+            panic!("the first deadline is recorded");
+        };
+        assert_eq!(
+            ServerClientExpiration::decide(Some(&first), Some(FAR), NOW + 600, V),
+            ClientExpirationUpdate::Unchanged
+        );
+    }
+
+    #[test]
+    fn a_stanza_with_no_deadline_withdraws_whatever_is_held() {
+        assert_eq!(
+            ServerClientExpiration::decide(Some(&held(FAR)), None, NOW, V),
+            ClientExpirationUpdate::Clear
+        );
+        assert_eq!(
+            ServerClientExpiration::decide(None, None, NOW, V),
+            ClientExpirationUpdate::Clear
+        );
+    }
+
+    /// The reason `held_for` exists. An upgrade leaves the previous build's
+    /// record in place, and comparing against it would reject the new build's
+    /// deadline as "not sooner" -- silencing the only notice that applies.
+    #[test]
+    fn an_old_builds_deadline_does_not_suppress_the_running_ones() {
+        let old_build = ServerClientExpiration {
+            expires_at: NOW + 1_000,
+            version: (2, 2999, 1),
+        };
+        let later = FAR;
+        assert!(
+            later >= old_build.expires_at,
+            "the case only bites when the new deadline is the later one"
+        );
+        assert_eq!(
+            ServerClientExpiration::decide(Some(&old_build), Some(later), NOW, V),
+            ClientExpirationUpdate::Set(held(later))
+        );
+    }
+
+    /// The scoping is not a free pass either: within the running build the
+    /// comparison still applies.
+    #[test]
+    fn scoping_does_not_weaken_the_forward_only_rule() {
+        assert_eq!(
+            ServerClientExpiration::held_for(Some(&held(FAR)), V),
+            Some(&held(FAR))
+        );
+        assert_eq!(
+            ServerClientExpiration::held_for(Some(&held(FAR)), (2, 2999, 1)),
+            None
+        );
+    }
+
+    /// A deadline is about the build it names, so an upgrade retires it rather
+    /// than inheriting someone else's date.
+    #[test]
+    fn a_deadline_only_describes_the_build_it_was_issued_for() {
+        let e = held(FAR);
+        assert!(e.applies_to(V));
+        assert!(!e.applies_to((2, 3000, 1044659340)));
     }
 }

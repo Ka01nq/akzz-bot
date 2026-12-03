@@ -21,9 +21,25 @@
 //! carries the new content — same shape as the legacy edit path, so callers
 //! that already handle `protocolMessage.editedMessage` can reuse their code.
 
-use anyhow::{Result, anyhow};
-
 use crate::secret_enc_addon::{AddonContext, ModificationType, decrypt_addon, encrypt_addon};
+
+#[derive(Debug, thiserror::Error)]
+#[non_exhaustive]
+pub enum MessageEditCryptoError {
+    #[error("Invalid secret-encrypted IV length: expected 12, got {0}")]
+    InvalidIvSize(usize),
+    #[error("{0}")]
+    Addon(#[from] crate::secret_enc_addon::AddonError),
+    #[error("Failed to decode inner secret-encrypted Message: {0}")]
+    Decode(#[source] waproto::protobuf::DecodeError),
+    #[error("secret-encrypted decrypt failed: primary={primary}; fallback={fallback}")]
+    Fallback {
+        primary: Box<MessageEditCryptoError>,
+        fallback: Box<MessageEditCryptoError>,
+    },
+}
+
+type Result<T> = std::result::Result<T, MessageEditCryptoError>;
 
 const IV_SIZE: usize = 12;
 
@@ -65,7 +81,7 @@ pub fn encrypt_message_edit(
     ctx: &MessageEditContext<'_>,
 ) -> Result<(Vec<u8>, [u8; IV_SIZE])> {
     let plaintext = waproto::codec::message_to_vec(inner_message);
-    encrypt_addon(&plaintext, message_secret, &ctx.as_addon_ctx())
+    encrypt_addon(&plaintext, message_secret, &ctx.as_addon_ctx()).map_err(Into::into)
 }
 
 /// Decrypt any `secret_encrypted_message` envelope to its inner `Message`.
@@ -86,10 +102,7 @@ pub fn decrypt_secret_encrypted(
     ctx: &MessageEditContext<'_>,
 ) -> Result<waproto::whatsapp::Message> {
     if iv.len() != IV_SIZE {
-        return Err(anyhow!(
-            "Invalid secret-encrypted IV length: expected {IV_SIZE}, got {}",
-            iv.len()
-        ));
+        return Err(MessageEditCryptoError::InvalidIvSize(iv.len()));
     }
     let addon = AddonContext {
         stanza_id: ctx.original_msg_id,
@@ -98,8 +111,7 @@ pub fn decrypt_secret_encrypted(
         modification_type,
     };
     let plaintext = decrypt_addon(enc_payload, iv, message_secret, &addon)?;
-    waproto::codec::message_decode(&plaintext[..])
-        .map_err(|e| anyhow!("Failed to decode inner secret-encrypted Message: {e}"))
+    waproto::codec::message_decode(&plaintext[..]).map_err(MessageEditCryptoError::Decode)
 }
 
 /// Decrypt a `secret_encrypted_message` MESSAGE_EDIT envelope.
@@ -141,16 +153,13 @@ pub fn decrypt_secret_encrypted_with_fallback(
     match decrypt_secret_encrypted(enc_payload, iv, message_secret, modification_type, primary) {
         Ok(m) => Ok(m),
         Err(primary_err) => match fallback {
-            Some(fb) => decrypt_secret_encrypted(
-                enc_payload,
-                iv,
-                message_secret,
-                modification_type,
-                fb,
-            )
-            .map_err(|fb_err| {
-                anyhow!("secret-encrypted decrypt failed: primary={primary_err}; fallback={fb_err}")
-            }),
+            Some(fb) => {
+                decrypt_secret_encrypted(enc_payload, iv, message_secret, modification_type, fb)
+                    .map_err(|fb_err| MessageEditCryptoError::Fallback {
+                        primary: Box::new(primary_err),
+                        fallback: Box::new(fb_err),
+                    })
+            }
             None => Err(primary_err),
         },
     }
@@ -179,27 +188,32 @@ pub fn decrypt_message_edit_with_fallback(
 #[allow(clippy::disallowed_methods)]
 mod tests {
     use super::*;
-    use buffa::MessageField;
+    use waproto::protobuf::MessageField;
     use waproto::whatsapp as wa;
 
     fn make_inner_edit(new_text: &str) -> wa::Message {
-        wa::Message {
-            protocol_message: MessageField::some(wa::message::ProtocolMessage {
-                key: MessageField::some(wa::MessageKey {
-                    remote_jid: Some("g@g.us".to_string()),
-                    from_me: Some(true),
-                    id: Some("AC1234567890ABCDEF".to_string()),
-                    participant: None,
-                }),
-                r#type: Some(wa::message::protocol_message::Type::MESSAGE_EDIT),
-                edited_message: MessageField::some(wa::Message {
-                    conversation: Some(new_text.to_string()),
-                    ..Default::default()
-                }),
-                timestamp_ms: Some(1_700_000_000_000),
-                ..Default::default()
-            }),
-            ..Default::default()
+        {
+            let mut proto_ = wa::Message::default();
+            proto_.protocol_message = MessageField::some({
+                let mut proto_ = wa::message::ProtocolMessage::default();
+                proto_.key = MessageField::some({
+                    let mut proto = wa::MessageKey::default();
+                    proto.remote_jid = Some("g@g.us".to_string());
+                    proto.from_me = Some(true);
+                    proto.id = Some("AC1234567890ABCDEF".to_string());
+                    proto.participant = None;
+                    proto
+                });
+                proto_.r#type = Some(wa::message::protocol_message::Type::MESSAGE_EDIT);
+                proto_.edited_message = MessageField::some({
+                    let mut proto = wa::Message::default();
+                    proto.conversation = Some(new_text.to_string());
+                    proto
+                });
+                proto_.timestamp_ms = Some(1_700_000_000_000);
+                proto_
+            });
+            proto_
         }
     }
 
@@ -289,7 +303,7 @@ mod tests {
     #[test]
     fn general_decrypt_roundtrips_non_edit_use_case() {
         use crate::secret_enc_addon::{AddonContext, ModificationType, encrypt_addon};
-        use buffa::Message as _;
+        use waproto::protobuf::Message as _;
 
         // A POLL_EDIT envelope: same shape as MESSAGE_EDIT, different use-case.
         let secret = [0x71u8; 32];
@@ -298,9 +312,10 @@ mod tests {
             original_sender_jid: "creator@s.whatsapp.net",
             editor_jid: "editor@s.whatsapp.net",
         };
-        let inner = wa::Message {
-            conversation: Some("poll edited".to_string()),
-            ..Default::default()
+        let inner = {
+            let mut proto = wa::Message::default();
+            proto.conversation = Some("poll edited".to_string());
+            proto
         };
         let (enc, iv) = encrypt_addon(
             &inner.encode_to_vec(),
