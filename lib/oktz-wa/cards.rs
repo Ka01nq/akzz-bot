@@ -8,8 +8,8 @@
 //!    `FutureProofMessage` (WAProto.proto:2095), bukan `ViewOnceMessage`,
 //! 2. `messageContextInfo` memuat `deviceListMetadata` +
 //!    `deviceListMetadataVersion: 2`,
-//! 3. dikirim bersama extra stanza node `biz > interactive > native_flow`,
-//!    lihat [`biz_node`].
+//! 3. `whatsapp-rust` 0.8 menyisipkan `<biz>` otomatis dari isi pesan
+//!    (`viewOnceMessage` dibongkar saat deteksi `interactiveMessage`).
 //!
 //! Bentuk legacy (`ListMessage`, `interactiveButtons` telanjang) relay-nya
 //! sukses tapi WA membuangnya diam-diam — tidak ada yang muncul di chat.
@@ -152,11 +152,11 @@ pub fn build_list() -> wa::Message {
     kartu_to_message(&kartu, None, None)
 }
 
-/// Extra stanza node wajib supaya WA merender kartu native-flow.
+/// Bentuk `<biz>` minimal yang dipakai helper tombol komunitas,
+/// `biz > interactive > native_flow`.
 ///
-/// Bentuknya mengikuti `getAdditionalNode` onigis
-/// (`lib/WABinary/generic-utils.js:139`): `biz` dengan `interactive/native_flow`.
-/// Tanpa node ini server menerima stanza tapi klien tidak merender kartu.
+/// Kartu native-flow TIDAK memakai helper ini: 0.8 menyisipkan `<biz>` sendiri
+/// dari isi pesan; node manual ditolak sebagai duplicate stanza child.
 ///
 /// `attrs` bisnis (`actual_actors`/`host_storage`/`privacy_mode_ts`) dan anak
 /// `engagement{customer_service_state:open}` SENGAJA tidak dikirim: keduanya

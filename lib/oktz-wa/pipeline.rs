@@ -22,7 +22,7 @@
 //!
 //! Media: `Reply::Image` / `Sticker` / `Video` / `Audio` / `Document` membawa
 //! [`MediaSource`]. Tidak ada "kirim dari URL" di whatsapp-rust — `Client::upload`
-//! (`whatsapp-rust-0.7.0/src/upload.rs:409`) hanya menerima `Vec<u8>`, jadi
+//! (`whatsapp-rust/src/upload.rs:409`) hanya menerima `Vec<u8>`, jadi
 //! `Url`/`Path` di-resolve ke byte dulu ([`load_media`]) sebelum upload.
 
 use std::collections::{HashMap, HashSet, VecDeque};
@@ -33,7 +33,6 @@ use std::pin::Pin;
 use std::sync::{Arc, Mutex, OnceLock, RwLock};
 use std::time::Instant;
 
-use crate::cards::biz_node;
 use crate::grup_event::{self, AksiGrup, UpdateGrup};
 use crate::pesan_grup::{self, KonteksPesan};
 use crate::reply_variant;
@@ -1334,7 +1333,8 @@ pub trait MessageSender: Send + Sync {
         })
     }
 
-    /// Kirim kartu native-flow (`interactiveMessage` + node `biz`).
+    /// Kirim kartu native-flow (`interactiveMessage`; `<biz>` disisipkan
+    /// whatsapp-rust dari isi pesan).
     ///
     /// Default-nya merakit kartu tanpa media header lalu mengirimnya — cukup
     /// untuk pengirim stub (test) dan untuk kartu tanpa gambar. Pengirim
@@ -1544,7 +1544,7 @@ impl MessageSender for ClientSender {
     }
 
     /// `client.pn()` / `client.lid()`
-    /// (`whatsapp-rust-0.7.0/src/client/accessors.rs:356,361`).
+    /// (`whatsapp-rust/src/client/accessors.rs:356,361`).
     fn bot_addressing_jid(&self, chat: &str) -> AddressingBox<'_> {
         let client = self.client.clone();
         let chat = chat.to_string();
@@ -1575,7 +1575,7 @@ impl MessageSender for ClientSender {
                     None => preview.bytes.clone(),
                 };
                 // `MediaType::LinkThumbnail` = `thumbnail-link`
-                // (`wacore-0.7.0/src/download.rs:83,99`).
+                // (`wacore/src/download.rs:83,99`).
                 //
                 // `socket.js:1240-1242` — upload gagal BUKAN error: JS
                 // fallback `jpegThumbnail = imgBuf` (thumbnail mentah) lalu
@@ -1786,7 +1786,7 @@ impl MessageSender for ClientSender {
     ///
     /// Urutannya meniru JS (`menu.js:594`): upload gambar header dulu
     /// (`prepareWAMessageMedia`), lalu rakit `interactiveMessage`-nya, lalu
-    /// kirim bersama node `biz`.
+    /// kirim — `<biz>` disisipkan whatsapp-rust dari isi pesan.
     fn send_card(
         &self,
         to: &str,
@@ -1896,8 +1896,8 @@ impl MessageSender for ClientSender {
         })
     }
 
-    /// `Client::send_reaction` (`whatsapp-rust-0.7.0/src/features/reaction.rs:35`)
-    /// dengan `MessageContext::message_key()` (`bot.rs:172`) sebagai target.
+    /// `Client::send_reaction_raw` (whatsapp-rust 0.8) dengan
+    /// `MessageContext::message_key()` (`bot.rs:172`) sebagai target.
     fn react(&self, chat: &str, target: &wa::MessageKey, emoji: &str) -> SendBox<'_> {
         let client = self.client.clone();
         let chat = chat.to_string();
@@ -1918,7 +1918,7 @@ impl MessageSender for ClientSender {
 
 /// Client HTTP untuk [`MediaSource::Url`]. Satu instance per proses —
 /// `UreqHttpClient::new()` membangun connection pool
-/// (`whatsapp-rust-ureq-http-client-0.7.0/src/lib.rs:47`), dan fetch media
+/// (`whatsapp-rust-ureq-http-client/src/lib.rs:47`), dan fetch media
 /// cukup sering.
 fn http_client() -> &'static UreqHttpClient {
     static HTTP: OnceLock<UreqHttpClient> = OnceLock::new();
@@ -2063,7 +2063,7 @@ pub struct QuoteSource {
 
 impl QuoteSource {
     /// Dari pesan inbound yang memicu (`context_info.stanzaId` + `participant` +
-    /// `quotedMessage` — `waproto-0.7.0/src/whatsapp.proto:1624-1631`).
+    /// `quotedMessage` — `waproto/src/whatsapp.proto:1624-1631`).
     pub fn from_inbound(m: &InboundMessage) -> Option<Self> {
         Some(Self {
             stanza_id: m.info.id.as_str().to_string(),
@@ -2302,12 +2302,12 @@ pub struct PendingPreview {
 /// `UploadResponse` → `wa::Message` siap kirim.
 ///
 /// Image memakai builder resmi library (`media::image_message`,
-/// `whatsapp-rust-0.7.0/src/media.rs:67`) supaya tidak merakit sendiri field
+/// `whatsapp-rust/src/media.rs:67`) supaya tidak merakit sendiri field
 /// CDN-nya. Untuk sticker library TIDAK menyediakan builder
 /// (`media.rs:66-176` hanya `image_message`/`video_message`/
 /// `document_message`/`audio_message`), jadi `stickerMessage` dirakit dari
 /// `UploadResponse` dengan field yang sama seperti builder image
-/// (`waproto-0.7.0/src/whatsapp.proto:1584-1609`).
+/// (`waproto/src/whatsapp.proto:1584-1609`).
 fn build_media_message(kind: MediaKind, up: UploadResponse, media: &PendingMedia) -> wa::Message {
     let mut ci = if media.mentions.is_empty() && media.quote.is_none() {
         None
@@ -2570,7 +2570,7 @@ fn image_options(
     o
 }
 
-/// `video_message` (`whatsapp-rust-0.7.0/src/media.rs:92`). Mimetype bawaannya
+/// `video_message` (`whatsapp-rust/src/media.rs:92`). Mimetype bawaannya
 /// `video/mp4`, sama seperti yang WA kirim untuk `{ video }`.
 fn video_options(
     media: &PendingMedia,
@@ -2740,12 +2740,12 @@ fn is_ordered(reply: &Reply) -> bool {
 /// - `Text` → mengutip pemicu dan menyebut pengirim secara default
 ///   (`serialize.js:983-1010`). Tanpa pemicu dan tanpa mention → `conversation`
 ///   polos; kalau ada → `extendedTextMessage` + `context_info.mentioned_jid`
-///   (`waproto-0.7.0/src/whatsapp.proto:1629`).
+///   (`waproto/src/whatsapp.proto:1629`).
 /// - `NoQuote` → `quoted: false`, `TextNoMention` → `mentions: []`.
 /// - `TextQuoted` → sama, ditambah `context_info.quoted_message`. Tanpa
 ///   `quote`, teks tetap terkirim tapi quote hilang.
-/// - `Interactive` → `Card::new(body).to_message()` + node `biz`
-///   (bentuk yang sudah terbukti, `crate::cards`).
+/// - `Interactive` → `Card::new(body).to_message()`; `<biz>` otomatis dari isi
+///   pesan (bukan node manual, `crate::cards`).
 /// - `Image` / `Sticker` / `Video` / `Audio` / `Document` → [`Rendered::media`]
 ///   terisi, `message` sengaja kosong: byte-nya harus di-upload dulu sebelum ada
 ///   pesan yang bisa dikirim. `media: None` → `Err(MediaSourceMissing)`, bukan
@@ -3130,10 +3130,10 @@ pub fn render_reply(
                 });
             Ok(Some(Rendered {
                 message: wa::Message::default(),
-                // Node `<biz>` wajib: tanpa itu server menerima stanza tapi
-                // klien tidak merender kartu (`onigis` auto-inject lewat
-                // `getAdditionalNode`). Bentuk node meminimalkan label bisnis.
-                extra_nodes: vec![biz_node()],
+                // whatsapp-rust 0.8 membongkar wrapper `viewOnceMessage` saat
+                // mendeteksi `interactiveMessage`, lalu menyisipkan `<biz>`
+                // sendiri. Node manual ditolak (duplicate stanza child).
+                extra_nodes: Vec::new(),
                 media: None,
                 card: Some((**kartu).clone()),
                 card_header_media: header_media,
@@ -3197,7 +3197,7 @@ pub(crate) fn text_message(
     quote: Option<&QuoteSource>,
 ) -> wa::Message {
     if mentions.is_empty() && quote.is_none() {
-        // `MessageBuilderExt::text` (wacore-0.7.0/src/proto_helpers.rs:105) —
+        // `MessageBuilderExt::text` (wacore/src/proto_helpers.rs:105) —
         // `conversation` polos, paling kecil di wire.
         wa::Message::text(text)
     } else {
@@ -3691,7 +3691,7 @@ pub fn extract_body(m: &wa::Message) -> Option<String> {
 const ENERGI_EXCEEDED: &str = "⚡ Energi habis!";
 
 /// `MessageKey` untuk pesan inbound — port `MessageContext::message_key`
-/// (`whatsapp-rust-0.7.0/src/bot.rs:172-182`).
+/// (`whatsapp-rust/src/bot.rs:172-182`).
 ///
 /// `MessageContext` adalah struct yang butuh `Arc<Client>`, sedangkan pipeline
 /// hanya pegang `Arc<dyn MessageSender>` yang mungkin tidak punya Client sama
@@ -3746,7 +3746,7 @@ impl RosterSource for ClientSender {
     /// `Groups::get_metadata` mengembalikan `GroupMetadata.participants:
     /// Vec<GroupParticipant>` (`features/groups.rs:151,236`) dengan
     /// `participant_type: ParticipantType` = `Member | Admin | SuperAdmin`
-    /// (`wacore-0.7.0/src/iq/groups.rs:184`) — persis tri-state yang dibaca
+    /// (`wacore/src/iq/groups.rs:184`) — persis tri-state yang dibaca
     /// JS lewat `p.admin`.
     fn roster(&self, chat: &str) -> SendBoxRoster<'_> {
         let client = self.client.clone();
@@ -3824,7 +3824,7 @@ fn gabung_identitas(identitas: Value, entri: Value) -> Value {
 ///
 /// Dipisah dari I/O supaya pemetaannya bisa diuji terhadap tipe asli
 /// `whatsapp_rust` tanpa `Client`. `ParticipantType` = `Member | Admin |
-/// SuperAdmin` (`wacore-0.7.0/src/iq/groups.rs:184`) dibaca lewat
+/// SuperAdmin` (`wacore/src/iq/groups.rs:184`) dibaca lewat
 /// `is_admin()`/`is_super_admin()` (`features/groups.rs:246,250`), persis dua
 /// nilai yang diporn plugin JS lewat `p.admin`.
 pub fn roster_from(meta: &GroupMetadata, bot_jids: &[String]) -> GroupRoster {
@@ -4269,7 +4269,7 @@ pub struct Pipeline {
     /// Handler yang sudah dibungkus — satu per plugin.
     wrapped: Mutex<WrappedHandlers>,
     /// Wajib disimpan: `Subscription` unsubscribe saat di-drop
-    /// (wacore-0.7.0/src/types/events.rs:538-544).
+    /// (wacore/src/types/events.rs:538-544).
     subscription: Mutex<Option<Subscription>>,
     worker_tasks: Mutex<Vec<tokio::task::JoinHandle<()>>>,
     boot_ms: std::sync::atomic::AtomicI64,
@@ -5992,9 +5992,9 @@ impl Pipeline {
     /// Daftarkan handler ke bus event dan mulai task async pemroses.
     ///
     /// Aman dipanggil lebih dari sekali: `Event::Connected` dikirim ulang per
-    /// generasi koneksi (`whatsapp-rust-0.7.0/src/client/lifecycle.rs:230`),
+    /// generasi koneksi (`whatsapp-rust/src/client/lifecycle.rs:230`),
     /// jadi reconnect menjalankan `on_ready` lagi. `Subscription` lama di-drop
-    /// (`wacore-0.7.0/src/types/events.rs:538-544`) → handler lama unsubscribe
+    /// (`wacore/src/types/events.rs:538-544`) → handler lama unsubscribe
     /// → `tx`-nya hilang → task lama keluar dari [`Pipeline::run`]. Kalau tidak,
     /// dua loop hidup dan satu pesan dibalas dua kali.
     pub fn attach(self: &Arc<Self>, client: &Arc<Client>) {
@@ -6777,7 +6777,7 @@ impl Pipeline {
                     });
                     match self
                         .sender
-                        .send_card(&u.id, kartu.clone(), header, None, vec![biz_node()])
+                        .send_card(&u.id, kartu.clone(), header, None, Vec::new())
                         .await
                     {
                         Ok(()) => {
@@ -6797,7 +6797,7 @@ impl Pipeline {
                 if !terkirim
                     && let Err(e) = self
                         .sender
-                        .send_card(&u.id, kartu, None, None, vec![biz_node()])
+                        .send_card(&u.id, kartu, None, None, Vec::new())
                         .await
                 {
                     tracing::warn!(error = %e, grup = %u.id, "kartu welcome gagal");
@@ -7981,13 +7981,12 @@ mod tests {
     }
 
     #[test]
-    fn interactive_reuses_card_dengan_biz_node() {
+    fn interactive_tidak_kirim_biz_node_manual() {
         let r = render_reply(&Reply::interactive("pilih"), &ReplyTarget::default())
             .unwrap()
             .unwrap();
-        // Wajib untuk render kartu; `onigis` menambahkannya otomatis.
-        assert_eq!(r.extra_nodes.len(), 1, "kartu wajib membawa node biz");
-        assert_eq!(r.extra_nodes[0].tag.as_ref(), "biz");
+        // 0.8 menyisipkan `<biz>` dari isi pesan; node manual ditolak.
+        assert!(r.extra_nodes.is_empty(), "biz tidak boleh dikirim manual");
         let kartu = r.card.as_ref().expect("kartu harus ada");
         assert_eq!(kartu.body, "pilih");
         let msg = crate::cards::kartu_to_message(kartu, None, None);
@@ -8931,7 +8930,7 @@ mod tests {
     #[test]
     fn media_kind_maps_to_the_library_upload_type() {
         // `MediaType::Image` dan `MediaType::Sticker` sama-sama ke
-        // `/mms/image` (wacore-0.7.0/src/download.rs:91) — persis WA Web.
+        // `/mms/image` (wacore/src/download.rs:91) — persis WA Web.
         assert_eq!(MediaKind::Image.upload_type(), MediaType::Image);
         assert_eq!(MediaKind::Sticker.upload_type(), MediaType::Sticker);
         assert_eq!(

@@ -382,7 +382,7 @@ fn link_preview(input: &VariantInput<'_>) -> PendingMedia {
     ext.matched_text = Some(website.to_string());
     // `canonicalUrl` hanya ada di `ConsumerApplication.ExtendedTextMessage`,
     // BUKAN di `Message.ExtendedTextMessage` yang dipakai oneof pesan
-    // (`waproto-0.7.0/src/whatsapp.proto:3209-3241`) — `matchedText` yang
+    // (`waproto/src/whatsapp.proto:3209-3241`) — `matchedText` yang
     // membawa URL yang sama di wire, seperti `sendPreview` JS
     // (`socket.js:1207-1211`).
     ext.title = Some(nama_bot(input.config));
@@ -480,7 +480,7 @@ fn kartu_lokasi(input: &VariantInput<'_>) -> wa::Message {
     // `locationMessage: { degreesLatitude, degreesLongitude, name, address }`
     // di JS (`:1146-1153`) adalah `Message.LocationMessage` — field latitude
     // ada langsung di sana, BUKAN `ConsumerApplication.Location`
-    // (`waproto-0.7.0/src/whatsapp.proto:3663-3676` vs `:1518-1521`).
+    // (`waproto/src/whatsapp.proto:3663-3676` vs `:1518-1521`).
     let lokasi = {
         let mut l = wa::message::LocationMessage::default();
         l.degrees_latitude = Some(0.0);

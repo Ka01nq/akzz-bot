@@ -2,7 +2,7 @@
 //!
 //! Padanan `downloadContentFromMessage` di `serialize.js:1669` (`m.download`)
 //! dan `:543` (`m.quoted.download`). Di Rust jalurnya `Client::download`
-//! (`whatsapp-rust-0.7.0/src/download.rs:531`) yang menerima proto media
+//! (`whatsapp-rust/src/download.rs:531`) yang menerima proto media
 //! mentah sebagai `Downloadable`.
 //!
 //! Tiga hal yang perlu diketahui pembaca modul ini:

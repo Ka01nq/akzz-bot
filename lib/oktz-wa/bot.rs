@@ -912,7 +912,7 @@ where
 /// ## Batas yang jujur: jendela di `Connected`
 ///
 /// `Event::Connected` dikirim per generasi koneksi
-/// (`whatsapp-rust-0.7.0/src/client/lifecycle.rs:230`) dan handler-nya
+/// (`whatsapp-rust/src/client/lifecycle.rs:230`) dan handler-nya
 /// dijalankan pada task terpisah (`src/bot.rs:344-356`), bukan inline. Jadi
 /// ada secara teoretis `Event::Messages` yang bisa ter-dispatch sebelum
 /// `subscribe` selesai. Jendelanya dibuat sekecil mungkin dengan mengerjakan
@@ -925,15 +925,14 @@ where
 ///
 /// # Batas urutan 401 (bukan jaminan)
 ///
-/// whatsapp-rust 0.7.0 tidak punya hook pra-logout. Pada
-/// `<stream:error code="401">` `handle_stream_error` sudah men-clear
-/// `enable_auto_reconnect` dan menandai `should_disconnect` **sebelum**
-/// `Event::LoggedOut` keluar ke handler mana pun
-/// (whatsapp-rust-0.7.0 `src/client/node_io.rs:1789-1801`), dan supervision
-/// loop sudah `break` + `stop_supervision_loop()` kalau flag itu masih
-/// `false` saat dibaca (`src/client/lifecycle.rs:641-644`). Jadi guard ini
-/// mitigasi (menghidupkan lagi flag dan memanggil ulang `Client::run()`),
-/// bukan penjamin: ada jendela mati selama grace di mana socket sudah turun.
+/// whatsapp-rust 0.8 memperlakukan `<stream:error code="401">` sebagai
+/// `Forbidden` = terminal: `stop_auto_reconnect_permanently()` dipanggil
+/// **sebelum** `Event::LoggedOut` keluar ke handler mana pun. Guard ini hanya
+/// mitigasi untuk logout PALSU (server belum mengirim 401): grace memanggil
+/// ulang `set_auto_reconnect(true)` + `Client::run()`. Untuk 401 sungguhan,
+/// `run()` balik `AutoReconnectDisabled` — pemulihan butuh Client baru dari
+/// store (lihat `pairing_run.rs`). Ada jendela mati selama grace di mana
+/// socket sudah turun.
 ///
 /// Yang sudah diperiksa dan sengaja TIDAK dipakai untuk "memperbaiki" urutan:
 /// [`Bot::with_event_handler`] (raw handler) disubscribe langsung ke bus

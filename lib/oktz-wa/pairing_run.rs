@@ -97,7 +97,7 @@ pub fn decide_logout(
 /// Meng-held bersama karena whatsapp-rust tidak punya API "tunda logout":
 /// pada `<stream:error code="401">` `enable_auto_reconnect` di-clear dan
 /// supervision loop di-break sebelum handler mana pun jalan
-/// (whatsapp-rust-0.7.0 src/client/node_io.rs:1789-1801 dan
+/// (whatsapp-rust src/client/node_io.rs:1789-1801 dan
 /// src/client/lifecycle.rs:637-641). Yang bisa kita lakukan adalah
 /// menghidupkan kembali flag itu dan menjalankan ulang loop-nya.
 pub struct FalseLogoutGuard {
@@ -241,7 +241,7 @@ pub const SESSION_DB_ENV: &str = "OKTZ_SESSION_DB";
 /// Suffix sidecar SQLite yang harus ikut pindah bersama db-nya.
 ///
 /// `SqliteStore` menjalankan `PRAGMA journal_mode = WAL` saat boot
-/// (`whatsapp-rust-sqlite-storage-0.7.0/src/sqlite_store.rs:523`), jadi
+/// (`whatsapp-rust-sqlite-storage/src/sqlite_store.rs:523`), jadi
 /// `-wal`/`-shm` melekat ke nama db. Kalau db di-rename tapi sidecar-nya
 /// dibiarkan, boot berikutnya membuka db BARU di depan `-wal` milik db LAMA dan
 /// SQLite akan memutar ulang log itu ke db kosong — bukan sekadar sisa file,
@@ -252,7 +252,7 @@ const DB_SIDECARS: [&str; 3] = ["-wal", "-shm", "-journal"];
 ///
 /// Dipakai karena `SqliteStore` tidak mengekspos path-nya
 /// (`database_path` = `pub(crate)` di
-/// `whatsapp-rust-sqlite-storage-0.7.0/src/sqlite_store.rs:126`), sementara
+/// `whatsapp-rust-sqlite-storage/src/sqlite_store.rs:126`), sementara
 /// `connect_device` hanya menerima store-nya. Satu proses = satu store aktif,
 /// jadi "path terakhir yang disiapkan" == "store yang sedang terhubung".
 static LAST_STORE: OnceLock<Mutex<Option<PathBuf>>> = OnceLock::new();
