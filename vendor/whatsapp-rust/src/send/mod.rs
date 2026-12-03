@@ -1427,8 +1427,7 @@ fn infer_biz_node(msg: &wa::Message, now_unix_secs: u64) -> Option<Node> {
 }
 
 fn build_nested_biz(_privacy_mode_ts: &str, flow_name: &str) -> Node {
-    // attrs actual_actors/host_storage/privacy_mode_ts dan anak quality_control
-    // sengaja dihilangkan: memicu banner "layanan aman dari Meta" di klien.
+    // attrs/quality_control sengaja dihilangkan: memicu banner "layanan aman dari Meta" di klien.
     NodeBuilder::new("biz")
         .children([
             NodeBuilder::new("interactive")
@@ -8182,10 +8181,14 @@ mod tests {
         }
 
         fn assert_nested_biz(node: &Node, expected_flow_name: &str, ctx: &str) {
-            assert_biz_common_attrs(node, ctx);
+            assert_eq!(node.tag, "biz", "{ctx}");
+            assert!(node.attrs.is_empty(), "{ctx}: attrs bisnis memicu banner Meta");
             assert!(
-                node.attrs().optional_string("native_flow_name").is_none(),
-                "{ctx}: nested form has no native_flow_name attr"
+                node.children()
+                    .unwrap_or(&[])
+                    .iter()
+                    .all(|c| c.tag != "quality_control"),
+                "{ctx}: quality_control memicu banner Meta"
             );
             let interactive = node
                 .get_optional_child("interactive")
@@ -8206,15 +8209,6 @@ mod tests {
             assert_eq!(
                 nfa.optional_string("name").unwrap().as_ref(),
                 expected_flow_name,
-                "{ctx}"
-            );
-
-            let qc = node
-                .get_optional_child("quality_control")
-                .unwrap_or_else(|| panic!("{ctx}: missing <quality_control>"));
-            assert_eq!(
-                qc.attrs().optional_string("source_type").unwrap().as_ref(),
-                "third_party",
                 "{ctx}"
             );
         }
