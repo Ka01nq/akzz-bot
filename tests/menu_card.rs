@@ -113,14 +113,9 @@ async fn menu_dikirim_sebagai_kartu_native_flow_dengan_node_biz() {
     let (chat, pesan, node) = &terkirim[0];
     assert_eq!(chat, CHAT, "balasan harus dikirim ke chat asal");
 
-    // Node `biz` wajib; tanpa itu WA tidak merender kartu.
-    let biz = node
-        .iter()
-        .find(|n| n.tag == "biz")
-        .unwrap_or_else(|| panic!("node biz wajib ada: {node:?}"));
-    // Attrs bisnis (`host_storage` dll.) bikin WhatsApp menempel notice
-    // "layanan aman Meta" di DM — harus tidak ada.
-    assert!(biz.attrs.is_empty(), "biz tidak boleh punya attrs bisnis");
+    // 0.8 menyisipkan `<biz>` sendiri dari isi pesan; bot tidak mengirim
+    // node manual (duplicate stanza child ditolak klien).
+    assert!(node.is_empty(), "biz tidak boleh dikirim manual: {node:?}");
 
     // Kartu dibungkus `viewOnceMessage` (tipe `FutureProofMessage`).
     let view = pesan
