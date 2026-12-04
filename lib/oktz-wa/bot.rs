@@ -1,5 +1,5 @@
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 
 use anyhow::{Context, Result};
 use oktz_plugin_api::UreqHttp;
@@ -32,6 +32,51 @@ pub const SETTINGS_ENV: &str = "OKTZ_SETTINGS";
 /// namespace prefiks pada kunci dedup/spam (`handler.js:926, 1508`), jadi nilai
 /// tetap yang penting, bukan formatnya.
 pub const DEFAULT_BOT_ID: &str = "oktz";
+
+/// Semua jalur dan identitas yang dipakai satu koneksi.
+///
+/// Bot utama membangunnya dari env sekali di startup; jadibot membangunnya
+/// eksplisit dari `path_jadibot` masing-masing.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ConnectionParams {
+    pub creds_path: PathBuf,
+    pub settings_path: PathBuf,
+    pub store_path: PathBuf,
+    pub bot_id: String,
+    pub session_scope: String,
+}
+
+/// Config dibaca sekali di jalur startup (`ConnectionParams::from_env`) supaya
+/// koneksi jadibot yang di-spawn tidak memanggil `Config::load()` lagi.
+static KONFIG: OnceLock<oktz_core::config::Config> = OnceLock::new();
+
+impl ConnectionParams {
+    pub fn from_env() -> Result<Self> {
+        let cfg = oktz_core::config::Config::load().context("baca config.json")?;
+        let cfg = KONFIG.get_or_init(|| cfg);
+
+        let creds_path = resolve_creds_path(None, oktz_core::env::Env::get(CREDS_ENV).as_deref())
+            .unwrap_or_default();
+        let creds = load_guard_creds(Some(creds_path.to_str().unwrap_or_default()));
+        let store_path = oktz_core::env::Env::get(pairing_run::SESSION_DB_ENV)
+            .map(|v| v.trim().to_string())
+            .filter(|v| !v.is_empty())
+            .map(PathBuf::from)
+            .or_else(pairing_run::remembered_store_path)
+            .unwrap_or_else(|| PathBuf::from("database/wa/oktz-run.db"));
+
+        Ok(Self {
+            creds_path,
+            settings_path: settings_path(
+                &cfg.database.path,
+                oktz_core::env::Env::get(SETTINGS_ENV).as_deref(),
+            ),
+            store_path,
+            bot_id: bot_id_from(&creds),
+            session_scope: "main".to_string(),
+        })
+    }
+}
 
 /// Lokasi settings store yang dibaca router: `users` / `groups` / `settings`.
 ///
@@ -300,6 +345,9 @@ pub struct PipelineWiring {
     turso_task: Mutex<Option<tokio::task::JoinHandle<()>>>,
     /// Mtime db session yang terakhir ter-snapshot ke Turso.
     session_mtime_terakhir: Mutex<Option<u128>>,
+    session_scope: String,
+    session_creds_path: Option<PathBuf>,
+    session_store_path: Option<PathBuf>,
 }
 
 /// Bangun [`PipelineWiring`] dari lokasi store, owner, dan bot id.
@@ -347,6 +395,9 @@ pub fn wiring_from_with_config(
         turso: Mutex::new(None),
         turso_task: Mutex::new(None),
         session_mtime_terakhir: Mutex::new(None),
+        session_scope: "main".to_string(),
+        session_creds_path: None,
+        session_store_path: None,
     })
 }
 
@@ -383,7 +434,7 @@ impl PipelineWiring {
                 }
                 // Snapshot session pertama (best-effort): db utuh → session_state.
                 if let Some(db_path) = self.session_db_path() {
-                    match snapshot_session_to_turso(&store, &conn, &db_path).await {
+                    match self.snapshot_session(&store, &conn, &db_path).await {
                         Ok(true) => tracing::info!("[turso] session_state tersimpan"),
                         Ok(false) => {}
                         Err(e) => {
@@ -399,6 +450,9 @@ impl PipelineWiring {
     /// Lokasi db session SQLite, kalau ada. `database/wa/oktz-run.db` mengikuti
     /// `main.rs::run`.
     fn session_db_path(&self) -> Option<PathBuf> {
+        if let Some(path) = &self.session_store_path {
+            return path.exists().then(|| path.clone());
+        }
         // Turunan settings.json → database dir → sibling `wa/oktz-run.db`.
         // settings.json bisa di root `database/` (sibling `wa/`) atau di
         // `database/main/` (parent berisi `wa/`).
@@ -411,6 +465,21 @@ impl PipelineWiring {
                 .join("oktz-run.db"),
         ];
         kandidat.into_iter().find(|p| p.exists())
+    }
+
+    async fn snapshot_session(
+        &self,
+        store: &oktz_store::turso::TursoStore,
+        conn: &libsql::Connection,
+        db_path: &Path,
+    ) -> Result<bool> {
+        match &self.session_creds_path {
+            Some(creds) => {
+                snapshot_session_to_turso_with(store, conn, db_path, creds, &self.session_scope)
+                    .await
+            }
+            None => snapshot_session_to_turso(store, conn, db_path).await,
+        }
     }
 
     /// Boot sync store JSON — tiga cabang (plan Review Focus #2/#3):
@@ -523,7 +592,7 @@ impl PipelineWiring {
                 // hook tulisan store.
                 if ada_tulisan_disk
                     && let Some(db_path) = self.session_db_path()
-                    && let Err(e) = snapshot_session_to_turso(&store, &conn, &db_path).await
+                    && let Err(e) = self.snapshot_session(&store, &conn, &db_path).await
                 {
                     tracing::warn!(error = %e, "[turso] snapshot session gagal; dicoba lagi nanti");
                     self.kembalikan_tulisan_disk_session();
@@ -947,16 +1016,6 @@ where
 /// terkuras dalam hitungan detik. Reconnect yang tertunda grace adalah
 /// perilaku yang benar, jadi wiring yang sudah direview itu dibiarkan apa
 /// Snapshot sesi utuh → Turso `session_state` scope `main`.
-///
-/// Pengganti mirror per-baris: db SQLite utuh (VACUUM INTO → gzip → base64)
-/// + creds.json + sidik identitas, satu row. Restore tinggal tulis balik file.
-///
-/// Guard anti-zombie: sidik creds aktif (`CREDS_ENV`) HARUS == isi marker
-/// `<db>.ident`. Tidak cocok / marker hilang = `Ok(false)` tanpa menulis —
-/// sesi yang baru di-purge tidak boleh ditulis balik ke Turso.
-///
-/// Diesel dipakai untuk VACUUM INTO (bukan libsql `core`) supaya `libsql`
-/// tetap remote-only — lihat komentar `Cargo.toml` soal duplicate symbol.
 pub async fn snapshot_session_to_turso(
     store: &oktz_store::turso::TursoStore,
     conn: &libsql::Connection,
@@ -966,7 +1025,28 @@ pub async fn snapshot_session_to_turso(
     else {
         return Ok(false);
     };
-    let Some(sidik) = sidik_aktif_dengan_marker(&creds_path, db_path)? else {
+    snapshot_session_to_turso_with(store, conn, db_path, &creds_path, "main").await
+}
+
+/// Snapshot sesi utuh → `session_state` pada `scope` dan creds eksplisit.
+///
+/// Pengganti mirror per-baris: db SQLite utuh (VACUUM INTO → gzip → base64)
+/// + creds.json + sidik identitas, satu row. Restore tinggal tulis balik file.
+///
+/// Guard anti-zombie: sidik creds HARUS == isi marker `<db>.ident`. Tidak
+/// cocok / marker hilang = `Ok(false)` tanpa menulis — sesi yang baru di-purge
+/// tidak boleh ditulis balik ke Turso.
+///
+/// Diesel dipakai untuk VACUUM INTO (bukan libsql `core`) supaya `libsql`
+/// tetap remote-only — lihat komentar `Cargo.toml` soal duplicate symbol.
+pub async fn snapshot_session_to_turso_with(
+    store: &oktz_store::turso::TursoStore,
+    conn: &libsql::Connection,
+    db_path: &Path,
+    creds_path: &Path,
+    scope: &str,
+) -> anyhow::Result<bool> {
+    let Some(sidik) = sidik_aktif_dengan_marker(creds_path, db_path)? else {
         return Ok(false);
     };
     // Db harus sudah ada: `establish` di bawah MEMBUAT db kosong kalau purge
@@ -974,7 +1054,7 @@ pub async fn snapshot_session_to_turso(
     if !db_path.exists() {
         return Ok(false);
     }
-    let creds = std::fs::read_to_string(&creds_path).context("baca creds.json")?;
+    let creds = std::fs::read_to_string(creds_path).context("baca creds.json")?;
 
     // VACUUM INTO = snapshot konsisten tanpa membaca file yang sedang ditulis.
     let tmp = db_path.with_extension("vacuum");
@@ -996,14 +1076,14 @@ pub async fn snapshot_session_to_turso(
     // Guard kedua, tepat SEBELUM tulis: VACUUM+gzip memakan waktu, dan purge
     // logout bisa selesai di antaranya. Tanpa cek ulang, snapshot ini menulis
     // balik sesi yang baru di-purge (zombie). Sidik wajib masih sama.
-    if sidik_aktif_dengan_marker(&creds_path, db_path)?.as_deref() != Some(sidik.as_str()) {
+    if sidik_aktif_dengan_marker(creds_path, db_path)?.as_deref() != Some(sidik.as_str()) {
         tracing::info!("[turso] sesi berubah saat snapshot; tulis dibatalkan (anti-zombie)");
         return Ok(false);
     }
 
     let db_b64 = oktz_store::gzip_b64(&raw)?;
     store
-        .put_session_state(conn, "main", &creds, &db_b64, &sidik)
+        .put_session_state(conn, scope, &creds, &db_b64, &sidik)
         .await?;
     Ok(true)
 }
@@ -1081,14 +1161,28 @@ where
     F: Fn(Arc<Client>) -> Fut + Send + Sync + 'static,
     Fut: std::future::Future<Output = ()> + Send + 'static,
 {
-    let creds = load_guard_creds(None);
+    let params = ConnectionParams::from_env().context("rakit param koneksi utama")?;
+    connect_device_with_params(&params, store, on_ready).await
+}
+
+/// Seperti [`connect_device`], tapi jalur creds/settings/store, `bot_id`, dan
+/// scope Turso diambil dari [`ConnectionParams`], bukan dari env.
+pub async fn connect_device_with_params<F, Fut>(
+    params: &ConnectionParams,
+    store: SqliteStore,
+    on_ready: F,
+) -> Result<BotHandle>
+where
+    F: Fn(Arc<Client>) -> Fut + Send + Sync + 'static,
+    Fut: std::future::Future<Output = ()> + Send + 'static,
+{
+    let creds = load_guard_creds(Some(params.creds_path.to_str().unwrap_or_default()));
+    let cfg = KONFIG
+        .get()
+        .cloned()
+        .unwrap_or_else(oktz_core::config::Config::default);
     spawn_prune_task(store.clone());
 
-    let cfg = oktz_core::config::Config::load().context("baca config.json")?;
-    let settings = settings_path(
-        &cfg.database.path,
-        oktz_core::env::Env::get(SETTINGS_ENV).as_deref(),
-    );
     let (turso_conn, interval) = if cfg.turso.enabled && !cfg.turso.url.is_empty() {
         (
             Some(oktz_store::turso::TursoStore::bare(
@@ -1101,12 +1195,17 @@ where
         (None, std::time::Duration::from_secs(15))
     };
     let wiring = match wiring_from_with_config(
-        &settings,
+        &params.settings_path,
         cfg.owner_numbers.clone(),
         bot_id_from(&creds),
         cfg.runtime(),
     ) {
-        Ok(w) => {
+        Ok(mut w) => {
+            w.session_scope = params.session_scope.clone();
+            if !params.creds_path.as_os_str().is_empty() {
+                w.session_creds_path = Some(params.creds_path.clone());
+            }
+            w.session_store_path = Some(params.store_path.clone());
             // Mirror Turso (Task 2/4 plan): boot sync sekali, lalu flush
             // write-behind tiap interval. Turso mati = warning, bukan gagal
             // boot.
@@ -1121,20 +1220,23 @@ where
         Err(e) => {
             tracing::error!(
                 error = %e,
-                settings = %settings.display(),
+                settings = %params.settings_path.display(),
                 "pipeline pesan tidak aktif; command inbound tidak akan dibalas"
             );
             None
         }
     };
     if wiring.is_some() {
-        tracing::info!(settings = %settings.display(), "pipeline pesan siap");
+        tracing::info!(settings = %params.settings_path.display(), "pipeline pesan siap");
     }
 
     let (handle, _guard) = connect_device_guarded_with_turso(
         store,
         creds,
-        PurgePlan::resolve(),
+        PurgePlan::new(
+            Some(params.store_path.clone()),
+            Some(params.creds_path.clone()),
+        ),
         turso_conn,
         move |client: Arc<Client>| {
             if let Some(w) = &wiring {
@@ -1306,6 +1408,90 @@ mod tests {
         }
 
         unsafe { std::env::remove_var(CREDS_ENV) };
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn snapshot_memakai_scope_dari_param() {
+        let dir = std::env::temp_dir().join(format!(
+            "oktz-snapshot-scope-{}",
+            SEQ_TEST.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let db = dir.join("jadibot.db");
+        {
+            use diesel::RunQueryDsl;
+            use diesel::connection::Connection;
+            let mut c = diesel::sqlite::SqliteConnection::establish(&db.to_string_lossy()).unwrap();
+            diesel::sql_query("CREATE TABLE t (a TEXT)")
+                .execute(&mut c)
+                .unwrap();
+            diesel::sql_query("INSERT INTO t (a) VALUES ('satu')")
+                .execute(&mut c)
+                .unwrap();
+        }
+        let d = wacore::store::Device {
+            pn: "6285143885645:59@s.whatsapp.net".parse().ok(),
+            registration_id: 6281,
+            ..Default::default()
+        };
+        let creds_json = serde_json::to_string(&crate::creds::device_ke_creds_json(&d)).unwrap();
+        let sidik = {
+            let (_m, c) = crate::creds::inspect_creds(&creds_json).unwrap();
+            let mut ident = crate::creds::b64(&c.signed_identity_key.public).unwrap();
+            if ident.len() == 32 {
+                ident.insert(0, 0x05);
+            }
+            format!(
+                "{}:{}",
+                c.registration_id,
+                ident.iter().map(|b| format!("{b:02x}")).collect::<String>()
+            )
+        };
+        std::fs::write(db.with_extension("ident"), &sidik).unwrap();
+        let creds = dir.join("creds.json");
+        std::fs::write(&creds, &creds_json).unwrap();
+
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        rt.block_on(async {
+            let lib = libsql::Builder::new_local(":memory:")
+                .build()
+                .await
+                .unwrap();
+            let conn = lib.connect().unwrap();
+            let store = oktz_store::turso::TursoStore::with_conn(conn.clone());
+            store.ensure_tables(&conn).await.unwrap();
+
+            assert!(
+                snapshot_session_to_turso_with(
+                    &store,
+                    &conn,
+                    &db,
+                    &creds,
+                    "main:jadibot:6281:6282"
+                )
+                .await
+                .unwrap()
+            );
+            let row = store
+                .get_session_state(&conn, "main:jadibot:6281:6282")
+                .await
+                .unwrap()
+                .unwrap();
+            assert!(!row.db.is_empty());
+            assert_eq!(row.ident, sidik);
+            assert!(
+                store
+                    .get_session_state(&conn, "main")
+                    .await
+                    .unwrap()
+                    .is_none()
+            );
+        });
         std::fs::remove_dir_all(&dir).ok();
     }
 

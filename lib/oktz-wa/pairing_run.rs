@@ -253,8 +253,8 @@ const DB_SIDECARS: [&str; 3] = ["-wal", "-shm", "-journal"];
 /// Dipakai karena `SqliteStore` tidak mengekspos path-nya
 /// (`database_path` = `pub(crate)` di
 /// `whatsapp-rust-sqlite-storage/src/sqlite_store.rs:126`), sementara
-/// `connect_device` hanya menerima store-nya. Satu proses = satu store aktif,
-/// jadi "path terakhir yang disiapkan" == "store yang sedang terhubung".
+/// [`crate::bot::connect_device_with_params`] mengirim plan eksplisit; catatan
+/// ini dipakai [`PurgePlan::resolve`] untuk jalur CLI yang tidak punya plan.
 static LAST_STORE: OnceLock<Mutex<Option<PathBuf>>> = OnceLock::new();
 
 /// Catat tempat store sesi dibuat. Dipanggil oleh
@@ -664,6 +664,8 @@ pub fn with_logout_guard<B, T, H, R>(
 ///
 /// Plan diambil dari [`PurgePlan::resolve`], bukan dari argumen, karena
 /// `SqliteStore` tidak mengekspos path-nya (lihat [`note_store_path`]).
+/// Jalur produksi memakai [`crate::bot::connect_device_with_params`] yang
+/// mengirim [`PurgePlan::new`] eksplisit.
 pub async fn connect_device_guarded<F, Fut>(
     store: SqliteStore,
     creds: Value,
