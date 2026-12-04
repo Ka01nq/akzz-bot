@@ -1300,6 +1300,9 @@ pub struct Ctx {
     /// Default-nya [`SockMati`] yang menolak dengan alasan — bukan `Option`
     /// yang wajib di-unwrap di tiap plugin.
     pub sock: Arc<dyn crate::sock::Sock>,
+    /// Manajemen sesi jadibot (`start`/`info`/`stop`/`limit`).
+    /// Default-nya [`JadibotMati`](crate::jadibot::JadibotMati).
+    pub jadibot: Arc<dyn crate::jadibot::JadibotControl>,
     /// Padanan `fs` Node. Default-nya [`BerkasPalsu`](crate::berkas::BerkasPalsu)
     /// (di memori) supaya test tidak menyentuh berkas nyata; jalur produksi
     /// memasang [`BerkasNyata`](crate::berkas::BerkasNyata) berakar ke folder aset.
@@ -1362,6 +1365,11 @@ impl Ctx {
     /// `sock` JS: cek nomor, foto profil, operasi grup.
     pub fn sock(&self) -> &dyn crate::sock::Sock {
         self.sock.as_ref()
+    }
+
+    /// Manajemen sesi jadibot.
+    pub fn jadibot(&self) -> &dyn crate::jadibot::JadibotControl {
+        self.jadibot.as_ref()
     }
 
     /// Padanan `fs` Node, berakar ke folder aset.
@@ -2136,6 +2144,7 @@ impl Default for Ctx {
             media_fetch: Arc::new(NoMediaFetch),
             config: Arc::new(oktz_core::config::Runtime::default()),
             sock: Arc::new(crate::sock::SockMati),
+            jadibot: Arc::new(crate::jadibot::JadibotMati),
             berkas: Arc::new(crate::berkas::BerkasPalsu::baru()),
             store_users: 0,
             store_premium: 0,

@@ -586,6 +586,72 @@ fn gagal_pairing(inti: &Inti, owner: &str, number: &str, handle: Option<BotHandl
     }
 }
 
+pub struct JadibotApi {
+    manager: Arc<JadibotManager>,
+}
+
+impl std::fmt::Debug for JadibotApi {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("JadibotApi")
+    }
+}
+
+impl JadibotApi {
+    pub fn baru(manager: Arc<JadibotManager>) -> Arc<dyn oktz_plugin_api::JadibotControl> {
+        Arc::new(Self { manager })
+    }
+}
+
+impl oktz_plugin_api::JadibotControl for JadibotApi {
+    fn jadibot_start(&self, owner: &str, number: &str, code: &str) -> Result<String, String> {
+        self.manager.start(owner, number, code).map_err(|e| {
+            match e {
+                Penolakan::LimitGlobal => "batas total jadibot tercapai",
+                Penolakan::LimitPerUser => "batas jadibot per pengguna tercapai",
+                Penolakan::NomorBentrok => "nomor sudah dipakai sesi jadibot lain",
+                Penolakan::BukanPremium => "fitur jadibot khusus pengguna premium",
+                Penolakan::BelumSiap => "bot belum siap untuk pairing",
+                Penolakan::GagalPairing => "gagal memulai pairing",
+            }
+            .to_string()
+        })
+    }
+
+    fn jadibot_info(&self, owner: Option<&str>) -> Vec<oktz_plugin_api::InfoJadibot> {
+        self.manager
+            .info(owner)
+            .into_iter()
+            .map(|i| oktz_plugin_api::InfoJadibot {
+                owner: i.owner,
+                number: i.number,
+                scope: i.scope,
+                online: i.online,
+                uptime_secs: i.uptime_secs,
+            })
+            .collect()
+    }
+
+    fn jadibot_set_limit(&self, n: usize) {
+        self.manager.set_limit_total(n);
+    }
+
+    fn jadibot_stop(&self, scope: &str) -> Result<(), String> {
+        match crate::bridge::blokir(self.manager.cleanup_session(scope)) {
+            Ok(Ok(_)) => Ok(()),
+            Ok(Err(e)) => Err(e.to_string()),
+            Err(e) => Err(e.to_string()),
+        }
+    }
+
+    fn jadibot_scopes(&self, owner: &str) -> Vec<String> {
+        self.manager
+            .info(Some(owner))
+            .into_iter()
+            .map(|i| i.scope)
+            .collect()
+    }
+}
+
 static MANAGER: OnceLock<Arc<JadibotManager>> = OnceLock::new();
 
 pub fn pasang_manager(m: Arc<JadibotManager>) {
@@ -824,6 +890,40 @@ mod tests {
 
         let semua = m.info(None);
         assert_eq!(semua.len(), 2);
+    }
+
+    #[test]
+    fn jadibot_api_info_menerjemahkan_tipe() {
+        let m = manager_dengan_limit(8);
+        m.ctx
+            .apply(
+                &[oktz_plugin_api::Mutation::SetSetting {
+                    key: "jadibotSessions".into(),
+                    value: json!([
+                        {"owner": "6281", "number": "6282", "scope": "main:jadibot:6281:6282", "startedAt": 1}
+                    ]),
+                }],
+                1,
+            )
+            .unwrap();
+
+        let api = JadibotApi::baru(Arc::new(m));
+        let info = api.jadibot_info(Some("6281"));
+        assert_eq!(
+            info,
+            vec![oktz_plugin_api::InfoJadibot {
+                owner: "6281".into(),
+                number: "6282".into(),
+                scope: "main:jadibot:6281:6282".into(),
+                online: false,
+                uptime_secs: 0,
+            }]
+        );
+        assert_eq!(
+            api.jadibot_scopes("6281"),
+            vec!["main:jadibot:6281:6282".to_string()]
+        );
+        assert!(api.jadibot_info(Some("9999")).is_empty());
     }
 
     #[test]

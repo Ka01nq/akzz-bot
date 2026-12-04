@@ -3940,6 +3940,8 @@ struct PluginCtxSource {
     config: Arc<oktz_core::config::Runtime>,
     /// `sock` JS. Default [`SockMati`].
     sock: Arc<dyn Sock>,
+    /// Manajemen sesi jadibot untuk plugin. Default [`JadibotMati`](oktz_plugin_api::JadibotMati).
+    jadibot: Arc<dyn oktz_plugin_api::JadibotControl>,
     /// `fs` untuk plugin. Default [`BerkasPalsu`]; produksi memasang
     /// [`BerkasNyata`] berakar ke direktori kerja.
     berkas: Arc<dyn Berkas>,
@@ -4069,6 +4071,7 @@ impl PluginCtxSource {
         c.http = self.http.clone();
         c.config = self.config.clone();
         c.sock = self.sock.clone();
+        c.jadibot = self.jadibot.clone();
         c.berkas = self.berkas.clone();
         c.db_owners = self.db_owners.clone();
         c.bot_number = self.bot_number.clone();
@@ -4334,6 +4337,7 @@ impl Pipeline {
                 http: Arc::new(NoHttp),
                 config: Arc::new(oktz_core::config::Runtime::default()),
                 sock: Arc::new(SockMati),
+                jadibot: Arc::new(oktz_plugin_api::JadibotMati),
                 berkas: Arc::new(BerkasStore::baru(
                     Arc::new(oktz_plugin_api::berkas::BerkasPalsu::baru()),
                     &ctx,
@@ -4398,6 +4402,10 @@ impl Pipeline {
         mut self,
         manager: Option<Arc<crate::jadibot::JadibotManager>>,
     ) -> Self {
+        self.plugin_src.jadibot = match &manager {
+            Some(m) => crate::jadibot::JadibotApi::baru(Arc::clone(m)),
+            None => Arc::new(oktz_plugin_api::JadibotMati),
+        };
         self.jadibot = manager;
         self
     }
@@ -10028,6 +10036,7 @@ mod tests {
             http: Arc::new(NoHttp),
             config: Arc::new(oktz_core::config::Runtime::default()),
             sock: Arc::new(SockMati),
+            jadibot: Arc::new(oktz_plugin_api::JadibotMati),
             berkas: Arc::new(oktz_plugin_api::berkas::BerkasPalsu::baru()),
             db_owners: Vec::new(),
             bot_number: String::new(),
@@ -10056,6 +10065,58 @@ mod tests {
             oktz_plugin_api::berkas::BerkasPalsu::baru()
                 .store_view()
                 .is_none()
+        );
+    }
+
+    #[derive(Debug)]
+    struct KontrolJadibotUji;
+
+    impl oktz_plugin_api::JadibotControl for KontrolJadibotUji {
+        fn jadibot_start(
+            &self,
+            _owner: &str,
+            _number: &str,
+            _code: &str,
+        ) -> Result<String, String> {
+            Ok("STUB".into())
+        }
+
+        fn jadibot_info(&self, _owner: Option<&str>) -> Vec<oktz_plugin_api::InfoJadibot> {
+            Vec::new()
+        }
+
+        fn jadibot_set_limit(&self, _n: usize) {}
+
+        fn jadibot_stop(&self, _scope: &str) -> Result<(), String> {
+            Ok(())
+        }
+
+        fn jadibot_scopes(&self, _owner: &str) -> Vec<String> {
+            vec!["stub".into()]
+        }
+    }
+
+    #[test]
+    fn fill_meneruskan_jadibot_control() {
+        let mut src = plugin_src_with("{}");
+        src.jadibot = Arc::new(KontrolJadibotUji);
+        let mut c = Ctx::default();
+        assert!(c.jadibot().jadibot_scopes("6281").is_empty());
+        src.fill(&mut c);
+        assert_eq!(c.jadibot().jadibot_scopes("6281"), ["stub"]);
+
+        let default = Ctx::default();
+        assert!(
+            default
+                .jadibot()
+                .jadibot_start("6281", "6282", "X")
+                .is_err()
+        );
+        assert!(
+            default
+                .jadibot()
+                .jadibot_stop("main:jadibot:6281:6282")
+                .is_err()
         );
     }
 

@@ -34,6 +34,11 @@ pub use airich::{Flag, HasilEkstrak, Highlight, KodeToken, extract_ie, tokenize_
 pub mod sock;
 pub use sock::{AdaWhatsapp, AksiPeserta, Sock, SockError, SockMati};
 
+// Kontrak manajemen jadibot untuk plugin. Implementasi nyata ada di
+// `oktz-wa`, default-nya [`JadibotMati`] yang menolak.
+pub mod jadibot;
+pub use jadibot::{InfoJadibot, JadibotControl, JadibotMati};
+
 // Padanan `fs` dan ffmpeg Node untuk plugin yang menulis berkas atau
 // memotong media.
 pub mod berkas;
