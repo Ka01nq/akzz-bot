@@ -321,6 +321,74 @@ impl JadibotManager {
         Ok(ada)
     }
 
+    pub async fn cleanup_expired(&self, ids: &[String]) -> anyhow::Result<usize> {
+        if ids.is_empty() {
+            return Ok(0);
+        }
+        let scopes: Vec<String> = {
+            let st = self.state.lock().unwrap_or_else(|e| e.into_inner());
+            let mut out: Vec<String> = Vec::new();
+            for id in ids {
+                let prefiks = format!("{id}:");
+                for (scope, sesi) in &st.aktif {
+                    if sesi.owner == *id && !out.contains(scope) {
+                        out.push(scope.clone());
+                    }
+                }
+                for k in st.reservasi.keys() {
+                    let Some(number) = k.strip_prefix(&prefiks) else {
+                        continue;
+                    };
+                    let scope = scope_jadibot(id, number);
+                    if !out.contains(&scope) {
+                        out.push(scope);
+                    }
+                }
+            }
+            out
+        };
+        let mut n = 0;
+        for scope in scopes {
+            if self.cleanup_session(&scope).await? {
+                n += 1;
+            }
+        }
+        Ok(n)
+    }
+
+    fn korban_tertua(&self) -> Option<String> {
+        let st = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        st.aktif
+            .iter()
+            .min_by_key(|(_, s)| s.started)
+            .map(|(scope, _)| scope.clone())
+    }
+
+    pub async fn jaga_memori(&self) {
+        let batas_mb = env_usize("JADIBOT_MEM_GUARD_MB").unwrap_or(700);
+        if batas_mb == 0 {
+            return;
+        }
+        let batas_kb = batas_mb as u64 * 1024;
+        loop {
+            tokio::time::sleep(Duration::from_secs(60)).await;
+            if crate::rss::current_kb() <= batas_kb {
+                continue;
+            }
+            let Some(scope) = self.korban_tertua() else {
+                continue;
+            };
+            tracing::warn!(
+                scope,
+                batas_mb,
+                "RSS jadibot melewati batas; cleanup satu sesi"
+            );
+            if let Err(e) = self.cleanup_session(&scope).await {
+                tracing::warn!(error = %e, scope, "cleanup sesi jadibot gagal");
+            }
+        }
+    }
+
     pub fn info(&self, owner: Option<&str>) -> Vec<InfoJadibot> {
         let cocok = |o: &str| owner.is_none_or(|cari| cari == o);
         let mut out: Vec<InfoJadibot> = {
@@ -745,6 +813,35 @@ mod tests {
         assert_eq!(m.reserve("6282", "6283"), Err(Penolakan::LimitGlobal));
         assert_eq!(m.reserve("6281", "6283"), Ok(()));
         assert_eq!(m.reserve("6281", "6284"), Err(Penolakan::LimitPerUser));
+    }
+
+    #[tokio::test]
+    async fn expired_saat_reservation_dilepas() {
+        let m = manager_dengan_limit(1);
+        assert_eq!(m.reserve("6281", "6282"), Ok(()));
+        assert_eq!(m.cleanup_expired(&["6281".to_string()]).await.unwrap(), 1);
+        assert_eq!(m.info(Some("6281")).len(), 0);
+        assert_eq!(m.reserve("6281", "6283"), Ok(()));
+    }
+
+    #[test]
+    fn korban_tertua_memilih_sesi_paling_lama() {
+        let m = manager_dengan_limit(8);
+        assert_eq!(m.korban_tertua(), None);
+        let tua = Instant::now() - Duration::from_secs(60);
+        {
+            let mut st = m.state.lock().unwrap_or_else(|e| e.into_inner());
+            st.aktif.insert(
+                scope_jadibot("6281", "6282"),
+                Sesi {
+                    started: tua,
+                    ..sesi_uji("6281", "6282")
+                },
+            );
+            st.aktif
+                .insert(scope_jadibot("6281", "6283"), sesi_uji("6281", "6283"));
+        }
+        assert_eq!(m.korban_tertua().as_deref(), Some("main:jadibot:6281:6282"));
     }
 
     #[test]

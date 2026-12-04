@@ -351,6 +351,7 @@ pub struct PipelineWiring {
     turso: Mutex<Option<(oktz_store::turso::TursoStore, std::time::Duration)>>,
     turso_task: Mutex<Option<tokio::task::JoinHandle<()>>>,
     turso_boot: Mutex<Option<tokio::task::JoinHandle<()>>>,
+    jadibot: Mutex<Option<Arc<crate::jadibot::JadibotManager>>>,
     dihentikan: AtomicBool,
     /// Mtime db session yang terakhir ter-snapshot ke Turso.
     session_mtime_terakhir: Mutex<Option<u128>>,
@@ -421,6 +422,7 @@ pub fn wiring_from_with_config(
         turso: Mutex::new(None),
         turso_task: Mutex::new(None),
         turso_boot: Mutex::new(None),
+        jadibot: Mutex::new(None),
         dihentikan: AtomicBool::new(false),
         session_mtime_terakhir: Mutex::new(None),
         session_scope: "main".to_string(),
@@ -449,6 +451,26 @@ impl PipelineWiring {
             }
         });
         *self.turso_boot.lock().unwrap_or_else(|e| e.into_inner()) = Some(h);
+    }
+
+    pub fn pasang_jadibot_manager(
+        self: &Arc<Self>,
+        turso: Option<oktz_store::turso::TursoStore>,
+    ) -> Arc<crate::jadibot::JadibotManager> {
+        let mut slot = self.jadibot.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(m) = slot.as_ref() {
+            return Arc::clone(m);
+        }
+        let manager = Arc::new(crate::jadibot::JadibotManager::baru(
+            Arc::new(self.ctx.clone()),
+            turso,
+        ));
+        *slot = Some(Arc::clone(&manager));
+        drop(slot);
+        crate::jadibot::pasang_manager(Arc::clone(&manager));
+        let penjaga = Arc::clone(&manager);
+        tokio::spawn(async move { penjaga.jaga_memori().await });
+        manager
     }
 
     pub async fn hentikan(&self) {
@@ -721,7 +743,13 @@ impl PipelineWiring {
                     .with_berkas(Arc::new(BerkasNyata::baru(
                         std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")),
                     )))
-                    .with_roster_source(sender),
+                    .with_roster_source(sender)
+                    .with_jadibot_manager(
+                        self.jadibot
+                            .lock()
+                            .unwrap_or_else(|e| e.into_inner())
+                            .clone(),
+                    ),
                 );
                 *slot = Some(p.clone());
                 p
@@ -1294,6 +1322,11 @@ where
     } else {
         None
     };
+    if params.purge_turso
+        && let Some(w) = &wiring
+    {
+        w.pasang_jadibot_manager(turso_conn.clone());
+    }
     let ops = OpsPenutup {
         wiring: wiring.clone(),
         prune: Some(prune),

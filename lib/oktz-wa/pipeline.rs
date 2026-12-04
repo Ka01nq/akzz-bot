@@ -4278,10 +4278,26 @@ pub struct Pipeline {
     worker_tasks: Mutex<Vec<tokio::task::JoinHandle<()>>>,
     boot_ms: std::sync::atomic::AtomicI64,
     last_sweep_ms: std::sync::atomic::AtomicI64,
+    jadibot: Option<Arc<crate::jadibot::JadibotManager>>,
     last_send: Mutex<Option<std::time::Instant>>,
     /// Exp per-pesan tertunda: jid → (exp_baru, level_lama, level_baru).
     /// Ditulis ke store oleh [`Pipeline::flush_exp`], bukan per pesan.
     exp_pending: Mutex<HashMap<String, (i64, i64, i64)>>,
+}
+
+fn id_jadibot_untuk_cleanup(
+    premium_expired: &[String],
+    partner_expired: &[String],
+    inherited: &HashSet<String>,
+) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for id in premium_expired.iter().chain(partner_expired) {
+        if inherited.contains(id) || out.contains(id) {
+            continue;
+        }
+        out.push(id.clone());
+    }
+    out
 }
 
 impl Pipeline {
@@ -4335,6 +4351,7 @@ impl Pipeline {
             worker_tasks: Mutex::new(Vec::new()),
             boot_ms: std::sync::atomic::AtomicI64::new(0),
             last_sweep_ms: std::sync::atomic::AtomicI64::new(0),
+            jadibot: None,
             last_send: Mutex::new(None),
             exp_pending: Mutex::new(HashMap::new()),
         }
@@ -4360,6 +4377,14 @@ impl Pipeline {
 
     pub fn with_identity(mut self, identity: Identity) -> Self {
         *self.identity.get_mut().unwrap_or_else(|e| e.into_inner()) = identity;
+        self
+    }
+
+    pub fn with_jadibot_manager(
+        mut self,
+        manager: Option<Arc<crate::jadibot::JadibotManager>>,
+    ) -> Self {
+        self.jadibot = manager;
         self
     }
 
@@ -4564,6 +4589,9 @@ impl Pipeline {
                 .collect()
         };
 
+        let untuk_cleanup =
+            id_jadibot_untuk_cleanup(&premium_expired, &partner_expired, &inherited);
+
         let mut mutations = Vec::new();
         if !premium_expired.is_empty() {
             mutations.push(Mutation::SetSetting {
@@ -4600,6 +4628,17 @@ impl Pipeline {
             return;
         }
         self.refresh_identity_premium(premium_active, partner_active);
+
+        if !untuk_cleanup.is_empty()
+            && let Some(manager) = self.jadibot.clone()
+            && let Ok(runtime) = tokio::runtime::Handle::try_current()
+        {
+            runtime.spawn(async move {
+                if let Err(e) = manager.cleanup_expired(&untuk_cleanup).await {
+                    tracing::warn!(error = %e, "cleanup jadibot expired gagal");
+                }
+            });
+        }
     }
 
     /// Kuota auto-work untuk fitur yang memang memakainya. Dipanggil per-fitur,
@@ -9433,6 +9472,17 @@ mod tests {
         assert_eq!(store.all()["users"]["6282"]["isPartner"], json!(false));
         assert!(!p.identity().is_premium("6281@s.whatsapp.net"));
         assert!(!p.identity().is_partner("6282@s.whatsapp.net"));
+    }
+
+    #[test]
+    fn id_jadibot_untuk_cleanup_dedup_dan_buang_inherited() {
+        let premium = vec!["6281".to_string(), "6282".to_string()];
+        let partner = vec!["6282".to_string(), "6283".to_string()];
+        let inherited: HashSet<String> = ["6283".to_string()].into_iter().collect();
+        assert_eq!(
+            id_jadibot_untuk_cleanup(&premium, &partner, &inherited),
+            vec!["6281".to_string(), "6282".to_string()]
+        );
     }
 
     #[test]
