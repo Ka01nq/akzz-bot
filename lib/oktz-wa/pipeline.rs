@@ -3946,6 +3946,8 @@ struct PluginCtxSource {
     /// `db.data.owner` (`owner.json`) untuk `.owner`. Bukan daftar config dan
     /// bukan daftar otorisasi — keduanya punya sumber berbeda di JS.
     db_owners: Vec<String>,
+    /// JID akun yang menangani pesan — diisi dari `Pipeline::bot_id`.
+    bot_number: String,
     recent_media: Arc<Mutex<HashMap<String, VecDeque<AlbumMedia>>>>,
     recent_media_data: Arc<Mutex<HashMap<String, crate::media_fetch::MediaData>>>,
     /// Peta LID-digit → PN-digit yang dipersist ke `database/lid-cache.json`.
@@ -4069,6 +4071,7 @@ impl PluginCtxSource {
         c.sock = self.sock.clone();
         c.berkas = self.berkas.clone();
         c.db_owners = self.db_owners.clone();
+        c.bot_number = self.bot_number.clone();
         let album = self
             .recent_media
             .lock()
@@ -4289,6 +4292,7 @@ impl Pipeline {
         parse_opts: ParseOptions,
     ) -> Self {
         let ctx = Arc::new(ctx);
+        let bot_id = bot_id.into();
         Self {
             plugin_src: PluginCtxSource {
                 store: Arc::clone(&ctx),
@@ -4305,6 +4309,7 @@ impl Pipeline {
                     &ctx,
                 )),
                 db_owners: Vec::new(),
+                bot_number: bot_id.clone(),
                 recent_media: Arc::new(Mutex::new(HashMap::new())),
                 recent_media_data: Arc::new(Mutex::new(HashMap::new())),
                 lid_cache: Arc::new(Mutex::new(None)),
@@ -4319,7 +4324,7 @@ impl Pipeline {
             auto_work: Mutex::new(AutoWorkSlot::default()),
             energi_settings: EnergiSettings::default(),
             parse_opts,
-            bot_id: bot_id.into(),
+            bot_id,
             identity: RwLock::new(Identity::default()),
             anti_spam_enabled: true,
             auto_work_settings: AutoWorkSettings::default(),
@@ -9942,6 +9947,7 @@ mod tests {
             sock: Arc::new(SockMati),
             berkas: Arc::new(oktz_plugin_api::berkas::BerkasPalsu::baru()),
             db_owners: Vec::new(),
+            bot_number: String::new(),
             recent_media: Arc::new(Mutex::new(HashMap::new())),
             recent_media_data: Arc::new(Mutex::new(HashMap::new())),
             lid_cache: Arc::new(Mutex::new(None)),
@@ -9968,6 +9974,15 @@ mod tests {
                 .store_view()
                 .is_none()
         );
+    }
+
+    #[test]
+    fn fill_meneruskan_bot_number_ke_ctx() {
+        let mut src = plugin_src_with("{}");
+        src.bot_number = "628900@s.whatsapp.net".into();
+        let mut c = Ctx::default();
+        src.fill(&mut c);
+        assert_eq!(c.bot_number, "628900@s.whatsapp.net");
     }
 
     #[test]

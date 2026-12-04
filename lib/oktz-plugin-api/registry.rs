@@ -1239,6 +1239,9 @@ pub struct Ctx {
     pub sender: String,
     /// `m.chat` — jid tujuan (grup atau private).
     pub chat: String,
+    /// JID akun WhatsApp yang menangani pesan ini — satu proses bisa punya
+    /// beberapa jadibot yang tersambung sekaligus.
+    pub bot_number: String,
     /// `m.mentionedJid` — jid yang di-mention di pesan.
     pub mentioned: Vec<String>,
     /// `m.command` — sudah lowercase.
@@ -2113,6 +2116,7 @@ impl Default for Ctx {
             args: Vec::new(),
             sender: String::new(),
             chat: String::new(),
+            bot_number: String::new(),
             mentioned: Vec::new(),
             command: String::new(),
             prefix: String::new(),

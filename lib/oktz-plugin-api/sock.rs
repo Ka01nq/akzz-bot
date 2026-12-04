@@ -166,6 +166,12 @@ pub trait Sock: Send + Sync + std::fmt::Debug {
     ) -> Result<(), SockError> {
         Err(SockError::baru("sock tidak mendukung hapus pesan"))
     }
+
+    /// `sock.sendMessage(jid, { text })` — kirim teks ke JID mana pun, bukan
+    /// hanya balasan ke pengirim. Dipakai jadibot untuk mengirim kode pairing.
+    fn kirim_ke(&self, _jid: &str, _teks: &str) -> Result<(), SockError> {
+        Err(SockError::baru("sock tidak mendukung kirim ke jid lain"))
+    }
 }
 
 /// `Sock` yang selalu gagal — dipakai kalau bot berjalan tanpa klien
@@ -272,6 +278,11 @@ mod tests {
         assert_eq!(AksiPeserta::Keluar.kata(), "remove");
         assert_eq!(AksiPeserta::Naikkan.kata(), "promote");
         assert_eq!(AksiPeserta::Turunkan.kata(), "demote");
+    }
+
+    #[test]
+    fn sock_mati_kirim_ke_selalu_error() {
+        assert!(SockMati.kirim_ke("6281@s.whatsapp.net", "halo").is_err());
     }
 
     #[test]

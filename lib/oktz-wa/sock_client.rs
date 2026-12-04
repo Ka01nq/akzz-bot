@@ -467,6 +467,19 @@ impl Sock for SockKlien {
             "sendMessage{delete}",
         )
     }
+
+    fn kirim_ke(&self, jid: &str, teks: &str) -> Result<(), SockError> {
+        let j = ke_jid(jid, "sendMessage")?;
+        self.jalan(
+            async {
+                self.client
+                    .send(SendRequest::new(&j, wa::Message::text(teks)))
+                    .await
+                    .map(|_| ())
+            },
+            "sendMessage",
+        )
+    }
 }
 
 #[cfg(test)]
