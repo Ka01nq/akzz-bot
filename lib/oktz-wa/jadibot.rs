@@ -325,14 +325,14 @@ impl JadibotManager {
         if ids.is_empty() {
             return Ok(0);
         }
-        let scopes: Vec<String> = {
+        let mut scopes: Vec<String> = Vec::new();
+        {
             let st = self.state.lock().unwrap_or_else(|e| e.into_inner());
-            let mut out: Vec<String> = Vec::new();
             for id in ids {
                 let prefiks = format!("{id}:");
                 for (scope, sesi) in &st.aktif {
-                    if sesi.owner == *id && !out.contains(scope) {
-                        out.push(scope.clone());
+                    if sesi.owner == *id && !scopes.contains(scope) {
+                        scopes.push(scope.clone());
                     }
                 }
                 for k in st.reservasi.keys() {
@@ -340,13 +340,38 @@ impl JadibotManager {
                         continue;
                     };
                     let scope = scope_jadibot(id, number);
-                    if !out.contains(&scope) {
-                        out.push(scope);
+                    if !scopes.contains(&scope) {
+                        scopes.push(scope);
                     }
                 }
             }
-            out
-        };
+        }
+        if let Some(arr) = self
+            .ctx
+            .settings_entry()
+            .get("jadibotSessions")
+            .and_then(Value::as_array)
+        {
+            for e in arr {
+                let Some(owner) = e.get("owner").and_then(Value::as_str) else {
+                    continue;
+                };
+                if !ids.iter().any(|id| id == owner) {
+                    continue;
+                }
+                let Some(number) = e.get("number").and_then(Value::as_str) else {
+                    continue;
+                };
+                let scope = e
+                    .get("scope")
+                    .and_then(Value::as_str)
+                    .map(str::to_string)
+                    .unwrap_or_else(|| scope_jadibot(owner, number));
+                if !scopes.contains(&scope) {
+                    scopes.push(scope);
+                }
+            }
+        }
         let mut n = 0;
         for scope in scopes {
             if self.cleanup_session(&scope).await? {
@@ -822,6 +847,43 @@ mod tests {
         assert_eq!(m.cleanup_expired(&["6281".to_string()]).await.unwrap(), 1);
         assert_eq!(m.info(Some("6281")).len(), 0);
         assert_eq!(m.reserve("6281", "6283"), Ok(()));
+    }
+
+    #[tokio::test]
+    async fn cleanup_expired_entri_persisten_tanpa_sesi_runtime() {
+        let (m, conn) = manager_dengan_turso().await;
+        let turso = m.turso.clone().unwrap();
+        let (owner, number) = nomor_unik();
+        let scope = scope_jadibot(&owner, &number);
+        let dir = path_jadibot(&owner, &number);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("creds.json"), b"x").unwrap();
+        turso
+            .put_session_state(&conn, &scope, "creds-j", "db-j", "sidik-j")
+            .await
+            .unwrap();
+        m.ctx
+            .apply(
+                &[oktz_plugin_api::Mutation::SetSetting {
+                    key: "jadibotSessions".into(),
+                    value: serde_json::json!([
+                        {"owner": owner.clone(), "number": number.clone(), "scope": scope.clone(), "startedAt": 1}
+                    ]),
+                }],
+                1,
+            )
+            .unwrap();
+
+        assert_eq!(m.cleanup_expired(&[owner.clone()]).await.unwrap(), 1);
+        assert!(m.info(Some(&owner)).is_empty());
+        assert!(!dir.exists());
+        assert!(
+            turso
+                .get_session_state(&conn, &scope)
+                .await
+                .unwrap()
+                .is_none()
+        );
     }
 
     #[test]

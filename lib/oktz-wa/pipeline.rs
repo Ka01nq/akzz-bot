@@ -4285,6 +4285,20 @@ pub struct Pipeline {
     exp_pending: Mutex<HashMap<String, (i64, i64, i64)>>,
 }
 
+fn id_inherited(
+    premium_expired: &[String],
+    partner_expired: &[String],
+    owners: &HashSet<String>,
+    partner_aktif: &HashSet<String>,
+) -> HashSet<String> {
+    premium_expired
+        .iter()
+        .chain(partner_expired)
+        .filter(|n| listed(owners, &format!("{n}@s.whatsapp.net")) || partner_aktif.contains(*n))
+        .cloned()
+        .collect()
+}
+
 fn id_jadibot_untuk_cleanup(
     premium_expired: &[String],
     partner_expired: &[String],
@@ -4577,16 +4591,17 @@ impl Pipeline {
         }
 
         let inherited: HashSet<String> = {
-            let id = self.identity.read().unwrap_or_else(|e| e.into_inner());
-            premium_expired
+            let owners = self
+                .identity
+                .read()
+                .unwrap_or_else(|e| e.into_inner())
+                .owners
+                .clone();
+            let partner_aktif: HashSet<String> = partner_active
                 .iter()
-                .chain(partner_expired.iter())
-                .filter(|n| {
-                    let jid = format!("{n}@s.whatsapp.net");
-                    id.is_owner(&jid) || id.is_partner(&jid)
-                })
-                .cloned()
-                .collect()
+                .filter_map(crate::bot::status_id)
+                .collect();
+            id_inherited(&premium_expired, &partner_expired, &owners, &partner_aktif)
         };
 
         let untuk_cleanup =
@@ -9482,6 +9497,24 @@ mod tests {
         assert_eq!(
             id_jadibot_untuk_cleanup(&premium, &partner, &inherited),
             vec!["6281".to_string(), "6282".to_string()]
+        );
+    }
+
+    #[test]
+    fn inherited_pakai_partner_aktif_bukan_identity_basi() {
+        let owners: HashSet<String> = ["6289".to_string()].into_iter().collect();
+        let partner_aktif: HashSet<String> = ["6282".to_string()].into_iter().collect();
+        let partner_expired = vec!["6281".to_string(), "6282".to_string(), "6289".to_string()];
+        let inherited = id_inherited(&[], &partner_expired, &owners, &partner_aktif);
+        assert_eq!(
+            inherited,
+            ["6282".to_string(), "6289".to_string()]
+                .into_iter()
+                .collect()
+        );
+        assert_eq!(
+            id_jadibot_untuk_cleanup(&[], &partner_expired, &inherited),
+            vec!["6281".to_string()]
         );
     }
 
