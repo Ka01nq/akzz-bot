@@ -7,6 +7,11 @@
 // `tracing` + `tracing-pii` paths combine. Raise it (compile-time only).
 #![recursion_limit = "512"]
 
+// Test-only: forces `libsql-ffi` (via `libsql`) to link so its bundled sqlite3
+// C symbols satisfy diesel's `libsqlite3-sys` in this crate's own test binary.
+#[cfg(test)]
+use libsql as _;
+
 // Test-only allocation instrumentation. Process totals remain available for
 // diagnostics; scoped guards attribute allocations to the calling thread.
 #[cfg(test)]

@@ -49,7 +49,6 @@ danger-skip-tls-verify = ["whatsapp-rust-tokio-transport?/danger-skip-tls-verify
 debug-snapshots = ["wacore/debug-snapshots"]
 default = [
     "sqlite-storage",
-    "sqlite-storage-bundled",
     "tokio-transport",
     "tokio-runtime",
     "ureq-client",
@@ -147,336 +146,7 @@ voip-runtime = [
 [lib]
 name = "whatsapp_rust"
 path = "src/lib.rs"
-
-[[example]]
-name = "alloc_tracking"
-path = "examples/alloc_tracking.rs"
-
-[[example]]
-name = "benchmark"
-path = "examples/benchmark.rs"
-test = true
-required-features = [
-    "tokio-runtime",
-    "tokio-transport",
-    "ureq-client",
-]
-
-[[example]]
-name = "connected_idle"
-path = "examples/connected_idle.rs"
-test = true
-required-features = [
-    "bench-harness",
-    "sqlite-storage",
-]
-
-[[example]]
-name = "demo"
-path = "examples/demo.rs"
-test = true
-
-[[example]]
-name = "durability_hook"
-path = "examples/durability_hook.rs"
-
-[[example]]
-name = "lid_pn_footprint"
-path = "examples/lid_pn_footprint.rs"
-test = false
-required-features = ["bench-harness"]
-
-[[example]]
-name = "manual_presence"
-path = "examples/manual_presence.rs"
-test = true
-required-features = [
-    "sqlite-storage",
-    "tokio-runtime",
-    "tokio-transport",
-    "ureq-client",
-    "signal",
-]
-
-[[example]]
-name = "metrics"
-path = "examples/metrics.rs"
-required-features = ["metrics"]
-
-[[example]]
-name = "multi_session_metrics"
-path = "examples/multi_session_metrics.rs"
-
-[[example]]
-name = "observability"
-path = "examples/observability.rs"
-required-features = ["tracing"]
-
-[[example]]
-name = "offline_replay_timing"
-path = "examples/offline_replay_timing.rs"
-required-features = [
-    "bench-harness",
-    "sqlite-storage",
-]
-
-[[example]]
-name = "receive_footprint"
-path = "examples/receive_footprint.rs"
-test = false
-required-features = ["bench-harness"]
-
-[[example]]
-name = "retry_quarantine"
-path = "examples/retry_quarantine.rs"
-
-[[example]]
-name = "sqlite_first_dm"
-path = "examples/sqlite_first_dm.rs"
-required-features = [
-    "bench-harness",
-    "sqlite-storage",
-]
-
-[[test]]
-name = "ab_prop_watch_coverage"
-path = "tests/ab_prop_watch_coverage.rs"
-
-[[test]]
-name = "app_state_resync_future_compat"
-path = "tests/app_state_resync_future_compat.rs"
-
-[[test]]
-name = "async_trait_boxed_future_compat"
-path = "tests/async_trait_boxed_future_compat.rs"
-
-[[test]]
-name = "client_encapsulation"
-path = "tests/client_encapsulation.rs"
-
-[[test]]
-name = "client_options"
-path = "tests/client_options.rs"
-
-[[test]]
-name = "connect_admission"
-path = "tests/connect_admission.rs"
-
-[[test]]
-name = "connected_idle_lifecycle"
-path = "tests/connected_idle_lifecycle.rs"
-required-features = ["bench-harness"]
-
-[[test]]
-name = "creation_errors"
-path = "tests/creation_errors.rs"
-
-[[test]]
-name = "discrepancy_pocs"
-path = "tests/discrepancy_pocs.rs"
-
-[[test]]
-name = "download_public_api"
-path = "tests/download_public_api.rs"
-
-[[test]]
-name = "error_surface"
-path = "tests/error_surface.rs"
-
-[[test]]
-name = "event_delivery_public"
-path = "tests/event_delivery_public.rs"
-required-features = ["bench-harness"]
-
-[[test]]
-name = "event_kind_public_api"
-path = "tests/event_kind_public_api.rs"
-
-[[test]]
-name = "group_lookup_contract"
-path = "tests/group_lookup_contract.rs"
-
-[[test]]
-name = "handshake_integration"
-path = "tests/handshake_integration.rs"
-
-[[test]]
-name = "handshake_span_scope"
-path = "tests/handshake_span_scope.rs"
-
-[[test]]
-name = "historical_upgrade"
-path = "tests/historical_upgrade.rs"
-
-[[test]]
-name = "iq_parse_errors"
-path = "tests/iq_parse_errors.rs"
-
-[[test]]
-name = "label_sublist_public_api"
-path = "tests/label_sublist_public_api.rs"
-
-[[test]]
-name = "label_timestamp_public_api"
-path = "tests/label_timestamp_public_api.rs"
-
-[[test]]
-name = "lifecycle_outcomes"
-path = "tests/lifecycle_outcomes.rs"
-
-[[test]]
-name = "message_references"
-path = "tests/message_references.rs"
-
-[[test]]
-name = "mex_public_api"
-path = "tests/mex_public_api.rs"
-
-[[test]]
-name = "mobile_boundary"
-path = "tests/mobile_boundary.rs"
-
-[[test]]
-name = "newsletter_public_api"
-path = "tests/newsletter_public_api.rs"
-
-[[test]]
-name = "noise_frame_size_contract"
-path = "tests/noise_frame_size_contract.rs"
-
-[[test]]
-name = "picture_mutation"
-path = "tests/picture_mutation.rs"
-
-[[test]]
-name = "profile_picture_lookup"
-path = "tests/profile_picture_lookup.rs"
-
-[[test]]
-name = "queued_download_memory"
-path = "tests/queued_download_memory.rs"
-
-[[test]]
-name = "reachout_timelock_public_api"
-path = "tests/reachout_timelock_public_api.rs"
-
-[[test]]
-name = "report_coverage"
-path = "tests/report_coverage.rs"
-
-[[test]]
-name = "sans_io_boundary"
-path = "tests/sans_io_boundary.rs"
-
-[[test]]
-name = "sdk_clock_audit"
-path = "tests/sdk_clock_audit.rs"
-
-[[test]]
-name = "shutdown_signal"
-path = "tests/shutdown_signal.rs"
-
-[[test]]
-name = "signal_durability_sqlite"
-path = "tests/signal_durability_sqlite.rs"
-
-[[test]]
-name = "store_release"
-path = "tests/store_release.rs"
-
-[[test]]
-name = "subsystem_boundary"
-path = "tests/subsystem_boundary.rs"
-
-[[test]]
-name = "voip_call_events"
-path = "tests/voip_call_events.rs"
-
-[[test]]
-name = "voip_call_fixture"
-path = "tests/voip_call_fixture.rs"
-
-[[test]]
-name = "voip_media_seam"
-path = "tests/voip_media_seam.rs"
-
-[[test]]
-name = "voip_neutral_consumer"
-path = "tests/voip_neutral_consumer.rs"
-
-[[bench]]
-name = "appstate_prefetch"
-path = "benches/appstate_prefetch.rs"
-harness = false
-required-features = ["bench-harness"]
-
-[[bench]]
-name = "client_cache_maint"
-path = "benches/client_cache_maint.rs"
-harness = false
-required-features = ["bench-harness"]
-
-[[bench]]
-name = "client_dm_send"
-path = "benches/client_dm_send.rs"
-harness = false
-required-features = ["bench-harness"]
-
-[[bench]]
-name = "client_group_scale"
-path = "benches/client_group_scale.rs"
-harness = false
-required-features = ["bench-harness"]
-
-[[bench]]
-name = "client_group_send"
-path = "benches/client_group_send.rs"
-harness = false
-required-features = ["bench-harness"]
-
-[[bench]]
-name = "client_identity_cache"
-path = "benches/client_identity_cache.rs"
-harness = false
-required-features = ["bench-harness"]
-
-[[bench]]
-name = "client_ping_pong"
-path = "benches/client_ping_pong.rs"
-harness = false
-required-features = ["bench-harness"]
-
-[[bench]]
-name = "client_receive"
-path = "benches/client_receive.rs"
-harness = false
-required-features = ["bench-harness"]
-
-[[bench]]
-name = "client_usync"
-path = "benches/client_usync.rs"
-harness = false
-
-[[bench]]
-name = "connected_idle"
-path = "benches/connected_idle.rs"
-harness = false
-required-features = [
-    "bench-harness",
-    "sqlite-storage",
-]
-
-[[bench]]
-name = "inbound_stanza"
-path = "benches/inbound_stanza.rs"
-harness = false
-required-features = ["bench-harness"]
-
-[[bench]]
-name = "jid_keyed_cache"
-path = "benches/jid_keyed_cache.rs"
-harness = false
-required-features = ["bench-harness"]
+doctest = false
 
 [dependencies.async-channel]
 version = "2.5.0"
@@ -652,23 +322,10 @@ version = "1.9"
 features = ["alloc"]
 default-features = false
 
-[dev-dependencies.aes]
-version = "0.9.2"
-
 [dev-dependencies.anyhow]
 version = "1.0"
 features = ["std"]
 default-features = false
-
-[dev-dependencies.cbc]
-version = "0.2"
-features = [
-    "alloc",
-    "block-padding",
-]
-
-[dev-dependencies.dhat]
-version = "0.3"
 
 [dev-dependencies.diesel]
 version = "2.4.0"
@@ -679,10 +336,6 @@ features = [
 ]
 default-features = false
 
-[dev-dependencies.divan]
-version = "=5.0.2"
-package = "codspeed-divan-compat"
-
 [dev-dependencies.env_logger]
 version = "0.11"
 default-features = false
@@ -692,29 +345,12 @@ version = "5"
 features = ["std"]
 default-features = false
 
-[dev-dependencies.hkdf]
-version = "0.13.0"
-default-features = false
-
 [dev-dependencies.hmac]
 version = "0.13.0"
 default-features = false
 
 [dev-dependencies.http]
 version = "1"
-
-[dev-dependencies.libc]
-version = "0.2"
-
-[dev-dependencies.metrics-exporter-prometheus]
-version = "0.18"
-
-[dev-dependencies.syn]
-version = "3.0"
-features = [
-    "full",
-    "visit",
-]
 
 [dev-dependencies.tokio]
 version = "1.53.1"
@@ -742,13 +378,6 @@ default-features = false
 version = "0.4"
 features = ["wasm_js"]
 default-features = false
-
-[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies.parking_lot]
-version = "=0.13.0"
-
-[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies.parking_lot_012]
-version = "=0.12.5"
-package = "parking_lot"
 
 [target.'cfg(target_arch = "wasm32")'.dependencies.send_wrapper]
 version = "0.6"
@@ -838,7 +467,11 @@ opt-level = "s"
 [profile.release.package.whatsapp-rust-ureq-http-client]
 opt-level = "z"
 
-
 [dev-dependencies.wacore-noise]
 version = "0.8.0"
 features = ["test-util"]
+
+[dev-dependencies.libsql]
+version = "0.10"
+features = ["core"]
+default-features = false
