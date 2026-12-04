@@ -3,7 +3,7 @@
 use crate::pipeline::StoreContext;
 use oktz_store::turso::TursoStore;
 use serde_json::Value;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
@@ -30,7 +30,7 @@ pub struct InfoJadibot {
 #[derive(Default)]
 struct State {
     reservasi: HashMap<String, Instant>,
-    kunci_nomor: HashSet<String>,
+    kunci_nomor: HashMap<String, Instant>,
 }
 
 pub struct JadibotManager {
@@ -80,7 +80,9 @@ impl JadibotManager {
         let now = Instant::now();
         st.reservasi
             .retain(|_, mulai| now.duration_since(*mulai) < RESERVATION_TTL);
-        if st.kunci_nomor.contains(number) {
+        st.kunci_nomor
+            .retain(|_, mulai| now.duration_since(*mulai) < RESERVATION_TTL);
+        if st.kunci_nomor.contains_key(number) {
             return Err(Penolakan::NomorBentrok);
         }
         let prefiks = format!("{owner}:");
@@ -96,7 +98,7 @@ impl JadibotManager {
             return Err(Penolakan::LimitGlobal);
         }
         st.reservasi.insert(format!("{owner}:{number}"), now);
-        st.kunci_nomor.insert(number.to_string());
+        st.kunci_nomor.insert(number.to_string(), now);
         Ok(())
     }
 
@@ -164,5 +166,24 @@ mod tests {
         let m = manager_dengan_limit(8);
         assert_eq!(m.reserve("6281", "6282"), Ok(()));
         assert_eq!(m.reserve("6282", "6282"), Err(Penolakan::NomorBentrok));
+    }
+
+    #[test]
+    fn reservation_kedaluwarsa_melepas_kunci_nomor() {
+        let m = manager_dengan_limit(8);
+        assert_eq!(m.reserve("6281", "6282"), Ok(()));
+
+        let basi = Instant::now() - RESERVATION_TTL - Duration::from_secs(1);
+        {
+            let mut st = m.state.lock().unwrap_or_else(|e| e.into_inner());
+            for mulai in st.reservasi.values_mut() {
+                *mulai = basi;
+            }
+            for mulai in st.kunci_nomor.values_mut() {
+                *mulai = basi;
+            }
+        }
+
+        assert_eq!(m.reserve("6282", "6282"), Ok(()));
     }
 }
