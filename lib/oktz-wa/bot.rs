@@ -1,4 +1,5 @@
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 
 use anyhow::{Context, Result};
@@ -349,11 +350,30 @@ pub struct PipelineWiring {
     live: Mutex<Option<Arc<Pipeline>>>,
     turso: Mutex<Option<(oktz_store::turso::TursoStore, std::time::Duration)>>,
     turso_task: Mutex<Option<tokio::task::JoinHandle<()>>>,
+    turso_boot: Mutex<Option<tokio::task::JoinHandle<()>>>,
+    dihentikan: AtomicBool,
     /// Mtime db session yang terakhir ter-snapshot ke Turso.
     session_mtime_terakhir: Mutex<Option<u128>>,
     session_scope: String,
     session_creds_path: Option<PathBuf>,
     session_store_path: Option<PathBuf>,
+}
+
+pub struct OpsPenutup {
+    pub(crate) wiring: Option<Arc<PipelineWiring>>,
+    pub(crate) prune: Option<tokio::task::JoinHandle<()>>,
+}
+
+impl OpsPenutup {
+    pub async fn hentikan(self) {
+        if let Some(wiring) = self.wiring {
+            wiring.hentikan().await;
+        }
+        if let Some(prune) = self.prune {
+            prune.abort();
+            let _ = prune.await;
+        }
+    }
 }
 
 /// Bangun [`PipelineWiring`] dari lokasi store, owner, dan bot id.
@@ -400,6 +420,8 @@ pub fn wiring_from_with_config(
         live: Mutex::new(None),
         turso: Mutex::new(None),
         turso_task: Mutex::new(None),
+        turso_boot: Mutex::new(None),
+        dihentikan: AtomicBool::new(false),
         session_mtime_terakhir: Mutex::new(None),
         session_scope: "main".to_string(),
         session_creds_path: None,
@@ -420,10 +442,37 @@ impl PipelineWiring {
         // Boot sync butuh runtime async; `connect_device` selalu dipanggil di
         // dalam tokio, jadi spawn task sekali-jalan cukup — wiring-nya `Arc`.
         let this = Arc::clone(self);
-        tokio::spawn(async move {
+        let h = tokio::spawn(async move {
             this.turso_boot_once(store).await;
-            this.spawn_flush_task();
+            if !this.dihentikan.load(Ordering::Acquire) {
+                this.spawn_flush_task();
+            }
         });
+        *self.turso_boot.lock().unwrap_or_else(|e| e.into_inner()) = Some(h);
+    }
+
+    pub async fn hentikan(&self) {
+        self.dihentikan.store(true, Ordering::Release);
+        let boot = self
+            .turso_boot
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .take();
+        if let Some(h) = boot {
+            h.abort();
+            let _ = h.await;
+        }
+        let flush = self
+            .turso_task
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .take();
+        if let Some(h) = flush {
+            h.abort();
+            let _ = h.await;
+        }
+        *self.live.lock().unwrap_or_else(|e| e.into_inner()) = None;
+        *self.turso.lock().unwrap_or_else(|e| e.into_inner()) = None;
     }
 
     /// Boot sync sekali: seed/restore store JSON + snapshot session pertama.
@@ -548,6 +597,9 @@ impl PipelineWiring {
     /// Task flush write-behind: tiap interval, kalau kotor → kirim ke Turso.
     /// Gagal = warning + flag kotor dipasang lagi (coba siklus berikutnya).
     pub fn spawn_flush_task(self: &Arc<Self>) {
+        if self.dihentikan.load(Ordering::Acquire) {
+            return;
+        }
         {
             let mut slot = self.turso_task.lock().unwrap_or_else(|e| e.into_inner());
             if let Some(h) = slot.take() {
@@ -1143,7 +1195,7 @@ fn jendela_prune_tc() -> (i64, i64) {
 
 /// Prune tc_tokens berkala: jalur connect hanya prune sekali, sehingga baris
 /// dari perangkat lama menumpuk kalau bot hidup berhari-hari.
-pub fn spawn_prune_task(store: SqliteStore) {
+pub fn spawn_prune_task(store: SqliteStore) -> tokio::task::JoinHandle<()> {
     use wacore::store::traits::ProtocolStore;
     tokio::spawn(async move {
         let mut ticker = tokio::time::interval(std::time::Duration::from_secs(6 * 3_600));
@@ -1159,7 +1211,7 @@ pub fn spawn_prune_task(store: SqliteStore) {
                 Err(e) => tracing::warn!(error = %e, "[store] prune tc_tokens gagal"),
             }
         }
-    });
+    })
 }
 
 pub async fn connect_device<F, Fut>(store: SqliteStore, on_ready: F) -> Result<BotHandle>
@@ -1168,7 +1220,8 @@ where
     Fut: std::future::Future<Output = ()> + Send + 'static,
 {
     let params = ConnectionParams::from_env().context("rakit param koneksi utama")?;
-    connect_device_with_params(&params, store, on_ready).await
+    let (handle, _ops) = connect_device_with_params(&params, store, on_ready).await?;
+    Ok(handle)
 }
 
 /// Seperti [`connect_device`], tapi jalur creds/settings/store, `bot_id`, dan
@@ -1177,7 +1230,7 @@ pub async fn connect_device_with_params<F, Fut>(
     params: &ConnectionParams,
     store: SqliteStore,
     on_ready: F,
-) -> Result<BotHandle>
+) -> Result<(BotHandle, OpsPenutup)>
 where
     F: Fn(Arc<Client>) -> Fut + Send + Sync + 'static,
     Fut: std::future::Future<Output = ()> + Send + 'static,
@@ -1187,7 +1240,7 @@ where
         .get()
         .cloned()
         .unwrap_or_else(oktz_core::config::Config::default);
-    spawn_prune_task(store.clone());
+    let prune = spawn_prune_task(store.clone());
 
     let (turso_conn, interval) = if cfg.turso.enabled && !cfg.turso.url.is_empty() {
         (
@@ -1241,6 +1294,10 @@ where
     } else {
         None
     };
+    let ops = OpsPenutup {
+        wiring: wiring.clone(),
+        prune: Some(prune),
+    };
     let (handle, _guard) = connect_device_guarded_with_turso(
         store,
         creds,
@@ -1257,7 +1314,7 @@ where
         },
     )
     .await?;
-    Ok(handle)
+    Ok((handle, ops))
 }
 
 #[cfg(test)]
@@ -1998,6 +2055,37 @@ mod tests {
         let a = w.ctx.clone();
         let b = w.ctx.clone();
         assert!(a.mode_settings().only_gc && b.mode_settings().only_gc);
+        std::fs::remove_file(&p).ok();
+    }
+
+    #[tokio::test]
+    async fn ops_penutup_hentikan_membunuh_task_turso() {
+        let p = tmpfile("ops-stop");
+        std::fs::write(&p, "{}").unwrap();
+        let w = Arc::new(wiring_from(&p, Vec::new(), "botid").unwrap());
+        let boot = tokio::spawn(std::future::pending::<()>());
+        let flush = tokio::spawn(std::future::pending::<()>());
+        let boot_abort = boot.abort_handle();
+        let flush_abort = flush.abort_handle();
+        *w.turso_boot.lock().unwrap() = Some(boot);
+        *w.turso_task.lock().unwrap() = Some(flush);
+        *w.turso.lock().unwrap() = Some((
+            oktz_store::turso::TursoStore::bare("http://x".into(), "t".into()),
+            std::time::Duration::from_secs(15),
+        ));
+
+        OpsPenutup {
+            wiring: Some(w.clone()),
+            prune: None,
+        }
+        .hentikan()
+        .await;
+
+        assert!(boot_abort.is_finished());
+        assert!(flush_abort.is_finished());
+        assert!(w.turso_boot.lock().unwrap().is_none());
+        assert!(w.turso_task.lock().unwrap().is_none());
+        assert!(w.turso.lock().unwrap().is_none());
         std::fs::remove_file(&p).ok();
     }
 }

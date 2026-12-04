@@ -37,6 +37,7 @@ struct Sesi {
     started: Instant,
     handle: Option<BotHandle>,
     client: Option<Arc<Client>>,
+    ops: Option<crate::bot::OpsPenutup>,
 }
 
 #[derive(Default)]
@@ -245,7 +246,8 @@ impl JadibotManager {
                     number,
                     rx,
                     Some(handle),
-                    Duration::from_secs(timeout_secs.max(30)),
+                    Duration::from_secs(timeout_secs)
+                        .clamp(Duration::from_secs(30), RESERVATION_TTL),
                 ));
                 Ok(code)
             }
@@ -280,6 +282,9 @@ impl JadibotManager {
         if let Some(sesi) = sesi {
             if let Some(client) = sesi.client {
                 let _ = client.logout().await;
+            }
+            if let Some(ops) = sesi.ops {
+                ops.hentikan().await;
             }
             if let Some(handle) = sesi.handle {
                 handle.abort();
@@ -415,6 +420,9 @@ async fn selesaikan_pairing(
 ) -> anyhow::Result<()> {
     use anyhow::Context;
 
+    if let Some(h) = handle {
+        h.abort();
+    }
     let params = params_jadibot(inti.ctx.path.clone(), owner, number);
     let store_path = params
         .store_path
@@ -440,12 +448,9 @@ async fn selesaikan_pairing(
     let export_store = whatsapp_rust::store::SqliteStore::open(&store_path).await?;
     crate::pairing_run::ekspor_creds_ke(&params, &export_store).await;
     drop(export_store);
-    if let Some(h) = handle {
-        h.abort();
-    }
 
     let store = crate::bot::prepare_store(&creds_path, &store_path).await?;
-    let handle = crate::bot::connect_device_with_params(&params, store, |_client| async {})
+    let (handle, ops) = crate::bot::connect_device_with_params(&params, store, |_client| async {})
         .await
         .context("buka koneksi jadibot")?;
     let client = handle.client();
@@ -463,6 +468,7 @@ async fn selesaikan_pairing(
                 started: now,
                 handle: Some(handle),
                 client: Some(client),
+                ops: Some(ops),
             },
         );
     }
@@ -515,6 +521,7 @@ mod tests {
             started: Instant::now(),
             handle: None,
             client: None,
+            ops: None,
         }
     }
 
@@ -625,13 +632,21 @@ mod tests {
         let dir = path_jadibot(&owner, &number);
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("creds.json"), b"x").unwrap();
+        let prune = tokio::spawn(std::future::pending::<()>());
+        let prune_abort = prune.abort_handle();
+        let mut sesi = sesi_uji(&owner, &number);
+        sesi.ops = Some(crate::bot::OpsPenutup {
+            wiring: None,
+            prune: Some(prune),
+        });
         m.state
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .aktif
-            .insert(scope.clone(), sesi_uji(&owner, &number));
+            .insert(scope.clone(), sesi);
 
         assert!(m.cleanup_session(&scope).await.unwrap());
+        assert!(prune_abort.is_finished());
         assert!(
             turso
                 .get_session_state(&conn, "main")
