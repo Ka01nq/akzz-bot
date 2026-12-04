@@ -41,7 +41,7 @@ pub fn nsfw(ctx: Ctx) -> Reply {
         || (ctx.roster.is_admin(&ctx.sender)
             && crate::cek::cekowner::is_premium_gate(
                 &ctx,
-                &crate::cek::cekowner::normalize(ctx.sender_number().to_string()),
+                &crate::common::id_dari_target(&ctx.sender),
             ));
     if !izinkan {
         return Reply::text(DITOLAK);
@@ -68,9 +68,13 @@ mod tests {
     use oktz_plugin_api::registry::GroupRoster;
 
     fn run(is_owner: bool, is_admin: bool, premium: bool, text: &str) -> Reply {
+        run_as("628111@s.whatsapp.net", is_owner, is_admin, premium, text)
+    }
+
+    fn run_as(sender: &str, is_owner: bool, is_admin: bool, premium: bool, text: &str) -> Reply {
         let ctx = Ctx {
             command: "nsfw".into(),
-            sender: "628111@s.whatsapp.net".into(),
+            sender: sender.into(),
             chat: "120363@g.us".into(),
             is_group: true,
             is_owner,
@@ -129,6 +133,12 @@ mod tests {
     #[test]
     fn admin_premium_boleh_menyalakan() {
         let data = written(&run(false, true, true, "on"));
+        assert_eq!(data["nsfw"], true);
+    }
+
+    #[test]
+    fn admin_premium_dengan_device_boleh_menyalakan() {
+        let data = written(&run_as("628111:5@s.whatsapp.net", false, true, true, "on"));
         assert_eq!(data["nsfw"], true);
     }
 
