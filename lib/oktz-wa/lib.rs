@@ -11,6 +11,7 @@ pub(crate) mod bridge;
 pub mod cards;
 pub mod creds;
 pub mod grup_event;
+pub mod jadibot;
 pub mod media_fetch;
 pub mod observability;
 pub mod pairing;
