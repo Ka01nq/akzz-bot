@@ -19,6 +19,7 @@ use serde_json::{Value, json};
 use whatsapp_rust::prelude::{Bot, Client, Event, EventKind, SqliteStore};
 use whatsapp_rust::types::events::LoggedOut;
 
+use crate::bot::ConnectionParams;
 use crate::pairing::{
     self, CloseAction, FALSE_LOGOUT_GRACE_MS, FALSE_LOGOUT_RETRIES, LogoutTrust,
     normalize_pairing_number,
@@ -733,6 +734,30 @@ const SOCKET_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
 /// Kode pairing bawaan.
 const PAIRING_CODE: &str = "OKTZZLAH";
 
+/// Satu langkah pairing yang dilaporkan ke pemanggil.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PairEvent {
+    Code { code: String, timeout_secs: u64 },
+    Paired { jid: String, lid: String },
+    Failed(String),
+}
+
+/// Petakan event pairing library ke [`PairEvent`]. `None` untuk event lain.
+pub(crate) fn event_ke_pair_event(event: &Event, _phone: &str) -> Option<PairEvent> {
+    match event {
+        Event::PairingCode(pc) => Some(PairEvent::Code {
+            code: pc.code.clone(),
+            timeout_secs: pc.timeout.as_secs(),
+        }),
+        Event::PairSuccess(ps) => Some(PairEvent::Paired {
+            jid: ps.id.to_string(),
+            lid: ps.lid.to_string(),
+        }),
+        Event::PairError(e) => Some(PairEvent::Failed(e.error.clone())),
+        _ => None,
+    }
+}
+
 /// Tulis `creds.json` + marker `.ident` setelah pairing sukses.
 ///
 /// Launcher menuntut `creds.json` terisi sebelum menjalankan bot
@@ -740,19 +765,17 @@ const PAIRING_CODE: &str = "OKTZZLAH";
 /// (`prepare_store`) — marker ber-sidik sama membuat db pairing yang
 /// sudah berisi prekey dipakai ulang, bukan dibangun ulang dari nol.
 ///
-/// Jalur tujuan dari env [`crate::bot::CREDS_ENV`]; tanpa env (pemakaian
-/// CLI manual / test) fungsi ini no-op. Gagal menulis hanya memperingatkan:
-/// launcher akan gagal dengan pesan eksplisit miliknya.
-async fn ekspor_creds_setelah_paired(store: &SqliteStore, db_path: &str) {
+/// Jalur tujuan diambil dari [`ConnectionParams::creds_path`]; path kosong
+/// (pemakaian CLI manual / test) membuat fungsi ini no-op. Gagal menulis hanya
+/// memperingatkan: launcher akan gagal dengan pesan eksplisit miliknya.
+pub async fn ekspor_creds_ke(params: &ConnectionParams, store: &SqliteStore) {
     use whatsapp_rust::store::DeviceStore;
 
-    let Some(path) = oktz_core::env::Env::get(crate::bot::CREDS_ENV)
-        .map(|s| s.trim().to_string())
-        .filter(|s| !s.is_empty())
-    else {
-        tracing::debug!("OKTZ_CREDS tidak diset — creds.json tidak diekspor");
+    let tujuan = &params.creds_path;
+    if tujuan.as_os_str().is_empty() {
+        tracing::debug!("creds_path kosong — creds.json tidak diekspor");
         return;
-    };
+    }
 
     // Pair-success masih menulis push_name/pn ke store saat event PAIRED
     // sampai ke kita; beri jeda pendek berulang sampai device terisi penuh.
@@ -776,7 +799,6 @@ async fn ekspor_creds_setelah_paired(store: &SqliteStore, db_path: &str) {
     };
 
     let doc = crate::creds::device_ke_creds_json(&d);
-    let tujuan = std::path::PathBuf::from(&path);
     if let Some(parent) = tujuan.parent()
         && let Err(e) = std::fs::create_dir_all(parent)
     {
@@ -785,7 +807,7 @@ async fn ekspor_creds_setelah_paired(store: &SqliteStore, db_path: &str) {
     }
     match serde_json::to_string_pretty(&doc) {
         Ok(isi) => {
-            if let Err(e) = std::fs::write(&tujuan, isi) {
+            if let Err(e) = std::fs::write(tujuan, isi) {
                 tracing::warn!(error = %e, path = %tujuan.display(), "gagal menulis creds.json");
                 return;
             }
@@ -814,7 +836,7 @@ async fn ekspor_creds_setelah_paired(store: &SqliteStore, db_path: &str) {
         d.registration_id,
         ident.iter().map(|b| format!("{b:02x}")).collect::<String>()
     );
-    let marker = std::path::PathBuf::from(db_path).with_extension("ident");
+    let marker = params.store_path.with_extension("ident");
     if let Err(e) = std::fs::write(&marker, &sidik) {
         tracing::warn!(error = %e, path = %marker.display(), "gagal menulis marker ident");
     }
@@ -823,14 +845,13 @@ async fn ekspor_creds_setelah_paired(store: &SqliteStore, db_path: &str) {
 /// Store baru untuk linking: device row dibikin `PersistenceManager::new`, jadi
 /// store lama yang sudah ter-link harus dibuang — kalau tidak, bot tidak akan
 /// pernah melihat QR.
-async fn fresh_store(db_path: &str) -> anyhow::Result<SqliteStore> {
-    let db = std::path::PathBuf::from(db_path);
+async fn fresh_store(db: &Path) -> anyhow::Result<SqliteStore> {
     if let Some(parent) = db.parent()
         && !parent.as_os_str().is_empty()
     {
         std::fs::create_dir_all(parent)?;
     }
-    let _ = std::fs::remove_file(&db);
+    let _ = std::fs::remove_file(db);
     Ok(SqliteStore::open(
         db.to_str()
             .ok_or_else(|| anyhow::anyhow!("path db tidak utf8: {}", db.display()))?,
@@ -838,9 +859,25 @@ async fn fresh_store(db_path: &str) -> anyhow::Result<SqliteStore> {
     .await?)
 }
 
+/// Params CLI dari path db + env creds. Dipakai dua flow CLI; jadibot
+/// membangun [`ConnectionParams`] sendiri.
+fn params_cli(db_path: &str) -> ConnectionParams {
+    ConnectionParams {
+        creds_path: crate::bot::resolve_creds_path(
+            None,
+            oktz_core::env::Env::get(crate::bot::CREDS_ENV).as_deref(),
+        )
+        .unwrap_or_default(),
+        settings_path: PathBuf::new(),
+        store_path: PathBuf::from(db_path),
+        bot_id: String::new(),
+        session_scope: "main".to_string(),
+    }
+}
+
 /// Pump dua channel sampai ada hasil akhir atau `hold_secs` habis.
 ///
-/// Event QR/code lewat channel sendiri supaya payload yang sudah terbit tetap
+/// Event QR lewat channel sendiri supaya payload yang sudah terbit tetap
 /// tercetak walau pairing-nya gagal belakangan.
 async fn wait_for_pairing(
     done: &std::sync::mpsc::Receiver<Value>,
@@ -862,19 +899,24 @@ async fn wait_for_pairing(
     }
 }
 
-/// Alur pairing-by-code: minta kode 8 karakter ke server, lalu tunggu
-/// konfirmasi dari HP.
-pub async fn pair_code_flow(db_path: &str, phone: &str, hold_secs: u64) -> anyhow::Result<Value> {
+/// Mulai sesi pairing-by-code di proses ini.
+///
+/// Event dikirim lewat channel; tidak ada stdout/env yang disentuh. Pemanggil
+/// memutuskan bagaimana kode ditampilkan dan kapan handle di-abort.
+pub async fn pair_code_session(
+    params: &ConnectionParams,
+    phone: &str,
+    code: &str,
+) -> anyhow::Result<(
+    std::sync::mpsc::Receiver<PairEvent>,
+    whatsapp_rust::prelude::BotHandle,
+)> {
     let Some(phone) = normalize_pairing_number(phone) else {
         anyhow::bail!("nomor tidak punya digit: {phone:?}");
     };
 
-    let store = fresh_store(db_path).await?;
-    // Salinan untuk ekspor creds setelah PAIRED — pool Arc yang sama, jadi
-    // membaca device yang barusan ditulis proses pairing.
-    let export_store = store.clone();
-    let (code_tx, code_rx) = std::sync::mpsc::channel::<String>();
-    let (done_tx, done_rx) = std::sync::mpsc::channel::<Value>();
+    let store = fresh_store(&params.store_path).await?;
+    let (tx, rx) = std::sync::mpsc::channel::<PairEvent>();
 
     let bot = Bot::builder()
         .with_backend(store)
@@ -885,48 +927,14 @@ pub async fn pair_code_flow(db_path: &str, phone: &str, hold_secs: u64) -> anyho
                 EventKind::PairError,
             ],
             {
-                let code_tx = code_tx.clone();
-                let done_tx = done_tx.clone();
+                let tx = tx.clone();
                 let phone = phone.clone();
                 move |event, _client| {
-                    let notice = match &*event {
-                        Event::PairingCode(pc) => Some((
-                            true,
-                            json!({
-                                "phase": "CODE",
-                                "code": pc.code,
-                                "timeout_secs": pc.timeout.as_secs(),
-                                "phone": phone,
-                                "instruction": "WhatsApp > Linked Devices > Link a Device > Link with phone number instead",
-                            }),
-                        )),
-                        Event::PairSuccess(ps) => Some((
-                            false,
-                            json!({
-                                "phase": "PAIRED",
-                                "jid": ps.id.to_string(),
-                                "lid": ps.lid.to_string(),
-                            }),
-                        )),
-                        Event::PairError(e) => {
-                            Some((false, json!({"phase": "PAIR_ERROR", "error": e.error})))
-                        }
-                        _ => None,
-                    };
-                    let fut = notice.map(|(is_code, payload)| {
-                        let code_tx = code_tx.clone();
-                        let done_tx = done_tx.clone();
-                        async move {
-                            if is_code {
-                                let _ = code_tx.send(payload.to_string());
-                            } else {
-                                let _ = done_tx.send(payload);
-                            }
-                        }
-                    });
+                    let notice = event_ke_pair_event(&event, &phone);
+                    let tx = tx.clone();
                     async move {
-                        if let Some(f) = fut {
-                            f.await;
+                        if let Some(n) = notice {
+                            let _ = tx.send(n);
                         }
                     }
                 }
@@ -945,31 +953,79 @@ pub async fn pair_code_flow(db_path: &str, phone: &str, hold_secs: u64) -> anyho
     }
 
     let opts = whatsapp_rust::pair_code::PairCodeOptions {
-        phone_number: phone.clone(),
+        phone_number: phone,
         // Browser `["Ubuntu", "Chrome", "22.0.0"]` → `companion_platform_id`
         // = CHROME dan `companion_platform_display` = "Chrome (Ubuntu)". Default lib
         // (device props os "rust") dikonversi paksa ke "Linux".
         platform_id: Some(wacore::companion_reg::CompanionWebClientType::Chrome),
         display_os: Some("Ubuntu".to_string()),
-        // Kode pairing selalu `OKTZZLAH`, bukan acak. Butuh patch
-        // `vendor/wacore` — validasi
-        // upstream menolak huruf `O` (alfabet Crockford), padahal server
-        // menerimanya. Bisa ditimpa lewat env `OKTZ_PAIRING_CODE`.
-        custom_code: Some(match std::env::var("OKTZ_PAIRING_CODE") {
-            Ok(c) if c.len() == 8 => c,
-            _ => PAIRING_CODE.to_string(),
-        }),
+        custom_code: Some(code.to_string()),
         ..Default::default()
     };
-    // `pair_with_code` sudah mencek event `PairingCode` yang membawa kode-nya,
-    // jadi tidak ada println kedua di sini.
     let code = match client.pair_with_code(opts).await {
-        Ok(c) => c,
+        Ok(code) => code,
         Err(e) => {
             handle.abort();
+            anyhow::bail!("pair_with_code gagal: {e}");
+        }
+    };
+    tracing::info!(code = %crate::observability::redaksi_kode(&code), "pairing code terbit");
+
+    Ok((rx, handle))
+}
+
+/// Tunggu event pairing-by-code dan cetak baris JSON yang sama dengan CLI lama.
+async fn tunggu_pair_event(
+    rx: &std::sync::mpsc::Receiver<PairEvent>,
+    phone: &str,
+    hold_secs: u64,
+) -> Option<Value> {
+    let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(hold_secs);
+    loop {
+        while let Ok(ev) = rx.try_recv() {
+            match ev {
+                PairEvent::Code { code, timeout_secs } => println!(
+                    "{}",
+                    json!({
+                        "phase": "CODE",
+                        "code": code,
+                        "timeout_secs": timeout_secs,
+                        "phone": phone,
+                        "instruction": "WhatsApp > Linked Devices > Link a Device > Link with phone number instead",
+                    })
+                ),
+                PairEvent::Paired { jid, lid } => {
+                    return Some(json!({"phase": "PAIRED", "jid": jid, "lid": lid}));
+                }
+                PairEvent::Failed(error) => {
+                    return Some(json!({"phase": "PAIR_ERROR", "error": error}));
+                }
+            }
+        }
+        if tokio::time::Instant::now() >= deadline {
+            return None;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+    }
+}
+
+/// Alur pairing-by-code CLI: pakai kode `OKTZ_PAIRING_CODE`/`OKTZZLAH`, tunggu
+/// konfirmasi dari HP, lalu ekspor creds.
+pub async fn pair_code_flow(db_path: &str, phone: &str, hold_secs: u64) -> anyhow::Result<Value> {
+    let Some(phone) = normalize_pairing_number(phone) else {
+        anyhow::bail!("nomor tidak punya digit: {phone:?}");
+    };
+    let params = params_cli(db_path);
+    let kode = match std::env::var("OKTZ_PAIRING_CODE") {
+        Ok(c) if c.len() == 8 => c,
+        _ => PAIRING_CODE.to_string(),
+    };
+
+    let (rx, handle) = match pair_code_session(&params, &phone, &kode).await {
+        Ok(v) => v,
+        Err(e) => {
             // WhatsApp membatasi permintaan kode pairing per nomor. Pesannya
-            // dibikin
-            // eksplisit supaya panel tidak terlihat seperti bug.
+            // dibikin eksplisit supaya panel tidak terlihat seperti bug.
             let teks = e.to_string();
             if teks.contains("rate-overlimit") || teks.contains("429") {
                 anyhow::bail!(
@@ -978,16 +1034,17 @@ pub async fn pair_code_flow(db_path: &str, phone: &str, hold_secs: u64) -> anyho
                      akan selalu gagal. Alternatif: pairing via QR \
                      (env USE_PAIRING_CODE=false)"
                 )
-            } else {
-                anyhow::bail!("pair_with_code gagal: {e}");
             }
+            return Err(e);
         }
     };
-    tracing::info!(code = %crate::observability::redaksi_kode(&code), "pairing code terbit");
 
-    let outcome = wait_for_pairing(&done_rx, &code_rx, hold_secs).await;
+    let outcome = tunggu_pair_event(&rx, &phone, hold_secs).await;
     if outcome.as_ref().is_some_and(|v| v["phase"] == "PAIRED") {
-        ekspor_creds_setelah_paired(&export_store, db_path).await;
+        match SqliteStore::open(params.store_path.to_str().unwrap_or_default()).await {
+            Ok(store) => ekspor_creds_ke(&params, &store).await,
+            Err(e) => tracing::warn!(error = %e, "gagal membuka store untuk ekspor creds"),
+        }
     }
     handle.abort();
 
@@ -1000,7 +1057,7 @@ pub async fn pair_code_flow(db_path: &str, phone: &str, hold_secs: u64) -> anyho
 /// Alur pairing via QR: print payload string yang harus di-render jadi gambar QR
 /// dan dipindai dari HP.
 pub async fn pair_qr_flow(db_path: &str, hold_secs: u64) -> anyhow::Result<Value> {
-    let store = fresh_store(db_path).await?;
+    let store = fresh_store(Path::new(db_path)).await?;
     // Salinan untuk ekspor creds setelah PAIRED — pool Arc yang sama.
     let export_store = store.clone();
     let (code_tx, code_rx) = std::sync::mpsc::channel::<String>();
@@ -1075,7 +1132,7 @@ pub async fn pair_qr_flow(db_path: &str, hold_secs: u64) -> anyhow::Result<Value
 
     let outcome = wait_for_pairing(&done_rx, &code_rx, hold_secs).await;
     if outcome.as_ref().is_some_and(|v| v["phase"] == "PAIRED") {
-        ekspor_creds_setelah_paired(&export_store, db_path).await;
+        ekspor_creds_ke(&params_cli(db_path), &export_store).await;
     }
     handle.abort();
 
@@ -1280,6 +1337,72 @@ mod tests {
             assert!(!pairing::is_pairing_pending(&creds));
             assert!(!pairing::is_authenticated(&creds));
         }
+    }
+
+    // ---------- PairEvent: mapping murni ----------
+
+    fn pair_error_event(msg: &str) -> Event {
+        let jid = whatsapp_rust::Jid::new("0", whatsapp_rust::Server::Pn);
+        Event::PairError(
+            whatsapp_rust::wacore::types::events::PairError::builder()
+                .id(jid.clone())
+                .lid(jid)
+                .business_name(String::new())
+                .platform(String::new())
+                .error(msg.to_string())
+                .build(),
+        )
+    }
+
+    #[test]
+    fn event_pairing_code_jadi_pair_event() {
+        let e = Event::PairingCode(
+            whatsapp_rust::wacore::types::events::PairingCode::builder()
+                .code("OKTZZLAH".to_string())
+                .timeout(std::time::Duration::from_secs(300))
+                .build(),
+        );
+        assert_eq!(
+            event_ke_pair_event(&e, "6281"),
+            Some(PairEvent::Code {
+                code: "OKTZZLAH".into(),
+                timeout_secs: 300,
+            })
+        );
+    }
+
+    #[test]
+    fn event_pair_error_jadi_pair_event_failed() {
+        assert_eq!(
+            event_ke_pair_event(&pair_error_event("rate-overlimit"), "6281"),
+            Some(PairEvent::Failed("rate-overlimit".into()))
+        );
+    }
+
+    #[test]
+    fn event_pair_success_jadi_pair_event_paired() {
+        let id = whatsapp_rust::Jid::new("6281", whatsapp_rust::Server::Pn);
+        let lid = whatsapp_rust::Jid::new("12345", whatsapp_rust::Server::Lid);
+        let (jid, lid_str) = (id.to_string(), lid.to_string());
+        let e = Event::PairSuccess(
+            whatsapp_rust::wacore::types::events::PairSuccess::builder()
+                .id(id)
+                .lid(lid)
+                .business_name(String::new())
+                .platform(String::new())
+                .build(),
+        );
+        assert_eq!(
+            event_ke_pair_event(&e, "6281"),
+            Some(PairEvent::Paired { jid, lid: lid_str })
+        );
+    }
+
+    #[test]
+    fn event_lain_bukan_pair_event() {
+        let e =
+            Event::Connected(whatsapp_rust::wacore::types::events::Connected::builder().build());
+        assert_eq!(event_ke_pair_event(&e, "6281"), None);
     }
 
     #[test]
