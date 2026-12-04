@@ -1429,16 +1429,14 @@ fn infer_biz_node(msg: &wa::Message, now_unix_secs: u64) -> Option<Node> {
 fn build_nested_biz(_privacy_mode_ts: &str, flow_name: &str) -> Node {
     // attrs/quality_control sengaja dihilangkan: memicu banner "layanan aman dari Meta" di klien.
     NodeBuilder::new("biz")
-        .children([
-            NodeBuilder::new("interactive")
-                .attr("type", "native_flow")
-                .attr("v", "1")
-                .children([NodeBuilder::new("native_flow")
-                    .attr("v", "9")
-                    .attr("name", flow_name)
-                    .build()])
-                .build(),
-        ])
+        .children([NodeBuilder::new("interactive")
+            .attr("type", "native_flow")
+            .attr("v", "1")
+            .children([NodeBuilder::new("native_flow")
+                .attr("v", "9")
+                .attr("name", flow_name)
+                .build()])
+            .build()])
         .build()
 }
 
@@ -8182,7 +8180,10 @@ mod tests {
 
         fn assert_nested_biz(node: &Node, expected_flow_name: &str, ctx: &str) {
             assert_eq!(node.tag, "biz", "{ctx}");
-            assert!(node.attrs.is_empty(), "{ctx}: attrs bisnis memicu banner Meta");
+            assert!(
+                node.attrs.is_empty(),
+                "{ctx}: attrs bisnis memicu banner Meta"
+            );
             assert!(
                 node.children()
                     .unwrap_or(&[])

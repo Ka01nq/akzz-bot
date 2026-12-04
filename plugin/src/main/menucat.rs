@@ -1153,6 +1153,7 @@ mod tests {
             "ʀ34ᴠɪᴅ",
             "ʀ34sᴇᴀʀᴄʜ",
             "ʀ34sʜᴏᴡ",
+            ".ɴsꜰᴡ",
         ] {
             assert!(
                 text.contains(cmd),

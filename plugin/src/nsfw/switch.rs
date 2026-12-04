@@ -9,7 +9,7 @@ const DITOLAK: &str = "❌ Khusus admin *Premium*";
 #[plugin(
     name = "nsfw",
     category = "nsfw",
-    description = "Menyalakan/mematikan NSFW di grup ini",
+    description = "Aktifkan NSFW: private premium saja, grup wajib `.nsfw on` (owner atau admin premium)",
     usage = ".nsfw <on/off>",
     example = ".nsfw on",
     cooldown = 3,
