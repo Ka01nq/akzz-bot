@@ -872,6 +872,7 @@ fn params_cli(db_path: &str) -> ConnectionParams {
         store_path: PathBuf::from(db_path),
         bot_id: String::new(),
         session_scope: "main".to_string(),
+        purge_turso: true,
     }
 }
 

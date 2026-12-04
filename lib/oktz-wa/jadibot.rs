@@ -2,11 +2,13 @@
 
 use crate::pipeline::StoreContext;
 use oktz_store::turso::TursoStore;
-use serde_json::Value;
+use serde_json::{Value, json};
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
+use whatsapp_rust::prelude::{BotHandle, Client};
 
 pub const RESERVATION_TTL: Duration = Duration::from_secs(300);
 
@@ -16,6 +18,8 @@ pub enum Penolakan {
     LimitPerUser,
     NomorBentrok,
     BukanPremium,
+    BelumSiap,
+    GagalPairing,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -27,20 +31,116 @@ pub struct InfoJadibot {
     pub uptime_secs: u64,
 }
 
+struct Sesi {
+    owner: String,
+    number: String,
+    started: Instant,
+    handle: Option<BotHandle>,
+    client: Option<Arc<Client>>,
+}
+
 #[derive(Default)]
 struct State {
     reservasi: HashMap<String, Instant>,
     kunci_nomor: HashMap<String, Instant>,
+    aktif: HashMap<String, Sesi>,
+}
+
+struct Inti {
+    ctx: Arc<StoreContext>,
+    state: Arc<Mutex<State>>,
 }
 
 pub struct JadibotManager {
-    #[allow(dead_code)]
     ctx: Arc<StoreContext>,
-    #[allow(dead_code)]
     turso: Option<TursoStore>,
     limit_total: AtomicUsize,
     limit_per_user: usize,
-    state: Mutex<State>,
+    state: Arc<Mutex<State>>,
+}
+
+pub fn scope_jadibot(owner: &str, number: &str) -> String {
+    format!("main:jadibot:{owner}:{number}")
+}
+
+pub fn path_jadibot(owner: &str, number: &str) -> PathBuf {
+    PathBuf::from("database/wa/jadibot")
+        .join(owner)
+        .join(number)
+}
+
+fn pecah_scope(scope: &str) -> Option<(&str, &str)> {
+    let sisa = scope.strip_prefix("main:jadibot:")?;
+    let (owner, number) = sisa.split_once(':')?;
+    (!owner.is_empty() && !number.is_empty() && !number.contains(':')).then_some((owner, number))
+}
+
+fn params_jadibot(
+    settings_path: PathBuf,
+    owner: &str,
+    number: &str,
+) -> crate::bot::ConnectionParams {
+    let dir = path_jadibot(owner, number);
+    crate::bot::ConnectionParams {
+        creds_path: dir.join("creds.json"),
+        settings_path,
+        store_path: dir.join("session.db"),
+        bot_id: number.to_string(),
+        session_scope: scope_jadibot(owner, number),
+        purge_turso: false,
+    }
+}
+
+fn hapus_entri(ctx: &StoreContext, scope: &str) -> bool {
+    let settings = ctx.settings_entry();
+    let Some(arr) = settings.get("jadibotSessions").and_then(Value::as_array) else {
+        return false;
+    };
+    let baru: Vec<Value> = arr
+        .iter()
+        .filter(|e| e.get("scope").and_then(Value::as_str) != Some(scope))
+        .cloned()
+        .collect();
+    if baru.len() == arr.len() {
+        return false;
+    }
+    if let Err(e) = ctx.apply(
+        &[oktz_plugin_api::Mutation::SetSetting {
+            key: "jadibotSessions".into(),
+            value: Value::Array(baru),
+        }],
+        crate::bot::now_ms(),
+    ) {
+        tracing::warn!(error = %e, scope, "gagal menghapus entri jadibotSessions");
+        return false;
+    }
+    true
+}
+
+fn simpan_entri(ctx: &StoreContext, owner: &str, number: &str, scope: &str) {
+    let sekarang = crate::bot::now_ms();
+    let mut arr = ctx
+        .settings_entry()
+        .get("jadibotSessions")
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+    arr.retain(|e| e.get("scope").and_then(Value::as_str) != Some(scope));
+    arr.push(json!({
+        "owner": owner,
+        "number": number,
+        "scope": scope,
+        "startedAt": sekarang,
+    }));
+    if let Err(e) = ctx.apply(
+        &[oktz_plugin_api::Mutation::SetSetting {
+            key: "jadibotSessions".into(),
+            value: Value::Array(arr),
+        }],
+        sekarang,
+    ) {
+        tracing::warn!(error = %e, scope, "gagal menyimpan entri jadibotSessions");
+    }
 }
 
 fn env_usize(key: &str) -> Option<usize> {
@@ -63,7 +163,7 @@ impl JadibotManager {
             turso,
             limit_total: AtomicUsize::new(limit_total),
             limit_per_user,
-            state: Mutex::new(State::default()),
+            state: Arc::new(Mutex::new(State::default())),
         }
     }
 
@@ -82,7 +182,7 @@ impl JadibotManager {
             .retain(|_, mulai| now.duration_since(*mulai) < RESERVATION_TTL);
         st.kunci_nomor
             .retain(|_, mulai| now.duration_since(*mulai) < RESERVATION_TTL);
-        if st.kunci_nomor.contains_key(number) {
+        if st.kunci_nomor.contains_key(number) || st.aktif.values().any(|s| s.number == number) {
             return Err(Penolakan::NomorBentrok);
         }
         let prefiks = format!("{owner}:");
@@ -90,11 +190,12 @@ impl JadibotManager {
             .reservasi
             .keys()
             .filter(|k| k.starts_with(&prefiks))
-            .count();
+            .count()
+            + st.aktif.values().filter(|s| s.owner == owner).count();
         if milik >= self.limit_per_user {
             return Err(Penolakan::LimitPerUser);
         }
-        if milik == 0 && st.reservasi.len() >= self.limit_total() {
+        if milik == 0 && st.aktif.len() + st.reservasi.len() >= self.limit_total() {
             return Err(Penolakan::LimitGlobal);
         }
         st.reservasi.insert(format!("{owner}:{number}"), now);
@@ -108,8 +209,281 @@ impl JadibotManager {
         st.kunci_nomor.remove(number);
     }
 
-    pub fn info(&self, _owner: Option<&str>) -> Vec<InfoJadibot> {
-        Vec::new()
+    pub fn start(&self, owner: &str, number: &str, code: &str) -> Result<String, Penolakan> {
+        if !crate::bot::konfig_siap() {
+            return Err(Penolakan::BelumSiap);
+        }
+        self.reserve(owner, number)?;
+        let params = params_jadibot(self.ctx.path.clone(), owner, number);
+        let (rx, handle) = match crate::bridge::blokir(crate::pairing_run::pair_code_session(
+            &params, number, code,
+        )) {
+            Ok(Ok(v)) => v,
+            Ok(Err(e)) => {
+                self.lepas_reservation(owner, number);
+                tracing::warn!(error = %e, number, "pairing jadibot gagal dimulai");
+                return Err(Penolakan::GagalPairing);
+            }
+            Err(e) => {
+                self.lepas_reservation(owner, number);
+                tracing::warn!(error = e, "pairing jadibot butuh runtime tokio");
+                return Err(Penolakan::GagalPairing);
+            }
+        };
+
+        match rx.recv_timeout(Duration::from_secs(30)) {
+            Ok(crate::pairing_run::PairEvent::Code { code, timeout_secs }) => {
+                let inti = Inti {
+                    ctx: Arc::clone(&self.ctx),
+                    state: Arc::clone(&self.state),
+                };
+                let owner = owner.to_string();
+                let number = number.to_string();
+                tokio::spawn(proses_pairing(
+                    inti,
+                    owner,
+                    number,
+                    rx,
+                    Some(handle),
+                    Duration::from_secs(timeout_secs.max(30)),
+                ));
+                Ok(code)
+            }
+            Ok(_) => {
+                handle.abort();
+                self.lepas_reservation(owner, number);
+                let _ = std::fs::remove_dir_all(path_jadibot(owner, number));
+                Err(Penolakan::GagalPairing)
+            }
+            Err(e) => {
+                handle.abort();
+                self.lepas_reservation(owner, number);
+                let _ = std::fs::remove_dir_all(path_jadibot(owner, number));
+                tracing::warn!(error = %e, number, "kode pairing jadibot tidak terbit");
+                Err(Penolakan::GagalPairing)
+            }
+        }
+    }
+
+    pub async fn cleanup_session(&self, scope: &str) -> anyhow::Result<bool> {
+        let (owner, number) = pecah_scope(scope)
+            .ok_or_else(|| anyhow::anyhow!("scope jadibot tidak valid: {scope}"))?;
+        let mut ada = false;
+
+        let (sesi, ada_reservasi) = {
+            let mut st = self.state.lock().unwrap_or_else(|e| e.into_inner());
+            let sesi = st.aktif.remove(scope);
+            let res = st.reservasi.remove(&format!("{owner}:{number}")).is_some();
+            (sesi, res)
+        };
+        ada |= ada_reservasi || sesi.is_some();
+        if let Some(sesi) = sesi {
+            if let Some(client) = sesi.client {
+                let _ = client.logout().await;
+            }
+            if let Some(handle) = sesi.handle {
+                handle.abort();
+            }
+        }
+
+        let dir = path_jadibot(owner, number);
+        ada |= dir.exists();
+        match std::fs::remove_dir_all(&dir) {
+            Ok(()) => {}
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) => {
+                tracing::warn!(error = %e, path = %dir.display(), "gagal hapus folder jadibot")
+            }
+        }
+
+        if let Some(turso) = &self.turso {
+            match turso.connect().await {
+                Ok(conn) => match turso.delete_session_state(&conn, scope).await {
+                    Ok(dihapus) => ada |= dihapus,
+                    Err(e) => {
+                        tracing::warn!(error = %e, scope, "[turso] hapus scope jadibot gagal")
+                    }
+                },
+                Err(e) => tracing::warn!(error = %e, "[turso] koneksi untuk cleanup jadibot gagal"),
+            }
+        }
+
+        ada |= hapus_entri(&self.ctx, scope);
+        {
+            let mut st = self.state.lock().unwrap_or_else(|e| e.into_inner());
+            st.kunci_nomor.remove(number);
+        }
+        Ok(ada)
+    }
+
+    pub fn info(&self, owner: Option<&str>) -> Vec<InfoJadibot> {
+        let cocok = |o: &str| owner.is_none_or(|cari| cari == o);
+        let mut out: Vec<InfoJadibot> = {
+            let st = self.state.lock().unwrap_or_else(|e| e.into_inner());
+            st.aktif
+                .iter()
+                .filter(|(_, s)| cocok(&s.owner))
+                .map(|(scope, s)| InfoJadibot {
+                    owner: s.owner.clone(),
+                    number: s.number.clone(),
+                    scope: scope.clone(),
+                    online: s.handle.is_some(),
+                    uptime_secs: s.started.elapsed().as_secs(),
+                })
+                .collect()
+        };
+        if let Some(arr) = self
+            .ctx
+            .settings_entry()
+            .get("jadibotSessions")
+            .and_then(Value::as_array)
+        {
+            for e in arr {
+                let Some(owner_e) = e.get("owner").and_then(Value::as_str) else {
+                    continue;
+                };
+                let Some(number) = e.get("number").and_then(Value::as_str) else {
+                    continue;
+                };
+                let scope = e
+                    .get("scope")
+                    .and_then(Value::as_str)
+                    .map(str::to_string)
+                    .unwrap_or_else(|| scope_jadibot(owner_e, number));
+                if !cocok(owner_e) || out.iter().any(|i| i.scope == scope) {
+                    continue;
+                }
+                out.push(InfoJadibot {
+                    owner: owner_e.to_string(),
+                    number: number.to_string(),
+                    scope,
+                    online: false,
+                    uptime_secs: 0,
+                });
+            }
+        }
+        out.sort_by(|a, b| a.number.cmp(&b.number));
+        out
+    }
+}
+
+async fn proses_pairing(
+    inti: Inti,
+    owner: String,
+    number: String,
+    rx: std::sync::mpsc::Receiver<crate::pairing_run::PairEvent>,
+    mut handle: Option<BotHandle>,
+    batas: Duration,
+) {
+    use std::sync::mpsc::TryRecvError;
+    let deadline = tokio::time::Instant::now() + batas;
+    loop {
+        match rx.try_recv() {
+            Ok(crate::pairing_run::PairEvent::Code { .. }) => {}
+            Ok(crate::pairing_run::PairEvent::Paired { .. }) => {
+                if let Err(e) = selesaikan_pairing(&inti, &owner, &number, handle.take()).await {
+                    tracing::warn!(error = %e, owner, number, "koneksi jadibot gagal dibuka");
+                    gagal_pairing(&inti, &owner, &number, handle.take());
+                }
+                return;
+            }
+            Ok(crate::pairing_run::PairEvent::Failed(e)) => {
+                tracing::warn!(error = %e, owner, number, "pairing jadibot ditolak WhatsApp");
+                gagal_pairing(&inti, &owner, &number, handle.take());
+                return;
+            }
+            Err(TryRecvError::Disconnected) => {
+                gagal_pairing(&inti, &owner, &number, handle.take());
+                return;
+            }
+            Err(TryRecvError::Empty) => {}
+        }
+        if tokio::time::Instant::now() >= deadline {
+            tracing::info!(owner, number, "pairing jadibot kedaluwarsa");
+            gagal_pairing(&inti, &owner, &number, handle.take());
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(200)).await;
+    }
+}
+
+async fn selesaikan_pairing(
+    inti: &Inti,
+    owner: &str,
+    number: &str,
+    handle: Option<BotHandle>,
+) -> anyhow::Result<()> {
+    use anyhow::Context;
+
+    let params = params_jadibot(inti.ctx.path.clone(), owner, number);
+    let store_path = params
+        .store_path
+        .to_str()
+        .with_context(|| {
+            format!(
+                "path db jadibot tidak utf8: {}",
+                params.store_path.display()
+            )
+        })?
+        .to_string();
+    let creds_path = params
+        .creds_path
+        .to_str()
+        .with_context(|| {
+            format!(
+                "path creds jadibot tidak utf8: {}",
+                params.creds_path.display()
+            )
+        })?
+        .to_string();
+
+    let export_store = whatsapp_rust::store::SqliteStore::open(&store_path).await?;
+    crate::pairing_run::ekspor_creds_ke(&params, &export_store).await;
+    drop(export_store);
+    if let Some(h) = handle {
+        h.abort();
+    }
+
+    let store = crate::bot::prepare_store(&creds_path, &store_path).await?;
+    let handle = crate::bot::connect_device_with_params(&params, store, |_client| async {})
+        .await
+        .context("buka koneksi jadibot")?;
+    let client = handle.client();
+    let scope = params.session_scope;
+    let now = Instant::now();
+    {
+        let mut st = inti.state.lock().unwrap_or_else(|e| e.into_inner());
+        st.reservasi.remove(&format!("{owner}:{number}"));
+        st.kunci_nomor.remove(number);
+        st.aktif.insert(
+            scope.clone(),
+            Sesi {
+                owner: owner.to_string(),
+                number: number.to_string(),
+                started: now,
+                handle: Some(handle),
+                client: Some(client),
+            },
+        );
+    }
+    simpan_entri(&inti.ctx, owner, number, &scope);
+    Ok(())
+}
+
+fn gagal_pairing(inti: &Inti, owner: &str, number: &str, handle: Option<BotHandle>) {
+    if let Some(h) = handle {
+        h.abort();
+    }
+    {
+        let mut st = inti.state.lock().unwrap_or_else(|e| e.into_inner());
+        st.reservasi.remove(&format!("{owner}:{number}"));
+        st.kunci_nomor.remove(number);
+    }
+    let dir = path_jadibot(owner, number);
+    if let Err(e) = std::fs::remove_dir_all(&dir)
+        && e.kind() != std::io::ErrorKind::NotFound
+    {
+        tracing::warn!(error = %e, path = %dir.display(), "gagal hapus artefak pairing jadibot");
     }
 }
 
@@ -127,6 +501,43 @@ pub fn manager() -> Option<&'static Arc<JadibotManager>> {
 mod tests {
     use super::*;
     use oktz_store::json_store::JsonStore;
+
+    fn nomor_unik() -> (String, String) {
+        static SEQ: AtomicUsize = AtomicUsize::new(0);
+        let n = SEQ.fetch_add(1, Ordering::Relaxed) + std::process::id() as usize * 10;
+        (format!("62{n}"), format!("63{n}"))
+    }
+
+    fn sesi_uji(owner: &str, number: &str) -> Sesi {
+        Sesi {
+            owner: owner.to_string(),
+            number: number.to_string(),
+            started: Instant::now(),
+            handle: None,
+            client: None,
+        }
+    }
+
+    async fn manager_dengan_turso() -> (JadibotManager, libsql::Connection) {
+        static SEQ: AtomicUsize = AtomicUsize::new(0);
+        let n = SEQ.fetch_add(1, Ordering::Relaxed);
+        let path = std::env::temp_dir().join(format!(
+            "oktz-jadibot-turso-{}-{n}.json",
+            std::process::id()
+        ));
+        let store = Arc::new(JsonStore::open(&path).unwrap());
+        let db = libsql::Builder::new_local(":memory:")
+            .build()
+            .await
+            .unwrap();
+        let conn = db.connect().unwrap();
+        let turso = TursoStore::with_conn(conn.clone());
+        turso.ensure_tables(&conn).await.unwrap();
+        (
+            JadibotManager::baru(Arc::new(StoreContext::new(store)), Some(turso)),
+            conn,
+        )
+    }
 
     fn manager_dengan_limit(limit: usize) -> JadibotManager {
         static SEQ: AtomicUsize = AtomicUsize::new(0);
@@ -185,5 +596,151 @@ mod tests {
         }
 
         assert_eq!(m.reserve("6282", "6282"), Ok(()));
+    }
+
+    #[test]
+    fn scope_dan_path_jadibot_deterministik() {
+        assert_eq!(scope_jadibot("6281", "6282"), "main:jadibot:6281:6282");
+        assert_eq!(
+            path_jadibot("6281", "6282"),
+            PathBuf::from("database/wa/jadibot/6281/6282")
+        );
+    }
+
+    #[tokio::test]
+    async fn scope_main_utuh() {
+        let (m, conn) = manager_dengan_turso().await;
+        let turso = m.turso.clone().unwrap();
+        let (owner, number) = nomor_unik();
+        let scope = scope_jadibot(&owner, &number);
+
+        turso
+            .put_session_state(&conn, "main", "creds", "db", "sidik")
+            .await
+            .unwrap();
+        turso
+            .put_session_state(&conn, &scope, "creds-j", "db-j", "sidik-j")
+            .await
+            .unwrap();
+        let dir = path_jadibot(&owner, &number);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("creds.json"), b"x").unwrap();
+        m.state
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .aktif
+            .insert(scope.clone(), sesi_uji(&owner, &number));
+
+        assert!(m.cleanup_session(&scope).await.unwrap());
+        assert!(
+            turso
+                .get_session_state(&conn, "main")
+                .await
+                .unwrap()
+                .is_some()
+        );
+        assert!(
+            turso
+                .get_session_state(&conn, &scope)
+                .await
+                .unwrap()
+                .is_none()
+        );
+        assert!(!dir.exists());
+    }
+
+    #[tokio::test]
+    async fn logout_gagal_tetap_hapus() {
+        let (m, conn) = manager_dengan_turso().await;
+        let turso = m.turso.clone().unwrap();
+        let (owner, number) = nomor_unik();
+        let scope = scope_jadibot(&owner, &number);
+        let dir = path_jadibot(&owner, &number);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("session.db"), b"x").unwrap();
+        turso
+            .put_session_state(&conn, &scope, "creds-j", "db-j", "sidik-j")
+            .await
+            .unwrap();
+        m.ctx
+            .apply(
+                &[oktz_plugin_api::Mutation::SetSetting {
+                    key: "jadibotSessions".into(),
+                    value: serde_json::json!([
+                        {"owner": owner, "number": number, "scope": scope, "startedAt": 1}
+                    ]),
+                }],
+                1,
+            )
+            .unwrap();
+        m.state
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .aktif
+            .insert(scope.clone(), sesi_uji(&owner, &number));
+
+        assert!(m.cleanup_session(&scope).await.unwrap());
+        assert!(!dir.exists());
+        assert!(
+            turso
+                .get_session_state(&conn, &scope)
+                .await
+                .unwrap()
+                .is_none()
+        );
+        let sessions = m.ctx.settings_entry()["jadibotSessions"].clone();
+        assert_eq!(sessions, serde_json::json!([]));
+    }
+
+    #[tokio::test]
+    async fn info_entri_tanpa_runtime_offline() {
+        let m = manager_dengan_limit(8);
+        m.ctx
+            .apply(
+                &[oktz_plugin_api::Mutation::SetSetting {
+                    key: "jadibotSessions".into(),
+                    value: serde_json::json!([
+                        {"owner": "6281", "number": "6282", "scope": "main:jadibot:6281:6282", "startedAt": 1},
+                        {"owner": "6282", "number": "6283", "scope": "main:jadibot:6282:6283", "startedAt": 2}
+                    ]),
+                }],
+                1,
+            )
+            .unwrap();
+
+        let info = m.info(Some("6281"));
+        assert_eq!(info.len(), 1);
+        assert_eq!(info[0].number, "6282");
+        assert!(!info[0].online);
+        assert_eq!(info[0].uptime_secs, 0);
+
+        let semua = m.info(None);
+        assert_eq!(semua.len(), 2);
+    }
+
+    #[test]
+    fn sesi_aktif_ikut_hitung_limit_global() {
+        let m = manager_dengan_limit(1);
+        m.state
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .aktif
+            .insert(scope_jadibot("6281", "6282"), sesi_uji("6281", "6282"));
+
+        assert_eq!(m.reserve("6282", "6283"), Err(Penolakan::LimitGlobal));
+        assert_eq!(m.reserve("6281", "6283"), Ok(()));
+        assert_eq!(m.reserve("6281", "6284"), Err(Penolakan::LimitPerUser));
+    }
+
+    #[test]
+    fn nomor_sesi_aktif_tidak_bisa_dipakai_lagi() {
+        let m = manager_dengan_limit(8);
+        m.state
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .aktif
+            .insert(scope_jadibot("6281", "6282"), sesi_uji("6281", "6282"));
+
+        assert_eq!(m.reserve("6282", "6282"), Err(Penolakan::NomorBentrok));
     }
 }

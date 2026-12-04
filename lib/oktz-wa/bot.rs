@@ -44,6 +44,7 @@ pub struct ConnectionParams {
     pub store_path: PathBuf,
     pub bot_id: String,
     pub session_scope: String,
+    pub purge_turso: bool,
 }
 
 /// Config dibaca sekali di jalur startup (`ConnectionParams::from_env`) supaya
@@ -74,8 +75,13 @@ impl ConnectionParams {
             store_path,
             bot_id: bot_id_from(&creds),
             session_scope: "main".to_string(),
+            purge_turso: true,
         })
     }
+}
+
+pub(crate) fn konfig_siap() -> bool {
+    KONFIG.get().is_some()
 }
 
 /// Lokasi settings store yang dibaca router: `users` / `groups` / `settings`.
@@ -1230,6 +1236,11 @@ where
         tracing::info!(settings = %params.settings_path.display(), "pipeline pesan siap");
     }
 
+    let purge_turso = if params.purge_turso {
+        turso_conn.clone()
+    } else {
+        None
+    };
     let (handle, _guard) = connect_device_guarded_with_turso(
         store,
         creds,
@@ -1237,7 +1248,7 @@ where
             Some(params.store_path.clone()),
             Some(params.creds_path.clone()),
         ),
-        turso_conn,
+        purge_turso,
         move |client: Arc<Client>| {
             if let Some(w) = &wiring {
                 w.attach(&client);
