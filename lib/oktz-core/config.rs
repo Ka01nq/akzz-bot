@@ -469,6 +469,7 @@ impl Default for Turso {
 /// ganti gaya imut khusus bot Rust). Fixture `parity/config_text.json` tetap
 /// mengikuti nilai JS lama. Saat JS ikut diubah, samakan lagi keduanya.
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Messages {
     pub success: String,
     pub error: String,

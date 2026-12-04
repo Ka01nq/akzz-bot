@@ -151,10 +151,10 @@ pub fn check(
     // `Option<bool>` dipakai supaya `false` (override implisit) tidak dianggap
     // "tidak ada override" seperti yang akan terjadi kalau pakai `map_or`.
     let is_premium_feature = input.capprem.unwrap_or(m.is_premium);
-    // NSFW di grup dinilai gate flag-nya sendiri (bawah), bukan premium:
-    // kalau tidak, grup flag-on tetap terbounce PremiumOnly sebelum sampai.
-    // Switch `.nsfw` (name == "nsfw") ikut dikecualikan agar admin+premium
-    // non-premium tetap bisa menyalakan flag (Task 3).
+    // NSFW di grup dilewati dari deny PremiumOnly kategori: admin non-premium
+    // tetap harus bisa menyalakan `.nsfw on`. Kalau ditahan di sini, grup yang
+    // flag-nya off tidak pernah sampai ke switch. Gate premium kontennya dicek
+    // di plugin lewat settings, bukan di router.
     let is_nsfw_group = caller.is_group && m.category == "nsfw";
     if is_premium_feature
         && !caller.is_premium
@@ -536,9 +536,11 @@ mod tests {
             DenyReason::OwnerOnly,
             DenyReason::PremiumOnly,
             DenyReason::GameDisabled,
+            DenyReason::NsfwDisabled,
         ] {
             assert!(!r.message().is_empty());
         }
         assert!(DenyReason::GameDisabled.message().contains("🎮"));
+        assert!(DenyReason::NsfwDisabled.message().contains("🔞"));
     }
 }

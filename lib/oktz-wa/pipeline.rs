@@ -202,7 +202,7 @@ pub fn user_state_from(users: Option<&Value>, key: &str) -> UserState {
     }
 }
 
-/// `groups[chat]` → `game` / `rpg`.
+/// `groups[chat]` → `game` / `rpg` / `nsfw`.
 ///
 /// `getGroup` (`database.js:711-714`) TIDAP menormalisasi JID — kunci-nya JID
 /// mentah. `None` berarti grup tidak ada, dan `permission.rs:44-50` memperlakukannya
