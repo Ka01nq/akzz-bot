@@ -64,7 +64,7 @@ pub(crate) fn body_teks(current: i64) -> String {
 Atur tampilan menu utama bot ketika user mengetik perintah menu 📋✨\n\
 Variant aktif saat ini: *V{current} — {nama}* 🎯\n\n\
 *PENJELASAN VARIANT:*\n\n\
-- *V1 Basic* 🖼️ — Kartu menu dasar: header gambar + daftar kategori `single_select`.\n\n\
+- *V1 Basic* 🖼️ — Kartu menu dasar: header gambar + tombol kategori, semua menu, Owner.\n\n\
 - *V2 Premium* ✅ — Kartu menu premium dengan header gambar + footer informatif.\n\n\
 - *V3 Premium* ✅ — Bawaan produksi: kartu list menu + cuaca + tombol.\n\n\
 - *V4 LV* ✅ — Kartu list menu varian 4.\n\n\
@@ -72,7 +72,7 @@ Variant aktif saat ini: *V{current} — {nama}* 🎯\n\n\
 - *V6 Location* 📍 — Kartu dengan header lokasi + tombol.\n\n\
 - *V7 RA NGERTI* 📍 — Sama seperti V6, pesan lokasi + tombol.\n\n\
 - *V8 Thumbnail* 📍 — Kartu thumbnail dengan pratinjau tautan.\n\n\
-- *V16 Rubby* 🎀 — Menu utama ala Rubby-MD: smallcaps + tombol `single_select` kategori (`.menu <kategori>`) + tombol Owner.\n\n\
+- *V16 Rubby* 🎀 — Menu utama ala Rubby-MD: smallcaps + tiga tombol (semua menu, kategori, Owner).\n\n\
 > Pilih variant menu dari tombol di bawah 👇",
         nama = nama_variant(current)
     )

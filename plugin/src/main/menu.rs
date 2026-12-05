@@ -16,8 +16,7 @@
 use std::collections::BTreeMap;
 
 use oktz_plugin_api::registry::{
-    CardContext, CardHeader, CardList, CardLocation, CardQuote, CardRow, CardSection,
-    InteractiveButton, MediaSource,
+    CardContext, CardHeader, CardLocation, CardQuote, InteractiveButton, MediaSource,
 };
 use oktz_plugin_api::{Ctx, Reply, all_plugins, plugin};
 use serde_json::json;
@@ -492,7 +491,7 @@ fn readmore() -> String {
 // Varian tampilan
 // --------------------------------------------------------------------------
 
-/// Kartu dengan dua `single_select`.
+/// Kartu dengan tiga `quick_reply` — `single_select` tidak dirender WA Business.
 fn varian_1(ctx: &Ctx) -> Reply {
     let bot = ctx.config();
     let push = if ctx.push_name.is_empty() {
@@ -522,6 +521,7 @@ fn varian_1(ctx: &Ctx) -> Reply {
         "Iyapp"
     };
 
+    let pref = prefix(ctx);
     let footer = format!(
         "Hai @{push} 👋\n            \n🌿 Selamat datang di assistant {}\n\n\
 ╭┈┈⫹⫺ *INFORMASI BOT* ⫹⫺┈┈╮\n\
@@ -540,7 +540,7 @@ fn varian_1(ctx: &Ctx) -> Reply {
 │ ◈ *Register* : *{}*\n\
 │ ◈ *Energi* : *{energy}*\n\
 ╰┈┈┈┈┈┈┈┈\n\n\
-Tekan tombol dibawah untuk info lebih lanjut dan untuk memilih kategori\n",
+Tekan tombol di bawah, atau ketik `{pref}menucat` / `{pref}allmenu` jika tombol tidak merespons.\n",
         bot.bot.name,
         bot.bot.name,
         bot.bot.version,
@@ -548,46 +548,20 @@ Tekan tombol dibawah untuk info lebih lanjut dan untuk memilih kategori\n",
         if terdaftar { "Sudah" } else { "Belum" },
     );
 
-    let pref = prefix(ctx);
-    let daftar = kategori_perintah(ctx);
-    let baris = CardSection::new("Berikut adalah pilihan nya").rows(
-        daftar
-            .iter()
-            .map(|(cat, cmds)| {
-                CardRow::new(
-                    format!("{} {}", emoji(cat), mono_upper_bold(cat)),
-                    format!("{pref}menucat {cat}"),
-                )
-                .description(format!("Command ini memiliki  ({}) Perintah", cmds.len()))
-            })
-            .collect::<Vec<_>>(),
-    );
-    let lainnya = CardSection::new("Berikut adalah pilihan nya")
-        .row(
-            CardRow::new(
-                "🍔 Lihat semua menu yang ada di bot ini",
-                format!("{pref}sc"),
-            )
-            .description("Silahkan tap lalu kirim"),
-        )
-        .row(
-            CardRow::new("🥰 Kamu mau samaan kayak bot ini?", format!("{pref}sc")).description(
-                "Silahkan tap lalu kirim, nanti bot akan mengirimkan sebuah link download",
-            ),
-        )
-        .row(
-            CardRow::new("🌾 Siapakah owner dari bot ini?", format!("{pref}owner"))
-                .description("Tap dan klik kirim untuk melanjutkan"),
-        );
-
     Reply::interactive("")
         .with_footer(footer)
         .with_header(header_foto(ctx))
-        .with_button_card(InteractiveButton::select(
-            &CardList::new("🍃 Menu Utama", [baris]).icon("DEFAULT"),
+        .with_button_card(InteractiveButton::quick_reply(
+            "🍃 Kategori",
+            format!("{pref}menucat"),
         ))
-        .with_button_card(InteractiveButton::select(
-            &CardList::new("Selengkapnya", [lainnya]).icon("REVIEW"),
+        .with_button_card(InteractiveButton::quick_reply(
+            "🍔 Semua Menu",
+            format!("{pref}allmenu"),
+        ))
+        .with_button_card(InteractiveButton::quick_reply(
+            "🌾 Owner",
+            format!("{pref}owner"),
         ))
         .with_context(
             CardContext::new()
@@ -699,30 +673,15 @@ fn varian_3(ctx: &Ctx) -> Reply {
         if terdaftar { "Sudah" } else { "Belum" },
     );
 
-    let daftar = kategori_perintah(ctx);
-    let baris = CardSection::new(format!(
-        "Berikut adalah pilihan nya ({} kategori)",
-        daftar.len()
-    ))
-    .rows(
-        daftar
-            .iter()
-            .map(|(cat, cmds)| {
-                CardRow::new(
-                    format!("{} {cat}", emoji(cat)),
-                    format!("{pref}menucat {cat}"),
-                )
-                .description(format!("{} command", cmds.len()))
-            })
-            .collect::<Vec<_>>(),
-    );
-
     let cuaca = cuaca(ctx, "Merangin");
     Reply::interactive(body)
-        .with_footer("🍔 Silahkan pilih dari salah satu tombol di bawah")
+        .with_footer(format!(
+            "🍔 Pilih tombol di bawah, atau ketik `{pref}menucat` / `{pref}allmenu` jika tombol tidak merespons"
+        ))
         .with_header(header_foto_subtitle(ctx, &bot.bot.name))
-        .with_button_card(InteractiveButton::select(
-            &CardList::new("🍃 List Menu", [baris]).icon("DEFAULT"),
+        .with_button_card(InteractiveButton::quick_reply(
+            "🍃 Kategori",
+            format!("{pref}menucat"),
         ))
         .with_button_card(InteractiveButton::quick_reply(
             "🧀 Owner",
@@ -744,7 +703,7 @@ fn varian_3(ctx: &Ctx) -> Reply {
         )
 }
 
-/// Kartu video dengan satu `single_select` per kategori.
+/// Kartu video dengan tombol balasan cepat, bukan `single_select` per kategori.
 fn varian_4(ctx: &Ctx) -> Reply {
     let bot = ctx.config();
     let pref = prefix(ctx);
@@ -761,37 +720,20 @@ Enjoy your use brother.",
         bot.bot.version,
     );
 
-    let daftar = kategori_perintah(ctx);
-    let mut tombol = vec![InteractiveButton::url_merchant(
-        "🧀 Visit My Creator",
-        format!(
-            "https://wa.me/{}",
-            bot.owner.number.first().cloned().unwrap_or_default()
-        ),
-        format!(
-            "https://wa.me/{}",
-            bot.owner.number.first().cloned().unwrap_or_default()
-        ),
-    )];
-    for (cat, cmds) in &daftar {
-        let baris = CardSection::new("Please select the command")
-            .highlight_label(bot.bot.name.clone())
-            .rows(
-                cmds.iter()
-                    .enumerate()
-                    .map(|(i, cmd)| {
-                        CardRow::new(format!("{} {cmd}", i + 1), format!("{pref}{cmd}"))
-                            .description("Select this command?")
-                    })
-                    .collect::<Vec<_>>(),
-            );
-        tombol.push(InteractiveButton::select(
-            &CardList::new(format!("{} {cat} Menu", emoji(cat)), [baris]).icon("REVIEW"),
-        ));
-    }
+    let creator = format!(
+        "https://wa.me/{}",
+        bot.owner.number.first().cloned().unwrap_or_default()
+    );
+    let tombol = vec![
+        InteractiveButton::url_merchant("🧀 Visit My Creator", creator.clone(), creator),
+        InteractiveButton::quick_reply("🍙 Kategori", format!("{pref}menucat")),
+        InteractiveButton::quick_reply("📑 All Menu", format!("{pref}allmenu")),
+    ];
 
     Reply::interactive(body)
-        .with_footer("Please select the button in below")
+        .with_footer(format!(
+            "Pilih tombol di bawah, atau ketik `{pref}menucat` / `{pref}allmenu` jika tombol tidak merespons"
+        ))
         .with_header(header_video(ctx))
         .with_message_params(params_bottom_sheet())
         .with_buttons(tombol)
@@ -1068,7 +1010,7 @@ fn varian_aktif(ctx: &Ctx) -> i64 {
 
 /// Varian 16 — menu utama persis (pilih
 /// lewat `.setmenu v16`): header smallcaps + status, body "{bot} in here",
-/// menu di footer, dan tombol `single_select` kategori + quick Owner.
+/// menu di footer, dan tiga `quick_reply` (semua menu, kategori, Owner).
 ///
 /// Rubby tidak menyaring kategori berdasarkan permission — semua kategori
 /// registry tampil (termasuk `owner`). Command per kategori diurut
@@ -1263,38 +1205,17 @@ fn varian_rubby(ctx: &Ctx) -> Reply {
         )
     };
 
-    // Baris `single_select` — sama dengan versi awal (`categoryRows`).
-    let mut rows: Vec<CardRow> = vec![
-        CardRow::new(
-            format!("📑 {}", sc("semua menu")),
-            format!("{pref}menu all"),
-        )
-        .description(sc("tampilkan semua perintah bot")),
-    ];
-    for (cat, _cmds) in &cats {
-        rows.push(
-            CardRow::new(
-                format!(
-                    "{} {}",
-                    emoji(cat),
-                    sc(&format!("menu {}", cat.to_lowercase()))
-                ),
-                format!("{pref}menu {}", cat.to_lowercase()),
-            )
-            .description(sc(&format!("daftar perintah {}", cat.to_lowercase()))),
-        );
-    }
-
-    let list = CardList::new(
-        sc("daftar menu"),
-        vec![CardSection::new(sc("kategori menu")).rows(rows)],
-    )
-    .icon("DEFAULT");
-
     let header = CardHeader::new().subtitle(bot.info.website.clone());
     let mut reply = Reply::interactive(format!("{nama_bot} in here"))
         .with_footer(footer)
-        .with_button_card(InteractiveButton::select(&list))
+        .with_button_card(InteractiveButton::quick_reply(
+            format!("📑 {}", sc("semua menu")),
+            format!("{pref}menu all"),
+        ))
+        .with_button_card(InteractiveButton::quick_reply(
+            format!("🍙 {}", sc("kategori")),
+            format!("{pref}menucat"),
+        ))
         .with_button_card(InteractiveButton::quick_reply(
             format!("👑 {}", sc("Owner")),
             format!("{pref}owner"),
@@ -1457,39 +1378,65 @@ mod tests {
         let footer = &kartu.footer;
         let buttons = &kartu.buttons;
         assert!(body.contains("Hello Brother"), "{body}");
-        assert_eq!(
-            footer.as_deref(),
-            Some("🍔 Silahkan pilih dari salah satu tombol di bawah")
+        assert!(
+            footer
+                .as_deref()
+                .unwrap_or_default()
+                .contains("jika tombol tidak merespons")
         );
-        assert_eq!(buttons.len(), 3, "list + owner + allmenu");
-        assert_eq!(buttons[0].name, "single_select");
-        assert_eq!(buttons[1].name, "quick_reply");
-        assert_eq!(buttons[2].name, "quick_reply");
+        assert_eq!(buttons.len(), 3, "kategori + owner + allmenu");
+        for b in buttons {
+            assert_eq!(b.name, "quick_reply");
+        }
+        assert_eq!(buttons[0].params["id"], ".menucat");
         assert_eq!(buttons[1].params["id"], ".owner");
         assert_eq!(buttons[2].params["id"], ".allmenu");
     }
 
     #[test]
-    fn varian_satu_menghasilkan_kartu_dengan_dua_daftar() {
+    fn varian_satu_menghasilkan_kartu_dengan_tiga_tombol_balasan_cepat() {
         let mut c = ctx();
         c.settings = json!({ "menuVariant": 1 });
         let r = menu(c);
         let Reply::Interactive { kartu } = r.without_mutations() else {
             panic!("harus kartu interaktif");
         };
-        let body = &kartu.body;
-        let footer = &kartu.footer;
-        let buttons = &kartu.buttons;
-        assert!(body.is_empty());
+        assert!(kartu.body.is_empty());
         assert!(
-            footer
+            kartu
+                .footer
                 .as_deref()
                 .unwrap_or_default()
                 .contains("INFORMASI BOT")
         );
-        assert_eq!(buttons.len(), 2);
-        assert_eq!(buttons[0].name, "single_select");
-        assert_eq!(buttons[1].name, "single_select");
+        assert_eq!(kartu.buttons.len(), 3);
+        for b in &kartu.buttons {
+            assert_eq!(b.name, "quick_reply");
+        }
+        assert_eq!(kartu.buttons[0].params["id"], ".menucat");
+        assert_eq!(kartu.buttons[1].params["id"], ".allmenu");
+        assert_eq!(kartu.buttons[2].params["id"], ".owner");
+    }
+
+    #[test]
+    fn menu_tidak_memakai_single_select_yang_tidak_dirender_business() {
+        for varian in [1, 3, 4, 16] {
+            let mut c = ctx();
+            c.settings = json!({ "menuVariant": varian });
+            let r = menu(c);
+            let Reply::Interactive { kartu } = r.without_mutations() else {
+                continue;
+            };
+            assert!(
+                kartu.buttons.len() <= 3,
+                "varian {varian} mengirim {} tombol",
+                kartu.buttons.len()
+            );
+            assert!(
+                kartu.buttons.iter().all(|b| b.name != "single_select"),
+                "varian {varian} masih memakai single_select"
+            );
+        }
     }
 
     #[test]
@@ -1516,10 +1463,14 @@ mod tests {
         assert!(footer.contains("ꜱᴇʟᴀᴍᴀᴛ"), "{footer}"); // smallcaps greeting
         assert!(footer.contains("ᴏᴋᴛᴢ"), "{footer}"); // smallcaps "Oktz"
         assert!(footer.contains(".menu"), "{footer}");
-        // Tombol: single_select kategori + quick Owner.
-        assert_eq!(kartu.buttons.len(), 2);
-        assert_eq!(kartu.buttons[0].name, "single_select");
-        assert_eq!(kartu.buttons[1].name, "quick_reply");
+        // Tombol: semua menu + kategori + Owner, semuanya quick_reply.
+        assert_eq!(kartu.buttons.len(), 3);
+        for b in &kartu.buttons {
+            assert_eq!(b.name, "quick_reply");
+        }
+        assert_eq!(kartu.buttons[0].params["id"], ".menu all");
+        assert_eq!(kartu.buttons[1].params["id"], ".menucat");
+        assert_eq!(kartu.buttons[2].params["id"], ".owner");
         assert!(
             kartu.quote_order,
             "menu Rubby selalu mengutip orderMessage akun resmi"
@@ -1538,12 +1489,6 @@ mod tests {
                 .is_some(),
             "expiration_time harus angka"
         );
-        // Baris pertama = semua menu (`.menu all`), berikutnya per kategori.
-        let rows = kartu.buttons[0].params.nilai()["sections"][0]["rows"]
-            .as_array()
-            .unwrap();
-        assert_eq!(rows[0]["id"], ".menu all");
-        assert!(rows.iter().any(|r| r["id"] == ".menu main"));
         // Header memuat subtitle website, tanpa judul "Oktz Bot" berdiri sendiri.
         let header = kartu
             .header
