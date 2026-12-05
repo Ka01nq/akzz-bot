@@ -73,9 +73,11 @@ pub fn jadibot(ctx: Ctx) -> Reply {
                     "Batalkan",
                     format!(".bataljadibot {number}"),
                 )),
-                Err(e) => Reply::text(format!(
-                    "❌ Gagal mengirim kode ke {number}: {e}\n\nKode pairing: *{kode}*"
-                )),
+                Err(e) => Reply::interactive(format!("❌ Gagal mengirim kode ke {number}: {e}"))
+                    .with_button_card(InteractiveButton::quick_reply(
+                        "Batalkan",
+                        format!(".bataljadibot {number}"),
+                    )),
             }
         }
     }
@@ -185,7 +187,25 @@ mod tests {
         let api = Arc::new(StubJadibot::default());
         let r = jadibot(ctx(&["6282"], api, Arc::new(StubSock::default())));
         assert!(!teks(&r).contains("OKTZZLAH"));
-        assert_eq!(tombol_batal(&r).1, ".bataljadibot 6282");
+        assert_eq!(
+            tombol_batal(&r),
+            ("Batalkan".into(), ".bataljadibot 6282".into())
+        );
+    }
+
+    #[test]
+    fn target_gagal_kirim_tanpa_bocor_kode_dan_ada_tombol() {
+        let api = Arc::new(StubJadibot::default());
+        let sock = Arc::new(StubSock {
+            gagal: true,
+            ..Default::default()
+        });
+        let r = jadibot(ctx(&["6282"], api, sock));
+        assert!(!teks(&r).contains("OKTZZLAH"));
+        assert_eq!(
+            tombol_batal(&r),
+            ("Batalkan".into(), ".bataljadibot 6282".into())
+        );
     }
 
     #[test]
