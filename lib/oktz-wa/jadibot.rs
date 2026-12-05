@@ -12,6 +12,7 @@ use whatsapp_rust::prelude::{BotHandle, Client};
 
 pub const KODE_TTL: Duration = Duration::from_secs(300);
 pub const RESERVATION_TTL: Duration = Duration::from_secs(330);
+pub const KONEKSI_TTL: Duration = Duration::from_secs(60);
 
 pub trait Notifier: Send + Sync + std::fmt::Debug {
     fn kirim(&self, chat: &str, teks: &str) -> Result<(), String>;
@@ -74,6 +75,68 @@ struct Inti {
     ctx: Arc<StoreContext>,
     state: Arc<Mutex<State>>,
     tulis: Arc<Mutex<()>>,
+    turso: Option<TursoStore>,
+}
+
+impl Inti {
+    #[allow(clippy::too_many_arguments)]
+    async fn gagal_koneksi(
+        &self,
+        owner: &str,
+        number: &str,
+        generation: u64,
+        client: Option<Arc<Client>>,
+        handle: Option<BotHandle>,
+        ops: Option<crate::bot::OpsPenutup>,
+        notif: &Notif,
+    ) {
+        if let Some(client) = client {
+            match tokio::time::timeout(Duration::from_secs(10), client.logout()).await {
+                Ok(_) => {}
+                Err(_) => {
+                    tracing::warn!(owner, number, "logout jadibot melewati batas 10 detik")
+                }
+            }
+        }
+        if let Some(ops) = ops {
+            ops.hentikan().await;
+        }
+        if let Some(handle) = handle {
+            handle.abort();
+        }
+        let dir = path_jadibot(owner, number);
+        if let Err(e) = std::fs::remove_dir_all(&dir)
+            && e.kind() != std::io::ErrorKind::NotFound
+        {
+            tracing::warn!(error = %e, path = %dir.display(), "gagal hapus folder jadibot");
+        }
+        let scope = scope_jadibot(owner, number);
+        if let Some(turso) = &self.turso {
+            match turso.connect().await {
+                Ok(conn) => {
+                    if let Err(e) = turso.delete_session_state(&conn, &scope).await {
+                        tracing::warn!(error = %e, scope, "[turso] hapus scope jadibot gagal");
+                    }
+                }
+                Err(e) => {
+                    tracing::warn!(error = %e, scope, "[turso] koneksi cleanup jadibot gagal")
+                }
+            }
+        }
+        {
+            let mut st = self.state.lock().unwrap_or_else(|e| e.into_inner());
+            lepas_generation(&mut st, owner, number, generation);
+        }
+        hapus_entri(&self.ctx, &self.tulis, &scope);
+        kirim_notif(
+            notif,
+            format!(
+                "❌ Pairing nomor {number} sempat terhubung tetapi koneksi awal gagal. \
+                 Perangkat sudah di-logout dan sesi dihapus."
+            ),
+        )
+        .await;
+    }
 }
 
 pub struct JadibotManager {
@@ -338,6 +401,7 @@ impl JadibotManager {
                     ctx: Arc::clone(&self.ctx),
                     state: Arc::clone(&self.state),
                     tulis: Arc::clone(&self.tulis),
+                    turso: self.turso.clone(),
                 };
                 let owner = owner.to_string();
                 let number = number.to_string();
@@ -732,7 +796,8 @@ async fn proses_pairing(
             Ok(crate::pairing_run::PairEvent::Code { .. }) => {}
             Ok(crate::pairing_run::PairEvent::Paired { .. }) => {
                 if let Err(e) =
-                    selesaikan_pairing(&inti, &owner, &number, handle.take(), generation).await
+                    selesaikan_pairing(&inti, &owner, &number, handle.take(), generation, &notif)
+                        .await
                 {
                     tracing::warn!(error = %e, owner, number, "koneksi jadibot gagal dibuka");
                     gagal_pairing(
@@ -801,6 +866,7 @@ async fn selesaikan_pairing(
     number: &str,
     handle: Option<BotHandle>,
     generation: u64,
+    notif: &Notif,
 ) -> anyhow::Result<()> {
     use anyhow::Context;
 
@@ -811,35 +877,82 @@ async fn selesaikan_pairing(
         return Ok(());
     }
     let params = params_jadibot(inti.ctx.path.clone(), owner, number, Arc::clone(&inti.ctx));
-    let store_path = params
-        .store_path
-        .to_str()
-        .with_context(|| {
-            format!(
-                "path db jadibot tidak utf8: {}",
-                params.store_path.display()
-            )
-        })?
-        .to_string();
-    let creds_path = params
-        .creds_path
-        .to_str()
-        .with_context(|| {
-            format!(
-                "path creds jadibot tidak utf8: {}",
-                params.creds_path.display()
-            )
-        })?
-        .to_string();
 
-    let export_store = whatsapp_rust::store::SqliteStore::open(&store_path).await?;
-    crate::pairing_run::ekspor_creds_ke(&params, &export_store).await;
-    drop(export_store);
+    let siap = async {
+        let store_path = params
+            .store_path
+            .to_str()
+            .with_context(|| {
+                format!(
+                    "path db jadibot tidak utf8: {}",
+                    params.store_path.display()
+                )
+            })?
+            .to_string();
+        let creds_path = params
+            .creds_path
+            .to_str()
+            .with_context(|| {
+                format!(
+                    "path creds jadibot tidak utf8: {}",
+                    params.creds_path.display()
+                )
+            })?
+            .to_string();
 
-    let store = crate::bot::prepare_store(&creds_path, &store_path).await?;
-    let (handle, ops) = crate::bot::connect_device_with_params(&params, store, |_client| async {})
-        .await
-        .context("buka koneksi jadibot")?;
+        let export_store = whatsapp_rust::store::SqliteStore::open(&store_path).await?;
+        crate::pairing_run::ekspor_creds_ke(&params, &export_store).await;
+        drop(export_store);
+
+        let store = crate::bot::prepare_store(&creds_path, &store_path).await?;
+        let (siap_tx, siap_rx) = tokio::sync::oneshot::channel();
+        let siap_tx = Arc::new(Mutex::new(Some(siap_tx)));
+        let (handle, ops) =
+            crate::bot::connect_device_with_params(&params, store, move |_client| {
+                let siap_tx = Arc::clone(&siap_tx);
+                async move {
+                    let tx = siap_tx.lock().unwrap_or_else(|e| e.into_inner()).take();
+                    if let Some(tx) = tx {
+                        let _ = tx.send(());
+                    }
+                }
+            })
+            .await
+            .context("buka koneksi jadibot")?;
+        Ok::<_, anyhow::Error>((handle, ops, siap_rx))
+    }
+    .await;
+
+    let (handle, ops, siap_rx) = match siap {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::warn!(error = %e, owner, number, "koneksi jadibot gagal disiapkan");
+            inti.gagal_koneksi(owner, number, generation, None, None, None, notif)
+                .await;
+            return Ok(());
+        }
+    };
+    match tokio::time::timeout(KONEKSI_TTL, siap_rx).await {
+        Ok(Ok(())) => {}
+        _ => {
+            tracing::warn!(
+                owner,
+                number,
+                "koneksi awal jadibot tidak siap dalam batas waktu"
+            );
+            inti.gagal_koneksi(
+                owner,
+                number,
+                generation,
+                Some(handle.client()),
+                Some(handle),
+                Some(ops),
+                notif,
+            )
+            .await;
+            return Ok(());
+        }
+    }
     let client = handle.client();
     let scope = params.session_scope;
     let mut handle = Some(handle);
@@ -1124,6 +1237,7 @@ mod tests {
             ctx: m.ctx.clone(),
             state: m.state.clone(),
             tulis: m.tulis.clone(),
+            turso: None,
         };
         tokio::time::timeout(
             Duration::from_secs(2),
@@ -1170,12 +1284,85 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn gagal_koneksi_bersih_dan_notif() {
+        let (m, conn) = manager_dengan_turso().await;
+        let turso = m.turso.clone().unwrap();
+        let (owner, number) = nomor_unik();
+        let scope = scope_jadibot(&owner, &number);
+        let dir = path_jadibot(&owner, &number);
+        std::fs::create_dir_all(&dir).unwrap();
+        turso
+            .put_session_state(&conn, &scope, "c", "d", "s")
+            .await
+            .unwrap();
+        m.ctx
+            .apply(
+                &[oktz_plugin_api::Mutation::SetSetting {
+                    key: "jadibotSessions".into(),
+                    value: json!([{"owner": owner, "number": number, "scope": scope}]),
+                }],
+                1,
+            )
+            .unwrap();
+
+        let inti = Inti {
+            ctx: m.ctx.clone(),
+            state: m.state.clone(),
+            tulis: m.tulis.clone(),
+            turso: m.turso.clone(),
+        };
+        let (notif, uji) = notif_uji();
+        inti.gagal_koneksi(&owner, &number, 3, None, None, None, &notif)
+            .await;
+
+        assert!(uji.0.lock().unwrap()[0].1.contains("koneksi awal gagal"));
+        assert!(!dir.exists());
+        assert!(
+            turso
+                .get_session_state(&conn, &scope)
+                .await
+                .unwrap()
+                .is_none()
+        );
+        assert_eq!(m.ctx.settings_entry()["jadibotSessions"], json!([]));
+    }
+
+    #[tokio::test]
+    async fn gagal_koneksi_tetap_bersih_saat_notif_gagal() {
+        #[derive(Debug)]
+        struct NotifGagal;
+        impl Notifier for NotifGagal {
+            fn kirim(&self, _chat: &str, _teks: &str) -> Result<(), String> {
+                Err("mati".into())
+            }
+        }
+        let m = manager_dengan_limit(8);
+        let (owner, number) = nomor_unik();
+        let dir = path_jadibot(&owner, &number);
+        std::fs::create_dir_all(&dir).unwrap();
+        let inti = Inti {
+            ctx: m.ctx.clone(),
+            state: m.state.clone(),
+            tulis: m.tulis.clone(),
+            turso: None,
+        };
+        let notif = Notif {
+            chat: "6281@s.whatsapp.net".into(),
+            pengirim: Arc::new(NotifGagal),
+        };
+        inti.gagal_koneksi(&owner, &number, 3, None, None, None, &notif)
+            .await;
+        assert!(!dir.exists());
+    }
+
+    #[tokio::test]
     async fn paired_setelah_kedaluwarsa_diabaikan() {
         let m = manager_dengan_limit(8);
         let inti = Inti {
             ctx: m.ctx.clone(),
             state: m.state.clone(),
             tulis: m.tulis.clone(),
+            turso: None,
         };
         let (notif, _uji) = notif_uji();
         let (tx, _rx) = std::sync::mpsc::channel();
@@ -1184,7 +1371,7 @@ mod tests {
             lid: "x".into(),
         })
         .unwrap();
-        let _ = selesaikan_pairing(&inti, "6281", "6282", None, 9).await;
+        let _ = selesaikan_pairing(&inti, "6281", "6282", None, 9, &notif).await;
         assert!(
             m.state
                 .lock()
