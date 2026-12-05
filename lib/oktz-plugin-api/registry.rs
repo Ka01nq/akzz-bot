@@ -506,6 +506,37 @@ impl Reply {
         self
     }
 
+    /// Pisahkan tombol `quick_reply` ke kartu kedua. List tetap memakai
+    /// `listMessage` (yang dirender WA Business), tombol cepat tampil
+    /// terpisah seperti desain lama.
+    pub fn pisahkan_cepat(self) -> Self {
+        match self {
+            Self::Interactive { mut kartu } if kartu.list_message => {
+                let cepat: Vec<_> = kartu
+                    .buttons
+                    .iter()
+                    .filter(|b| b.aksi == crate::kartu::AksiTombol::BalasanCepat)
+                    .cloned()
+                    .collect();
+                if cepat.is_empty() {
+                    return Self::Interactive { kartu };
+                }
+                kartu
+                    .buttons
+                    .retain(|b| b.aksi != crate::kartu::AksiTombol::BalasanCepat);
+                let mut cepat_kartu = crate::kartu::Kartu::baru("");
+                cepat_kartu.buttons = cepat;
+                Self::Sequence(vec![
+                    Self::Interactive { kartu },
+                    Self::Interactive {
+                        kartu: Box::new(cepat_kartu),
+                    },
+                ])
+            }
+            other => other,
+        }
+    }
+
     /// `nativeFlowMessage.messageParamsJson` — `bottom_sheet`,
     /// `limited_time_offer`, `tap_target_configuration` (JS `menu.js:755`).
     pub fn with_params(mut self, params: Value) -> Self {

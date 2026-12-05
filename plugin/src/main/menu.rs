@@ -595,6 +595,7 @@ Tekan tombol dibawah untuk info lebih lanjut dan untuk memilih kategori\n",
                 .mention(ctx.sender.clone())
                 .quote(kutipan_kontak(ctx)),
         )
+        .pisahkan_cepat()
 }
 
 /// Kartu premium: daftar command per kategori.
@@ -744,6 +745,7 @@ fn varian_3(ctx: &Ctx) -> Reply {
                     thumbnail: thumbnail(ctx, "foto"),
                 }),
         )
+        .pisahkan_cepat()
 }
 
 /// Kartu video dengan satu `single_select` per kategori.
@@ -811,6 +813,7 @@ Enjoy your use brother.",
                     file_length: 9_999_999,
                 }),
         )
+        .pisahkan_cepat()
 }
 
 /// Kartu video dengan badge `limited_time_offer`.
@@ -1325,7 +1328,7 @@ fn varian_rubby(ctx: &Ctx) -> Reply {
     } else {
         reply = reply.with_header(header);
     }
-    reply
+    reply.pisahkan_cepat()
 }
 
 /// Server uptime dari `/proc/uptime` (Linux); jatuh ke uptime bot.
@@ -1398,6 +1401,17 @@ mod tests {
         r.text_body().unwrap_or_default().to_string()
     }
 
+    fn kartu_pertama(r: &Reply) -> oktz_plugin_api::kartu::Kartu {
+        match r {
+            Reply::Interactive { kartu } => (**kartu).clone(),
+            Reply::Sequence(list) => match list.first() {
+                Some(Reply::Interactive { kartu }) => (**kartu).clone(),
+                lain => panic!("elemen pertama Sequence bukan kartu: {lain:?}"),
+            },
+            lain => panic!("bukan kartu: {lain:?}"),
+        }
+    }
+
     #[test]
     fn memuat_info_user_bot_dan_daftar_kategori() {
         let t = build_menu_text(&ctx());
@@ -1454,9 +1468,7 @@ mod tests {
     #[test]
     fn varian_tiga_menghasilkan_kartu_dengan_tombol() {
         let r = menu(ctx());
-        let Reply::Interactive { kartu } = r.without_mutations() else {
-            panic!("harus kartu interaktif");
-        };
+        let kartu = kartu_pertama(r.without_mutations());
         let body = &kartu.body;
         let footer = &kartu.footer;
         let buttons = &kartu.buttons;
@@ -1465,12 +1477,23 @@ mod tests {
             footer.as_deref(),
             Some("🍔 Silahkan pilih dari salah satu tombol di bawah")
         );
-        assert_eq!(buttons.len(), 3, "list + owner + allmenu");
+        assert_eq!(
+            buttons.len(),
+            1,
+            "kartu pertama hanya list, tombol cepat dipisah"
+        );
         assert_eq!(buttons[0].name, "single_select");
-        assert_eq!(buttons[1].name, "quick_reply");
-        assert_eq!(buttons[2].name, "quick_reply");
-        assert_eq!(buttons[1].params["id"], ".owner");
-        assert_eq!(buttons[2].params["id"], ".allmenu");
+        let Reply::Sequence(list) = r.without_mutations() else {
+            panic!("harus sequence");
+        };
+        let Some(Reply::Interactive { kartu: cepat }) = list.get(1) else {
+            panic!("kartu kedua harus tombol cepat");
+        };
+        assert_eq!(cepat.buttons.len(), 2);
+        assert_eq!(cepat.buttons[0].name, "quick_reply");
+        assert_eq!(cepat.buttons[1].name, "quick_reply");
+        assert_eq!(cepat.buttons[0].params["id"], ".owner");
+        assert_eq!(cepat.buttons[1].params["id"], ".allmenu");
     }
 
     #[test]
@@ -1478,9 +1501,7 @@ mod tests {
         let mut c = ctx();
         c.settings = json!({ "menuVariant": 1 });
         let r = menu(c);
-        let Reply::Interactive { kartu } = r.without_mutations() else {
-            panic!("harus kartu interaktif");
-        };
+        let kartu = kartu_pertama(r.without_mutations());
         let body = &kartu.body;
         let footer = &kartu.footer;
         let buttons = &kartu.buttons;
@@ -1511,19 +1532,25 @@ mod tests {
         c.settings = json!({ "menuVariant": 16 });
         c.args = vec![];
         let r = menu(c);
-        let Reply::Interactive { kartu } = r.without_mutations() else {
-            panic!("varian 16 harus kartu interaktif");
-        };
+        let kartu = kartu_pertama(r.without_mutations());
         // Body = "{bot} in here" (Rubby `setBody`), isi menu di footer.
         assert_eq!(kartu.body, "Oktz Bot in here");
         let footer = kartu.footer.as_deref().unwrap_or_default();
         assert!(footer.contains("ꜱᴇʟᴀᴍᴀᴛ"), "{footer}"); // smallcaps greeting
         assert!(footer.contains("ᴏᴋᴛᴢ"), "{footer}"); // smallcaps "Oktz"
         assert!(footer.contains(".menu"), "{footer}");
-        // Tombol: single_select kategori + quick Owner.
-        assert_eq!(kartu.buttons.len(), 2);
+        // Kartu pertama hanya list; tombol Owner dipisah ke kartu kedua.
+        assert_eq!(kartu.buttons.len(), 1);
         assert_eq!(kartu.buttons[0].name, "single_select");
-        assert_eq!(kartu.buttons[1].name, "quick_reply");
+        let Reply::Sequence(list) = r.without_mutations() else {
+            panic!("harus sequence");
+        };
+        let Some(Reply::Interactive { kartu: cepat }) = list.get(1) else {
+            panic!("kartu kedua harus tombol cepat");
+        };
+        assert_eq!(cepat.buttons.len(), 1);
+        assert_eq!(cepat.buttons[0].name, "quick_reply");
+        assert_eq!(cepat.buttons[0].params["id"], ".owner");
         assert!(
             kartu.quote_order,
             "menu Rubby selalu mengutip orderMessage akun resmi"
@@ -1563,9 +1590,7 @@ mod tests {
         c.settings = json!({ "menuVariant": 16 });
         c.args = vec!["tools".to_string()];
         let r = menu(c);
-        let Reply::Interactive { kartu } = r.without_mutations() else {
-            panic!("varian 16 harus kartu interaktif");
-        };
+        let kartu = kartu_pertama(r.without_mutations());
         let footer = kartu.footer.as_deref().unwrap_or_default();
         assert!(footer.contains("ꜱᴇʟᴀᴍᴀᴛ"), "{footer}");
         // Tanggal Rubby memakai emoji sendiri, bukan map oktz.
@@ -1578,9 +1603,7 @@ mod tests {
         c.settings = json!({ "menuVariant": 16 });
         c.args = vec!["all".to_string()];
         let r = menu(c);
-        let Reply::Interactive { kartu } = r.without_mutations() else {
-            panic!("varian 16 harus kartu interaktif");
-        };
+        let kartu = kartu_pertama(r.without_mutations());
         let footer = kartu.footer.as_deref().unwrap_or_default();
         assert!(footer.contains("ᴛᴏᴛᴀʟ"), "{footer}");
         assert!(footer.contains("ᴄᴏᴍᴍᴀɴᴅꜱ"), "{footer}");

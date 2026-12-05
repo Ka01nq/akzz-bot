@@ -16,8 +16,8 @@ use std::sync::{Arc, Mutex};
 use oktz_router::command::ParseOptions;
 use oktz_store::json_store::JsonStore;
 use oktz_wa::{
-    InboundMessage, Jid, Message, MessageInfo, MessageSender, MessageSource, Node, Outcome,
-    Pipeline, SendBox, StoreContext,
+    ImOneof, InboundMessage, Jid, Message, MessageInfo, MessageSender, MessageSource, Node,
+    Outcome, Pipeline, SendBox, StoreContext,
 };
 
 // Tanpa rujukan ini `oktz_plugins` tidak ter-link ke binari test dan
@@ -108,7 +108,7 @@ async fn menu_dikirim_sebagai_list_message_dengan_node_biz() {
     assert_eq!(out, Outcome::Sent, ".menu harus dibalas");
 
     let terkirim = rec.terkirim.lock().unwrap().clone();
-    assert_eq!(terkirim.len(), 1, "tepat satu balasan");
+    assert_eq!(terkirim.len(), 2, "list + kartu tombol cepat");
     let (chat, pesan, node) = &terkirim[0];
     assert_eq!(chat, CHAT, "balasan harus dikirim ke chat asal");
 
@@ -132,11 +132,42 @@ async fn menu_dikirim_sebagai_list_message_dengan_node_biz() {
         .flat_map(|s| s.rows.iter())
         .filter_map(|r| r.row_id.as_deref())
         .collect();
-    assert_eq!(ids.len(), 10, "maks 10 baris: {ids:?}");
-    assert!(ids.contains(&".owner"), "tombol Owner jadi baris: {ids:?}");
+    assert!(ids.len() > 10, "semua kategori harus ikut: {ids:?}");
+    assert!(!ids.contains(&".owner"), "Owner bukan baris list");
+    assert!(!ids.contains(&".allmenu"), "Allmenu bukan baris list");
+
+    // Kartu kedua: tombol cepat terpisah seperti desain lama.
+    let (_, cepat, cepat_node) = &terkirim[1];
     assert!(
-        ids.contains(&".allmenu"),
-        "tombol Allmenu jadi baris: {ids:?}"
+        cepat_node.is_empty(),
+        "biz native-flow auto: {cepat_node:?}"
     );
-    assert!(ids.contains(&".menucat"), "baris Lainnya: {ids:?}");
+    let view = cepat
+        .view_once_message
+        .as_option()
+        .expect("kartu quick_reply dibungkus viewOnceMessage");
+    let inner = view.message.as_option().expect("isi viewOnceMessage");
+    let im = inner
+        .interactive_message
+        .as_option()
+        .expect("interactiveMessage");
+    let Some(ImOneof::NativeFlowMessage(native)) = im.interactive_message.as_ref() else {
+        panic!("harus native flow");
+    };
+    let aksi: Vec<&str> = native
+        .buttons
+        .iter()
+        .map(|b| b.name.as_deref().unwrap_or(""))
+        .collect();
+    assert_eq!(aksi, vec!["quick_reply", "quick_reply"], "{aksi:?}");
+    let cepat_id: Vec<String> = native
+        .buttons
+        .iter()
+        .map(|b| {
+            let p: serde_json::Value =
+                serde_json::from_str(b.button_params_json.as_deref().unwrap_or("{}")).unwrap();
+            p["id"].as_str().unwrap_or("").to_string()
+        })
+        .collect();
+    assert_eq!(cepat_id, vec![".owner", ".allmenu"], "{cepat_id:?}");
 }

@@ -191,106 +191,63 @@ pub fn biz_list_node() -> Node {
         .build()
 }
 
-/// Batas WA: maksimal 10 baris untuk seluruh section dalam satu `listMessage`.
-pub const BATAS_BARIS_LIST: usize = 10;
-
 /// Kartu list → proto `listMessage`.
 ///
 /// Baris diambil dari tombol `single_select` (sections/rows) dan `quick_reply`
-/// (display_text/id). Tombol lain diabaikan. Kartu TIDAK dibungkus
-/// `viewOnceMessage`: `listMessage` dikirim apa adanya (parity helper Baileys).
+/// (display_text/id). Tidak ada pemotongan 10 baris: batas itu milik Cloud API,
+/// bukan relay unofficial yang dipakai bot. Tombol lain diabaikan. Kartu TIDAK
+/// dibungkus `viewOnceMessage`: `listMessage` dikirim apa adanya.
 pub fn kartu_to_list_message(kartu: &Kartu, context_info: Option<wa::ContextInfo>) -> wa::Message {
     let mut judul = String::new();
-    for tombol in &kartu.buttons {
-        if tombol.aksi == AksiTombol::PilihSatuan {
-            judul = tombol.params["title"]
-                .as_str()
-                .unwrap_or_default()
-                .to_string();
-            break;
-        }
-    }
-
-    let total_cepat = kartu
-        .buttons
-        .iter()
-        .filter(|b| b.aksi == AksiTombol::BalasanCepat)
-        .count();
-    let total_daftar: usize = kartu
-        .buttons
-        .iter()
-        .filter(|b| b.aksi == AksiTombol::PilihSatuan)
-        .flat_map(|b| b.params["sections"].as_array().into_iter().flatten())
-        .flat_map(|s| s["rows"].as_array().into_iter().flatten())
-        .count();
-    // WA membatasi 10 baris. Kalau ada yang terpotong, sediakan satu slot
-    // untuk baris "Lainnya" yang membuka daftar lengkap lewat `.menucat`.
-    let perlu_lainnya = total_cepat + total_daftar > BATAS_BARIS_LIST;
-    let mut sisa = BATAS_BARIS_LIST - usize::from(perlu_lainnya);
-
     let mut sections: Vec<Section> = Vec::new();
-
-    // Tombol cepat didahulukan agar tidak hilang saat daftar dipotong.
     let mut cepat: Vec<Row> = Vec::new();
-    for tombol in &kartu.buttons {
-        if tombol.aksi != AksiTombol::BalasanCepat || sisa == 0 {
-            continue;
-        }
-        let id = tombol.params["id"].as_str().unwrap_or_default();
-        if id.is_empty() {
-            continue;
-        }
-        let mut row = Row::default();
-        row.title = tombol.params["display_text"].as_str().map(str::to_string);
-        row.row_id = Some(id.to_string());
-        cepat.push(row);
-        sisa -= 1;
-    }
-    if !cepat.is_empty() {
-        let mut section = Section::default();
-        section.title = Some("Pilihan Cepat".to_string());
-        section.rows = cepat;
-        sections.push(section);
-    }
 
     for tombol in &kartu.buttons {
-        if tombol.aksi != AksiTombol::PilihSatuan {
-            continue;
-        }
-        for bagian in tombol.params["sections"].as_array().into_iter().flatten() {
-            if sisa == 0 {
-                break;
+        match tombol.aksi {
+            AksiTombol::PilihSatuan => {
+                if judul.is_empty() {
+                    judul = tombol.params["title"]
+                        .as_str()
+                        .unwrap_or_default()
+                        .to_string();
+                }
+                for bagian in tombol.params["sections"].as_array().into_iter().flatten() {
+                    let mut section = Section::default();
+                    section.title = bagian["title"].as_str().map(str::to_string);
+                    for baris in bagian["rows"].as_array().into_iter().flatten() {
+                        let id = baris["id"].as_str().unwrap_or_default();
+                        if id.is_empty() {
+                            continue;
+                        }
+                        let mut row = Row::default();
+                        row.title = baris["title"].as_str().map(str::to_string);
+                        row.description = baris["description"].as_str().map(str::to_string);
+                        row.row_id = Some(id.to_string());
+                        section.rows.push(row);
+                    }
+                    if !section.rows.is_empty() {
+                        sections.push(section);
+                    }
+                }
             }
-            let mut section = Section::default();
-            section.title = bagian["title"].as_str().map(str::to_string);
-            for baris in bagian["rows"].as_array().into_iter().flatten() {
-                let id = baris["id"].as_str().unwrap_or_default();
+            AksiTombol::BalasanCepat => {
+                let id = tombol.params["id"].as_str().unwrap_or_default();
                 if id.is_empty() {
                     continue;
                 }
                 let mut row = Row::default();
-                row.title = baris["title"].as_str().map(str::to_string);
-                row.description = baris["description"].as_str().map(str::to_string);
+                row.title = tombol.params["display_text"].as_str().map(str::to_string);
                 row.row_id = Some(id.to_string());
-                section.rows.push(row);
-                sisa -= 1;
-                if sisa == 0 {
-                    break;
-                }
+                cepat.push(row);
             }
-            if !section.rows.is_empty() {
-                sections.push(section);
-            }
+            _ => {}
         }
     }
 
-    if perlu_lainnya {
-        let mut row = Row::default();
-        row.title = Some("📄 Lainnya".to_string());
-        row.row_id = Some(".menucat".to_string());
+    if !cepat.is_empty() {
         let mut section = Section::default();
-        section.title = Some("Lainnya".to_string());
-        section.rows = vec![row];
+        section.title = Some("Pilihan Cepat".to_string());
+        section.rows = cepat;
         sections.push(section);
     }
 
@@ -505,9 +462,12 @@ mod tests {
             .flat_map(|s| s.rows.iter())
             .filter_map(|r| r.row_id.as_deref())
             .collect();
-        assert_eq!(baris.len(), 10, "WA membatasi 10 baris: {baris:?}");
+        assert_eq!(baris.len(), 16, "semua baris harus ikut: {baris:?}");
         assert!(baris.contains(&".owner"), "tombol cepat tidak boleh hilang");
-        assert!(baris.contains(&".menucat"), "baris Lainnya wajib ada");
+        assert!(
+            !baris.contains(&".menucat"),
+            "baris Lainnya tidak dipakai lagi"
+        );
     }
 
     #[test]
