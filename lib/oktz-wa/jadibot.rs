@@ -12,14 +12,14 @@ use whatsapp_rust::prelude::{BotHandle, Client};
 
 pub const RESERVATION_TTL: Duration = Duration::from_secs(300);
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Penolakan {
     LimitGlobal,
     LimitPerUser,
     NomorBentrok,
     BukanPremium,
     BelumSiap,
-    GagalPairing,
+    GagalPairing(String),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -222,13 +222,15 @@ impl JadibotManager {
             Ok(Ok(v)) => v,
             Ok(Err(e)) => {
                 self.lepas_reservation(owner, number);
-                tracing::warn!(error = %e, number, "pairing jadibot gagal dimulai");
-                return Err(Penolakan::GagalPairing);
+                let detail = e.to_string();
+                tracing::warn!(error = %detail, number, "pairing jadibot gagal dimulai");
+                return Err(Penolakan::GagalPairing(detail));
             }
             Err(e) => {
                 self.lepas_reservation(owner, number);
-                tracing::warn!(error = e, "pairing jadibot butuh runtime tokio");
-                return Err(Penolakan::GagalPairing);
+                let detail = e.to_string();
+                tracing::warn!(error = %detail, "pairing jadibot butuh runtime tokio");
+                return Err(Penolakan::GagalPairing(detail));
             }
         };
 
@@ -251,18 +253,27 @@ impl JadibotManager {
                 ));
                 Ok(code)
             }
-            Ok(_) => {
+            Ok(crate::pairing_run::PairEvent::Failed(detail)) => {
                 handle.abort();
                 self.lepas_reservation(owner, number);
                 let _ = std::fs::remove_dir_all(path_jadibot(owner, number));
-                Err(Penolakan::GagalPairing)
+                tracing::warn!(detail, number, "pairing jadibot ditolak WhatsApp");
+                Err(Penolakan::GagalPairing(detail))
+            }
+            Ok(crate::pairing_run::PairEvent::Paired { .. }) => {
+                handle.abort();
+                self.lepas_reservation(owner, number);
+                let _ = std::fs::remove_dir_all(path_jadibot(owner, number));
+                Err(Penolakan::GagalPairing(
+                    "nomor sudah terhubung sebelum kode pairing terbit".into(),
+                ))
             }
             Err(e) => {
                 handle.abort();
                 self.lepas_reservation(owner, number);
                 let _ = std::fs::remove_dir_all(path_jadibot(owner, number));
                 tracing::warn!(error = %e, number, "kode pairing jadibot tidak terbit");
-                Err(Penolakan::GagalPairing)
+                Err(Penolakan::GagalPairing(e.to_string()))
             }
         }
     }
@@ -602,19 +613,32 @@ impl JadibotApi {
     }
 }
 
+pub(crate) fn pesan_penolakan(p: Penolakan) -> String {
+    match p {
+        Penolakan::LimitGlobal => "batas total jadibot tercapai".to_string(),
+        Penolakan::LimitPerUser => "batas jadibot per pengguna tercapai".to_string(),
+        Penolakan::NomorBentrok => "nomor sudah dipakai sesi jadibot lain".to_string(),
+        Penolakan::BukanPremium => "fitur jadibot khusus pengguna premium".to_string(),
+        Penolakan::BelumSiap => "bot belum siap untuk pairing".to_string(),
+        Penolakan::GagalPairing(detail) => {
+            let lower = detail.to_lowercase();
+            if lower.contains("rate-overlimit") || lower.contains("429") {
+                "kode pairing ditolak WhatsApp: rate-overlimit (429). \
+                 Tunggu ±1 jam sebelum mencoba lagi — permintaan berturut-turut \
+                 akan selalu gagal"
+                    .to_string()
+            } else {
+                format!("gagal memulai pairing: {detail}")
+            }
+        }
+    }
+}
+
 impl oktz_plugin_api::JadibotControl for JadibotApi {
     fn jadibot_start(&self, owner: &str, number: &str, code: &str) -> Result<String, String> {
-        self.manager.start(owner, number, code).map_err(|e| {
-            match e {
-                Penolakan::LimitGlobal => "batas total jadibot tercapai",
-                Penolakan::LimitPerUser => "batas jadibot per pengguna tercapai",
-                Penolakan::NomorBentrok => "nomor sudah dipakai sesi jadibot lain",
-                Penolakan::BukanPremium => "fitur jadibot khusus pengguna premium",
-                Penolakan::BelumSiap => "bot belum siap untuk pairing",
-                Penolakan::GagalPairing => "gagal memulai pairing",
-            }
-            .to_string()
-        })
+        self.manager
+            .start(owner, number, code)
+            .map_err(pesan_penolakan)
     }
 
     fn jadibot_info(&self, owner: Option<&str>) -> Vec<oktz_plugin_api::InfoJadibot> {
@@ -1020,5 +1044,18 @@ mod tests {
             .insert(scope_jadibot("6281", "6282"), sesi_uji("6281", "6282"));
 
         assert_eq!(m.reserve("6282", "6282"), Err(Penolakan::NomorBentrok));
+    }
+
+    #[test]
+    fn pesan_penolakan_rate_limit() {
+        let teks = pesan_penolakan(Penolakan::GagalPairing("rate-overlimit (429)".into()));
+        assert!(teks.contains("Tunggu"), "teks: {teks}");
+        assert!(teks.contains("rate-overlimit"));
+    }
+
+    #[test]
+    fn pesan_penolakan_detail_lain_dipertahankan() {
+        let teks = pesan_penolakan(Penolakan::GagalPairing("koneksi ditutup".into()));
+        assert!(teks.contains("koneksi ditutup"), "teks: {teks}");
     }
 }
