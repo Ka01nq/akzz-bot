@@ -59,9 +59,12 @@ pub fn jadibot(ctx: Ctx) -> Reply {
         .jadibot_start(&owner, &number, &kode, &ctx.chat, Arc::clone(&ctx.sock))
     {
         Err(e) => Reply::text(pesan_gagal(&e)),
-        Ok(kode) if ctx.args.is_empty() => Reply::interactive(instruksi(&kode)).with_button_card(
-            InteractiveButton::quick_reply("Batalkan", format!(".bataljadibot {number}")),
-        ),
+        Ok(kode) if ctx.args.is_empty() => {
+            Reply::interactive(instruksi(&kode)).with_button_card(InteractiveButton::quick_reply(
+                "Batalkan",
+                format!("{}bataljadibot {number}", ctx.prefix),
+            ))
+        }
         Ok(kode) => {
             let jid = format!("{number}@s.whatsapp.net");
             match ctx.sock().kirim_ke(&jid, &instruksi(&kode)) {
@@ -71,12 +74,12 @@ pub fn jadibot(ctx: Ctx) -> Reply {
                 ))
                 .with_button_card(InteractiveButton::quick_reply(
                     "Batalkan",
-                    format!(".bataljadibot {number}"),
+                    format!("{}bataljadibot {number}", ctx.prefix),
                 )),
                 Err(e) => Reply::interactive(format!("❌ Gagal mengirim kode ke {number}: {e}"))
                     .with_button_card(InteractiveButton::quick_reply(
                         "Batalkan",
-                        format!(".bataljadibot {number}"),
+                        format!("{}bataljadibot {number}", ctx.prefix),
                     )),
             }
         }
@@ -179,6 +182,18 @@ mod tests {
         assert_eq!(
             tombol_batal(&r),
             ("Batalkan".into(), ".bataljadibot 628111".into())
+        );
+    }
+
+    #[test]
+    fn tombol_batal_memakai_prefix_ctx() {
+        let api = Arc::new(StubJadibot::default());
+        let mut c = ctx(&[], api, Arc::new(StubSock::default()));
+        c.prefix = "!".into();
+        let r = jadibot(c);
+        assert_eq!(
+            tombol_batal(&r),
+            ("Batalkan".into(), "!bataljadibot 628111".into())
         );
     }
 

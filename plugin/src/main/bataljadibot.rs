@@ -29,7 +29,10 @@ pub fn bataljadibot(ctx: Ctx) -> Reply {
         Ok(false) => Reply::text(format!(
             "ℹ️ Tidak ada pairing jadibot yang menunggu untuk nomor {number}."
         )),
-        Err(e) => Reply::text(format!("❌ Gagal membatalkan pairing: {e}")),
+        Err(e) => {
+            tracing::warn!(error = %e, "gagal membatalkan pairing jadibot");
+            Reply::text("❌ Gagal membatalkan pairing jadibot. Coba lagi nanti.")
+        }
     }
 }
 
@@ -79,5 +82,22 @@ mod tests {
         *api.hasil_cancel.lock().unwrap() = Ok(false);
         let r = bataljadibot(ctx(&["6282"], api));
         assert!(teks(&r).contains("Tidak ada pairing"));
+    }
+
+    #[test]
+    fn batal_tanpa_argumen_memberi_contoh() {
+        let api = Arc::new(StubJadibot::default());
+        let r = bataljadibot(ctx(&[], api));
+        assert!(teks(&r).contains("Contoh"));
+    }
+
+    #[test]
+    fn batal_error_generik_tanpa_detail_internal() {
+        let api = Arc::new(StubJadibot::default());
+        *api.hasil_cancel.lock().unwrap() = Err("rahasia internal".into());
+        let r = bataljadibot(ctx(&["6282"], api));
+        let isi = teks(&r);
+        assert!(isi.contains("Gagal membatalkan"), "teks: {isi}");
+        assert!(!isi.contains("rahasia internal"), "teks: {isi}");
     }
 }
