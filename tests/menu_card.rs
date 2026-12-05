@@ -1,11 +1,10 @@
 //! Bukti bahwa `.menu` benar-benar terkirim sebagai KARTU native-flow.
 //!
 //! `tests/live_route.rs` membuktikan command mencapai plugin sungguhan.
-//! Test ini melanjutkan dari situ: balasan `.menu` harus sampai ke WA
-//! sebagai `interactiveMessage` (dibungkus `viewOnceMessage`) plus extra
-//! stanza node `biz` — bukan teks biasa. Tanpa node `biz`, server menerima
-//! stanza tapi klien tidak merender kartu (`onigis` menambahkannya otomatis
-//! lewat `getAdditionalNode`).
+//! Test ini melanjutkan dari situ: balasan `.menu` harus sampai ke WA sebagai
+//! `listMessage` (sistem list terbaru) plus node `<biz><list/></biz>` — bukan
+//! `interactiveMessage` native-flow dan bukan teks biasa. Tanpa node `<list>`,
+//! server menolak 405 atau klien tidak merender daftarnya.
 //!
 //! Batas: `MessageSender` di sini tiruan, jadi soket WA belum tersentuh.
 //! Yang terbukti: pipeline merakit kartu native-flow yang benar dan
@@ -17,8 +16,8 @@ use std::sync::{Arc, Mutex};
 use oktz_router::command::ParseOptions;
 use oktz_store::json_store::JsonStore;
 use oktz_wa::{
-    ImOneof, InboundMessage, Jid, Message, MessageInfo, MessageSender, MessageSource, Node,
-    Outcome, Pipeline, SendBox, StoreContext,
+    InboundMessage, Jid, Message, MessageInfo, MessageSender, MessageSource, Node, Outcome,
+    Pipeline, SendBox, StoreContext,
 };
 
 // Tanpa rujukan ini `oktz_plugins` tidak ter-link ke binari test dan
@@ -95,7 +94,7 @@ fn inbound(body: &str) -> InboundMessage {
 }
 
 #[tokio::test]
-async fn menu_dikirim_sebagai_kartu_native_flow_dengan_node_biz() {
+async fn menu_dikirim_sebagai_list_message_dengan_node_biz() {
     let rec = Arc::new(Recorder::default());
     let p = Pipeline::new(
         StoreContext::new(store_kosong()),
@@ -113,61 +112,31 @@ async fn menu_dikirim_sebagai_kartu_native_flow_dengan_node_biz() {
     let (chat, pesan, node) = &terkirim[0];
     assert_eq!(chat, CHAT, "balasan harus dikirim ke chat asal");
 
-    // 0.8 menyisipkan `<biz>` sendiri dari isi pesan; bot tidak mengirim
-    // node manual (duplicate stanza child ditolak klien).
-    assert!(node.is_empty(), "biz tidak boleh dikirim manual: {node:?}");
+    // `listMessage` tidak mendapat `<biz>` otomatis: node wajib dikirim manual
+    // supaya server tidak menolak 405 dan klien merender daftarnya.
+    assert_eq!(node.len(), 1, "node biz list: {node:?}");
+    assert_eq!(node[0].tag, "biz");
 
-    // Kartu dibungkus `viewOnceMessage` (tipe `FutureProofMessage`).
-    let view = pesan
-        .view_once_message
-        .as_option()
-        .expect("viewOnceMessage");
-    let inner = view.message.as_option().expect("isi viewOnceMessage");
-    let im = inner
-        .interactive_message
-        .as_option()
-        .expect("interactiveMessage");
-    let body = im
-        .body
-        .as_option()
-        .and_then(|b| b.text.clone())
-        .unwrap_or_default();
-    assert!(body.contains("Hello Brother"), "body kartu: {body}");
-    assert!(body.contains("BOT INFORMATION"), "body kartu: {body}");
+    // Sistem list terbaru: `listMessage`, bukan `interactiveMessage` native-flow.
+    assert!(pesan.view_once_message.as_option().is_none());
+    assert!(pesan.interactive_message.as_option().is_none());
+    let list = pesan.list_message.as_option().expect("listMessage");
+    assert_eq!(list.title.as_deref(), Some("🍃 List Menu"));
+    let body = list.description.as_deref().unwrap_or_default();
+    assert!(body.contains("Hello Brother"), "body list: {body}");
+    assert!(body.contains("BOT INFORMATION"), "body list: {body}");
 
-    let Some(ImOneof::NativeFlowMessage(native)) = im.interactive_message.as_ref() else {
-        panic!("harus native flow");
-    };
-    let aksi: Vec<&str> = native
-        .buttons
+    let ids: Vec<&str> = list
+        .sections
         .iter()
-        .map(|b| b.name.as_deref().unwrap_or(""))
+        .flat_map(|s| s.rows.iter())
+        .filter_map(|r| r.row_id.as_deref())
         .collect();
-    assert_eq!(
-        aksi,
-        vec!["quick_reply", "quick_reply", "quick_reply"],
-        "tombol kartu: {aksi:?}"
+    assert_eq!(ids.len(), 10, "maks 10 baris: {ids:?}");
+    assert!(ids.contains(&".owner"), "tombol Owner jadi baris: {ids:?}");
+    assert!(
+        ids.contains(&".allmenu"),
+        "tombol Allmenu jadi baris: {ids:?}"
     );
-    let ids: Vec<String> = native
-        .buttons
-        .iter()
-        .map(|b| {
-            let params: serde_json::Value =
-                serde_json::from_str(b.button_params_json.as_deref().unwrap_or("{}")).unwrap();
-            params["id"].as_str().unwrap_or("").to_string()
-        })
-        .collect();
-    assert_eq!(
-        ids,
-        vec![".menucat", ".owner", ".allmenu"],
-        "id tombol: {ids:?}"
-    );
-
-    // `deviceListMetadata` + versi 2 = syarat WA merender kartu.
-    let mci = inner
-        .message_context_info
-        .as_option()
-        .expect("messageContextInfo");
-    assert_eq!(mci.device_list_metadata_version, Some(2));
-    assert!(mci.device_list_metadata.as_option().is_some());
+    assert!(ids.contains(&".menucat"), "baris Lainnya: {ids:?}");
 }

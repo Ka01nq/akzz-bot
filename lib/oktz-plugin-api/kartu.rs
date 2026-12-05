@@ -400,6 +400,11 @@ pub struct Kartu {
     pub header_card: Option<crate::registry::CardHeader>,
     /// `nativeFlowMessage.buttons`.
     pub buttons: Vec<Tombol>,
+    /// `true` = kirim sebagai `listMessage` (sistem list terbaru WhatsApp),
+    /// bukan `interactiveMessage` native-flow. Tombol `single_select` dan
+    /// `quick_reply` jadi baris list; node `<biz><list/></biz>` disisipkan
+    /// pipeline. Native-flow `single_select` tidak dirender di WA iOS/Business.
+    pub list_message: bool,
     /// `nativeFlowMessage.messageParamsJson` — `bottom_sheet`,
     /// `limited_time_offer`, `tap_target_configuration` (JS `menu.js:755`).
     pub params: Option<Params>,
@@ -455,6 +460,11 @@ impl Kartu {
 
     pub fn tombol(mut self, tombol: Tombol) -> Self {
         self.buttons.push(tombol);
+        self
+    }
+
+    pub fn sebagai_list(mut self) -> Self {
+        self.list_message = true;
         self
     }
 

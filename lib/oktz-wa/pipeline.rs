@@ -1352,7 +1352,11 @@ pub trait MessageSender: Send + Sync {
         Box::pin(async move {
             let _ = header_media;
             let ci = kartu_context_info(&kartu, quote.as_ref());
-            let message = crate::cards::kartu_to_message(&kartu, None, ci);
+            let message = if kartu.list_message {
+                crate::cards::kartu_to_list_message(&kartu, ci)
+            } else {
+                crate::cards::kartu_to_message(&kartu, None, ci)
+            };
             self.send(&to, message, extra_nodes).await
         })
     }
@@ -1802,48 +1806,58 @@ impl MessageSender for ClientSender {
             let jid: Jid = to
                 .parse()
                 .map_err(|e| format!("JID tidak valid {to}: {e}"))?;
-            let header_media_msg = match header_media {
-                Some(media) => {
-                    let data = load_media(&media.source).await.map_err(|e| e.to_string())?;
-                    let data_for_thumb = data.clone();
-                    // JS `allmenu.js:319-329` — header video di-upload sebagai
-                    // video (`gifPlayback: true`) lalu masuk oneof
-                    // `videoMessage`, bukan `imageMessage`.
-                    let msg = if media.kind == MediaKind::Video {
-                        let up = client
-                            .upload(data, MediaType::Video, UploadOptions::default())
-                            .await
-                            .map_err(|e| format!("upload header kartu gagal: {e}"))?;
-                        video_message(up, video_options(&media, None, None))
-                    } else {
-                        let up = client
-                            .upload(data, MediaType::Image, UploadOptions::default())
-                            .await
-                            .map_err(|e| format!("upload header kartu gagal: {e}"))?;
-                        let thumb = buat_thumbnail(&data_for_thumb, MediaKind::Image);
-                        let mut msg = image_message(up, {
-                            let mut o = ImageOptions::default();
-                            o.mimetype = media.source.mimetype().map(str::to_string);
-                            o.jpeg_thumbnail = thumb;
-                            o
-                        });
-                        // Tanpa `width`/`height` klien WA merender kotak ABU
-                        // sampai media diunduh; `prepareWAMessageMedia` JS
-                        // selalu menyertakannya.
-                        if let Some((w, h)) = dimensi_asli(&data_for_thumb)
-                            && let Some(img) = msg.image_message.as_option_mut()
-                        {
-                            img.width = Some(w);
-                            img.height = Some(h);
-                        }
-                        msg
-                    };
-                    Some(msg)
+            // `listMessage` hanya punya header teks; media header diabaikan.
+            let is_list = kartu.list_message;
+            let header_media_msg = if is_list {
+                None
+            } else {
+                match header_media {
+                    Some(media) => {
+                        let data = load_media(&media.source).await.map_err(|e| e.to_string())?;
+                        let data_for_thumb = data.clone();
+                        // JS `allmenu.js:319-329` — header video di-upload sebagai
+                        // video (`gifPlayback: true`) lalu masuk oneof
+                        // `videoMessage`, bukan `imageMessage`.
+                        let msg = if media.kind == MediaKind::Video {
+                            let up = client
+                                .upload(data, MediaType::Video, UploadOptions::default())
+                                .await
+                                .map_err(|e| format!("upload header kartu gagal: {e}"))?;
+                            video_message(up, video_options(&media, None, None))
+                        } else {
+                            let up = client
+                                .upload(data, MediaType::Image, UploadOptions::default())
+                                .await
+                                .map_err(|e| format!("upload header kartu gagal: {e}"))?;
+                            let thumb = buat_thumbnail(&data_for_thumb, MediaKind::Image);
+                            let mut msg = image_message(up, {
+                                let mut o = ImageOptions::default();
+                                o.mimetype = media.source.mimetype().map(str::to_string);
+                                o.jpeg_thumbnail = thumb;
+                                o
+                            });
+                            // Tanpa `width`/`height` klien WA merender kotak ABU
+                            // sampai media diunduh; `prepareWAMessageMedia` JS
+                            // selalu menyertakannya.
+                            if let Some((w, h)) = dimensi_asli(&data_for_thumb)
+                                && let Some(img) = msg.image_message.as_option_mut()
+                            {
+                                img.width = Some(w);
+                                img.height = Some(h);
+                            }
+                            msg
+                        };
+                        Some(msg)
+                    }
+                    None => None,
                 }
-                None => None,
             };
             let ci = kartu_context_info(&kartu, quote.as_ref());
-            let mut message = crate::cards::kartu_to_message(&kartu, header_media_msg, ci);
+            let mut message = if is_list {
+                crate::cards::kartu_to_list_message(&kartu, ci)
+            } else {
+                crate::cards::kartu_to_message(&kartu, header_media_msg, ci)
+            };
             let exp = self
                 .chat_timers
                 .lock()
@@ -3129,12 +3143,17 @@ pub fn render_reply(
                     width: None,
                     height: None,
                 });
+            // `listMessage` tidak mendapat `<biz>` otomatis dari library dan
+            // ditolak 405 tanpa node `<biz><list type="product_list" v="2"/>`.
+            // Native-flow tetap memakai `<biz>` hasil inferensi library.
+            let extra_nodes = if kartu.list_message {
+                vec![crate::cards::biz_list_node()]
+            } else {
+                Vec::new()
+            };
             Ok(Some(Rendered {
                 message: wa::Message::default(),
-                // whatsapp-rust 0.8 membongkar wrapper `viewOnceMessage` saat
-                // mendeteksi `interactiveMessage`, lalu menyisipkan `<biz>`
-                // sendiri. Node manual ditolak (duplicate stanza child).
-                extra_nodes: Vec::new(),
+                extra_nodes,
                 media: None,
                 card: Some((**kartu).clone()),
                 card_header_media: header_media,

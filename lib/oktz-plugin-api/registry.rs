@@ -496,6 +496,16 @@ impl Reply {
         self
     }
 
+    /// Kirim kartu memakai `listMessage` + node `<biz><list/></biz>` —
+    /// sistem list terbaru yang dirender WhatsApp iOS/Business. Tombol
+    /// `single_select`/`quick_reply` jadi baris dalam satu daftar.
+    pub fn dengan_list(mut self) -> Self {
+        if let Self::Interactive { kartu } = &mut self {
+            kartu.list_message = true;
+        }
+        self
+    }
+
     /// `nativeFlowMessage.messageParamsJson` — `bottom_sheet`,
     /// `limited_time_offer`, `tap_target_configuration` (JS `menu.js:755`).
     pub fn with_params(mut self, params: Value) -> Self {

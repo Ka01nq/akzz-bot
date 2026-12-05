@@ -18,11 +18,12 @@
 //! Model kartyanya ada di `oktz-plugin-api::kartu` (supaya plugin bisa
 //! menyusunnya); file ini hanya menerjemahkan model itu ke proto WA.
 
-use oktz_plugin_api::kartu::{Kartu, Tombol};
+use oktz_plugin_api::kartu::{AksiTombol, Kartu, Tombol};
 use serde_json::Value;
 use whatsapp_rust::prelude::*;
 use whatsapp_rust::waproto::protobuf::MessageField;
 use whatsapp_rust::waproto::whatsapp::message::interactive_message::InteractiveMessage as ImOneof;
+use whatsapp_rust::waproto::whatsapp::message::list_message::{ListType, Row, Section};
 use whatsapp_rust::{NodeBuilder, wacore_binary::Node};
 
 /// Header kartu dengan media gambar yang sudah ter-upload.
@@ -175,6 +176,140 @@ pub fn biz_node() -> Node {
         .children([native_flow])
         .build();
     NodeBuilder::new("biz").children([interactive]).build()
+}
+
+/// Sistem list terbaru: `listMessage` + node `<biz><list type="product_list"
+/// v="2"/></biz>`. Native-flow `single_select` tidak dirender di WA
+/// iOS/Business; classic `listMessage` dengan node ini yang dipakai klien
+/// resmi sejak Baileys 10.6.1. Tanpa node `<list>`, server menolak 405.
+pub fn biz_list_node() -> Node {
+    NodeBuilder::new("biz")
+        .children([NodeBuilder::new("list")
+            .attr("type", "product_list")
+            .attr("v", "2")
+            .build()])
+        .build()
+}
+
+/// Batas WA: maksimal 10 baris untuk seluruh section dalam satu `listMessage`.
+pub const BATAS_BARIS_LIST: usize = 10;
+
+/// Kartu list → proto `listMessage`.
+///
+/// Baris diambil dari tombol `single_select` (sections/rows) dan `quick_reply`
+/// (display_text/id). Tombol lain diabaikan. Kartu TIDAK dibungkus
+/// `viewOnceMessage`: `listMessage` dikirim apa adanya (parity helper Baileys).
+pub fn kartu_to_list_message(kartu: &Kartu, context_info: Option<wa::ContextInfo>) -> wa::Message {
+    let mut judul = String::new();
+    for tombol in &kartu.buttons {
+        if tombol.aksi == AksiTombol::PilihSatuan {
+            judul = tombol.params["title"]
+                .as_str()
+                .unwrap_or_default()
+                .to_string();
+            break;
+        }
+    }
+
+    let total_cepat = kartu
+        .buttons
+        .iter()
+        .filter(|b| b.aksi == AksiTombol::BalasanCepat)
+        .count();
+    let total_daftar: usize = kartu
+        .buttons
+        .iter()
+        .filter(|b| b.aksi == AksiTombol::PilihSatuan)
+        .flat_map(|b| b.params["sections"].as_array().into_iter().flatten())
+        .flat_map(|s| s["rows"].as_array().into_iter().flatten())
+        .count();
+    // WA membatasi 10 baris. Kalau ada yang terpotong, sediakan satu slot
+    // untuk baris "Lainnya" yang membuka daftar lengkap lewat `.menucat`.
+    let perlu_lainnya = total_cepat + total_daftar > BATAS_BARIS_LIST;
+    let mut sisa = BATAS_BARIS_LIST - usize::from(perlu_lainnya);
+
+    let mut sections: Vec<Section> = Vec::new();
+
+    // Tombol cepat didahulukan agar tidak hilang saat daftar dipotong.
+    let mut cepat: Vec<Row> = Vec::new();
+    for tombol in &kartu.buttons {
+        if tombol.aksi != AksiTombol::BalasanCepat || sisa == 0 {
+            continue;
+        }
+        let id = tombol.params["id"].as_str().unwrap_or_default();
+        if id.is_empty() {
+            continue;
+        }
+        let mut row = Row::default();
+        row.title = tombol.params["display_text"].as_str().map(str::to_string);
+        row.row_id = Some(id.to_string());
+        cepat.push(row);
+        sisa -= 1;
+    }
+    if !cepat.is_empty() {
+        let mut section = Section::default();
+        section.title = Some("Pilihan Cepat".to_string());
+        section.rows = cepat;
+        sections.push(section);
+    }
+
+    for tombol in &kartu.buttons {
+        if tombol.aksi != AksiTombol::PilihSatuan {
+            continue;
+        }
+        for bagian in tombol.params["sections"].as_array().into_iter().flatten() {
+            if sisa == 0 {
+                break;
+            }
+            let mut section = Section::default();
+            section.title = bagian["title"].as_str().map(str::to_string);
+            for baris in bagian["rows"].as_array().into_iter().flatten() {
+                let id = baris["id"].as_str().unwrap_or_default();
+                if id.is_empty() {
+                    continue;
+                }
+                let mut row = Row::default();
+                row.title = baris["title"].as_str().map(str::to_string);
+                row.description = baris["description"].as_str().map(str::to_string);
+                row.row_id = Some(id.to_string());
+                section.rows.push(row);
+                sisa -= 1;
+                if sisa == 0 {
+                    break;
+                }
+            }
+            if !section.rows.is_empty() {
+                sections.push(section);
+            }
+        }
+    }
+
+    if perlu_lainnya {
+        let mut row = Row::default();
+        row.title = Some("📄 Lainnya".to_string());
+        row.row_id = Some(".menucat".to_string());
+        let mut section = Section::default();
+        section.title = Some("Lainnya".to_string());
+        section.rows = vec![row];
+        sections.push(section);
+    }
+
+    let mut list = wa::message::ListMessage::default();
+    list.title = Some(judul.clone());
+    list.description = Some(kartu.body.clone());
+    list.button_text = Some(judul);
+    list.list_type = Some(ListType::SINGLE_SELECT);
+    list.sections = sections;
+    if let Some(footer) = &kartu.footer {
+        list.footer_text = Some(footer.clone());
+    }
+    if let Some(ci) = context_info {
+        list.context_info = MessageField::some(ci);
+    }
+
+    let mut msg = wa::Message::default();
+    msg.list_message = MessageField::some(list);
+    msg
 }
 
 /// `messageParamsJson` — `bottom_sheet`, `limited_time_offer`, dan
@@ -341,6 +476,53 @@ mod tests {
         assert_eq!(json["icon"], "DEFAULT");
         assert_eq!(json["sections"][0]["rows"][0]["id"], ".menucat main");
         assert_eq!(json["sections"][0]["rows"][0]["description"], "12 command");
+    }
+
+    #[test]
+    fn list_message_membawa_baris_dan_batas_sepuluh() {
+        let mut bagian = Bagian::baru("kategori menu");
+        for i in 0..15 {
+            bagian = bagian.baris(Baris::baru(format!("menu {i}"), format!(".menu {i}")));
+        }
+        let kartu = Kartu::baru("body")
+            .footer("footer")
+            .tombol(Tombol::pilih(&Daftar::baru("🍃 List Menu").bagian(bagian)))
+            .tombol(Tombol::balas_cepat("Owner", ".owner"))
+            .sebagai_list();
+
+        let msg = kartu_to_list_message(&kartu, None);
+        assert!(msg.view_once_message.as_option().is_none());
+        let list = msg.list_message.as_option().expect("listMessage");
+        assert_eq!(list.title.as_deref(), Some("🍃 List Menu"));
+        assert_eq!(list.button_text.as_deref(), Some("🍃 List Menu"));
+        assert_eq!(list.description.as_deref(), Some("body"));
+        assert_eq!(list.footer_text.as_deref(), Some("footer"));
+        assert_eq!(list.list_type, Some(ListType::SINGLE_SELECT));
+
+        let baris: Vec<&str> = list
+            .sections
+            .iter()
+            .flat_map(|s| s.rows.iter())
+            .filter_map(|r| r.row_id.as_deref())
+            .collect();
+        assert_eq!(baris.len(), 10, "WA membatasi 10 baris: {baris:?}");
+        assert!(baris.contains(&".owner"), "tombol cepat tidak boleh hilang");
+        assert!(baris.contains(&".menucat"), "baris Lainnya wajib ada");
+    }
+
+    #[test]
+    fn biz_list_node_bentuk_product_list() {
+        let node = biz_list_node();
+        assert_eq!(node.tag, "biz");
+        let children = match node.content.as_ref().expect("biz punya anak") {
+            NodeContent::Nodes(c) => c,
+            lain => panic!("anak biz harus node, bukan {lain:?}"),
+        };
+        assert_eq!(children.len(), 1);
+        assert_eq!(children[0].tag, "list");
+        let attrs = format!("{:?}", children[0].attrs);
+        assert!(attrs.contains("product_list"), "{attrs}");
+        assert!(attrs.contains('2'), "{attrs}");
     }
 
     #[test]
