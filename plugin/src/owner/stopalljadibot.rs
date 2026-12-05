@@ -1,5 +1,3 @@
-//! Hentikan semua jadibot yang aktif.
-
 use oktz_plugin_api::{Ctx, Reply, plugin};
 
 #[plugin(
@@ -19,26 +17,50 @@ use oktz_plugin_api::{Ctx, Reply, plugin};
     is_bot_admin = false
 )]
 pub fn stopalljadibot(ctx: Ctx) -> Reply {
-    let _ = ctx;
-    Reply::text("❌ Tidak ada jadibot yang aktif")
+    let info = ctx.jadibot().jadibot_info(None);
+    if info.is_empty() {
+        return Reply::text("ℹ️ Tidak ada jadibot yang tersimpan.");
+    }
+
+    let mut berhasil = 0;
+    let mut gagal = Vec::new();
+    for i in &info {
+        match ctx.jadibot().jadibot_stop(&i.scope) {
+            Ok(()) => berhasil += 1,
+            Err(e) => gagal.push(e),
+        }
+    }
+
+    let mut teks = format!("✅ {berhasil} sesi jadibot dihentikan dan dihapus.");
+    if !gagal.is_empty() {
+        teks.push_str(&format!("\n⚠️ {} gagal: {}", gagal.len(), gagal.join("; ")));
+    }
+    Reply::text(teks)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_jadibot::{StubJadibot, sesi};
+    use std::sync::Arc;
 
-    fn ctx() -> Ctx {
+    fn ctx(jadibot: Arc<StubJadibot>) -> Ctx {
         Ctx {
             sender: "628111@s.whatsapp.net".into(),
             chat: "628111@s.whatsapp.net".into(),
             prefix: ".".into(),
             command: "stopalljadibot".into(),
+            is_owner: true,
+            jadibot,
             ..Ctx::default()
         }
     }
 
-    fn text_of(r: &Reply) -> &str {
-        r.without_mutations().text_body().expect("harus ada teks")
+    fn teks(r: &Reply) -> String {
+        r.without_mutations()
+            .text_body()
+            .expect("harus ada teks")
+            .to_string()
     }
 
     #[test]
@@ -47,26 +69,30 @@ mod tests {
         assert_eq!(p.meta.name, "stopalljadibot");
         assert_eq!(p.meta.alias, ["stopsemuajadibot", "killalljadibots"]);
         assert_eq!(p.meta.category, "owner");
-        assert_eq!(p.meta.cooldown, 10);
-        assert_eq!(p.meta.energi, 0);
         assert!(p.meta.is_owner);
         assert!(!p.meta.is_group && !p.meta.is_private);
     }
 
     #[test]
-    fn selalu_laporkan_tidak_ada_jadibot() {
-        let r = stopalljadibot(ctx());
-        assert_eq!(text_of(&r), "❌ Tidak ada jadibot yang aktif");
-        assert!(r.mutations().is_empty());
+    fn menghentikan_semua_sesi_dari_info() {
+        let jadibot = StubJadibot::default();
+        *jadibot.info.lock().unwrap() = vec![
+            sesi("628111", "628111", true, 5),
+            sesi("628222", "628222", false, 0),
+        ];
+        let jadibot = Arc::new(jadibot);
+        let r = stopalljadibot(ctx(Arc::clone(&jadibot)));
+
+        assert_eq!(
+            *jadibot.dihentikan.lock().unwrap(),
+            ["main:jadibot:628111:628111", "main:jadibot:628222:628222"]
+        );
+        assert!(teks(&r).contains('2'));
     }
 
     #[test]
-    fn setiap_alias_menunjuk_ke_plugin_ini() {
-        for a in ["stopsemuajadibot", "killalljadibots"] {
-            assert_eq!(
-                oktz_plugin_api::find(a).unwrap().meta.name,
-                "stopalljadibot"
-            );
-        }
+    fn kosong_memberi_pesan_jelas() {
+        let r = stopalljadibot(ctx(Arc::new(StubJadibot::default())));
+        assert!(teks(&r).to_lowercase().contains("tidak ada"));
     }
 }

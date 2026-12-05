@@ -1,5 +1,158 @@
-//! Jadikan nomor jadi bot (Pairing Code / QR).
-//!
-//! `Keterbatasan:` saat soket/entry point kedua tersedia, tambahkan `pub mod jadibot;` di
-//! `src/main/mod.rs` secara manual (mod.rs milik plugin lain — dilarang menyentuh per
-//! brief).
+use oktz_plugin_api::{Ctx, Reply, plugin};
+
+fn kode_pairing() -> String {
+    match std::env::var("OKTZ_PAIRING_CODE") {
+        Ok(c) if c.len() == 8 => c,
+        _ => "OKTZZLAH".to_string(),
+    }
+}
+
+fn instruksi(kode: &str) -> String {
+    format!(
+        "🤖 *JADIBOT*\n\nKode pairing: *{kode}*\n\n\
+         > Buka WhatsApp > Perangkat Tertaut > Tautkan perangkat\n\
+         > Pilih \"Tautkan dengan nomor telepon\", lalu masukkan kode di atas."
+    )
+}
+
+fn pesan_gagal(err: &str) -> String {
+    let lower = err.to_lowercase();
+    if lower.contains("rate-overlimit") || lower.contains("429") {
+        "❌ WhatsApp menolak permintaan kode (rate-overlimit/429).\n\n\
+         > Tunggu ±1 jam sebelum mencoba lagi. Permintaan berturut-turut akan selalu gagal."
+            .to_string()
+    } else {
+        format!("❌ Gagal memulai jadibot: {err}")
+    }
+}
+
+#[plugin(
+    name = "jadibot",
+    category = "main",
+    description = "Jadikan nomor WhatsApp sebagai jadibot",
+    usage = ".jadibot [nomor]",
+    example = ".jadibot 628xxx",
+    cooldown = 600,
+    energi = 0,
+    is_group = false,
+    is_private = false,
+    is_owner = false,
+    is_premium = true,
+    is_admin = false,
+    is_bot_admin = false
+)]
+pub fn jadibot(ctx: Ctx) -> Reply {
+    let owner = crate::common::id_dari_target(&ctx.sender);
+    let kode = kode_pairing();
+    let number = match ctx.args.first() {
+        Some(target) => crate::common::id_dari_target(target),
+        None => owner.clone(),
+    };
+    if number.is_empty() {
+        return Reply::text("❌ Nomor tidak valid. Contoh: `.jadibot 628xxx`");
+    }
+
+    match ctx.jadibot().jadibot_start(&owner, &number, &kode) {
+        Err(e) => Reply::text(pesan_gagal(&e)),
+        Ok(kode) if ctx.args.is_empty() => Reply::text(instruksi(&kode)),
+        Ok(kode) => {
+            let jid = format!("{number}@s.whatsapp.net");
+            match ctx.sock().kirim_ke(&jid, &instruksi(&kode)) {
+                Ok(()) => Reply::text(format!(
+                    "✅ Kode pairing sudah dikirim ke nomor *{number}*.\n\n\
+                     > Buka WhatsApp di nomor itu, lalu masukkan kode yang diterima."
+                )),
+                Err(e) => Reply::text(format!(
+                    "❌ Gagal mengirim kode ke {number}: {e}\n\nKode pairing: *{kode}*"
+                )),
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::test_jadibot::{StubJadibot, StubSock};
+    use std::sync::Arc;
+
+    const ME: &str = "628111@s.whatsapp.net";
+
+    fn ctx(args: &[&str], jadibot: Arc<StubJadibot>, sock: Arc<StubSock>) -> Ctx {
+        Ctx {
+            text: args.join(" "),
+            args: args.iter().map(|s| (*s).to_string()).collect(),
+            sender: ME.into(),
+            chat: ME.into(),
+            prefix: ".".into(),
+            command: "jadibot".into(),
+            jadibot,
+            sock,
+            ..Default::default()
+        }
+    }
+
+    fn teks(r: &Reply) -> String {
+        r.without_mutations()
+            .text_body()
+            .expect("harus ada teks")
+            .to_string()
+    }
+
+    #[test]
+    fn meta_premium_dan_cooldown_panjang() {
+        let p = oktz_plugin_api::find("jadibot").unwrap();
+        assert_eq!(p.meta.name, "jadibot");
+        assert_eq!(p.meta.category, "main");
+        assert_eq!(p.meta.cooldown, 600);
+        assert!(p.meta.is_premium);
+        assert!(!p.meta.is_owner);
+        assert!(!p.meta.is_group && !p.meta.is_private);
+    }
+
+    #[test]
+    fn tanpa_argumen_memulai_untuk_pengirim_dan_membalas_kode() {
+        let api = Arc::new(StubJadibot::default());
+        let sock = Arc::new(StubSock::default());
+        let r = jadibot(ctx(&[], Arc::clone(&api), Arc::clone(&sock)));
+
+        let calls = api.dimulai.lock().unwrap();
+        assert_eq!(calls.len(), 1);
+        assert_eq!(calls[0].0, "628111");
+        assert_eq!(calls[0].1, "628111");
+        assert_eq!(calls[0].2.len(), 8);
+
+        assert!(teks(&r).contains("OKTZZLAH"));
+        assert!(sock.terkirim.lock().unwrap().is_empty());
+    }
+
+    #[test]
+    fn satu_argumen_mengirim_kode_ke_nomor_tujuan() {
+        let api = Arc::new(StubJadibot::default());
+        let sock = Arc::new(StubSock::default());
+        let r = jadibot(ctx(&["6282"], Arc::clone(&api), Arc::clone(&sock)));
+
+        let calls = api.dimulai.lock().unwrap();
+        assert_eq!(calls.len(), 1);
+        assert_eq!(calls[0].0, "628111");
+        assert_eq!(calls[0].1, "6282");
+
+        let terkirim = sock.terkirim.lock().unwrap();
+        assert_eq!(terkirim.len(), 1);
+        assert_eq!(terkirim[0].0, "6282@s.whatsapp.net");
+        assert!(terkirim[0].1.contains("OKTZZLAH"));
+
+        assert!(teks(&r).contains("6282"));
+        assert!(!teks(&r).contains("OKTZZLAH"));
+    }
+
+    #[test]
+    fn kode_429_diterjemahkan() {
+        let api = Arc::new(StubJadibot::default());
+        *api.hasil_start.lock().unwrap() =
+            Err("rate-overlimit (429): too many pairing requests".into());
+        let sock = Arc::new(StubSock::default());
+        let r = jadibot(ctx(&[], api, sock));
+        assert!(teks(&r).contains("Tunggu"), "teks: {}", teks(&r));
+    }
+}

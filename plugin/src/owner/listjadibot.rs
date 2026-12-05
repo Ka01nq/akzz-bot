@@ -1,9 +1,3 @@
-//! Lihat semua session jadibot yang tersimpan.
-//!
-//! `Keterbatasan:` `getAllJadibotSessions()` / `getActiveJadibots()` berasal, dan
-//! `sock.sendMessage` dengan `interactiveButtons` tidak ada di `Ctx` API. Tidak dapat
-//! diimplementasikan saat ini. Yang dipindah: teks penjelasan ketersediaan.
-
 use oktz_plugin_api::{Ctx, Reply, plugin};
 
 #[plugin(
@@ -23,29 +17,45 @@ use oktz_plugin_api::{Ctx, Reply, plugin};
     is_bot_admin = false
 )]
 pub fn listjadibot(ctx: Ctx) -> Reply {
-    let _ = ctx;
-    Reply::text(
-        "⚠️ *Daftar Jadibot tidak tersedia di port Rust*\n\n\
-         > `getAllJadibotSessions()` dan `getActiveJadibots()` dari\n\
-         > `src/lib/jadibot-manager.js` belum tersedia di `Ctx` API.\n\
-         > Tombol interaktif juga tidak dapat dikirim.",
-    )
+    let info = ctx.jadibot().jadibot_info(None);
+    if info.is_empty() {
+        return Reply::text("ℹ️ Belum ada jadibot yang tersimpan.");
+    }
+
+    let mut teks = format!("📋 *DAFTAR JADIBOT* ({})\n", info.len());
+    for i in &info {
+        teks.push_str(&format!(
+            "\n• *{}* | {} | {} | owner {} | `{}`",
+            i.number,
+            if i.online { "online" } else { "offline" },
+            crate::common::format_uptime_detik(i.uptime_secs),
+            i.owner,
+            i.scope
+        ));
+    }
+    Reply::text(teks)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_jadibot::{StubJadibot, sesi};
+    use std::sync::Arc;
 
-    fn run() -> Reply {
-        let ctx = Ctx {
+    fn run(jadibot: Arc<StubJadibot>) -> Reply {
+        listjadibot(Ctx {
             command: "listjadibot".into(),
+            is_owner: true,
+            jadibot,
             ..Default::default()
-        };
-        listjadibot(ctx)
+        })
     }
 
-    fn body(r: &Reply) -> String {
-        r.text_body().expect("harus ada teks").to_string()
+    fn teks(r: &Reply) -> String {
+        r.without_mutations()
+            .text_body()
+            .expect("harus ada teks")
+            .to_string()
     }
 
     #[test]
@@ -58,9 +68,22 @@ mod tests {
     }
 
     #[test]
-    fn tampilkan_pesan_keterbatasan() {
-        let r = run();
-        assert!(body(&r).contains("Daftar Jadibot tidak tersedia"));
-        assert!(r.mutations().is_empty());
+    fn menampilkan_semua_entri_termasuk_offline() {
+        let jadibot = StubJadibot::default();
+        *jadibot.info.lock().unwrap() = vec![
+            sesi("628111", "628111", true, 10),
+            sesi("628222", "628222", false, 0),
+        ];
+        let t = teks(&run(Arc::new(jadibot)));
+        assert!(t.contains("628111") && t.contains("628222"));
+        assert!(t.contains("online") && t.contains("offline"));
+        assert!(!t.contains("tidak tersedia"));
+        assert!(!t.contains("Keterbatasan"));
+    }
+
+    #[test]
+    fn kosong_memberi_pesan_jelas() {
+        let t = teks(&run(Arc::new(StubJadibot::default())));
+        assert!(t.to_lowercase().contains("belum ada"));
     }
 }

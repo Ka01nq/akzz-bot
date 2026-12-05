@@ -650,6 +650,10 @@ impl oktz_plugin_api::JadibotControl for JadibotApi {
             .map(|i| i.scope)
             .collect()
     }
+
+    fn jadibot_limit(&self) -> usize {
+        self.manager.limit_total()
+    }
 }
 
 static MANAGER: OnceLock<Arc<JadibotManager>> = OnceLock::new();

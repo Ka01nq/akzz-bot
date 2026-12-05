@@ -1005,6 +1005,18 @@ pub(crate) fn format_duration(ms: i64) -> String {
     }
 }
 
+pub(crate) fn format_uptime_detik(secs: u64) -> String {
+    let minutes = secs / 60;
+    let hours = minutes / 60;
+    if hours > 0 {
+        format!("{}h {}m", hours, minutes % 60)
+    } else if minutes > 0 {
+        format!("{}m {}s", minutes, secs % 60)
+    } else {
+        format!("{secs}s")
+    }
+}
+
 #[cfg(test)]
 mod tests_cek {
     use super::*;
@@ -2547,6 +2559,7 @@ mod tests_batch_g {
             "selfthisgc",
             "setaudioallmenu",
             "setbio",
+            "setjadibotlimit",
             "setlimitdefault",
             "setname",
             "setpp",

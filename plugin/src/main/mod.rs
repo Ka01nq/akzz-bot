@@ -3,6 +3,8 @@ pub mod benefitowner;
 pub mod benefitpremium;
 pub mod carifitur;
 pub mod gacha;
+pub mod infojadibot;
+pub mod jadibot;
 pub mod menu;
 pub mod menucat;
 pub mod owner;

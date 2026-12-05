@@ -15,6 +15,9 @@ pub trait JadibotControl: Send + Sync + fmt::Debug {
     fn jadibot_set_limit(&self, n: usize);
     fn jadibot_stop(&self, scope: &str) -> Result<(), String>;
     fn jadibot_scopes(&self, owner: &str) -> Vec<String>;
+    fn jadibot_limit(&self) -> usize {
+        0
+    }
 }
 
 #[derive(Debug)]
@@ -37,6 +40,10 @@ impl JadibotControl for JadibotMati {
 
     fn jadibot_scopes(&self, _owner: &str) -> Vec<String> {
         Vec::new()
+    }
+
+    fn jadibot_limit(&self) -> usize {
+        0
     }
 }
 

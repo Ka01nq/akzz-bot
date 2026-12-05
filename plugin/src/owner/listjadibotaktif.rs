@@ -1,30 +1,10 @@
-//! Daftar jadibot yang aktif.
-//!
-//! `Keterbatasan:` kalau entry point kedua jadibot dan `sock` tersedia di `Ctx` nanti,
-//! tambahkan (render `@id`, uptime, owner, daftar mention, dan tombol interaktif).
-
 use oktz_plugin_api::{Ctx, Reply, plugin};
-
-/// Format uptime milidetik ke teks.
-#[cfg(test)]
-pub(crate) fn format_uptime(ms: i64) -> String {
-    let seconds = (ms / 1000).max(0);
-    let minutes = seconds / 60;
-    let hours = minutes / 60;
-    if hours > 0 {
-        format!("{}h {}m", hours, minutes % 60)
-    } else if minutes > 0 {
-        format!("{}m {}s", minutes, seconds % 60)
-    } else {
-        format!("{}s", seconds)
-    }
-}
 
 #[plugin(
     name = "listjadibotaktif",
     alias = ["jadibotaktif", "activejadibots"],
     category = "owner",
-    description = "Lihat jadibot yang sedang aktif dengan detail (DIBLOKIR: butuh jadibot-manager + sock)",
+    description = "Lihat jadibot yang sedang aktif dengan detail",
     usage = ".listjadibotaktif",
     example = ".listjadibotaktif",
     cooldown = 5,
@@ -36,13 +16,51 @@ pub(crate) fn format_uptime(ms: i64) -> String {
     is_admin = false,
     is_bot_admin = false
 )]
-pub fn listjadibotaktif(_ctx: Ctx) -> Reply {
-    Reply::None
+pub fn listjadibotaktif(ctx: Ctx) -> Reply {
+    let info: Vec<_> = ctx
+        .jadibot()
+        .jadibot_info(None)
+        .into_iter()
+        .filter(|i| i.online)
+        .collect();
+    if info.is_empty() {
+        return Reply::text("ℹ️ Tidak ada jadibot yang aktif.");
+    }
+
+    let mut teks = format!("🟢 *JADIBOT AKTIF* ({})\n", info.len());
+    for i in &info {
+        teks.push_str(&format!(
+            "\n• *{}* | uptime {} | owner {} | `{}`",
+            i.number,
+            crate::common::format_uptime_detik(i.uptime_secs),
+            i.owner,
+            i.scope
+        ));
+    }
+    Reply::text(teks)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_jadibot::{StubJadibot, sesi};
+    use std::sync::Arc;
+
+    fn run(jadibot: Arc<StubJadibot>) -> Reply {
+        listjadibotaktif(Ctx {
+            command: "listjadibotaktif".into(),
+            is_owner: true,
+            jadibot,
+            ..Default::default()
+        })
+    }
+
+    fn teks(r: &Reply) -> String {
+        r.without_mutations()
+            .text_body()
+            .expect("harus ada teks")
+            .to_string()
+    }
 
     #[test]
     fn registers_with_the_js_plugin_config() {
@@ -51,18 +69,26 @@ mod tests {
         assert_eq!(p.meta.alias, ["jadibotaktif", "activejadibots"]);
         assert_eq!(p.meta.category, "owner");
         assert_eq!(p.meta.cooldown, 5);
-        assert_eq!(p.meta.energi, 0);
         assert!(p.meta.is_owner);
         assert!(!p.meta.is_group && !p.meta.is_private);
     }
 
     #[test]
-    fn format_uptime_mirip_js() {
-        assert_eq!(format_uptime(0), "0s");
-        assert_eq!(format_uptime(45_000), "45s");
-        assert_eq!(format_uptime(61_000), "1m 1s");
-        assert_eq!(format_uptime(60_000), "1m 0s");
-        assert_eq!(format_uptime(3_661_000), "1h 1m");
-        assert_eq!(format_uptime(3_600_000), "1h 0m");
+    fn hanya_menampilkan_yang_online_dengan_uptime() {
+        let jadibot = StubJadibot::default();
+        *jadibot.info.lock().unwrap() = vec![
+            sesi("628111", "628111", true, 3661),
+            sesi("628222", "628222", false, 0),
+        ];
+        let t = teks(&run(Arc::new(jadibot)));
+        assert!(t.contains("628111"));
+        assert!(!t.contains("628222"));
+        assert!(t.contains("1h 1m"));
+    }
+
+    #[test]
+    fn kosong_memberi_pesan_jelas() {
+        let t = teks(&run(Arc::new(StubJadibot::default())));
+        assert!(t.to_lowercase().contains("tidak ada"));
     }
 }

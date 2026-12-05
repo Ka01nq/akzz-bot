@@ -83,6 +83,7 @@ pub mod listjadibotaktif;
 pub mod onlythisgrup;
 pub mod pinchat;
 pub mod ptvch;
+pub mod setjadibotlimit;
 pub mod setmenu;
 pub mod setmenucat;
 pub mod setownertype;

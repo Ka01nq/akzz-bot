@@ -41,6 +41,9 @@ pub mod utility;
 pub mod vps;
 
 #[cfg(test)]
+pub(crate) mod test_jadibot;
+
+#[cfg(test)]
 mod registry_test {
     use std::collections::HashSet;
 
