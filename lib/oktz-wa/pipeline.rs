@@ -5423,6 +5423,15 @@ impl Pipeline {
             return Ok(Outcome::NoBody);
         }
 
+        if let Some(manager) = &self.jadibot {
+            let jid = self
+                .bot_jids()
+                .into_iter()
+                .next()
+                .unwrap_or_else(|| self.bot_id.clone());
+            manager.sentuh(&jid);
+        }
+
         self.sweep_expired_status(now_ms);
         let mut caller = self.caller_of(m);
         self.record_recent_media(m);
@@ -6055,6 +6064,30 @@ impl Pipeline {
             let _ = h.await;
         }
         tracing::debug!("antrean pesan ditutup; loop pipeline berhenti");
+    }
+
+    /// Lepas semua yang mengikat pipeline ke klien event dan hentikan worker.
+    ///
+    /// Tanpa ini `PipelineWiring::hentikan` hanya membuang `Arc<Pipeline>` dari
+    /// `live`; worker masih memegang `Arc<Pipeline>` → `Subscription` +
+    /// `ClientSender` (yang memegang `Arc<Client>`) tidak pernah di-drop.
+    pub async fn shutdown(&self) {
+        let sub = self
+            .subscription
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .take();
+        drop(sub);
+        let tasks = {
+            let mut slot = self.worker_tasks.lock().unwrap_or_else(|e| e.into_inner());
+            std::mem::take(&mut *slot)
+        };
+        for t in &tasks {
+            t.abort();
+        }
+        for t in tasks {
+            let _ = t.await;
+        }
     }
 
     /// Daftarkan handler ke bus event dan mulai task async pemroses.
@@ -6993,6 +7026,37 @@ mod tests {
         Pipeline::simpan_ulang_exp(&mut g, "c".into(), 3, 2);
         assert_eq!(g.len(), 2);
         assert!(!g.contains_key("c"));
+    }
+
+    #[tokio::test]
+    async fn shutdown_menghentikan_worker_dan_melepas_subscription() {
+        let p = Pipeline::new(
+            StoreContext::new(store_with("shutdown", "{}")),
+            Arc::new(RecordingSender::default()),
+            "bot",
+            ParseOptions::default(),
+        );
+        let h = tokio::spawn(std::future::pending::<()>());
+        let abort = h.abort_handle();
+        p.worker_tasks
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .push(h);
+
+        p.shutdown().await;
+        assert!(abort.is_finished());
+        assert!(
+            p.subscription
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .is_none()
+        );
+        assert!(
+            p.worker_tasks
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .is_empty()
+        );
     }
 
     #[test]
@@ -10085,7 +10149,9 @@ mod tests {
             Vec::new()
         }
 
-        fn jadibot_set_limit(&self, _n: usize) {}
+        fn jadibot_set_limit(&self, _n: usize) -> Result<(), String> {
+            Ok(())
+        }
 
         fn jadibot_stop(&self, _scope: &str) -> Result<(), String> {
             Ok(())

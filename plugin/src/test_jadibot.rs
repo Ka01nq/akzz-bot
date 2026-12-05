@@ -48,8 +48,9 @@ impl JadibotControl for StubJadibot {
             .collect()
     }
 
-    fn jadibot_set_limit(&self, n: usize) {
+    fn jadibot_set_limit(&self, n: usize) -> Result<(), String> {
         *self.limit.lock().unwrap() = n;
+        Ok(())
     }
 
     fn jadibot_stop(&self, scope: &str) -> Result<(), String> {

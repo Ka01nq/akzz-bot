@@ -38,7 +38,7 @@ pub const DEFAULT_BOT_ID: &str = "oktz";
 ///
 /// Bot utama membangunnya dari env sekali di startup; jadibot membangunnya
 /// eksplisit dari `path_jadibot` masing-masing.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone)]
 pub struct ConnectionParams {
     pub creds_path: PathBuf,
     pub settings_path: PathBuf,
@@ -46,6 +46,11 @@ pub struct ConnectionParams {
     pub bot_id: String,
     pub session_scope: String,
     pub purge_turso: bool,
+    /// Store settings proses yang sudah terbuka. Jadibot memakai `Arc` yang
+    /// sama dengan bot utama supaya tulisnya tidak menimpa setting baru.
+    pub shared_store: Option<Arc<StoreContext>>,
+    /// Hanya bot utama yang memiliki/menulis mirror Turso.
+    pub mirror_turso: bool,
 }
 
 /// Config dibaca sekali di jalur startup (`ConnectionParams::from_env`) supaya
@@ -77,6 +82,8 @@ impl ConnectionParams {
             bot_id: bot_id_from(&creds),
             session_scope: "main".to_string(),
             purge_turso: true,
+            shared_store: None,
+            mirror_turso: true,
         })
     }
 }
@@ -352,6 +359,7 @@ pub struct PipelineWiring {
     turso_task: Mutex<Option<tokio::task::JoinHandle<()>>>,
     turso_boot: Mutex<Option<tokio::task::JoinHandle<()>>>,
     jadibot: Mutex<Option<Arc<crate::jadibot::JadibotManager>>>,
+    jadibot_guard: Mutex<Option<tokio::task::JoinHandle<()>>>,
     dihentikan: AtomicBool,
     /// Mtime db session yang terakhir ter-snapshot ke Turso.
     session_mtime_terakhir: Mutex<Option<u128>>,
@@ -404,10 +412,29 @@ pub fn wiring_from_with_config(
     bot_id: impl Into<String>,
     config: oktz_core::config::Runtime,
 ) -> Result<PipelineWiring> {
-    let store = JsonStore::open(settings)
-        .with_context(|| format!("buka settings store {}", settings.display()))?;
+    wiring_from_shared(settings, owners, bot_id, config, None)
+}
+
+/// Seperti [`wiring_from_with_config`], tapi memakai `StoreContext` milik
+/// proses bila ada. Jadibot wajib lewat sini: store kedua yang dibuka sendiri
+/// akan menulis snapshot basi di atas setting bot utama.
+pub fn wiring_from_shared(
+    settings: &std::path::Path,
+    owners: impl IntoIterator<Item = String>,
+    bot_id: impl Into<String>,
+    config: oktz_core::config::Runtime,
+    shared: Option<&Arc<StoreContext>>,
+) -> Result<PipelineWiring> {
+    let ctx = match shared {
+        Some(ctx) => (**ctx).clone(),
+        None => {
+            let store = JsonStore::open(settings)
+                .with_context(|| format!("buka settings store {}", settings.display()))?;
+            StoreContext::new(Arc::new(store))
+        }
+    };
     Ok(PipelineWiring {
-        ctx: StoreContext::new(Arc::new(store)),
+        ctx,
         identity: load_identity(settings, owners),
         bot_id: bot_id.into(),
         config,
@@ -423,6 +450,7 @@ pub fn wiring_from_with_config(
         turso_task: Mutex::new(None),
         turso_boot: Mutex::new(None),
         jadibot: Mutex::new(None),
+        jadibot_guard: Mutex::new(None),
         dihentikan: AtomicBool::new(false),
         session_mtime_terakhir: Mutex::new(None),
         session_scope: "main".to_string(),
@@ -469,12 +497,26 @@ impl PipelineWiring {
         drop(slot);
         crate::jadibot::pasang_manager(Arc::clone(&manager));
         let penjaga = Arc::clone(&manager);
-        tokio::spawn(async move { penjaga.jaga_memori().await });
+        let h = tokio::spawn(async move { penjaga.jaga_memori().await });
+        *self.jadibot_guard.lock().unwrap_or_else(|e| e.into_inner()) = Some(h);
         manager
     }
 
     pub async fn hentikan(&self) {
         self.dihentikan.store(true, Ordering::Release);
+        let penjaga = self
+            .jadibot_guard
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .take();
+        if let Some(h) = penjaga {
+            h.abort();
+            let _ = h.await;
+        }
+        let live = self.live.lock().unwrap_or_else(|e| e.into_inner()).take();
+        if let Some(p) = live {
+            p.shutdown().await;
+        }
         let boot = self
             .turso_boot
             .lock()
@@ -1270,22 +1312,24 @@ where
         .unwrap_or_else(oktz_core::config::Config::default);
     let prune = spawn_prune_task(store.clone());
 
-    let (turso_conn, interval) = if cfg.turso.enabled && !cfg.turso.url.is_empty() {
-        (
-            Some(oktz_store::turso::TursoStore::bare(
-                cfg.turso.url.clone(),
-                cfg.turso.auth_token.clone(),
-            )),
-            std::time::Duration::from_millis(cfg.turso.sync_interval.max(15_000)),
-        )
-    } else {
-        (None, std::time::Duration::from_secs(15))
-    };
-    let wiring = match wiring_from_with_config(
+    let (turso_conn, interval) =
+        if params.mirror_turso && cfg.turso.enabled && !cfg.turso.url.is_empty() {
+            (
+                Some(oktz_store::turso::TursoStore::bare(
+                    cfg.turso.url.clone(),
+                    cfg.turso.auth_token.clone(),
+                )),
+                std::time::Duration::from_millis(cfg.turso.sync_interval.max(15_000)),
+            )
+        } else {
+            (None, std::time::Duration::from_secs(15))
+        };
+    let wiring = match wiring_from_shared(
         &params.settings_path,
         cfg.owner_numbers.clone(),
         bot_id_from(&creds),
         cfg.runtime(),
+        params.shared_store.as_ref(),
     ) {
         Ok(mut w) => {
             w.session_scope = params.session_scope.clone();
@@ -1732,6 +1776,60 @@ mod tests {
         let users = t.load_store(&conn, "users").await.unwrap().unwrap();
         assert_eq!(users["628222"]["koin"], 7);
         assert_eq!(users["628111"]["koin"], 3, "store lama tidak boleh hilang");
+    }
+
+    #[test]
+    fn wiring_shared_store_tidak_menimpa_tulisan_lain() {
+        let dir = std::env::temp_dir().join(format!(
+            "oktz-shared-store-{}",
+            SEQ_TEST.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("settings.json");
+        std::fs::write(&path, "{}").unwrap();
+        let shared = Arc::new(StoreContext::new(Arc::new(JsonStore::open(&path).unwrap())));
+        let a = wiring_from_shared(
+            &path,
+            Vec::<String>::new(),
+            "a",
+            oktz_core::config::Runtime::default(),
+            Some(&shared),
+        )
+        .unwrap();
+        let b = wiring_from_shared(
+            &path,
+            Vec::<String>::new(),
+            "b",
+            oktz_core::config::Runtime::default(),
+            Some(&shared),
+        )
+        .unwrap();
+
+        a.ctx
+            .apply(
+                &[oktz_plugin_api::Mutation::SetSetting {
+                    key: "dariA".into(),
+                    value: serde_json::json!({"n": 1}),
+                }],
+                1,
+            )
+            .unwrap();
+        assert_eq!(b.ctx.settings_entry()["dariA"]["n"], 1);
+
+        b.ctx
+            .apply(
+                &[oktz_plugin_api::Mutation::SetSetting {
+                    key: "dariB".into(),
+                    value: serde_json::json!({"n": 2}),
+                }],
+                2,
+            )
+            .unwrap();
+        assert_eq!(a.ctx.settings_entry()["dariB"]["n"], 2);
+        let disk = JsonStore::open(&path).unwrap();
+        assert_eq!(disk.all()["settings"]["dariA"]["n"], 1);
+        assert_eq!(disk.all()["settings"]["dariB"]["n"], 2);
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     #[test]

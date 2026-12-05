@@ -12,7 +12,7 @@ pub struct InfoJadibot {
 pub trait JadibotControl: Send + Sync + fmt::Debug {
     fn jadibot_start(&self, owner: &str, number: &str, code: &str) -> Result<String, String>;
     fn jadibot_info(&self, owner: Option<&str>) -> Vec<InfoJadibot>;
-    fn jadibot_set_limit(&self, n: usize);
+    fn jadibot_set_limit(&self, n: usize) -> Result<(), String>;
     fn jadibot_stop(&self, scope: &str) -> Result<(), String>;
     fn jadibot_scopes(&self, owner: &str) -> Vec<String>;
     fn jadibot_limit(&self) -> usize {
@@ -32,7 +32,9 @@ impl JadibotControl for JadibotMati {
         Vec::new()
     }
 
-    fn jadibot_set_limit(&self, _n: usize) {}
+    fn jadibot_set_limit(&self, _n: usize) -> Result<(), String> {
+        Err("jadibot tidak tersedia".into())
+    }
 
     fn jadibot_stop(&self, _scope: &str) -> Result<(), String> {
         Err("jadibot tidak tersedia".into())
@@ -56,6 +58,7 @@ mod tests {
         let api = JadibotMati;
         assert!(api.jadibot_start("6281", "6282", "OKTZZLAH").is_err());
         assert!(api.jadibot_stop("main:jadibot:6281:6282").is_err());
+        assert!(api.jadibot_set_limit(8).is_err());
         assert!(api.jadibot_info(None).is_empty());
         assert!(api.jadibot_scopes("6281").is_empty());
     }

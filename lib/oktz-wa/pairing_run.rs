@@ -873,6 +873,8 @@ fn params_cli(db_path: &str) -> ConnectionParams {
         bot_id: String::new(),
         session_scope: "main".to_string(),
         purge_turso: true,
+        shared_store: None,
+        mirror_turso: true,
     }
 }
 

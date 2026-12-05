@@ -26,7 +26,9 @@ pub fn setjadibotlimit(ctx: Ctx) -> Reply {
         return Reply::text("❌ *ɢᴀɢᴀʟ*\n\n> Batas jadibot harus lebih dari 0.");
     }
 
-    ctx.jadibot().jadibot_set_limit(limit);
+    if let Err(e) = ctx.jadibot().jadibot_set_limit(limit) {
+        return Reply::text(format!("❌ *ɢᴀɢᴀʟ*\n\n> {e}"));
+    }
     Reply::text(format!(
         "✅ *ʙᴇʀʜᴀsɪʟ*\n\n> Batas total jadibot diubah menjadi: `{limit}`"
     ))
@@ -45,7 +47,7 @@ mod tests {
 
     const ME: &str = "628111@s.whatsapp.net";
 
-    fn ctx(arg: &str, jadibot: Arc<StubJadibot>) -> Ctx {
+    fn ctx(arg: &str, jadibot: Arc<dyn oktz_plugin_api::JadibotControl>) -> Ctx {
         Ctx {
             text: arg.into(),
             args: if arg.is_empty() {
@@ -82,7 +84,7 @@ mod tests {
     #[test]
     fn limit_valid_disimpan_dan_diterapkan() {
         let jadibot = Arc::new(StubJadibot::default());
-        let r = setjadibotlimit(ctx("12", Arc::clone(&jadibot)));
+        let r = setjadibotlimit(ctx("12", jadibot.clone()));
 
         assert_eq!(*jadibot.limit.lock().unwrap(), 12);
         let value = r.mutations().iter().find_map(|m| match m {
@@ -94,15 +96,22 @@ mod tests {
     }
 
     #[test]
+    fn error_dari_api_tidak_disimpan() {
+        let r = setjadibotlimit(ctx("12", Arc::new(oktz_plugin_api::JadibotMati)));
+        assert!(r.mutations().is_empty());
+        assert!(teks(&r).contains("tidak tersedia"));
+    }
+
+    #[test]
     fn nol_dan_bukan_angka_ditolak() {
         for arg in ["0", "abc", ""] {
             let jadibot = Arc::new(StubJadibot::default());
-            let r = setjadibotlimit(ctx(arg, Arc::clone(&jadibot)));
+            let r = setjadibotlimit(ctx(arg, jadibot.clone()));
             assert_eq!(*jadibot.limit.lock().unwrap(), 0, "arg: {arg}");
             assert!(r.mutations().is_empty(), "arg: {arg}");
         }
         let jadibot = Arc::new(StubJadibot::default());
-        assert!(teks(&setjadibotlimit(ctx("0", Arc::clone(&jadibot)))).contains("lebih dari 0"));
+        assert!(teks(&setjadibotlimit(ctx("0", jadibot.clone()))).contains("lebih dari 0"));
         assert!(teks(&setjadibotlimit(ctx("abc", jadibot))).contains("angka"));
     }
 }
