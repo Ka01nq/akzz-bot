@@ -289,7 +289,6 @@ fn coba_savetube(http: &dyn HttpGet, id: &str, format: &str) -> Result<Value, Ht
         &HttpCall::post(format!("https://{cdn}/v2/info"))
             .header("content-type", "application/json")
             .header("user-agent", UA_SAVETUBE)
-            .header("referer", REFERER_SAVETUBE)
             .json(&json!({ "url": format!("https://www.youtube.com/watch?v={id}") })),
     )?;
     let info = dekrip(
@@ -313,6 +312,9 @@ fn coba_savetube(http: &dyn HttpGet, id: &str, format: &str) -> Result<Value, Ht
     );
     if let Some(k) = info.get("key") {
         body.insert("key".to_string(), k.clone());
+    }
+    if let Some(id) = info.get("id") {
+        body.insert("id".to_string(), id.clone());
     }
 
     let dl_res = http.call(
@@ -833,8 +835,8 @@ mod tests {
     }
 
     /// Payload SaveTube hasil `AES-128-CBC(ky, iv=00112233…eeff)` dari
-    /// `{"key":"K3Y9x","title":"Lagu Uji ‹Official Video› [HD]", …}`.
-    const INFO_B64: &str = "ABEiM0RVZneImaq7zN3u/ySRS+noY6Ay7XJ1nsZrbPP+2RcuGwwaev1qt4NlUA72hdBgn3XNiSl7QfGCo62X8B9A/hxp+1z3KaAFgGgptf1W9l6yzPe64HY5MMw0+o0UIV9n44ophBe+83JkcPivUaDXq2VdkgkvfkNkCj8KBaSrAXnP+WsnSmzRTPJUDJp/Ho+m4WSj/2N97wh2sdHfkQ==";
+    /// `{"id":"dQw4w9WgXcQ","key":"K3Y9x","title":"Lagu Uji ‹Official Video› [HD]", …}`.
+    const INFO_B64: &str = "ABEiM0RVZneImaq7zN3u/33XuKRoAeUtQx6uzFXIvimKBQ7KIM8Bg8jvJsoHEK8ZpSDihPcQdy6w4i783IM+BfN/BfIMUDA4h4niWJKLPMCJiGNA45WwXLrtvdxt6iVZhu2nbuWtKkIlg6pXvBHyLA==";
 
     #[test]
     fn aes128_cbc_sama_dengan_vektor_standar() {
@@ -896,9 +898,9 @@ mod tests {
     #[test]
     fn dekrip_membaca_payload_savetube() {
         let data = base64_node(INFO_B64);
-        // 16 byte IV + 144 byte ciphertext (9 blok) + padding PKCS#7.
-        assert_eq!(data.len(), 160);
-        assert_eq!(data.len() - 16, 9 * 16);
+        // 16 byte IV + 96 byte ciphertext (6 blok) + padding PKCS#7.
+        assert_eq!(data.len(), 112);
+        assert_eq!(data.len() - 16, 6 * 16);
         let info = dekrip(&Value::String(INFO_B64.to_string())).unwrap();
         assert_eq!(info["key"], "K3Y9x");
         assert_eq!(info["title"], "Lagu Uji ‹Official Video› [HD]");
@@ -989,17 +991,15 @@ mod tests {
             br#"{"url":"https://www.youtube.com/watch?v=abcdefghijk"}"#
         );
         assert_eq!(
-            cari_header(&p[1], "referer").as_deref(),
-            Some("https://save-tube.com/")
-        );
-        assert_eq!(
             cari_header(&p[1], "user-agent").as_deref(),
             Some(UA_SAVETUBE)
         );
+        // SaveTube menolak `/v2/info` yang membawa `referer`/`origin` asing.
+        assert_eq!(cari_header(&p[1], "referer"), None);
         assert_eq!(p[2].url, "https://cdn.savetube.vip/download");
         assert_eq!(
             p[2].body.as_ref().unwrap().bytes(),
-            br#"{"downloadType":"video","quality":"360","key":"K3Y9x"}"#
+            br#"{"downloadType":"video","quality":"360","key":"K3Y9x","id":"dQw4w9WgXcQ"}"#
         );
     }
 
@@ -1019,7 +1019,7 @@ mod tests {
         let p = http.permintaan.lock().unwrap();
         assert_eq!(
             p[2].body.as_ref().unwrap().bytes(),
-            br#"{"downloadType":"audio","quality":"128","key":"K3Y9x"}"#
+            br#"{"downloadType":"audio","quality":"128","key":"K3Y9x","id":"dQw4w9WgXcQ"}"#
         );
     }
 
