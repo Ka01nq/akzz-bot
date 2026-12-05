@@ -253,7 +253,9 @@ pub fn kartu_to_list_message(kartu: &Kartu, context_info: Option<wa::ContextInfo
 
     let mut list = wa::message::ListMessage::default();
     list.title = Some(judul.clone());
-    list.description = Some(kartu.body.clone());
+    if !kartu.body.is_empty() {
+        list.description = Some(kartu.body.clone());
+    }
     list.button_text = Some(judul);
     list.list_type = Some(ListType::SINGLE_SELECT);
     list.sections = sections;

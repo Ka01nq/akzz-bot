@@ -506,9 +506,13 @@ impl Reply {
         self
     }
 
-    /// Pisahkan tombol `quick_reply` ke kartu kedua. List tetap memakai
-    /// `listMessage` (yang dirender WA Business), tombol cepat tampil
-    /// terpisah seperti desain lama.
+    /// Pisahkan tombol `quick_reply` ke kartu native-flow tersendiri.
+    ///
+    /// `listMessage` tak punya slot gambar header, footer teks, maupun
+    /// `messageParamsJson` (LTO). Kartu cepat mewarisi semuanya supaya
+    /// gambar + LTO + tombol tampil seperti kartu lama; daftar tetap di
+    /// `listMessage` agar bisa diklik di WA Business. Dikirim cepat dulu
+    /// supaya gambar ada di atas.
     pub fn pisahkan_cepat(self) -> Self {
         match self {
             Self::Interactive { mut kartu } if kartu.list_message => {
@@ -518,19 +522,31 @@ impl Reply {
                     .filter(|b| b.aksi == crate::kartu::AksiTombol::BalasanCepat)
                     .cloned()
                     .collect();
-                if cepat.is_empty() {
+                // Tidak ada tombol cepat dan tak ada gambar: tak perlu dipecah.
+                if cepat.is_empty() && kartu.header.is_none() {
                     return Self::Interactive { kartu };
                 }
                 kartu
                     .buttons
                     .retain(|b| b.aksi != crate::kartu::AksiTombol::BalasanCepat);
-                let mut cepat_kartu = crate::kartu::Kartu::baru("");
+
+                let mut cepat_kartu = (*kartu).clone();
+                cepat_kartu.list_message = false;
                 cepat_kartu.buttons = cepat;
+
+                // Teks/footer ikut kartu gambar supaya tampil seperti desain
+                // lama (gambar + teks + tombol). `listMessage` tinggal daftar.
+                kartu.body.clear();
+                kartu.footer = None;
+                kartu.header = None;
+                kartu.header_card = None;
+                kartu.params = None;
+
                 Self::Sequence(vec![
-                    Self::Interactive { kartu },
                     Self::Interactive {
                         kartu: Box::new(cepat_kartu),
                     },
+                    Self::Interactive { kartu },
                 ])
             }
             other => other,

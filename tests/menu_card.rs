@@ -108,36 +108,12 @@ async fn menu_dikirim_sebagai_list_message_dengan_node_biz() {
     assert_eq!(out, Outcome::Sent, ".menu harus dibalas");
 
     let terkirim = rec.terkirim.lock().unwrap().clone();
-    assert_eq!(terkirim.len(), 2, "list + kartu tombol cepat");
-    let (chat, pesan, node) = &terkirim[0];
+    assert_eq!(terkirim.len(), 2, "kartu gambar+cepat lalu list");
+
+    // Kartu pertama: native-flow (gambar header + LTO + quick_reply) — bagian
+    // yang memang dirender klien. `quick_reply` aman, beda dari `single_select`.
+    let (chat, cepat, cepat_node) = &terkirim[0];
     assert_eq!(chat, CHAT, "balasan harus dikirim ke chat asal");
-
-    // `listMessage` tidak mendapat `<biz>` otomatis: node wajib dikirim manual
-    // supaya server tidak menolak 405 dan klien merender daftarnya.
-    assert_eq!(node.len(), 1, "node biz list: {node:?}");
-    assert_eq!(node[0].tag, "biz");
-
-    // Sistem list terbaru: `listMessage`, bukan `interactiveMessage` native-flow.
-    assert!(pesan.view_once_message.as_option().is_none());
-    assert!(pesan.interactive_message.as_option().is_none());
-    let list = pesan.list_message.as_option().expect("listMessage");
-    assert_eq!(list.title.as_deref(), Some("🍃 List Menu"));
-    let body = list.description.as_deref().unwrap_or_default();
-    assert!(body.contains("Hello Brother"), "body list: {body}");
-    assert!(body.contains("BOT INFORMATION"), "body list: {body}");
-
-    let ids: Vec<&str> = list
-        .sections
-        .iter()
-        .flat_map(|s| s.rows.iter())
-        .filter_map(|r| r.row_id.as_deref())
-        .collect();
-    assert!(ids.len() > 10, "semua kategori harus ikut: {ids:?}");
-    assert!(!ids.contains(&".owner"), "Owner bukan baris list");
-    assert!(!ids.contains(&".allmenu"), "Allmenu bukan baris list");
-
-    // Kartu kedua: tombol cepat terpisah seperti desain lama.
-    let (_, cepat, cepat_node) = &terkirim[1];
     assert!(
         cepat_node.is_empty(),
         "biz native-flow auto: {cepat_node:?}"
@@ -151,6 +127,13 @@ async fn menu_dikirim_sebagai_list_message_dengan_node_biz() {
         .interactive_message
         .as_option()
         .expect("interactiveMessage");
+    let body = im
+        .body
+        .as_option()
+        .and_then(|b| b.text.clone())
+        .unwrap_or_default();
+    assert!(body.contains("Hello Brother"), "body kartu: {body}");
+    assert!(body.contains("BOT INFORMATION"), "body kartu: {body}");
     let Some(ImOneof::NativeFlowMessage(native)) = im.interactive_message.as_ref() else {
         panic!("harus native flow");
     };
@@ -170,4 +153,27 @@ async fn menu_dikirim_sebagai_list_message_dengan_node_biz() {
         })
         .collect();
     assert_eq!(cepat_id, vec![".owner", ".allmenu"], "{cepat_id:?}");
+
+    // Kartu kedua: `listMessage` + node biz list (bisa diklik di WA Business).
+    let (_, pesan, node) = &terkirim[1];
+    assert_eq!(node.len(), 1, "node biz list: {node:?}");
+    assert_eq!(node[0].tag, "biz");
+    assert!(pesan.view_once_message.as_option().is_none());
+    assert!(pesan.interactive_message.as_option().is_none());
+    let list = pesan.list_message.as_option().expect("listMessage");
+    assert_eq!(list.title.as_deref(), Some("🍃 List Menu"));
+    assert!(
+        list.description.as_deref().unwrap_or_default().is_empty(),
+        "teks pindah ke kartu gambar"
+    );
+
+    let ids: Vec<&str> = list
+        .sections
+        .iter()
+        .flat_map(|s| s.rows.iter())
+        .filter_map(|r| r.row_id.as_deref())
+        .collect();
+    assert!(ids.len() > 10, "semua kategori harus ikut: {ids:?}");
+    assert!(!ids.contains(&".owner"), "Owner bukan baris list");
+    assert!(!ids.contains(&".allmenu"), "Allmenu bukan baris list");
 }

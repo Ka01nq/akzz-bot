@@ -1404,12 +1404,33 @@ mod tests {
     fn kartu_pertama(r: &Reply) -> oktz_plugin_api::kartu::Kartu {
         match r {
             Reply::Interactive { kartu } => (**kartu).clone(),
-            Reply::Sequence(list) => match list.first() {
-                Some(Reply::Interactive { kartu }) => (**kartu).clone(),
-                lain => panic!("elemen pertama Sequence bukan kartu: {lain:?}"),
-            },
+            Reply::Sequence(list) => list
+                .iter()
+                .find_map(|x| match x {
+                    Reply::Interactive { kartu } if kartu.list_message => Some((**kartu).clone()),
+                    _ => None,
+                })
+                .or_else(|| {
+                    list.iter().find_map(|x| match x {
+                        Reply::Interactive { kartu } => Some((**kartu).clone()),
+                        _ => None,
+                    })
+                })
+                .unwrap_or_else(|| panic!("Sequence tanpa kartu: {list:?}")),
             lain => panic!("bukan kartu: {lain:?}"),
         }
+    }
+
+    fn kartu_cepat(r: &Reply) -> oktz_plugin_api::kartu::Kartu {
+        let Reply::Sequence(list) = r else {
+            panic!("bukan Sequence: {r:?}");
+        };
+        list.iter()
+            .find_map(|x| match x {
+                Reply::Interactive { kartu } if !kartu.list_message => Some((**kartu).clone()),
+                _ => None,
+            })
+            .unwrap_or_else(|| panic!("Sequence tanpa kartu cepat: {list:?}"))
     }
 
     #[test]
@@ -1468,9 +1489,10 @@ mod tests {
     #[test]
     fn varian_tiga_menghasilkan_kartu_dengan_tombol() {
         let r = menu(ctx());
-        let kartu = kartu_pertama(r.without_mutations());
-        let body = &kartu.body;
-        let footer = &kartu.footer;
+        let cepat = kartu_cepat(&r.without_mutations());
+        let kartu = kartu_pertama(&r.without_mutations());
+        let body = &cepat.body;
+        let footer = &cepat.footer;
         let buttons = &kartu.buttons;
         assert!(body.contains("Hello Brother"), "{body}");
         assert_eq!(
@@ -1483,12 +1505,6 @@ mod tests {
             "kartu pertama hanya list, tombol cepat dipisah"
         );
         assert_eq!(buttons[0].name, "single_select");
-        let Reply::Sequence(list) = r.without_mutations() else {
-            panic!("harus sequence");
-        };
-        let Some(Reply::Interactive { kartu: cepat }) = list.get(1) else {
-            panic!("kartu kedua harus tombol cepat");
-        };
         assert_eq!(cepat.buttons.len(), 2);
         assert_eq!(cepat.buttons[0].name, "quick_reply");
         assert_eq!(cepat.buttons[1].name, "quick_reply");
@@ -1501,9 +1517,10 @@ mod tests {
         let mut c = ctx();
         c.settings = json!({ "menuVariant": 1 });
         let r = menu(c);
-        let kartu = kartu_pertama(r.without_mutations());
+        let cepat = kartu_cepat(&r.without_mutations());
+        let kartu = kartu_pertama(&r.without_mutations());
         let body = &kartu.body;
-        let footer = &kartu.footer;
+        let footer = &cepat.footer;
         let buttons = &kartu.buttons;
         assert!(body.is_empty());
         assert!(
@@ -1532,22 +1549,18 @@ mod tests {
         c.settings = json!({ "menuVariant": 16 });
         c.args = vec![];
         let r = menu(c);
-        let kartu = kartu_pertama(r.without_mutations());
+        let cepat = kartu_cepat(&r.without_mutations());
+        let kartu = kartu_pertama(&r.without_mutations());
         // Body = "{bot} in here" (Rubby `setBody`), isi menu di footer.
-        assert_eq!(kartu.body, "Oktz Bot in here");
-        let footer = kartu.footer.as_deref().unwrap_or_default();
+        // Keduanya ikut kartu gambar (native-flow).
+        assert_eq!(cepat.body, "Oktz Bot in here");
+        let footer = cepat.footer.as_deref().unwrap_or_default();
         assert!(footer.contains("ꜱᴇʟᴀᴍᴀᴛ"), "{footer}"); // smallcaps greeting
         assert!(footer.contains("ᴏᴋᴛᴢ"), "{footer}"); // smallcaps "Oktz"
         assert!(footer.contains(".menu"), "{footer}");
         // Kartu pertama hanya list; tombol Owner dipisah ke kartu kedua.
         assert_eq!(kartu.buttons.len(), 1);
         assert_eq!(kartu.buttons[0].name, "single_select");
-        let Reply::Sequence(list) = r.without_mutations() else {
-            panic!("harus sequence");
-        };
-        let Some(Reply::Interactive { kartu: cepat }) = list.get(1) else {
-            panic!("kartu kedua harus tombol cepat");
-        };
         assert_eq!(cepat.buttons.len(), 1);
         assert_eq!(cepat.buttons[0].name, "quick_reply");
         assert_eq!(cepat.buttons[0].params["id"], ".owner");
@@ -1556,7 +1569,8 @@ mod tests {
             "menu Rubby selalu mengutip orderMessage akun resmi"
         );
         assert!(!kartu.quote, "tidak mengutip pesan pemicu");
-        let params = kartu.params.as_ref().expect("params").nilai();
+        // `limited_time_offer` ikut pindah ke kartu native-flow (yang dirender).
+        let params = cepat.params.as_ref().expect("params").nilai();
         assert_eq!(params["limited_time_offer"]["text"], "Oktz Bots");
         assert_eq!(params["limited_time_offer"]["url"], "https://oktz.qzz.io");
         assert_eq!(
@@ -1575,8 +1589,8 @@ mod tests {
             .unwrap();
         assert_eq!(rows[0]["id"], ".menu all");
         assert!(rows.iter().any(|r| r["id"] == ".menu main"));
-        // Header memuat subtitle website, tanpa judul "Oktz Bot" berdiri sendiri.
-        let header = kartu
+        // Header (gambar + subtitle) ikut di kartu native-flow cepat.
+        let header = cepat
             .header
             .as_ref()
             .expect("varian rubby harus punya header");
@@ -1590,8 +1604,8 @@ mod tests {
         c.settings = json!({ "menuVariant": 16 });
         c.args = vec!["tools".to_string()];
         let r = menu(c);
-        let kartu = kartu_pertama(r.without_mutations());
-        let footer = kartu.footer.as_deref().unwrap_or_default();
+        let cepat = kartu_cepat(&r.without_mutations());
+        let footer = cepat.footer.as_deref().unwrap_or_default();
         assert!(footer.contains("ꜱᴇʟᴀᴍᴀᴛ"), "{footer}");
         // Tanggal Rubby memakai emoji sendiri, bukan map oktz.
         assert!(footer.contains("🔧"), "{footer}");
@@ -1603,8 +1617,8 @@ mod tests {
         c.settings = json!({ "menuVariant": 16 });
         c.args = vec!["all".to_string()];
         let r = menu(c);
-        let kartu = kartu_pertama(r.without_mutations());
-        let footer = kartu.footer.as_deref().unwrap_or_default();
+        let cepat = kartu_cepat(&r.without_mutations());
+        let footer = cepat.footer.as_deref().unwrap_or_default();
         assert!(footer.contains("ᴛᴏᴛᴀʟ"), "{footer}");
         assert!(footer.contains("ᴄᴏᴍᴍᴀɴᴅꜱ"), "{footer}");
     }
