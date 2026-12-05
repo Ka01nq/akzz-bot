@@ -1,4 +1,5 @@
 pub mod allmenu;
+pub mod bataljadibot;
 pub mod benefitowner;
 pub mod benefitpremium;
 pub mod carifitur;

@@ -1,3 +1,4 @@
+use oktz_plugin_api::registry::InteractiveButton;
 use oktz_plugin_api::{Ctx, Reply, plugin};
 use std::sync::Arc;
 
@@ -58,13 +59,19 @@ pub fn jadibot(ctx: Ctx) -> Reply {
         .jadibot_start(&owner, &number, &kode, &ctx.chat, Arc::clone(&ctx.sock))
     {
         Err(e) => Reply::text(pesan_gagal(&e)),
-        Ok(kode) if ctx.args.is_empty() => Reply::text(instruksi(&kode)),
+        Ok(kode) if ctx.args.is_empty() => Reply::interactive(instruksi(&kode)).with_button_card(
+            InteractiveButton::quick_reply("Batalkan", format!(".bataljadibot {number}")),
+        ),
         Ok(kode) => {
             let jid = format!("{number}@s.whatsapp.net");
             match ctx.sock().kirim_ke(&jid, &instruksi(&kode)) {
-                Ok(()) => Reply::text(format!(
+                Ok(()) => Reply::interactive(format!(
                     "✅ Kode pairing sudah dikirim ke nomor *{number}*.\n\n\
                      > Buka WhatsApp di nomor itu, lalu masukkan kode yang diterima."
+                ))
+                .with_button_card(InteractiveButton::quick_reply(
+                    "Batalkan",
+                    format!(".bataljadibot {number}"),
                 )),
                 Err(e) => Reply::text(format!(
                     "❌ Gagal mengirim kode ke {number}: {e}\n\nKode pairing: *{kode}*"
@@ -148,6 +155,37 @@ mod tests {
 
         assert!(teks(&r).contains("6282"));
         assert!(!teks(&r).contains("OKTZZLAH"));
+    }
+
+    fn tombol_batal(r: &Reply) -> (String, String) {
+        match r.without_mutations() {
+            Reply::Interactive { kartu } => (
+                kartu.buttons[0].params["display_text"]
+                    .as_str()
+                    .unwrap()
+                    .into(),
+                kartu.buttons[0].params["id"].as_str().unwrap().into(),
+            ),
+            _ => panic!("harus interactive"),
+        }
+    }
+
+    #[test]
+    fn balasan_kode_punya_tombol_batal() {
+        let api = Arc::new(StubJadibot::default());
+        let r = jadibot(ctx(&[], api, Arc::new(StubSock::default())));
+        assert_eq!(
+            tombol_batal(&r),
+            ("Batalkan".into(), ".bataljadibot 628111".into())
+        );
+    }
+
+    #[test]
+    fn target_reply_tanpa_kode_dan_ada_tombol() {
+        let api = Arc::new(StubJadibot::default());
+        let r = jadibot(ctx(&["6282"], api, Arc::new(StubSock::default())));
+        assert!(!teks(&r).contains("OKTZZLAH"));
+        assert_eq!(tombol_batal(&r).1, ".bataljadibot 6282");
     }
 
     #[test]
