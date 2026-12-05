@@ -10,7 +10,18 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 use whatsapp_rust::prelude::{BotHandle, Client};
 
-pub const RESERVATION_TTL: Duration = Duration::from_secs(300);
+pub const KODE_TTL: Duration = Duration::from_secs(300);
+pub const RESERVATION_TTL: Duration = Duration::from_secs(330);
+
+pub trait Notifier: Send + Sync + std::fmt::Debug {
+    fn kirim(&self, chat: &str, teks: &str) -> Result<(), String>;
+}
+
+#[derive(Clone)]
+pub struct Notif {
+    pub chat: String,
+    pub pengirim: Arc<dyn Notifier>,
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Penolakan {
@@ -46,6 +57,8 @@ struct Pairing {
     generation: u64,
     cancelled: Arc<AtomicBool>,
     handle: tokio::task::JoinHandle<()>,
+    #[allow(dead_code)]
+    notif: Notif,
 }
 
 #[derive(Default)]
@@ -289,7 +302,13 @@ impl JadibotManager {
         lepas_generation(&mut st, owner, number, generation);
     }
 
-    pub fn start(&self, owner: &str, number: &str, code: &str) -> Result<String, Penolakan> {
+    pub fn start(
+        &self,
+        owner: &str,
+        number: &str,
+        code: &str,
+        notif: Notif,
+    ) -> Result<String, Penolakan> {
         if !crate::bot::konfig_siap() {
             return Err(Penolakan::BelumSiap);
         }
@@ -314,7 +333,7 @@ impl JadibotManager {
         };
 
         match rx.recv_timeout(Duration::from_secs(30)) {
-            Ok(crate::pairing_run::PairEvent::Code { code, timeout_secs }) => {
+            Ok(crate::pairing_run::PairEvent::Code { code, .. }) => {
                 let inti = Inti {
                     ctx: Arc::clone(&self.ctx),
                     state: Arc::clone(&self.state),
@@ -324,17 +343,16 @@ impl JadibotManager {
                 let number = number.to_string();
                 let cancel = Arc::new(AtomicBool::new(false));
                 let key = format!("{owner}:{number}");
-                let batas = Duration::from_secs(timeout_secs)
-                    .clamp(Duration::from_secs(30), RESERVATION_TTL);
                 let h = tokio::spawn(proses_pairing(
                     inti,
                     owner,
                     number,
                     rx,
                     Some(handle),
-                    batas,
+                    KODE_TTL,
                     generation,
                     Arc::clone(&cancel),
+                    notif.clone(),
                 ));
                 if !h.is_finished() {
                     self.state
@@ -347,6 +365,7 @@ impl JadibotManager {
                                 generation,
                                 cancelled: cancel,
                                 handle: h,
+                                notif,
                             },
                         );
                 }
@@ -691,12 +710,22 @@ async fn proses_pairing(
     batas: Duration,
     generation: u64,
     cancel: Arc<AtomicBool>,
+    notif: Notif,
 ) {
     use std::sync::mpsc::TryRecvError;
     let deadline = tokio::time::Instant::now() + batas;
     loop {
         if cancel.load(Ordering::Acquire) {
-            gagal_pairing(&inti, &owner, &number, handle.take(), generation);
+            gagal_pairing(
+                &inti,
+                &owner,
+                &number,
+                handle.take(),
+                generation,
+                "pairing dibatalkan",
+                &notif,
+            )
+            .await;
             return;
         }
         match rx.try_recv() {
@@ -706,24 +735,60 @@ async fn proses_pairing(
                     selesaikan_pairing(&inti, &owner, &number, handle.take(), generation).await
                 {
                     tracing::warn!(error = %e, owner, number, "koneksi jadibot gagal dibuka");
-                    gagal_pairing(&inti, &owner, &number, handle.take(), generation);
+                    gagal_pairing(
+                        &inti,
+                        &owner,
+                        &number,
+                        handle.take(),
+                        generation,
+                        "pairing gagal",
+                        &notif,
+                    )
+                    .await;
                 }
                 return;
             }
             Ok(crate::pairing_run::PairEvent::Failed(e)) => {
                 tracing::warn!(error = %e, owner, number, "pairing jadibot ditolak WhatsApp");
-                gagal_pairing(&inti, &owner, &number, handle.take(), generation);
+                gagal_pairing(
+                    &inti,
+                    &owner,
+                    &number,
+                    handle.take(),
+                    generation,
+                    "pairing gagal",
+                    &notif,
+                )
+                .await;
                 return;
             }
             Err(TryRecvError::Disconnected) => {
-                gagal_pairing(&inti, &owner, &number, handle.take(), generation);
+                gagal_pairing(
+                    &inti,
+                    &owner,
+                    &number,
+                    handle.take(),
+                    generation,
+                    "pairing gagal",
+                    &notif,
+                )
+                .await;
                 return;
             }
             Err(TryRecvError::Empty) => {}
         }
         if tokio::time::Instant::now() >= deadline {
             tracing::info!(owner, number, "pairing jadibot kedaluwarsa");
-            gagal_pairing(&inti, &owner, &number, handle.take(), generation);
+            gagal_pairing(
+                &inti,
+                &owner,
+                &number,
+                handle.take(),
+                generation,
+                "kode pairing kedaluwarsa (5 menit)",
+                &notif,
+            )
+            .await;
             return;
         }
         tokio::time::sleep(Duration::from_millis(200)).await;
@@ -829,12 +894,25 @@ async fn selesaikan_pairing(
     Ok(())
 }
 
-fn gagal_pairing(
+async fn kirim_notif(notif: &Notif, teks: String) {
+    let pengirim = Arc::clone(&notif.pengirim);
+    let chat = notif.chat.clone();
+    let hasil = tokio::task::spawn_blocking(move || pengirim.kirim(&chat, &teks))
+        .await
+        .unwrap_or_else(|e| Err(e.to_string()));
+    if let Err(e) = hasil {
+        tracing::warn!(error = %e, "gagal kirim notif jadibot");
+    }
+}
+
+async fn gagal_pairing(
     inti: &Inti,
     owner: &str,
     number: &str,
     handle: Option<BotHandle>,
     generation: u64,
+    alasan: &str,
+    notif: &Notif,
 ) {
     if let Some(h) = handle {
         h.abort();
@@ -857,6 +935,16 @@ fn gagal_pairing(
         && e.kind() != std::io::ErrorKind::NotFound
     {
         tracing::warn!(error = %e, path = %dir.display(), "gagal hapus artefak pairing jadibot");
+    }
+    kirim_notif(notif, format!("❌ Jadibot {owner} → {number}: {alasan}")).await;
+}
+
+#[derive(Debug)]
+struct SockNotifier(Arc<dyn oktz_plugin_api::Sock>);
+
+impl Notifier for SockNotifier {
+    fn kirim(&self, chat: &str, teks: &str) -> Result<(), String> {
+        self.0.kirim_ke(chat, teks).map_err(|e| e.to_string())
     }
 }
 
@@ -903,11 +991,15 @@ impl oktz_plugin_api::JadibotControl for JadibotApi {
         owner: &str,
         number: &str,
         code: &str,
-        _chat: &str,
-        _sock: Arc<dyn oktz_plugin_api::Sock>,
+        chat: &str,
+        sock: Arc<dyn oktz_plugin_api::Sock>,
     ) -> Result<String, String> {
+        let notif = Notif {
+            chat: chat.to_string(),
+            pengirim: Arc::new(SockNotifier(sock)),
+        };
         self.manager
-            .start(owner, number, code)
+            .start(owner, number, code, notif)
             .map_err(pesan_penolakan)
     }
 
@@ -976,6 +1068,131 @@ mod tests {
         static SEQ: AtomicUsize = AtomicUsize::new(0);
         let n = SEQ.fetch_add(1, Ordering::Relaxed) + std::process::id() as usize * 10;
         (format!("62{n}"), format!("63{n}"))
+    }
+
+    #[derive(Debug, Default)]
+    struct NotifUji(Mutex<Vec<(String, String)>>);
+
+    impl Notifier for NotifUji {
+        fn kirim(&self, chat: &str, teks: &str) -> Result<(), String> {
+            self.0.lock().unwrap().push((chat.into(), teks.into()));
+            Ok(())
+        }
+    }
+
+    fn notif_uji() -> (Notif, Arc<NotifUji>) {
+        let u = Arc::new(NotifUji::default());
+        (
+            Notif {
+                chat: "6281@s.whatsapp.net".into(),
+                pengirim: u.clone(),
+            },
+            u,
+        )
+    }
+
+    #[test]
+    fn kode_berlaku_lima_menit() {
+        assert_eq!(KODE_TTL, Duration::from_secs(300));
+        assert!(RESERVATION_TTL > KODE_TTL);
+    }
+
+    #[tokio::test]
+    async fn kedaluwarsa_mengirim_notif_dan_bersih() {
+        let m = Arc::new(manager_dengan_limit(8));
+        let (owner, number) = nomor_unik();
+        let dir = path_jadibot(&owner, &number);
+        std::fs::create_dir_all(&dir).unwrap();
+        let (notif, uji) = notif_uji();
+        {
+            let mut st = m.state.lock().unwrap_or_else(|e| e.into_inner());
+            st.reservasi
+                .insert(format!("{owner}:{number}"), (Instant::now(), 5));
+            st.kunci_nomor.insert(number.clone(), (Instant::now(), 5));
+            st.pairing.insert(
+                format!("{owner}:{number}"),
+                Pairing {
+                    generation: 5,
+                    cancelled: Arc::new(AtomicBool::new(false)),
+                    handle: tokio::spawn(std::future::pending::<()>()),
+                    notif: notif.clone(),
+                },
+            );
+        }
+        let (tx, rx) = std::sync::mpsc::channel();
+        let inti = Inti {
+            ctx: m.ctx.clone(),
+            state: m.state.clone(),
+            tulis: m.tulis.clone(),
+        };
+        tokio::time::timeout(
+            Duration::from_secs(2),
+            proses_pairing(
+                inti,
+                owner.clone(),
+                number.clone(),
+                rx,
+                None,
+                Duration::from_millis(20),
+                5,
+                Arc::new(AtomicBool::new(false)),
+                notif,
+            ),
+        )
+        .await
+        .expect("pairing harus selesai");
+        drop(tx);
+        assert!(uji.0.lock().unwrap()[0].1.contains("kedaluwarsa"));
+        assert!(!dir.exists());
+    }
+
+    #[tokio::test]
+    async fn cleanup_pairing_tanpa_notif() {
+        let m = manager_dengan_limit(8);
+        let (notif, uji) = notif_uji();
+        let handle = tokio::spawn(std::future::pending::<()>());
+        {
+            let mut st = m.state.lock().unwrap_or_else(|e| e.into_inner());
+            st.reservasi.insert("6281:6282".into(), (Instant::now(), 7));
+            st.kunci_nomor.insert("6282".into(), (Instant::now(), 7));
+            st.pairing.insert(
+                "6281:6282".into(),
+                Pairing {
+                    generation: 7,
+                    cancelled: Arc::new(AtomicBool::new(false)),
+                    handle,
+                    notif,
+                },
+            );
+        }
+        assert!(m.cleanup_session("main:jadibot:6281:6282").await.unwrap());
+        assert!(uji.0.lock().unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn paired_setelah_kedaluwarsa_diabaikan() {
+        let m = manager_dengan_limit(8);
+        let inti = Inti {
+            ctx: m.ctx.clone(),
+            state: m.state.clone(),
+            tulis: m.tulis.clone(),
+        };
+        let (notif, _uji) = notif_uji();
+        let (tx, _rx) = std::sync::mpsc::channel();
+        tx.send(crate::pairing_run::PairEvent::Paired {
+            jid: "6282@s.whatsapp.net".into(),
+            lid: "x".into(),
+        })
+        .unwrap();
+        let _ = selesaikan_pairing(&inti, "6281", "6282", None, 9).await;
+        assert!(
+            m.state
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .aktif
+                .is_empty()
+        );
+        drop(notif);
     }
 
     fn sesi_uji(owner: &str, number: &str) -> Sesi {
@@ -1458,6 +1675,7 @@ mod tests {
                     generation: 7,
                     cancelled: Arc::clone(&cancel),
                     handle,
+                    notif: notif_uji().0,
                 },
             );
         }
@@ -1486,6 +1704,7 @@ mod tests {
                     generation: 1,
                     cancelled: Arc::new(AtomicBool::new(false)),
                     handle,
+                    notif: notif_uji().0,
                 },
             );
         }
