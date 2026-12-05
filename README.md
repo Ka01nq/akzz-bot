@@ -90,6 +90,11 @@ node --test launcher.test.js   # logika versi rilis launcher
   promote/demote, dan badge newsletter belum ada.
 - Sebagian plugin JS belum diport (AI, stalk, game tertentu, arsip, dll);
   plugin stub tidak didaftarkan.
+- Jadibot terpusat aktif, bukan stub: khusus premium, maksimal 2 nomor per
+  pengguna, batas global lewat `.setjadibotlimit` atau `JADIBOT_MAX_TOTAL`
+  (default 8). Sesi disimpan di scope `main:jadibot:<owner>:<number>` dan
+  dibersihkan saat premium habis; `JADIBOT_MEM_GUARD_MB` (default 700, 0 =
+  mati) menghentikan sesi bila RSS lewat.
 - Turso menyimpan DB bot (blob JSON per store di tabel `stores`) + snapshot
   sesi utuh (`session_state` scope `main`: db SQLite gzip+base64, creds.json,
   marker `.ident`) — ditulis bot Rust berkala (write-behind), dibaca launcher

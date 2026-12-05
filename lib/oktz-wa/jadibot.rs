@@ -1002,7 +1002,12 @@ mod tests {
             )
             .unwrap();
 
-        assert_eq!(m.cleanup_expired(&[owner.clone()]).await.unwrap(), 1);
+        assert_eq!(
+            m.cleanup_expired(std::slice::from_ref(&owner))
+                .await
+                .unwrap(),
+            1
+        );
         assert!(m.info(Some(&owner)).is_empty());
         assert!(!dir.exists());
         assert!(
