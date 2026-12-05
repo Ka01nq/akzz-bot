@@ -13,6 +13,8 @@ pub(crate) struct StubJadibot {
     pub info: Mutex<Vec<InfoJadibot>>,
     pub scopes: Mutex<HashMap<String, Vec<String>>>,
     pub hasil_start: Mutex<Result<String, String>>,
+    pub dibatalkan: Mutex<Vec<(String, String)>>,
+    pub hasil_cancel: Mutex<Result<bool, String>>,
 }
 
 impl Default for StubJadibot {
@@ -24,18 +26,35 @@ impl Default for StubJadibot {
             info: Mutex::new(Vec::new()),
             scopes: Mutex::new(HashMap::new()),
             hasil_start: Mutex::new(Ok("OKTZZLAH".into())),
+            dibatalkan: Mutex::new(Vec::new()),
+            hasil_cancel: Mutex::new(Ok(true)),
         }
     }
 }
 
 impl JadibotControl for StubJadibot {
-    fn jadibot_start(&self, owner: &str, number: &str, code: &str) -> Result<String, String> {
+    fn jadibot_start(
+        &self,
+        owner: &str,
+        number: &str,
+        code: &str,
+        _chat: &str,
+        _sock: std::sync::Arc<dyn Sock>,
+    ) -> Result<String, String> {
         self.dimulai.lock().unwrap().push((
             owner.to_string(),
             number.to_string(),
             code.to_string(),
         ));
         self.hasil_start.lock().unwrap().clone()
+    }
+
+    fn jadibot_cancel(&self, owner: &str, number: &str) -> Result<bool, String> {
+        self.dibatalkan
+            .lock()
+            .unwrap()
+            .push((owner.to_string(), number.to_string()));
+        self.hasil_cancel.lock().unwrap().clone()
     }
 
     fn jadibot_info(&self, owner: Option<&str>) -> Vec<InfoJadibot> {

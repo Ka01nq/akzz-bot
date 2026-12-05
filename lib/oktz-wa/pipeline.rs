@@ -10160,8 +10160,14 @@ mod tests {
             _owner: &str,
             _number: &str,
             _code: &str,
+            _chat: &str,
+            _sock: Arc<dyn oktz_plugin_api::Sock>,
         ) -> Result<String, String> {
             Ok("STUB".into())
+        }
+
+        fn jadibot_cancel(&self, _owner: &str, _number: &str) -> Result<bool, String> {
+            Ok(false)
         }
 
         fn jadibot_info(&self, _owner: Option<&str>) -> Vec<oktz_plugin_api::InfoJadibot> {
@@ -10194,7 +10200,13 @@ mod tests {
         assert!(
             default
                 .jadibot()
-                .jadibot_start("6281", "6282", "X")
+                .jadibot_start(
+                    "6281",
+                    "6282",
+                    "X",
+                    "6281@s.whatsapp.net",
+                    Arc::new(oktz_plugin_api::SockMati)
+                )
                 .is_err()
         );
         assert!(

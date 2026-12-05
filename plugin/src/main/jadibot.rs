@@ -1,4 +1,5 @@
 use oktz_plugin_api::{Ctx, Reply, plugin};
+use std::sync::Arc;
 
 fn kode_pairing() -> String {
     match std::env::var("OKTZ_PAIRING_CODE") {
@@ -52,7 +53,10 @@ pub fn jadibot(ctx: Ctx) -> Reply {
         return Reply::text("❌ Nomor tidak valid. Contoh: `.jadibot 628xxx`");
     }
 
-    match ctx.jadibot().jadibot_start(&owner, &number, &kode) {
+    match ctx
+        .jadibot()
+        .jadibot_start(&owner, &number, &kode, &ctx.chat, Arc::clone(&ctx.sock))
+    {
         Err(e) => Reply::text(pesan_gagal(&e)),
         Ok(kode) if ctx.args.is_empty() => Reply::text(instruksi(&kode)),
         Ok(kode) => {

@@ -377,6 +377,10 @@ impl JadibotManager {
         }
     }
 
+    pub async fn cancel(&self, owner: &str, number: &str) -> anyhow::Result<bool> {
+        self.cleanup_session(&scope_jadibot(owner, number)).await
+    }
+
     pub async fn cleanup_session(&self, scope: &str) -> anyhow::Result<bool> {
         let (owner, number) = pecah_scope(scope)
             .ok_or_else(|| anyhow::anyhow!("scope jadibot tidak valid: {scope}"))?;
@@ -894,10 +898,23 @@ pub(crate) fn pesan_penolakan(p: Penolakan) -> String {
 }
 
 impl oktz_plugin_api::JadibotControl for JadibotApi {
-    fn jadibot_start(&self, owner: &str, number: &str, code: &str) -> Result<String, String> {
+    fn jadibot_start(
+        &self,
+        owner: &str,
+        number: &str,
+        code: &str,
+        _chat: &str,
+        _sock: Arc<dyn oktz_plugin_api::Sock>,
+    ) -> Result<String, String> {
         self.manager
             .start(owner, number, code)
             .map_err(pesan_penolakan)
+    }
+
+    fn jadibot_cancel(&self, owner: &str, number: &str) -> Result<bool, String> {
+        crate::bridge::blokir(self.manager.cancel(owner, number))
+            .map_err(|e| e.to_string())?
+            .map_err(|e| e.to_string())
     }
 
     fn jadibot_info(&self, owner: Option<&str>) -> Vec<oktz_plugin_api::InfoJadibot> {
@@ -1061,6 +1078,12 @@ mod tests {
             path_jadibot("6281", "6282"),
             PathBuf::from("database/wa/jadibot/6281/6282")
         );
+    }
+
+    #[tokio::test]
+    async fn cancel_tanpa_sesi_mengembalikan_false() {
+        let m = manager_dengan_limit(8);
+        assert!(!m.cancel("6281", "6282").await.unwrap());
     }
 
     #[tokio::test]
