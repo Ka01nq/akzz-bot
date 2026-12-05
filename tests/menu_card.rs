@@ -145,8 +145,22 @@ async fn menu_dikirim_sebagai_kartu_native_flow_dengan_node_biz() {
         .collect();
     assert_eq!(
         aksi,
-        vec!["single_select", "quick_reply", "quick_reply"],
+        vec!["quick_reply", "quick_reply", "quick_reply"],
         "tombol kartu: {aksi:?}"
+    );
+    let ids: Vec<String> = native
+        .buttons
+        .iter()
+        .map(|b| {
+            let params: serde_json::Value =
+                serde_json::from_str(b.button_params_json.as_deref().unwrap_or("{}")).unwrap();
+            params["id"].as_str().unwrap_or("").to_string()
+        })
+        .collect();
+    assert_eq!(
+        ids,
+        vec![".menucat", ".owner", ".allmenu"],
+        "id tombol: {ids:?}"
     );
 
     // `deviceListMetadata` + versi 2 = syarat WA merender kartu.
