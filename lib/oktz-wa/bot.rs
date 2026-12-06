@@ -51,6 +51,12 @@ pub struct ConnectionParams {
     pub shared_store: Option<Arc<StoreContext>>,
     /// Hanya bot utama yang memiliki/menulis mirror Turso.
     pub mirror_turso: bool,
+    /// Batas LRU cache Signal per koneksi. `None` = default SDK.
+    pub signal_cache_max_entries: Option<usize>,
+    /// Jangan purge saat logout dipercaya sebelum `Connected` tiba.
+    pub tahan_logout_sebelum_siap: bool,
+    /// Dipanggil sekali setelah logout dipercaya dan purge selesai.
+    pub on_trusted_logout: Option<Arc<dyn Fn() + Send + Sync>>,
 }
 
 /// Config dibaca sekali di jalur startup (`ConnectionParams::from_env`) supaya
@@ -84,6 +90,9 @@ impl ConnectionParams {
             purge_turso: true,
             shared_store: None,
             mirror_turso: true,
+            signal_cache_max_entries: None,
+            tahan_logout_sebelum_siap: false,
+            on_trusted_logout: None,
         })
     }
 }
@@ -1383,7 +1392,9 @@ where
         wiring: wiring.clone(),
         prune: Some(prune),
     };
-    let (handle, _guard) = connect_device_guarded_with_turso(
+    let siap = Arc::new(AtomicBool::new(!params.tahan_logout_sebelum_siap));
+    let siap_ready = Arc::clone(&siap);
+    let (handle, _guard) = pairing_run::connect_device_guarded_with_turso_gated(
         store,
         creds,
         PurgePlan::new(
@@ -1391,10 +1402,14 @@ where
             Some(params.creds_path.clone()),
         ),
         purge_turso,
+        params.signal_cache_max_entries,
+        siap,
+        params.on_trusted_logout.clone(),
         move |client: Arc<Client>| {
             if let Some(w) = &wiring {
                 w.attach(&client);
             }
+            siap_ready.store(true, Ordering::Release);
             on_ready(client)
         },
     )

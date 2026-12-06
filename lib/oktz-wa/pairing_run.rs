@@ -12,7 +12,7 @@
 //! Modul ini hanya menjadwalkannya ke event yang benar dari whatsapp-rust.
 
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 
 use serde_json::{Value, json};
@@ -532,8 +532,23 @@ pub fn purge_handler_with_turso(
     plan: PurgePlan,
     turso: Option<oktz_store::turso::TursoStore>,
 ) -> Arc<dyn Fn(CloseAction) + Send + Sync> {
+    purge_handler_gated(plan, turso, Arc::new(AtomicBool::new(true)), None)
+}
+
+pub fn purge_handler_gated(
+    plan: PurgePlan,
+    turso: Option<oktz_store::turso::TursoStore>,
+    siap: Arc<AtomicBool>,
+    on_trusted: Option<Arc<dyn Fn() + Send + Sync>>,
+) -> Arc<dyn Fn(CloseAction) + Send + Sync> {
     Arc::new(move |action| match action {
         CloseAction::PurgeSession => {
+            if !siap.load(Ordering::Acquire) {
+                tracing::warn!(
+                    "logout dipercaya sebelum koneksi siap; sesi dipertahankan untuk percobaan berikutnya"
+                );
+                return;
+            }
             let report = purge_session(&plan, now_ms());
             if report.quarantined_store.is_none() && report.quarantined_creds.is_none() {
                 tracing::warn!(
@@ -568,6 +583,9 @@ pub fn purge_handler_with_turso(
                 && let Err(e) = std::fs::write(logout_marker_path(creds), now_ms().to_string())
             {
                 tracing::warn!(error = %e, "gagal menulis penanda logout");
+            }
+            if let Some(cb) = &on_trusted {
+                cb();
             }
         }
         other => {
@@ -721,18 +739,48 @@ where
     F: Fn(Arc<Client>) -> Fut + Send + Sync + 'static,
     Fut: std::future::Future<Output = ()> + Send + 'static,
 {
-    let guard = Arc::new(
-        FalseLogoutGuard::new(creds).with_purge_handler(purge_handler_with_turso(plan, turso)),
+    connect_device_guarded_with_turso_gated(
+        store,
+        creds,
+        plan,
+        turso,
+        None,
+        Arc::new(AtomicBool::new(true)),
+        None,
+        on_ready,
+    )
+    .await
+}
+
+#[allow(clippy::too_many_arguments)]
+pub async fn connect_device_guarded_with_turso_gated<F, Fut>(
+    store: SqliteStore,
+    creds: Value,
+    plan: PurgePlan,
+    turso: Option<oktz_store::turso::TursoStore>,
+    signal_cache_max_entries: Option<usize>,
+    siap: Arc<AtomicBool>,
+    on_trusted: Option<Arc<dyn Fn() + Send + Sync>>,
+    on_ready: F,
+) -> anyhow::Result<(whatsapp_rust::prelude::BotHandle, Arc<FalseLogoutGuard>)>
+where
+    F: Fn(Arc<Client>) -> Fut + Send + Sync + 'static,
+    Fut: std::future::Future<Output = ()> + Send + 'static,
+{
+    let guard = Arc::new(FalseLogoutGuard::new(creds).with_purge_handler(
+        purge_handler_gated(plan, turso, siap, on_trusted),
+    ));
+    let mut cache = whatsapp_rust::CacheConfig::default().with_recent_messages(
+        whatsapp_rust::CacheEntryConfig::new(Some(std::time::Duration::from_secs(300)), 16),
     );
+    cache.signal_cache_max_entries = signal_cache_max_entries;
     let bot = with_logout_guard(Bot::builder(), Arc::clone(&guard))
         .with_backend(store)
         .on_connected(on_ready)
         // L1 recent_messages: tulis 8MB BLOB (kartu play2) jadi background
         // via Arc shared, bukan await sinkron di jalur kirim (WA Web default
         // capacity 0 = DB-only sinkron).
-        .with_cache_config(whatsapp_rust::CacheConfig::default().with_recent_messages(
-            whatsapp_rust::CacheEntryConfig::new(Some(std::time::Duration::from_secs(300)), 16),
-        ))
+        .with_cache_config(cache)
         // 0.8: admission policy hanya bisa dipasang saat assembly.
         .with_retry_admission_arc(crate::retry_quarantine::pasang())
         .build()
@@ -886,6 +934,9 @@ fn params_cli(db_path: &str) -> ConnectionParams {
         purge_turso: true,
         shared_store: None,
         mirror_turso: true,
+        signal_cache_max_entries: None,
+        tahan_logout_sebelum_siap: false,
+        on_trusted_logout: None,
     }
 }
 
@@ -1505,6 +1556,38 @@ mod tests {
             "penanda logout ditulis"
         );
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn purge_sebelum_siap_tidak_menghapus_dan_tidak_callback() {
+        use std::sync::atomic::{AtomicBool, AtomicUsize};
+        let d = std::env::temp_dir().join(format!("oktz-gate-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        let db = d.join("session.db");
+        let creds = d.join("creds.json");
+        std::fs::write(&db, b"x").unwrap();
+        std::fs::write(&creds, b"x").unwrap();
+        let siap = Arc::new(AtomicBool::new(false));
+        let n = Arc::new(AtomicUsize::new(0));
+        let n2 = Arc::clone(&n);
+        let h = purge_handler_gated(
+            PurgePlan::new(Some(db.clone()), Some(creds.clone())),
+            None,
+            Arc::clone(&siap),
+            Some(Arc::new(move || {
+                n2.fetch_add(1, Ordering::SeqCst);
+            })),
+        );
+        h(CloseAction::PurgeSession);
+        assert!(db.exists() && creds.exists(), "sebelum siap tidak purge");
+        assert_eq!(n.load(Ordering::SeqCst), 0);
+
+        siap.store(true, Ordering::SeqCst);
+        h(CloseAction::PurgeSession);
+        assert!(!db.exists() && !creds.exists(), "sesudah siap purge");
+        assert_eq!(n.load(Ordering::SeqCst), 1);
+        std::fs::remove_dir_all(&d).ok();
     }
 
     #[tokio::test]

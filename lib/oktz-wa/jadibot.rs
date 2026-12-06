@@ -84,20 +84,23 @@ async fn tutup_sesi(
     client: Option<Arc<Client>>,
     handle: Option<BotHandle>,
     ops: Option<crate::bot::OpsPenutup>,
+    logout: bool,
 ) {
     let released = match client.as_ref() {
         Some(client) => Some(client.store_release()),
         None => handle.as_ref().map(|h| h.client().store_release()),
     };
-    if let Some(client) = client.as_ref() {
-        match tokio::time::timeout(Duration::from_secs(10), client.logout()).await {
-            Ok(report) => catat_logout(owner, number, report),
-            Err(_) => tracing::warn!(owner, number, "logout jadibot melewati batas 10 detik"),
-        }
-    } else if let Some(handle) = handle.as_ref() {
-        match tokio::time::timeout(Duration::from_secs(10), handle.client().logout()).await {
-            Ok(report) => catat_logout(owner, number, report),
-            Err(_) => tracing::warn!(owner, number, "logout jadibot melewati batas 10 detik"),
+    if logout {
+        if let Some(client) = client.as_ref() {
+            match tokio::time::timeout(Duration::from_secs(10), client.logout()).await {
+                Ok(report) => catat_logout(owner, number, report),
+                Err(_) => tracing::warn!(owner, number, "logout jadibot melewati batas 10 detik"),
+            }
+        } else if let Some(handle) = handle.as_ref() {
+            match tokio::time::timeout(Duration::from_secs(10), handle.client().logout()).await {
+                Ok(report) => catat_logout(owner, number, report),
+                Err(_) => tracing::warn!(owner, number, "logout jadibot melewati batas 10 detik"),
+            }
         }
     }
     if let Some(ops) = ops {
@@ -131,7 +134,7 @@ impl Inti {
         handle: Option<BotHandle>,
         ops: Option<crate::bot::OpsPenutup>,
     ) {
-        tutup_sesi(owner, number, client, handle, ops).await;
+        tutup_sesi(owner, number, client, handle, ops, true).await;
         let milik = {
             let mut st = self.state.lock().unwrap_or_else(|e| e.into_inner());
             let milik = generation_milik(&st, owner, number, generation);
@@ -240,6 +243,17 @@ fn salin_dir(lama: &std::path::Path, baru: &std::path::Path) -> std::io::Result<
     Ok(())
 }
 
+static RUNTIME: OnceLock<tokio::runtime::Handle> = OnceLock::new();
+
+fn spawn_latar<F>(fut: F)
+where
+    F: std::future::Future<Output = ()> + Send + 'static,
+{
+    if let Some(h) = RUNTIME.get() {
+        h.spawn(fut);
+    }
+}
+
 fn siapkan_path_jadibot(owner: &str, number: &str) {
     if let Err(e) = pindahkan_dir(
         &path_jadibot_lama(owner, number),
@@ -263,15 +277,30 @@ fn params_jadibot(
 ) -> crate::bot::ConnectionParams {
     siapkan_path_jadibot(owner, number);
     let dir = path_jadibot(owner, number);
+    let scope = scope_jadibot(owner, number);
+    let scope_logout = scope.clone();
     crate::bot::ConnectionParams {
         creds_path: dir.join("creds.json"),
         settings_path,
         store_path: dir.join("session.db"),
         bot_id: number.to_string(),
-        session_scope: scope_jadibot(owner, number),
+        session_scope: scope,
         purge_turso: false,
         shared_store: Some(shared_store),
         mirror_turso: false,
+        signal_cache_max_entries: Some(env_usize("JADIBOT_SIGNAL_CACHE_MAX").unwrap_or(256)),
+        tahan_logout_sebelum_siap: true,
+        on_trusted_logout: Some(Arc::new(move || {
+            let Some(m) = manager().map(Arc::clone) else {
+                return;
+            };
+            let scope = scope_logout.clone();
+            spawn_latar(async move {
+                if let Err(e) = m.cleanup_session_setelah_logout(&scope).await {
+                    tracing::warn!(error = %e, scope, "cleanup jadibot setelah logout gagal");
+                }
+            });
+        })),
     }
 }
 
@@ -558,6 +587,14 @@ impl JadibotManager {
     }
 
     pub async fn cleanup_session(&self, scope: &str) -> anyhow::Result<bool> {
+        self.cleanup_session_inner(scope, true).await
+    }
+
+    pub async fn cleanup_session_setelah_logout(&self, scope: &str) -> anyhow::Result<bool> {
+        self.cleanup_session_inner(scope, false).await
+    }
+
+    async fn cleanup_session_inner(&self, scope: &str, logout: bool) -> anyhow::Result<bool> {
         let (owner, number) = pecah_scope(scope)
             .ok_or_else(|| anyhow::anyhow!("scope jadibot tidak valid: {scope}"))?;
         let key = format!("{owner}:{number}");
@@ -600,7 +637,7 @@ impl JadibotManager {
         }
         ada |= ada_reservasi || sesi.is_some();
         if let Some(sesi) = sesi {
-            tutup_sesi(owner, number, sesi.client, sesi.handle, sesi.ops).await;
+            tutup_sesi(owner, number, sesi.client, sesi.handle, sesi.ops, logout).await;
         }
 
         let dir = path_jadibot(owner, number);
@@ -1316,6 +1353,9 @@ impl oktz_plugin_api::JadibotControl for JadibotApi {
 static MANAGER: OnceLock<Arc<JadibotManager>> = OnceLock::new();
 
 pub fn pasang_manager(m: Arc<JadibotManager>) {
+    if let Ok(h) = tokio::runtime::Handle::try_current() {
+        let _ = RUNTIME.set(h);
+    }
     let _ = MANAGER.set(m);
 }
 
@@ -1784,6 +1824,16 @@ mod tests {
     }
 
     #[test]
+    fn params_jadibot_membatasi_cache_dan_gate_logout() {
+        let m = manager_dengan_limit(8);
+        unsafe { std::env::remove_var("JADIBOT_SIGNAL_CACHE_MAX") };
+        let p = params_jadibot(m.ctx.path.clone(), "6281", "6282", m.ctx.clone());
+        assert_eq!(p.signal_cache_max_entries, Some(256));
+        assert!(p.tahan_logout_sebelum_siap);
+        assert!(p.on_trusted_logout.is_some());
+    }
+
+    #[test]
     fn pindahkan_dir_rename_dan_target_ada_tidak_menimpa() {
         let root = std::env::temp_dir().join(format!("oktz-migrasi-{}", std::process::id()));
         let lama = root.join("lama/x/y");
@@ -1805,6 +1855,25 @@ mod tests {
     async fn cancel_tanpa_sesi_mengembalikan_false() {
         let m = manager_dengan_limit(8);
         assert!(!m.cancel("6281", "6282").await.unwrap());
+    }
+
+    #[tokio::test]
+    async fn cleanup_setelah_logout_menghapus_entry_tanpa_logout_ulang() {
+        let m = manager_dengan_limit(8);
+        let (owner, number) = nomor_unik();
+        let scope = scope_jadibot(&owner, &number);
+        m.simpan_entri(&owner, &number, &scope);
+        assert!(
+            m.cleanup_session_setelah_logout(&scope)
+                .await
+                .unwrap()
+        );
+        assert!(
+            m.ctx.settings_entry()["jadibotSessions"]
+                .as_array()
+                .unwrap()
+                .is_empty()
+        );
     }
 
     #[tokio::test]
