@@ -822,10 +822,12 @@ mod tests {
     #[test]
     fn vp8x_asli_dipertahankan_walau_riff_size_nol() {
         let mut body = Vec::new();
-        let mut vp8x = vec![0x10, 0, 0, 0];
+        let mut vp8x = vec![0x12, 0, 0, 0];
         vp8x.extend_from_slice(&[0x63, 0, 0]);
         vp8x.extend_from_slice(&[0x63, 0, 0]);
         put_chunk(&mut body, b"VP8X", &vp8x);
+        put_chunk(&mut body, b"ANIM", &[0; 6]);
+        put_chunk(&mut body, b"ANMF", &[0; 16]);
         put_chunk(&mut body, b"VP8L", &[0x2f, 1, 2, 3, 4]);
         let mut input = Vec::new();
         input.extend_from_slice(b"RIFF");
@@ -840,8 +842,10 @@ mod tests {
             .find(|(id, _)| id == b"VP8X")
             .map(|(_, payload)| payload)
             .expect("VP8X asli harus dipertahankan");
-        assert_eq!(vp8x[0], 0x18, "flag EXIF ditambahkan, alpha dipertahankan");
+        assert_eq!(vp8x[0], 0x1A, "flag EXIF + alpha + animasi");
         assert_eq!(&vp8x[4..10], &[0x63, 0, 0, 0x63, 0, 0]);
+        assert!(chunks.iter().any(|(id, _)| id == b"ANIM"));
+        assert!(chunks.iter().any(|(id, _)| id == b"ANMF"));
         assert!(chunks.iter().any(|(id, _)| id == b"VP8L"));
         assert!(chunks.iter().any(|(id, _)| id == b"EXIF"));
     }

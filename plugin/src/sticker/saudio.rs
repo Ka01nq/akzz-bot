@@ -3,7 +3,6 @@
 use oktz_plugin_api::{
     Ctx, EXIF_EMOJIS, HttpCall, IncomingKind, MediaSource, QuotedKind, Reply, StickerOpsi,
     gambar_ke_stiker_webp, plugin, tempel_metadata_stiker, video_ke_stiker_webp_durasi,
-    video_ke_stiker_webp_filter,
 };
 
 use crate::sticker::sticker::metadata;
