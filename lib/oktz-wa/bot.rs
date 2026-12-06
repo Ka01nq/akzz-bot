@@ -960,7 +960,7 @@ pub async fn prepare_store(creds_path: &str, db_path: &str) -> Result<SqliteStor
         return Ok(SqliteStore::open(db.to_str().context("path tidak utf8")?).await?);
     }
 
-    let _ = std::fs::remove_file(&db);
+    pairing_run::buang_db_dan_sidecar(&db);
     let store = SqliteStore::open(db.to_str().context("path tidak utf8")?).await?;
 
     let device = build_device(&c).await?;
@@ -1185,21 +1185,30 @@ pub async fn snapshot_session_to_turso_with(
     let creds = std::fs::read_to_string(creds_path).context("baca creds.json")?;
 
     // VACUUM INTO = snapshot konsisten tanpa membaca file yang sedang ditulis.
-    let tmp = db_path.with_extension("vacuum");
-    let db_str = db_path.to_str().context("path db tidak utf8")?;
-    let tmp_str = tmp.to_str().context("path tmp tidak utf8")?;
-    {
-        use diesel::connection::Connection;
-        use diesel::prelude::*;
-        let mut c =
-            diesel::sqlite::SqliteConnection::establish(db_str).context("buka db session")?;
-        let _ = std::fs::remove_file(&tmp);
-        diesel::sql_query(format!("VACUUM INTO '{tmp_str}'"))
-            .execute(&mut c)
-            .context("VACUUM INTO")?;
-    }
-    let raw = std::fs::read(&tmp)?;
-    let _ = std::fs::remove_file(&tmp);
+    // VACUUM + baca + gzip bisa beberapa detik dan DB bisa ratusan MB; jalankan
+    // di blocking pool supaya worker tokio (current-thread di 1 core) tidak
+    // macet dan lonjakan RAM tidak menumpuk antrean.
+    let db_path_blocking = db_path.to_path_buf();
+    let tmp_blocking = db_path.with_extension("vacuum");
+    let db_b64 = tokio::task::spawn_blocking(move || -> anyhow::Result<String> {
+        let db_str = db_path_blocking.to_str().context("path db tidak utf8")?;
+        let tmp_str = tmp_blocking.to_str().context("path tmp tidak utf8")?;
+        {
+            use diesel::connection::Connection;
+            use diesel::prelude::*;
+            let mut c =
+                diesel::sqlite::SqliteConnection::establish(db_str).context("buka db session")?;
+            let _ = std::fs::remove_file(&tmp_blocking);
+            diesel::sql_query(format!("VACUUM INTO '{tmp_str}'"))
+                .execute(&mut c)
+                .context("VACUUM INTO")?;
+        }
+        let raw = std::fs::read(&tmp_blocking)?;
+        let _ = std::fs::remove_file(&tmp_blocking);
+        Ok(oktz_store::gzip_b64(&raw)?)
+    })
+    .await
+    .context("snapshot blocking gagal")??;
 
     // Guard kedua, tepat SEBELUM tulis: VACUUM+gzip memakan waktu, dan purge
     // logout bisa selesai di antaranya. Tanpa cek ulang, snapshot ini menulis
@@ -1209,7 +1218,6 @@ pub async fn snapshot_session_to_turso_with(
         return Ok(false);
     }
 
-    let db_b64 = oktz_store::gzip_b64(&raw)?;
     store
         .put_session_state(conn, scope, &creds, &db_b64, &sidik)
         .await?;

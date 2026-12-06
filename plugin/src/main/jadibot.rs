@@ -3,10 +3,18 @@ use oktz_plugin_api::{Ctx, Reply, plugin};
 use std::sync::Arc;
 
 fn kode_pairing() -> String {
-    match std::env::var("OKTZ_PAIRING_CODE") {
-        Ok(c) if c.len() == 8 => c,
-        _ => "OKTZZLAH".to_string(),
+    if let Ok(c) = std::env::var("OKTZ_PAIRING_CODE")
+        && c.len() == 8
+        && c.chars().all(|ch| ch.is_ascii_alphanumeric())
+    {
+        return c.to_ascii_uppercase();
     }
+    use rand::Rng as _;
+    const ALPHABET: &[u8] = b"ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    let mut rng = rand::rng();
+    (0..8)
+        .map(|_| ALPHABET[rng.random_range(0..ALPHABET.len())] as char)
+        .collect()
 }
 
 fn instruksi(kode: &str) -> String {
@@ -37,7 +45,7 @@ fn pesan_gagal(err: &str) -> String {
     cooldown = 600,
     energi = 0,
     is_group = false,
-    is_private = false,
+    is_private = true,
     is_owner = false,
     is_premium = true,
     is_admin = false,
@@ -116,6 +124,20 @@ mod tests {
     }
 
     #[test]
+    fn kode_pairing_acak_bukan_konstanta() {
+        let a = kode_pairing();
+        let b = kode_pairing();
+        assert_eq!(a.len(), 8);
+        assert_eq!(b.len(), 8);
+        assert_ne!(a, b, "kode pairing tidak boleh statis/publik");
+        assert!(
+            a.chars()
+                .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit()),
+            "kode harus A-Z0-9 agar diterima vendor"
+        );
+    }
+
+    #[test]
     fn meta_premium_dan_cooldown_panjang() {
         let p = oktz_plugin_api::find("jadibot").unwrap();
         assert_eq!(p.meta.name, "jadibot");
@@ -123,7 +145,7 @@ mod tests {
         assert_eq!(p.meta.cooldown, 600);
         assert!(p.meta.is_premium);
         assert!(!p.meta.is_owner);
-        assert!(!p.meta.is_group && !p.meta.is_private);
+        assert!(!p.meta.is_group && p.meta.is_private);
     }
 
     #[test]

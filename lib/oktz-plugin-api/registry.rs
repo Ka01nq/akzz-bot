@@ -1632,6 +1632,7 @@ fn value_at<'a>(root: &'a Value, path: &str) -> Option<&'a Value> {
     Some(cur)
 }
 
+#[derive(Clone)]
 pub struct PluginEntry {
     pub meta: PluginMeta,
     pub handler: HandlerFn,
@@ -1644,36 +1645,53 @@ pub type PluginInit = fn() -> &'static PluginEntry;
 pub static PLUGINS: [PluginInit];
 
 static CACHE: OnceLock<Vec<&'static PluginEntry>> = OnceLock::new();
+static CACHE_ARC: OnceLock<Vec<Arc<PluginEntry>>> = OnceLock::new();
 
 pub fn all_plugins() -> &'static [&'static PluginEntry] {
     CACHE.get_or_init(|| PLUGINS.iter().map(|f| f()).collect())
+}
+
+fn all_plugins_arc() -> &'static [Arc<PluginEntry>] {
+    CACHE_ARC.get_or_init(|| {
+        all_plugins()
+            .iter()
+            .map(|e| Arc::new((*e).clone()))
+            .collect()
+    })
 }
 
 pub fn count() -> usize {
     all_plugins().len()
 }
 
-pub fn find(command: &str) -> Option<&'static PluginEntry> {
+fn find_index(command: &str) -> Option<usize> {
     let semua = all_plugins();
     // `plugins.js:539-544`: nama di `commands` dicek dulu, alias hanya dipakai
     // kalau nama tidak ada. Alias tidak boleh menimpa plugin yang namanya
     // persis sama (mis. alias `backupdb` di `savedb` vs nama `backupdb`).
     semua
         .iter()
-        .copied()
-        .find(|e| e.meta.name == command)
+        .position(|e| e.meta.name == command)
         .or_else(|| {
             semua
                 .iter()
-                .copied()
-                .find(|e| e.meta.commands.iter().any(|c| c == command))
+                .position(|e| e.meta.commands.iter().any(|c| c == command))
         })
         .or_else(|| {
             semua
                 .iter()
-                .copied()
-                .find(|e| e.meta.alias.iter().any(|a| a == command))
+                .position(|e| e.meta.alias.iter().any(|a| a == command))
         })
+}
+
+pub fn find(command: &str) -> Option<&'static PluginEntry> {
+    find_index(command).map(|i| all_plugins()[i])
+}
+
+/// Versi stabil untuk pipeline: `Arc` yang sama dipakai ulang, bukan clone
+/// per pesan — clone per lookup membuat cache wrapper tumbuh tanpa batas.
+pub fn find_arc(command: &str) -> Option<Arc<PluginEntry>> {
+    find_index(command).map(|i| all_plugins_arc()[i].clone())
 }
 
 // ---------------------------------------------------------------------------

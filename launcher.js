@@ -440,6 +440,13 @@ export function tulisArtefakPulihkan({
     mkdirSync(path.dirname(credsPath), { recursive: true });
     mkdirSync(path.dirname(dbPath), { recursive: true });
     for (const [tujuan, isi] of target) {
+      if (tujuan === dbPath) {
+        for (const suffix of ["-wal", "-shm", "-journal"]) {
+          try {
+            rmSync(`${tujuan}${suffix}`, { force: true });
+          } catch {}
+        }
+      }
       if (existsSync(tujuan)) {
         const cad = `${tujuan}.cadangan-${process.pid}-${SEQ_CADANGAN++}`;
         copyFileSync(tujuan, cad);

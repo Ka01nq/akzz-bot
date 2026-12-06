@@ -62,7 +62,7 @@ pub use registry::{
     HttpMethod, HttpResponse, IncomingKind, IncomingMedia, MediaError, MediaFetch, MediaOrigin,
     MediaSource, MultipartPart, Mutation, NoHttp, NoMediaFetch, Participant, PluginEntry,
     QuotedKind, QuotedMessage, Reply, SessionStore, all_answer_handlers, all_plugins, count, find,
-    new_session_store, pilih_album_media, run_answer_handlers,
+    find_arc, new_session_store, pilih_album_media, run_answer_handlers,
 };
 
 pub mod brat;

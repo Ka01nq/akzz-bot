@@ -76,6 +76,8 @@ fn is_webp(data: &[u8]) -> bool {
     data.len() >= 12 && &data[0..4] == b"RIFF" && &data[8..12] == b"WEBP"
 }
 
+const MAX_RESIZE_SISI: u32 = 4096;
+
 fn is_resize_value(value: &str) -> bool {
     if let Some((w, h)) = value.split_once('x') {
         return !w.is_empty()
@@ -101,7 +103,10 @@ pub fn opsi_s(teks: &str) -> (Vec<OpsiS>, Option<String>, Option<String>) {
             "--resize" | "-r" => {
                 if let Some(nilai) = tokens.get(i + 1).filter(|n| is_resize_value(n)) {
                     let (w, h) = nilai.split_once('x').unwrap();
-                    if let (Ok(w), Ok(h)) = (w.parse(), h.parse()) {
+                    if let (Ok(w), Ok(h)) = (w.parse(), h.parse())
+                        && w <= MAX_RESIZE_SISI
+                        && h <= MAX_RESIZE_SISI
+                    {
                         opsi.push(OpsiS::Resize(w, h));
                     }
                     i += 2;
@@ -648,6 +653,14 @@ mod tests {
         assert_eq!(opsi, Vec::new());
         assert_eq!(packname.as_deref(), Some("bogus"));
         assert_eq!(author.as_deref(), Some("Pack"));
+    }
+
+    #[test]
+    fn resize_above_pixel_budget_is_ignored() {
+        let (opsi, _, _) = opsi_s("--resize 200000x200000 Pack");
+        assert_eq!(opsi, Vec::new(), "resize raksasa harus ditolak, bukan OOM");
+        let (opsi, _, _) = opsi_s("--resize 4096x4096 Pack");
+        assert_eq!(opsi, vec![OpsiS::Resize(4096, 4096)]);
     }
 
     #[test]

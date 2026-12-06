@@ -249,6 +249,17 @@ pub const SESSION_DB_ENV: &str = "OKTZ_SESSION_DB";
 /// tapi rekamrapat yang salah.
 const DB_SIDECARS: [&str; 3] = ["-wal", "-shm", "-journal"];
 
+/// Hapus db beserta sidecar-nya. `-wal` lama di depan db baru akan diputar
+/// ulang SQLite dan merusak sesi, jadi tidak boleh tertinggal.
+pub(crate) fn buang_db_dan_sidecar(db: &Path) {
+    let _ = std::fs::remove_file(db);
+    for suffix in DB_SIDECARS {
+        let mut nama = db.as_os_str().to_os_string();
+        nama.push(suffix);
+        let _ = std::fs::remove_file(Path::new(&nama));
+    }
+}
+
 /// Path db sesi hasil [`prepare_store`](crate::bot::prepare_store) terakhir.
 ///
 /// Dipakai karena `SqliteStore` tidak mengekspos path-nya
@@ -851,7 +862,7 @@ async fn fresh_store(db: &Path) -> anyhow::Result<SqliteStore> {
     {
         std::fs::create_dir_all(parent)?;
     }
-    let _ = std::fs::remove_file(db);
+    buang_db_dan_sidecar(db);
     Ok(SqliteStore::open(
         db.to_str()
             .ok_or_else(|| anyhow::anyhow!("path db tidak utf8: {}", db.display()))?,
@@ -1541,6 +1552,23 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         d
+    }
+
+    #[test]
+    fn buang_db_ikut_menghapus_sidecar_wal_shm_journal() {
+        let dir = scratch("sidecar-buang");
+        let db = dir.join("oktz-run.db");
+        for suffix in ["", "-wal", "-shm", "-journal"] {
+            std::fs::write(format!("{}{suffix}", db.display()), b"x").unwrap();
+        }
+        buang_db_dan_sidecar(&db);
+        for suffix in ["", "-wal", "-shm", "-journal"] {
+            assert!(
+                !std::path::Path::new(&format!("{}{suffix}", db.display())).exists(),
+                "sidecar {suffix} harus ikut terhapus"
+            );
+        }
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     #[test]

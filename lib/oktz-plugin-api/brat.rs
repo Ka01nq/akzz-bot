@@ -58,6 +58,8 @@ const JARAK_BARIS: f32 = 20.0;
 const FONT_MAKS: f32 = 220.0;
 const FONT_MIN: f32 = 12.0;
 pub const BRAT_ANIM_FPS: u32 = 30;
+/// Batas kata animasi: tiap kata = frame, dan render progresif O(n²).
+pub const BRAT_MAX_KATA: usize = 40;
 
 struct Kata {
     teks: String,
@@ -205,6 +207,9 @@ pub struct BratAnimasi {
 
 impl BratAnimasi {
     pub fn baru(teks: &str) -> Result<Self, String> {
+        if teks.split_whitespace().count() > BRAT_MAX_KATA {
+            return Err(format!("teks maksimal {BRAT_MAX_KATA} kata"));
+        }
         Ok(Self {
             tata: TataLetak::baru(teks)?,
             muncul: 12,
@@ -254,6 +259,9 @@ impl BratProgresif {
         let kata: Vec<String> = teks.split_whitespace().map(str::to_string).collect();
         if kata.is_empty() {
             return Err("teks kosong".to_string());
+        }
+        if kata.len() > BRAT_MAX_KATA {
+            return Err(format!("teks maksimal {BRAT_MAX_KATA} kata"));
         }
         Ok(Self { kata })
     }
@@ -355,6 +363,16 @@ mod tests {
         // Tidak di tengah: tinta mulai dekat padding kiri-atas (80).
         assert!(min_y < 350, "y pertama {min_y} harus dekat atas");
         assert!(min_x < 200, "x pertama {min_x} harus rata kiri");
+    }
+
+    #[test]
+    fn animasi_menolak_kata_di_atas_batas_frame() {
+        let panjang = "kata ".repeat(BRAT_MAX_KATA + 1);
+        assert!(BratAnimasi::baru(&panjang).is_err());
+        assert!(BratProgresif::baru(&panjang).is_err());
+        let pas = "kata ".repeat(BRAT_MAX_KATA);
+        assert!(BratAnimasi::baru(&pas).is_ok());
+        assert!(BratProgresif::baru(&pas).is_ok());
     }
 
     #[test]

@@ -30,6 +30,26 @@ use oktz_plugin_api::{Ctx, PluginEntry, Reply, all_answer_handlers};
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 
+/// Referensi entry plugin yang bisa dipindah ke `spawn_blocking`.
+///
+/// Registry global memberi `&'static`, sedangkan pipeline membungkus handler
+/// per-koneksi dan harus bisa melepasnya saat `Pipeline` di-drop (jadibot).
+pub trait PluginRef: Send + 'static {
+    fn plugin(&self) -> &PluginEntry;
+}
+
+impl PluginRef for &'static PluginEntry {
+    fn plugin(&self) -> &PluginEntry {
+        self
+    }
+}
+
+impl PluginRef for Arc<PluginEntry> {
+    fn plugin(&self) -> &PluginEntry {
+        self
+    }
+}
+
 /// Ditandai router kalau handler plugin panik/gagal jalan (2 jalur catch_unwind).
 /// Dibaca + di-reset pipeline tepat setelah `route()` balik, khusus untuk
 /// tanda ✕ di UI log (oktz-wa/ui.rs). Ponytail: flag global, bukan field
@@ -90,11 +110,11 @@ impl<'a, C: RouterContext> Router<'a, C> {
     }
 
     /// Pipeline lengkap: parse → mode → lookup → permission → group mode → dispatch.
-    pub async fn route(
+    pub async fn route<R: PluginRef>(
         &self,
         caller: &mut Caller,
         body: &str,
-        plugin_lookup: impl Fn(&str) -> Option<&'static PluginEntry>,
+        plugin_lookup: impl Fn(&str) -> Option<R>,
     ) -> Decision {
         let parsed = parse_command(body, &self.parse_opts);
         if !parsed.is_command {
@@ -123,9 +143,9 @@ impl<'a, C: RouterContext> Router<'a, C> {
 
         // 3. Permission (handler.js:1810).
         let input = permission::PermissionInput {
-            meta: &entry.meta,
+            meta: &entry.plugin().meta,
             now_ms: self.now_ms,
-            capprem: self.ctx.capprem(&entry.meta.name),
+            capprem: self.ctx.capprem(&entry.plugin().meta.name),
             group: if caller.is_group {
                 self.ctx.group_state(&caller.chat)
             } else {
@@ -139,11 +159,13 @@ impl<'a, C: RouterContext> Router<'a, C> {
         // 4. botMode per-grup (handler.js:1709). Non-group: skip.
         if caller.is_group && !caller.is_owner && !caller.is_admin {
             let bot_mode = self.ctx.group_bot_mode(&caller.chat);
-            if mode::group_feature_mode(caller, &entry.meta, None, &bot_mode, false).is_err() {
+            if mode::group_feature_mode(caller, &entry.plugin().meta, None, &bot_mode, false)
+                .is_err()
+            {
                 let gm = mode::GroupBotMode::parse(&bot_mode);
                 let msg = mode::group_mode_denied_message(
                     &gm,
-                    &entry.meta.category.to_lowercase(),
+                    &entry.plugin().meta.category.to_lowercase(),
                     &parsed.prefix,
                     &parsed.command,
                 );
@@ -157,7 +179,7 @@ impl<'a, C: RouterContext> Router<'a, C> {
         // catch_unwind tetap DI DALAM closure: panik plugin = balasan error,
         // bukan JoinError yang telanjang.
         let dipanik = tokio::task::spawn_blocking(move || {
-            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| (entry.handler)(c)))
+            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| (entry.plugin().handler)(c)))
         })
         .await;
         match dipanik {
@@ -352,7 +374,7 @@ mod tests {
         let mut c = caller();
         let seen = std::sync::Arc::new(std::sync::Mutex::new(None));
         let sink = seen.clone();
-        let e = Box::leak(Box::new(PluginEntry {
+        let e: &'static PluginEntry = Box::leak(Box::new(PluginEntry {
             meta: PluginMeta {
                 name: "tnt".into(),
                 category: "tools".into(),
@@ -430,7 +452,9 @@ mod tests {
         let s = stub();
         let r = Router::new(&s, ParseOptions::default(), 1000);
         let mut c = caller();
-        let d = r.route(&mut c, "halo", |_| None).await;
+        let d = r
+            .route(&mut c, "halo", |_| None::<&'static PluginEntry>)
+            .await;
         assert_eq!(d, Decision::NotACommand);
     }
 
@@ -439,7 +463,9 @@ mod tests {
         let s = stub();
         let r = Router::new(&s, ParseOptions::default(), 1000);
         let mut c = caller();
-        let d = r.route(&mut c, ".tidakada", |_| None).await;
+        let d = r
+            .route(&mut c, ".tidakada", |_| None::<&'static PluginEntry>)
+            .await;
         assert_eq!(d, Decision::NoPlugin);
     }
 
@@ -448,7 +474,8 @@ mod tests {
         let s = stub();
         let r = Router::new(&s, ParseOptions::default(), 1000);
         let mut c = caller();
-        let e = Box::leak(Box::new(entry("ping", "main", Reply::text("pong"))));
+        let e: &'static PluginEntry =
+            Box::leak(Box::new(entry("ping", "main", Reply::text("pong"))));
         let d = r.route(&mut c, ".ping", |_| Some(e)).await;
         assert_eq!(d, Decision::Handled(Reply::text("pong")));
     }
@@ -465,7 +492,9 @@ mod tests {
         };
         let r = Router::new(&s, ParseOptions::default(), 1000);
         let mut c = caller();
-        let d = r.route(&mut c, ".ping", |_| None).await;
+        let d = r
+            .route(&mut c, ".ping", |_| None::<&'static PluginEntry>)
+            .await;
         assert_eq!(d, Decision::DeniedMode(DenyMode::Silent));
     }
 
@@ -474,7 +503,7 @@ mod tests {
         let s = stub();
         let r = Router::new(&s, ParseOptions::default(), 1000);
         let mut c = caller();
-        let owner_only = {
+        let owner_only: &'static PluginEntry = {
             let m = PluginMeta {
                 name: "secret".into(),
                 is_owner: true,
@@ -498,7 +527,7 @@ mod tests {
         let s = stub();
         let r = Router::new(&s, ParseOptions::default(), 1000);
         let mut c = caller();
-        let e = Box::leak(Box::new(PluginEntry {
+        let e: &'static PluginEntry = Box::leak(Box::new(PluginEntry {
             meta: PluginMeta {
                 name: "boom".into(),
                 category: "tools".into(),
@@ -519,7 +548,7 @@ mod tests {
         let mut c = caller();
         let seen = std::sync::Arc::new(std::sync::Mutex::new(None));
         let sink = seen.clone();
-        let e = Box::leak(Box::new(PluginEntry {
+        let e: &'static PluginEntry = Box::leak(Box::new(PluginEntry {
             meta: PluginMeta {
                 name: "echo".into(),
                 category: "tools".into(),

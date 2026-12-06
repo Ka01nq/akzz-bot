@@ -3738,7 +3738,7 @@ fn message_key_of(m: &InboundMessage) -> wa::MessageKey {
 /// dependency langsung `oktz-wa`. Tanpa seam, gate cooldown dan energi tidak
 /// bisa diuji sama sekali karena keduanya butuh `meta.cooldown` / `meta.energi`
 /// dari plugin yang benar-benar terdaftar.
-pub type PluginLookup = Arc<dyn Fn(&str) -> Option<&'static PluginEntry> + Send + Sync>;
+pub type PluginLookup = Arc<dyn Fn(&str) -> Option<Arc<PluginEntry>> + Send + Sync>;
 
 /// Sumber roster grup. Pipeline yang tidak punya `Client` (test, mode offline)
 /// memakai [`NoRoster`] dan dapat roster kosong — sama dengan "tidak diketahui",
@@ -4114,34 +4114,31 @@ impl PluginCtxSource {
 
 /// Handler asli + pembungkus yang mengisi `Ctx`. Satu per plugin.
 ///
-/// Dibuat dengan `Box::leak` SEKALI per plugin, bukan per pesan: kalau
-/// dibungkus per pesan, tiap pesan jadi satu alokasi yang tidak pernah
-/// dibebaskan.
+/// Dibuat sekali per plugin per `Pipeline`, bukan per pesan. `Arc` dipakai
+/// supaya wrapper ikut dilepas saat `Pipeline` di-drop — jadibot membuat
+/// pipeline baru tiap sesi; `Box::leak` di sini menahan `Arc<Client>` sesi
+/// lama hidup selamanya.
 #[derive(Default)]
 struct WrappedHandlers {
-    map: HashMap<usize, &'static PluginEntry>,
+    map: HashMap<usize, Arc<PluginEntry>>,
 }
 
 impl WrappedHandlers {
-    fn get_or_insert(
-        &mut self,
-        real: &'static PluginEntry,
-        src: &PluginCtxSource,
-    ) -> &'static PluginEntry {
+    fn get_or_insert(&mut self, real: &PluginEntry, src: &PluginCtxSource) -> Arc<PluginEntry> {
         let key = std::ptr::from_ref(real) as usize;
         if let Some(e) = self.map.get(&key) {
-            return e;
+            return e.clone();
         }
         let handler = real.handler.clone();
         let src = src.clone();
-        let entry: &'static PluginEntry = Box::leak(Box::new(PluginEntry {
+        let entry = Arc::new(PluginEntry {
             meta: real.meta.clone(),
             handler: Arc::new(move |mut c: Ctx| {
                 src.fill(&mut c);
                 handler(c)
             }),
-        }));
-        self.map.insert(key, entry);
+        });
+        self.map.insert(key, entry.clone());
         entry
     }
 }
@@ -4382,7 +4379,7 @@ impl Pipeline {
             anti_spam_enabled: true,
             auto_work_settings: AutoWorkSettings::default(),
             roster: Arc::new(NoRoster),
-            plugin_lookup: Arc::new(oktz_plugin_api::find),
+            plugin_lookup: Arc::new(oktz_plugin_api::find_arc),
             wrapped: Mutex::new(WrappedHandlers::default()),
             subscription: Mutex::new(None),
             worker_tasks: Mutex::new(Vec::new()),
@@ -4885,9 +4882,9 @@ impl Pipeline {
         &self,
         caller: &mut Caller,
         body: &str,
-        lookup: impl Fn(&str) -> Option<&'static PluginEntry>,
+        lookup: impl Fn(&str) -> Option<Arc<PluginEntry>>,
         now_ms: i64,
-    ) -> Option<&'static PluginEntry> {
+    ) -> Option<Arc<PluginEntry>> {
         use oktz_router::{mode, permission};
         let parsed = parse_command(body, &self.parse_opts);
         if !parsed.is_command {
@@ -5651,7 +5648,7 @@ impl Pipeline {
                 self.wrapped
                     .lock()
                     .unwrap_or_else(|e| e.into_inner())
-                    .get_or_insert(real, &self.plugin_src),
+                    .get_or_insert(&real, &self.plugin_src),
             )
         };
 
@@ -10130,6 +10127,23 @@ mod tests {
     }
 
     #[test]
+    fn wrapped_handler_releases_captured_arc_when_cache_is_dropped() {
+        let seen = Arc::new(Mutex::new(None));
+        let real = enriched_entry(seen);
+        let src = plugin_src_with("{}");
+        let sock = src.sock.clone();
+        let mut cache = WrappedHandlers::default();
+        let _ = cache.get_or_insert(real, &src);
+        drop(cache);
+        drop(src);
+        assert_eq!(
+            Arc::strong_count(&sock),
+            1,
+            "wrapper tidak boleh menyimpan Arc setelah cache drop (Box::leak = bocor)"
+        );
+    }
+
+    #[test]
     fn berkas_store_membagikan_snapshot_store_tanpa_parse_ulang() {
         let ctx = Arc::new(StoreContext::new(store_with(
             "view",
@@ -10416,7 +10430,7 @@ mod tests {
         let first = cache.get_or_insert(real, &src);
         let second = cache.get_or_insert(real, &src);
         assert!(
-            std::ptr::eq(first, second),
+            Arc::ptr_eq(&first, &second),
             "entri yang sama harus dipakai ulang (tidak boleh leak per pesan)"
         );
 
@@ -10665,7 +10679,7 @@ mod tests {
     /// Yang dibuktikan test ini bukan cuma "tidak ada balasan", tapi "handler
     /// plugin benar-benar tidak dipanggil": `calls` dihitung DI DALAM handler.
     struct TestPlugin {
-        entry: &'static PluginEntry,
+        entry: Arc<PluginEntry>,
         calls: Arc<std::sync::atomic::AtomicUsize>,
     }
 
@@ -10673,7 +10687,7 @@ mod tests {
         fn new(cooldown: u32, energi: i64, is_premium: bool) -> Self {
             let calls = Arc::new(std::sync::atomic::AtomicUsize::new(0));
             let counter = Arc::clone(&calls);
-            let entry: &'static PluginEntry = Box::leak(Box::new(PluginEntry {
+            let entry = Arc::new(PluginEntry {
                 meta: oktz_plugin_api::meta::PluginMeta {
                     name: "gatetest".into(),
                     category: "fun".into(),
@@ -10687,7 +10701,7 @@ mod tests {
                     counter.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                     Reply::text("gatetest:jalan")
                 }),
-            }));
+            });
             Self { entry, calls }
         }
 
@@ -10700,7 +10714,7 @@ mod tests {
         fn with_reply(reply: Reply) -> Self {
             let calls = Arc::new(std::sync::atomic::AtomicUsize::new(0));
             let counter = Arc::clone(&calls);
-            let entry: &'static PluginEntry = Box::leak(Box::new(PluginEntry {
+            let entry = Arc::new(PluginEntry {
                 meta: oktz_plugin_api::meta::PluginMeta {
                     name: "seqtest".into(),
                     category: "fun".into(),
@@ -10716,15 +10730,15 @@ mod tests {
                     counter.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                     reply.clone()
                 }),
-            }));
+            });
             Self { entry, calls }
         }
 
         /// Lookup yang menjawab command apa pun ke plugin ini — cukup untuk
         /// membuktikan gate, tanpa perlu mendaftarkan 30 plugin sungguhan.
         fn lookup(&self) -> PluginLookup {
-            let entry = self.entry;
-            Arc::new(move |_cmd| Some(entry))
+            let entry = self.entry.clone();
+            Arc::new(move |_cmd| Some(entry.clone()))
         }
 
         fn pipeline_with_sender(
@@ -11325,15 +11339,15 @@ mod tests {
         name: &'static str,
         handler: impl Fn(Ctx) -> Reply + Send + Sync + 'static,
     ) -> PluginLookup {
-        let entry: &'static PluginEntry = Box::leak(Box::new(PluginEntry {
+        let entry = Arc::new(PluginEntry {
             meta: oktz_plugin_api::meta::PluginMeta {
                 name: name.into(),
                 category: "store".into(),
                 ..Default::default()
             },
             handler: Arc::new(handler),
-        }));
-        Arc::new(move |cmd| (cmd == name).then_some(entry))
+        });
+        Arc::new(move |cmd| (cmd == name).then(|| entry.clone()))
     }
 
     /// Plugin yang MEMBACA `ctx.user_data` dan mengembalikan apa yang dia
@@ -13697,7 +13711,7 @@ mod tests {
         let lepas = Arc::new(std::sync::atomic::AtomicBool::new(false));
 
         let gerbang = Arc::clone(&lepas);
-        let entry: &'static PluginEntry = Box::leak(Box::new(PluginEntry {
+        let entry = Arc::new(PluginEntry {
             meta: oktz_plugin_api::meta::PluginMeta {
                 name: "lambat".into(),
                 category: "fun".into(),
@@ -13717,8 +13731,8 @@ mod tests {
                 }
                 Reply::text(format!("selesai:{}", c.chat))
             }),
-        }));
-        let lookup: PluginLookup = Arc::new(move |_| Some(entry));
+        });
+        let lookup: PluginLookup = Arc::new(move |_| Some(entry.clone()));
         let ctx = StoreContext::new(store_with("adil", "{}"));
         let sender = Arc::new(RecordingSender::default());
         let p = Arc::new(

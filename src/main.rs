@@ -23,7 +23,7 @@ union KonfChar {
 #[unsafe(no_mangle)]
 pub static malloc_conf: Option<&'static std::ffi::c_char> = Some(unsafe {
     KonfChar {
-        b: &b"dirty_decay_ms:5000,muzzy_decay_ms:5000,background_thread:true\0"[0],
+        b: &b"dirty_decay_ms:5000,muzzy_decay_ms:5000\0"[0],
     }
     .c
 });
@@ -31,6 +31,12 @@ pub static malloc_conf: Option<&'static std::ffi::c_char> = Some(unsafe {
 /// Verifikasi konfigurasi jemalloc benar-benar aktif. Gagal = warn, bukan
 /// panic — default decay (10 dtk) tetap jauh lebih baik daripada glibc.
 fn atur_jemalloc() {
+    // `background_thread` lewat malloc_conf = `opt.background_thread`, yang
+    // docs jemalloc peringatkan bisa deadlock saat init. Nyalakan lewat mallctl
+    // setelah alokator siap.
+    if let Err(e) = unsafe { tikv_jemalloc_ctl::raw::write(b"background_thread\0", true) } {
+        tracing::warn!("jemalloc background_thread gagal diset: {}", e);
+    }
     match unsafe { tikv_jemalloc_ctl::raw::read::<i64>(b"arenas.dirty_decay_ms\0") } {
         Ok(5000) => {}
         Ok(v) => tracing::warn!("jemalloc dirty_decay_ms={} (harap 5000)", v),
@@ -828,6 +834,14 @@ mod tests {
         // cara menyetel decay global: mallctl arenas.dirty_decay_ms saat
         // runtime hanya berlaku untuk arena baru. 5000 ms = halaman kotor
         // kembali ke OS ~5 dtk setelah free (akar RSS naik merangkak).
+        let conf =
+            unsafe { std::ffi::CStr::from_ptr(malloc_conf.expect("malloc_conf harus terpasang")) };
+        let conf = conf.to_str().expect("malloc_conf harus utf-8");
+        assert!(
+            !conf.contains("background_thread"),
+            "background_thread via malloc_conf bisa deadlock init (docs jemalloc)"
+        );
+        atur_jemalloc();
         let v = unsafe { tikv_jemalloc_ctl::raw::read::<i64>(b"arenas.dirty_decay_ms\0") }
             .expect("arenas.dirty_decay_ms harus terbaca");
         assert_eq!(v, 5000);
