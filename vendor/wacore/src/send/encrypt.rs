@@ -76,6 +76,7 @@ pub struct SignalStores<'a> {
     pub identity_store: &'a mut (dyn CloneableIdentityStore + Send + Sync),
     pub prekey_store: &'a mut (dyn crate::libsignal::protocol::PreKeyStore + Send + Sync),
     pub signed_prekey_store: &'a (dyn crate::libsignal::protocol::SignedPreKeyStore + Send + Sync),
+    pub failure_hook: Option<std::sync::Arc<dyn SessionFailureHook + Send + Sync>>,
 }
 
 /// The `<error code>` the server attaches to a device it no longer knows.
@@ -389,6 +390,7 @@ where
 ///
 /// Encrypt the plaintext for one device's Signal session. Shared by the
 /// single-device fast path and the parallel fan-out so both behave identically.
+#[allow(clippy::too_many_arguments)]
 async fn encrypt_one_device(
     plaintext: &[u8],
     addr: &ProtocolAddress,
@@ -396,6 +398,7 @@ async fn encrypt_one_device(
     identity_store: &mut dyn crate::libsignal::protocol::IdentityKeyStore,
     device_jid: Jid,
     crypto_provider: Option<std::sync::Arc<dyn crate::libsignal::crypto::SymmetricCryptoProvider>>,
+    failure_hook: Option<std::sync::Arc<dyn SessionFailureHook + Send + Sync>>,
 ) -> (
     Jid,
     Result<Option<EncryptOneResult>, Box<DeviceEncryptionError>>,
@@ -420,6 +423,9 @@ async fn encrypt_one_device(
     };
     match encrypted {
         Ok(encrypted_payload) => {
+            if let Some(hook) = &failure_hook {
+                hook.on_success(addr);
+            }
             let (enc_type, is_prekey) = match encrypted_payload.message_type() {
                 crate::libsignal::protocol::CiphertextMessageType::Whisper => {
                     (stanza::ENC_TYPE_MSG, false)
@@ -438,13 +444,18 @@ async fn encrypt_one_device(
                 })),
             )
         }
-        Err(error) => (
-            device_jid,
-            Err(Box::new(DeviceEncryptionError::Encrypt {
-                address: addr.to_string(),
-                source: error,
-            })),
-        ),
+        Err(error) => {
+            if let Some(hook) = &failure_hook {
+                hook.on_failure(addr).await;
+            }
+            (
+                device_jid,
+                Err(Box::new(DeviceEncryptionError::Encrypt {
+                    address: addr.to_string(),
+                    source: error,
+                })),
+            )
+        }
     }
 }
 
@@ -1447,6 +1458,7 @@ async fn encrypt_for_devices_with_sessions_raw_detailed(
     // device order: WA Web's `phash` (computed both client and server side)
     // sorts before hashing, as does our `participant_list_hash`.
     if devices.len() <= INLINE_ENCRYPT_DEVICES {
+        let failure_hook = stores.failure_hook.clone();
         for (idx, device) in devices.iter().enumerate() {
             let addr =
                 encrypt_address_at(&effective_addresses, &encryption_overrides, devices, idx);
@@ -1457,6 +1469,7 @@ async fn encrypt_for_devices_with_sessions_raw_detailed(
                 &mut *stores.identity_store,
                 device.clone(),
                 runtime.crypto_provider(),
+                failure_hook.clone(),
             )
             .await;
             push_raw_result(
@@ -1504,6 +1517,7 @@ async fn encrypt_for_devices_with_sessions_raw_detailed(
             let mut session_store = stores.session_store.clone_box();
             let crypto_provider = runtime.crypto_provider();
             let mut identity_store = stores.identity_store.clone_box();
+            let failure_hook = stores.failure_hook.clone();
 
             // The chunk's countable size rides along so a chunk that never
             // delivers reports exactly how many devices it took down with it,
@@ -1527,6 +1541,7 @@ async fn encrypt_for_devices_with_sessions_raw_detailed(
                             &mut *identity_store,
                             device_jid,
                             crypto_provider.clone(),
+                            failure_hook.clone(),
                         )
                         .await,
                     );

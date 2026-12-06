@@ -76,6 +76,50 @@ struct Inti {
     turso: Option<TursoStore>,
 }
 
+/// Stop one jadibot and wait until its SQLite pool is released, so removing
+/// the session directory cannot leave r2d2 re-opening a vanished database.
+async fn tutup_sesi(
+    owner: &str,
+    number: &str,
+    client: Option<Arc<Client>>,
+    handle: Option<BotHandle>,
+    ops: Option<crate::bot::OpsPenutup>,
+) {
+    let released = match client.as_ref() {
+        Some(client) => Some(client.store_release()),
+        None => handle.as_ref().map(|h| h.client().store_release()),
+    };
+    if let Some(client) = client.as_ref() {
+        match tokio::time::timeout(Duration::from_secs(10), client.logout()).await {
+            Ok(report) => catat_logout(owner, number, report),
+            Err(_) => tracing::warn!(owner, number, "logout jadibot melewati batas 10 detik"),
+        }
+    } else if let Some(handle) = handle.as_ref() {
+        match tokio::time::timeout(Duration::from_secs(10), handle.client().logout()).await {
+            Ok(report) => catat_logout(owner, number, report),
+            Err(_) => tracing::warn!(owner, number, "logout jadibot melewati batas 10 detik"),
+        }
+    }
+    if let Some(ops) = ops {
+        ops.hentikan().await;
+    }
+    if let Some(handle) = handle
+        && tokio::time::timeout(Duration::from_secs(10), handle.shutdown())
+            .await
+            .is_err()
+    {
+        tracing::warn!(owner, number, "shutdown jadibot melewati batas 10 detik");
+    }
+    drop(client);
+    if let Some(released) = released
+        && tokio::time::timeout(Duration::from_secs(10), released.wait())
+            .await
+            .is_err()
+    {
+        tracing::warn!(owner, number, "store jadibot belum dilepas; lanjut cleanup");
+    }
+}
+
 impl Inti {
     #[allow(clippy::too_many_arguments)]
     async fn teardown_koneksi(
@@ -87,20 +131,7 @@ impl Inti {
         handle: Option<BotHandle>,
         ops: Option<crate::bot::OpsPenutup>,
     ) {
-        if let Some(client) = client {
-            match tokio::time::timeout(Duration::from_secs(10), client.logout()).await {
-                Ok(report) => catat_logout(owner, number, report),
-                Err(_) => {
-                    tracing::warn!(owner, number, "logout jadibot melewati batas 10 detik")
-                }
-            }
-        }
-        if let Some(ops) = ops {
-            ops.hentikan().await;
-        }
-        if let Some(handle) = handle {
-            handle.abort();
-        }
+        tutup_sesi(owner, number, client, handle, ops).await;
         let milik = {
             let mut st = self.state.lock().unwrap_or_else(|e| e.into_inner());
             let milik = generation_milik(&st, owner, number, generation);
@@ -526,21 +557,7 @@ impl JadibotManager {
         }
         ada |= ada_reservasi || sesi.is_some();
         if let Some(sesi) = sesi {
-            if let Some(client) = sesi.client {
-                match tokio::time::timeout(Duration::from_secs(10), client.logout()).await {
-                    Ok(report) => catat_logout(owner, number, report),
-                    Err(_) => tracing::warn!(
-                        scope,
-                        "logout jadibot melewati batas 10 detik; lanjut cleanup"
-                    ),
-                }
-            }
-            if let Some(ops) = sesi.ops {
-                ops.hentikan().await;
-            }
-            if let Some(handle) = sesi.handle {
-                handle.abort();
-            }
+            tutup_sesi(owner, number, sesi.client, sesi.handle, sesi.ops).await;
         }
 
         let dir = path_jadibot(owner, number);

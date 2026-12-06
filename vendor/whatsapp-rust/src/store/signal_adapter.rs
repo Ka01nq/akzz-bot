@@ -146,6 +146,37 @@ pub struct SignedPreKeyAdapter(SharedDevice);
 #[derive(Clone)]
 pub struct SenderKeyAdapter(SharedDevice);
 
+/// Encrypt-failure hook for the session adapter. Two consecutive failures drop
+/// the per-device Signal session so a broken ratchet cannot keep piling up.
+#[derive(Clone)]
+pub struct SessionFailureHookAdapter(SharedDevice);
+
+impl wacore::send::SessionFailureHook for SessionFailureHookAdapter {
+    fn on_failure<'a>(
+        &'a self,
+        address: &'a ProtocolAddress,
+    ) -> wacore::runtime::BoxFuture<'a, ()> {
+        let this = self.clone();
+        let address = address.clone();
+        Box::pin(async move {
+            if !this.0.cache.note_session_encrypt_failure(&address) {
+                return;
+            }
+            this.0.cache.delete_session(&address).await;
+            if let Err(e) = this.0.persistence_manager.flush().await {
+                log::warn!(
+                    "deleting failed session {} failed to persist: {e}",
+                    address.as_str()
+                );
+            }
+        })
+    }
+
+    fn on_success(&self, address: &ProtocolAddress) {
+        self.0.cache.clear_session_encrypt_failure(address);
+    }
+}
+
 impl SenderKeyAdapter {
     /// Build a standalone sender-key store without constructing the full
     /// five-store [`SignalProtocolStoreAdapter`]. Used on the SKDM-processing
@@ -167,6 +198,7 @@ impl SenderKeyAdapter {
 #[derive(Clone)]
 pub struct SignalProtocolStoreAdapter {
     pub session_store: SessionAdapter,
+    pub failure_hook: Arc<SessionFailureHookAdapter>,
     pub identity_store: IdentityAdapter,
     pub pre_key_store: PreKeyAdapter,
     pub signed_pre_key_store: SignedPreKeyAdapter,
@@ -181,6 +213,7 @@ impl SignalProtocolStoreAdapter {
         };
         Self {
             session_store: SessionAdapter(shared.clone(), None),
+            failure_hook: Arc::new(SessionFailureHookAdapter(shared.clone())),
             identity_store: IdentityAdapter(shared.clone()),
             pre_key_store: PreKeyAdapter(shared.clone()),
             signed_pre_key_store: SignedPreKeyAdapter(shared.clone()),
@@ -201,6 +234,7 @@ impl SignalProtocolStoreAdapter {
             prekey_store: &mut self.pre_key_store,
             signed_prekey_store: &self.signed_pre_key_store,
             sender_key_store: &mut self.sender_key_store,
+            failure_hook: Some(self.failure_hook.clone()),
         }
     }
 }

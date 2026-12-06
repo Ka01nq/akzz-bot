@@ -9,7 +9,7 @@ use crate::reporting_token::{
     build_reporting_node, generate_reporting_token, generate_reporting_token_from_encoded,
     reporting_context_info,
 };
-use crate::runtime::{AbortHandle, Runtime};
+use crate::runtime::{AbortHandle, BoxFuture, Runtime};
 use crate::types::jid::JidExt;
 use crate::types::jid::make_sender_key_name_for_jid;
 use crate::types::message::PeerMessageOptions;
@@ -34,6 +34,14 @@ pub(crate) mod stanza {
     pub const ENC_TYPE_PKMSG: &str = "pkmsg";
     pub const ENC_TYPE_SKMSG: &str = "skmsg";
     pub const MSG_TYPE_PAY: &str = "pay";
+}
+
+/// Host hook for per-device encrypt outcomes. The cache-backed adapter counts
+/// failures and drops a session on the second one; test stores use the default
+/// no-op.
+pub trait SessionFailureHook {
+    fn on_failure<'a>(&'a self, address: &'a ProtocolAddress) -> BoxFuture<'a, ()>;
+    fn on_success(&self, _address: &ProtocolAddress) {}
 }
 
 /// Type-safe `<message type="...">` value for the send-time override.

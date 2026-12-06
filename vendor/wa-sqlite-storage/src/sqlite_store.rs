@@ -1685,7 +1685,14 @@ impl SqliteStore {
                 // spontaneously drop, so r2d2's per-checkout SELECT 1 liveness probe guards
                 // nothing — a real failure surfaces on the next query. The shared thread pool
                 // avoids r2d2's per-pool management threads (see `pool::builder`).
-                let pool = crate::pool::builder(thread_pool)
+                // Do not refill idle writer connections. A reaper that keeps
+                // re-opening a database whose directory was already removed logs
+                // CANTOPEN forever; the next query opens a connection on demand.
+                #[cfg(not(target_family = "wasm"))]
+                let builder = crate::pool::builder(thread_pool).min_idle(Some(0));
+                #[cfg(target_family = "wasm")]
+                let builder = crate::pool::builder(thread_pool);
+                let pool = builder
                     .max_size(pool_size)
                     .test_on_check_out(false)
                     .connection_customizer(Box::new(options))

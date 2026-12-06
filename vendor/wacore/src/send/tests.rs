@@ -4411,6 +4411,7 @@ mod mark_full_distribution_list {
                 identity_store: &mut identities,
                 prekey_store: &mut prekeys,
                 signed_prekey_store: &signed_prekeys,
+                failure_hook: None,
             };
             let group = GroupRoutingInfo::new(Vec::new(), AddressingMode::Lid);
             let message = {
@@ -4498,6 +4499,7 @@ mod mark_full_distribution_list {
             identity_store: &mut identities,
             prekey_store: &mut prekeys,
             signed_prekey_store: &signed_prekeys,
+            failure_hook: None,
         };
         let group = GroupRoutingInfo::new(Vec::new(), AddressingMode::Lid);
         let message = {
@@ -4608,6 +4610,7 @@ mod mark_full_distribution_list {
             identity_store: &mut identities,
             prekey_store: &mut prekeys,
             signed_prekey_store: &signed_prekeys,
+            failure_hook: None,
         };
         let group = GroupRoutingInfo::new(Vec::new(), AddressingMode::Lid);
         let message = {
@@ -4684,6 +4687,7 @@ mod mark_full_distribution_list {
             identity_store: &mut is,
             prekey_store: &mut pks,
             signed_prekey_store: &spks,
+            failure_hook: None,
         };
 
         // Empty resolver: no LID overrides; B's prekey fetch returns nothing
@@ -4786,6 +4790,7 @@ mod mark_full_distribution_list {
             identity_store: &mut is,
             prekey_store: &mut pks,
             signed_prekey_store: &spks,
+            failure_hook: None,
         };
 
         let resolver = MockSendContextResolver::new();
@@ -4868,6 +4873,7 @@ mod mark_full_distribution_list {
             identity_store: &mut is,
             prekey_store: &mut pks,
             signed_prekey_store: &spks,
+            failure_hook: None,
         };
 
         // Empty resolver: B's prekey fetch returns no bundle at all, which is
@@ -4957,6 +4963,7 @@ mod mark_full_distribution_list {
                 identity_store: &mut is,
                 prekey_store: &mut pks,
                 signed_prekey_store: &spks,
+                failure_hook: None,
             };
             let resolver = MockSendContextResolver::new();
             let rt = TokioTestRuntime;
@@ -5075,6 +5082,7 @@ mod mark_full_distribution_list {
             identity_store: &mut is,
             prekey_store: &mut pks,
             signed_prekey_store: &spks,
+            failure_hook: None,
         };
 
         let resolver = MockSendContextResolver::new()
@@ -5172,6 +5180,7 @@ mod mark_full_distribution_list {
             identity_store: &mut is,
             prekey_store: &mut pks,
             signed_prekey_store: &spks,
+            failure_hook: None,
         };
 
         let resolver = MockSendContextResolver::new()
@@ -5253,6 +5262,7 @@ mod mark_full_distribution_list {
             identity_store: &mut is,
             prekey_store: &mut pks,
             signed_prekey_store: &spks,
+            failure_hook: None,
         };
 
         // `create_mock_bundle`'s zeroed signature fails X3DH, so `bad` is the
@@ -5332,6 +5342,7 @@ mod mark_full_distribution_list {
             identity_store: &mut is,
             prekey_store: &mut pks,
             signed_prekey_store: &spks,
+            failure_hook: None,
         };
 
         let resolver = MockSendContextResolver::new()
@@ -5407,6 +5418,7 @@ mod mark_full_distribution_list {
             identity_store: &mut is,
             prekey_store: &mut pks,
             signed_prekey_store: &spks,
+            failure_hook: None,
         };
         ensure_sessions_for_devices(&TokioTestRuntime, &mut stores, resolver, devices)
             .await
@@ -5497,6 +5509,7 @@ mod mark_full_distribution_list {
             identity_store: &mut is,
             prekey_store: &mut pks,
             signed_prekey_store: &spks,
+            failure_hook: None,
         };
 
         // `expect_err` would need SessionPlan: Debug, which it has no other
@@ -5545,6 +5558,7 @@ mod mark_full_distribution_list {
             identity_store: &mut identities,
             prekey_store: &mut prekeys,
             signed_prekey_store: &signed_prekeys,
+            failure_hook: None,
         };
         let resolver = MockSendContextResolver::new();
 
@@ -5668,6 +5682,7 @@ mod mark_full_distribution_list {
                 identity_store: &mut is,
                 prekey_store: &mut pks,
                 signed_prekey_store: &spks,
+                failure_hook: None,
             };
 
             let mut group_participants = participants.clone();
@@ -6065,6 +6080,7 @@ mod local_identity_change_on_send {
             identity_store,
             prekey_store,
             signed_prekey_store,
+            failure_hook: None,
         }
     }
 
@@ -6235,6 +6251,7 @@ mod local_identity_change_on_send {
             identity_store: &mut identity_store,
             prekey_store: &mut prekey_store,
             signed_prekey_store: &signed_prekey_store,
+            failure_hook: None,
         };
         let rt = TokioTestRuntime;
 
@@ -6301,6 +6318,7 @@ mod local_identity_change_on_send {
             identity_store: &mut identity_store,
             prekey_store: &mut prekey_store,
             signed_prekey_store: &signed_prekey_store,
+            failure_hook: None,
         };
 
         let resolver = MockSendContextResolver::new()
@@ -7387,6 +7405,7 @@ mod local_identity_change_on_send {
                 identity_store: &mut identity_store,
                 prekey_store: &mut prekey_store,
                 signed_prekey_store: &signed_prekey_store,
+                failure_hook: None,
             };
             let resolver = MockSendContextResolver::new()
                 .with_phone_to_lid(pn.user.as_str(), lid.user.as_str())
@@ -7711,6 +7730,7 @@ mod warm_group_send_encoding_scale {
             identity_store: &mut identities,
             prekey_store: &mut prekeys,
             signed_prekey_store: &signed_prekeys,
+            failure_hook: None,
         };
 
         let group_info = GroupRoutingInfo::new(members.clone(), AddressingMode::Pn);

@@ -919,6 +919,9 @@ pub struct SignalStoreCache {
     /// Per-(group, sender) locks serializing each sender-key chain advance.
     /// Coordination only (like the client session locks): never time-evicted.
     sender_key_locks: Mutex<HashMap<Arc<str>, Arc<Mutex<()>>>>,
+    /// Consecutive encrypt failures per session address. The second one drops
+    /// the session; a success clears the entry.
+    session_encrypt_failures: SyncMutex<HashMap<String, u8>>,
     max_entries: usize,
 }
 
@@ -1442,6 +1445,7 @@ impl SignalStoreCache {
             sender_keys: Mutex::new(sender_keys),
             has_pending_sender_key_distributions: AtomicBool::new(false),
             sender_key_locks: Mutex::new(HashMap::new()),
+            session_encrypt_failures: SyncMutex::new(HashMap::new()),
             max_entries,
         }
     }
@@ -2010,6 +2014,34 @@ impl SignalStoreCache {
     pub async fn delete_session(&self, address: &ProtocolAddress) {
         let mut state = self.lock_sessions().await;
         state.delete(address.as_str());
+    }
+
+    /// Count one failed encrypt. `true` means this is the second consecutive
+    /// failure and the caller should drop the stored session.
+    pub fn note_session_encrypt_failure(&self, address: &ProtocolAddress) -> bool {
+        const MAX_TRACKED: usize = 4096;
+        let mut failures = self
+            .session_encrypt_failures
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        if failures.len() >= MAX_TRACKED && !failures.contains_key(address.as_str()) {
+            failures.clear();
+        }
+        let count = failures.entry(address.as_str().to_string()).or_insert(0);
+        *count = count.saturating_add(1);
+        if *count >= 2 {
+            failures.remove(address.as_str());
+            true
+        } else {
+            false
+        }
+    }
+
+    pub fn clear_session_encrypt_failure(&self, address: &ProtocolAddress) {
+        self.session_encrypt_failures
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(address.as_str());
     }
 
     /// Non-destructive existence check; an empty checkout remains absent.
@@ -10437,5 +10469,18 @@ mod identity_continuity_tests {
                     .unchanged_for(original, ["15550000002"])
             );
         }
+    }
+    #[test]
+    fn session_encrypt_failure_counter_drops_on_second_and_resets_on_success() {
+        let cache = SignalStoreCache::new();
+        let address = ProtocolAddress::new("15550001001", 1.into());
+        assert!(!cache.note_session_encrypt_failure(&address));
+        assert!(cache.note_session_encrypt_failure(&address));
+        assert!(
+            !cache.note_session_encrypt_failure(&address),
+            "counter starts over after the drop"
+        );
+        cache.clear_session_encrypt_failure(&address);
+        assert!(!cache.note_session_encrypt_failure(&address));
     }
 }
