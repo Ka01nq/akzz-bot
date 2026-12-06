@@ -1285,12 +1285,43 @@ fn jendela_prune_tc() -> (i64, i64) {
     )
 }
 
-/// Prune tc_tokens berkala: jalur connect hanya prune sekali, sehingga baris
-/// dari perangkat lama menumpuk kalau bot hidup berhari-hari.
-pub fn spawn_prune_task(store: SqliteStore) -> tokio::task::JoinHandle<()> {
+fn now_secs() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0)
+}
+
+fn format_log_prune(db: &str, r: &crate::session_cleanup::CleanupReport) -> String {
+    let mut bagian = vec![format!("db={db}")];
+    for (nama, nilai) in [
+        ("msg_secrets", r.msg_secrets),
+        ("sent", r.sent_messages),
+        ("pending", r.pending_inbound),
+        ("prekey_rusak", r.prekey_rusak),
+        ("identity_rusak", r.identity_rusak),
+        ("sesi_kosong", r.sesi_kosong),
+        ("sesi_yatim", r.sesi_yatim),
+        ("child_basi", r.child_basi),
+        ("registry_basi", r.registry_basi),
+        ("base_basi", r.base_basi),
+    ] {
+        if nilai > 0 {
+            bagian.push(format!("{nama}={nilai}"));
+        }
+    }
+    format!("[sesi] prune {}", bagian.join(" "))
+}
+
+/// Prune tc_tokens + session berkala: jalur connect hanya prune sekali,
+/// sehingga baris dari perangkat lama menumpuk kalau bot hidup berhari-hari.
+pub fn spawn_prune_task(
+    store: SqliteStore,
+    db_path: Option<PathBuf>,
+) -> tokio::task::JoinHandle<()> {
     use wacore::store::traits::ProtocolStore;
     tokio::spawn(async move {
-        let mut ticker = tokio::time::interval(std::time::Duration::from_secs(6 * 3_600));
+        let mut ticker = tokio::time::interval(std::time::Duration::from_secs(600));
         loop {
             ticker.tick().await;
             let (token_cutoff, sender_cutoff) = jendela_prune_tc();
@@ -1301,6 +1332,14 @@ pub fn spawn_prune_task(store: SqliteStore) -> tokio::task::JoinHandle<()> {
                 Ok(n) if n > 0 => tracing::info!(jumlah = n, "[store] tc_tokens basi dibersihkan"),
                 Ok(_) => {}
                 Err(e) => tracing::warn!(error = %e, "[store] prune tc_tokens gagal"),
+            }
+            if let Some(path) = &db_path {
+                let path = path.display().to_string();
+                match crate::session_cleanup::bersihkan(&path, now_secs()).await {
+                    Ok(r) if r.total() > 0 => tracing::info!("{}", format_log_prune(&path, &r)),
+                    Ok(_) => {}
+                    Err(e) => tracing::warn!(error = %e, db = %path, "[sesi] prune gagal"),
+                }
             }
         }
     })
@@ -1332,7 +1371,7 @@ where
         .get()
         .cloned()
         .unwrap_or_else(oktz_core::config::Config::default);
-    let prune = spawn_prune_task(store.clone());
+    let prune = spawn_prune_task(store.clone(), Some(params.store_path.clone()));
 
     let (turso_conn, interval) =
         if params.mirror_turso && cfg.turso.enabled && !cfg.turso.url.is_empty() {
@@ -1477,6 +1516,19 @@ mod tests {
         assert_eq!(b.delete_expired_tc_tokens(1000, 1000).await.unwrap(), 1);
         assert!(a.get_tc_token("satu@lid").await.unwrap().is_some());
         assert!(b.get_tc_token("dua@lid").await.unwrap().is_none());
+    }
+
+    #[test]
+    fn format_log_prune_hanya_berisi_kategori_non_nol() {
+        let r = crate::session_cleanup::CleanupReport {
+            msg_secrets: 2,
+            sesi_yatim: 1,
+            ..Default::default()
+        };
+        let s = format_log_prune("db.sqlite", &r);
+        assert!(s.contains("msg_secrets=2"));
+        assert!(s.contains("sesi_yatim=1"));
+        assert!(!s.contains("prekey_rusak=0"));
     }
 
     #[test]
