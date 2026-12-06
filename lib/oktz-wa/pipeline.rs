@@ -58,7 +58,6 @@ use whatsapp_rust::GroupMetadata;
 use whatsapp_rust::GroupParticipant;
 use whatsapp_rust::MessageId;
 use whatsapp_rust::RevokeType;
-use whatsapp_rust::http::{HttpClient, HttpRequest, UreqHttpClient};
 use whatsapp_rust::media::{
     AudioOptions, DocumentOptions, ImageOptions, VideoOptions, audio_message, document_message,
     image_message, video_message,
@@ -1931,18 +1930,6 @@ impl MessageSender for ClientSender {
     }
 }
 
-/// Client HTTP untuk [`MediaSource::Url`]. Satu instance per proses —
-/// `UreqHttpClient::new()` membangun connection pool
-/// (`whatsapp-rust-ureq-http-client/src/lib.rs:47`), dan fetch media
-/// cukup sering.
-fn http_client() -> &'static UreqHttpClient {
-    static HTTP: OnceLock<UreqHttpClient> = OnceLock::new();
-    HTTP.get_or_init(|| {
-        UreqHttpClient::with_agent(oktz_plugin_api::agent_publik())
-            .with_max_body_bytes(BATAS_UNDUHAN_MEDIA as u64)
-    })
-}
-
 /// Resolve [`MediaSource`] jadi byte. Satu-satunya tempat di pipeline yang
 /// menyentuh disk atau jaringan — `oktz-plugin-api` tetap bebas I/O.
 ///
@@ -1953,6 +1940,49 @@ fn http_client() -> &'static UreqHttpClient {
 /// (8–32) cukup untuk menghabiskan RAM panel; 100 MB jauh di atas media
 /// WA normal.
 const BATAS_UNDUHAN_MEDIA: usize = 100 * 1024 * 1024;
+
+/// Agent khusus media URL. `UreqHttpClient` memaksa `max_redirects(0)` per
+/// request demi refresh token media WhatsApp, jadi CDN seperti `googlevideo`
+/// yang membalas 302 tidak pernah sampai ke byte-nya lewat jalur itu.
+fn agent_media() -> &'static ureq::Agent {
+    static AGENT: OnceLock<ureq::Agent> = OnceLock::new();
+    AGENT.get_or_init(oktz_plugin_api::agent_publik)
+}
+
+fn unduh_media_dengan(agent: &ureq::Agent, url: &str) -> Result<Vec<u8>, PipelineError> {
+    let resp = agent
+        .get(url)
+        .call()
+        .map_err(|e| PipelineError::Media(format!("gagal fetch media: {e}")))?;
+    let status = resp.status().as_u16();
+    if !(200..300).contains(&status) {
+        return Err(PipelineError::Media(format!(
+            "server menolak fetch media: HTTP {status}"
+        )));
+    }
+    let mut body = resp.into_body();
+    let data = body
+        .with_config()
+        .limit((BATAS_UNDUHAN_MEDIA + 1) as u64)
+        .read_to_vec()
+        .map_err(|e| PipelineError::Media(format!("gagal baca media: {e}")))?;
+    if data.is_empty() {
+        return Err(PipelineError::Media(
+            "server membalas body kosong".to_string(),
+        ));
+    }
+    if data.len() > BATAS_UNDUHAN_MEDIA {
+        return Err(PipelineError::Media(format!(
+            "unduhan media terlalu besar: {} bytes",
+            data.len()
+        )));
+    }
+    Ok(data)
+}
+
+fn unduh_media_url(url: &str) -> Result<Vec<u8>, PipelineError> {
+    unduh_media_dengan(agent_media(), url)
+}
 
 async fn load_media(source: &MediaSource) -> Result<Vec<u8>, PipelineError> {
     match source {
@@ -1992,30 +2022,10 @@ async fn load_media(source: &MediaSource) -> Result<Vec<u8>, PipelineError> {
             Ok(data)
         }
         MediaSource::Url { url, .. } => {
-            let resp = http_client()
-                .execute(HttpRequest::get(url))
+            let url = url.clone();
+            tokio::task::spawn_blocking(move || unduh_media_url(&url))
                 .await
-                .map_err(|e| PipelineError::Media(format!("gagal fetch media: {e}")))?;
-            // URL sengaja tidak ikut pesan: media URL sering membawa token
-            // bertanda tangan yang tidak belong di log.
-            if !(200..300).contains(&resp.status_code) {
-                return Err(PipelineError::Media(format!(
-                    "server menolak fetch media: HTTP {}",
-                    resp.status_code
-                )));
-            }
-            if resp.body.is_empty() {
-                return Err(PipelineError::Media(
-                    "server membalas body kosong".to_string(),
-                ));
-            }
-            if resp.body.len() > BATAS_UNDUHAN_MEDIA {
-                return Err(PipelineError::Media(format!(
-                    "unduhan media terlalu besar: {} bytes",
-                    resp.body.len()
-                )));
-            }
-            Ok(resp.body)
+                .map_err(|e| PipelineError::Media(format!("gagal fetch media: {e}")))?
         }
     }
 }
@@ -13782,5 +13792,35 @@ mod tests {
             texts.iter().any(|t| t.contains("SELAMAT")),
             "notifikasi level-up terkirim: {texts:?}"
         );
+    }
+
+    #[test]
+    fn media_url_mengikuti_redirect_302() {
+        use std::io::{Read, Write};
+        use std::net::TcpListener;
+
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        let server = std::thread::spawn(move || {
+            for i in 0..2 {
+                let (mut sock, _) = listener.accept().unwrap();
+                let mut buf = [0u8; 1024];
+                let _ = sock.read(&mut buf);
+                if i == 0 {
+                    sock.write_all(
+                        b"HTTP/1.1 302 Found\r\nLocation: /final\r\nContent-Length: 0\r\n\r\n",
+                    )
+                    .unwrap();
+                } else {
+                    sock.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 3\r\n\r\nabc")
+                        .unwrap();
+                }
+            }
+        });
+
+        let agent = ureq::Agent::new_with_defaults();
+        let hasil = unduh_media_dengan(&agent, &format!("http://{addr}/start")).unwrap();
+        assert_eq!(hasil, b"abc");
+        server.join().unwrap();
     }
 }
