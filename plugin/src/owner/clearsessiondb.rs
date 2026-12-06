@@ -55,17 +55,19 @@ fn bersih_db(db_path: &str) -> Result<oktz_wa::session_cleanup::CleanupReport, S
     let now = crate::common::now_ms() / 1000;
     let path = db_path.to_string();
     std::thread::scope(|s| {
-        s.spawn(move || -> Result<oktz_wa::session_cleanup::CleanupReport, String> {
-            let rt = tokio::runtime::Builder::new_current_thread()
-                .enable_all()
-                .build()
-                .map_err(|e| format!("runtime: {e}"))?;
-            rt.block_on(async move {
-                oktz_wa::session_cleanup::bersihkan(&path, now)
-                    .await
-                    .map_err(|e| e.to_string())
-            })
-        })
+        s.spawn(
+            move || -> Result<oktz_wa::session_cleanup::CleanupReport, String> {
+                let rt = tokio::runtime::Builder::new_current_thread()
+                    .enable_all()
+                    .build()
+                    .map_err(|e| format!("runtime: {e}"))?;
+                rt.block_on(async move {
+                    oktz_wa::session_cleanup::bersihkan(&path, now)
+                        .await
+                        .map_err(|e| e.to_string())
+                })
+            },
+        )
         .join()
     })
     .map_err(|_| "thread prune panic".to_string())?
@@ -115,14 +117,7 @@ fn tambah_report(
     total.base_basi += r.base_basi;
 }
 
-fn bersih_jadibot(
-    root: &str,
-    now: i64,
-) -> (
-    usize,
-    usize,
-    oktz_wa::session_cleanup::CleanupReport,
-) {
+fn bersih_jadibot(root: &str, now: i64) -> (usize, usize, oktz_wa::session_cleanup::CleanupReport) {
     let mut report = oktz_wa::session_cleanup::CleanupReport::default();
     let mut db = 0usize;
     let mut yatim = 0usize;
@@ -217,7 +212,7 @@ pub fn clearsessiondb(ctx: Ctx) -> Reply {
         Ok(r) => total = r,
         Err(e) => laporan.push(format!("┃ ⚠️ Prune lokal: {e}")),
     }
-    let now = crate::common::now_ms() as i64 / 1000;
+    let now = crate::common::now_ms() / 1000;
     let (db_jadibot, yatim_jadibot, laporan_jadibot) = bersih_jadibot(ROOT_JADIBOT, now);
     tambah_report(&mut total, &laporan_jadibot);
     laporan.push(format!("┃ 🗃️ msg_secrets: *{}*", total.msg_secrets));
@@ -227,7 +222,9 @@ pub fn clearsessiondb(ctx: Ctx) -> Reply {
     laporan.push(format!("┃ 🗃️ sesi yatim: *{}*", total.sesi_yatim));
     laporan.push(format!("┃ 🗃️ child basi: *{}*", total.child_basi));
     laporan.push(format!("┃ 🗃️ registry basi: *{}*", total.registry_basi));
-    laporan.push(format!("┃ 🗃️ DB jadibot: *{db_jadibot}* (folder yatim: *{yatim_jadibot}*)"));
+    laporan.push(format!(
+        "┃ 🗃️ DB jadibot: *{db_jadibot}* (folder yatim: *{yatim_jadibot}*)"
+    ));
     if !gagal.is_empty() {
         laporan.push(format!("┃ ⚠️ Gagal hapus: {}", gagal.join(", ")));
     }
@@ -275,10 +272,7 @@ mod tests {
     }
 
     fn filetime_set(p: &std::path::Path, t: std::time::SystemTime) {
-        std::fs::File::open(p)
-            .unwrap()
-            .set_modified(t)
-            .unwrap();
+        std::fs::File::open(p).unwrap().set_modified(t).unwrap();
     }
 
     #[test]
@@ -288,10 +282,10 @@ mod tests {
         let lama = root.join("a/2");
         std::fs::create_dir_all(&baru).unwrap();
         std::fs::create_dir_all(&lama).unwrap();
-        assert!(!buang_folder_yatim(&baru, crate::common::now_ms() as i64 / 1000));
+        assert!(!buang_folder_yatim(&baru, crate::common::now_ms() / 1000));
         let umur = std::time::SystemTime::now() - std::time::Duration::from_secs(7200);
         filetime_set(&lama, umur);
-        assert!(buang_folder_yatim(&lama, crate::common::now_ms() as i64 / 1000));
+        assert!(buang_folder_yatim(&lama, crate::common::now_ms() / 1000));
         std::fs::remove_dir_all(&root).ok();
     }
 

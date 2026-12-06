@@ -467,7 +467,11 @@ impl JadibotManager {
                 }
             }
             if !creds_ada(&owner, &number) {
-                tracing::warn!(owner, number, "jadibot tanpa creds; entri dan folder dibersihkan");
+                tracing::warn!(
+                    owner,
+                    number,
+                    "jadibot tanpa creds; entri dan folder dibersihkan"
+                );
                 let dir = path_jadibot(&owner, &number);
                 let _ = std::fs::remove_dir_all(&dir);
                 self.hapus_entri(&scope);
@@ -483,7 +487,9 @@ impl JadibotManager {
         let Some(generation) = self.reserve_restore(owner, number) else {
             anyhow::bail!("scope jadibot sedang aktif atau pairing");
         };
-        let hasil = self.pulihkan_dengan_generation(owner, number, generation).await;
+        let hasil = self
+            .pulihkan_dengan_generation(owner, number, generation)
+            .await;
         if hasil.is_err() {
             self.lepas_reservation(owner, number, generation);
         }
@@ -523,10 +529,10 @@ impl JadibotManager {
         .context("buka koneksi jadibot")?;
 
         let mut siap_rx = siap_rx;
-        let siap = match tokio::time::timeout(Duration::from_secs(60), &mut siap_rx).await {
-            Ok(Ok(())) => true,
-            _ => false,
-        };
+        let siap = matches!(
+            tokio::time::timeout(Duration::from_secs(60), &mut siap_rx).await,
+            Ok(Ok(()))
+        );
         if !siap {
             tutup_sesi(
                 owner,
@@ -2049,7 +2055,10 @@ mod tests {
         std::fs::write(dir.join("creds.json"), b"bukan json").unwrap();
         m.simpan_entri(&owner, &number, &scope_jadibot(&owner, &number));
         assert!(m.pulihkan_satu(&owner, &number).await.is_err());
-        assert!(dir.join("creds.json").exists(), "creds gagal restore tetap ada");
+        assert!(
+            dir.join("creds.json").exists(),
+            "creds gagal restore tetap ada"
+        );
         assert!(
             !m.ctx.settings_entry()["jadibotSessions"]
                 .as_array()
@@ -2072,11 +2081,7 @@ mod tests {
         let (owner, number) = nomor_unik();
         let scope = scope_jadibot(&owner, &number);
         m.simpan_entri(&owner, &number, &scope);
-        assert!(
-            m.cleanup_session_setelah_logout(&scope)
-                .await
-                .unwrap()
-        );
+        assert!(m.cleanup_session_setelah_logout(&scope).await.unwrap());
         assert!(
             m.ctx.settings_entry()["jadibotSessions"]
                 .as_array()

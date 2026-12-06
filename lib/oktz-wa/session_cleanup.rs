@@ -115,11 +115,10 @@ fn bersihkan_lanjutan(db_path: &str, now: i64) -> Result<CleanupReport> {
         .execute(&mut conn)
         .unwrap_or(0) as u64;
 
-    let rows: Vec<RegistryRow> = diesel::sql_query(
-        "SELECT user_id, devices_json, updated_at FROM device_registry",
-    )
-    .load(&mut conn)
-    .unwrap_or_default();
+    let rows: Vec<RegistryRow> =
+        diesel::sql_query("SELECT user_id, devices_json, updated_at FROM device_registry")
+            .load(&mut conn)
+            .unwrap_or_default();
     let mut registry: std::collections::HashMap<String, std::collections::HashSet<u16>> =
         std::collections::HashMap::new();
     for row in rows {
@@ -172,23 +171,18 @@ fn bersihkan_lanjutan(db_path: &str, now: i64) -> Result<CleanupReport> {
         }
     }
 
-    out.child_basi = diesel::sql_query(
-        "DELETE FROM sender_key_devices WHERE updated_at < ?1",
-    )
-    .bind::<diesel::sql_types::BigInt, _>(now.saturating_sub(CHILD_TTL))
-    .execute(&mut conn)
-    .unwrap_or(0) as u64;
-    out.registry_basi = diesel::sql_query(
-        "DELETE FROM device_registry WHERE updated_at < ?1",
-    )
-    .bind::<Integer, _>((now.saturating_sub(CHILD_TTL)) as i32)
-    .execute(&mut conn)
-    .unwrap_or(0) as u64;
-    out.base_basi =
-        diesel::sql_query("DELETE FROM base_keys WHERE created_at < ?1")
-            .bind::<Integer, _>((now.saturating_sub(BASE_TTL)) as i32)
-            .execute(&mut conn)
-            .unwrap_or(0) as u64;
+    out.child_basi = diesel::sql_query("DELETE FROM sender_key_devices WHERE updated_at < ?1")
+        .bind::<diesel::sql_types::BigInt, _>(now.saturating_sub(CHILD_TTL))
+        .execute(&mut conn)
+        .unwrap_or(0) as u64;
+    out.registry_basi = diesel::sql_query("DELETE FROM device_registry WHERE updated_at < ?1")
+        .bind::<Integer, _>((now.saturating_sub(CHILD_TTL)) as i32)
+        .execute(&mut conn)
+        .unwrap_or(0) as u64;
+    out.base_basi = diesel::sql_query("DELETE FROM base_keys WHERE created_at < ?1")
+        .bind::<Integer, _>((now.saturating_sub(BASE_TTL)) as i32)
+        .execute(&mut conn)
+        .unwrap_or(0) as u64;
     Ok(out)
 }
 
@@ -285,7 +279,10 @@ mod tests {
     async fn prekey_rusak_dihapus_yang_valid_utuh() {
         let db = db_uji();
         buat_tabel(&db);
-        exec(&db, "INSERT INTO prekeys (id, key, uploaded, device_id) VALUES (1, x'78', 0, 1)");
+        exec(
+            &db,
+            "INSERT INTO prekeys (id, key, uploaded, device_id) VALUES (1, x'78', 0, 1)",
+        );
         tulis_prekey(&db, 2, &prekey_valid_bytes());
         let r = bersihkan(&db, 1_700_000_000).await.unwrap();
         assert_eq!(r.prekey_rusak, 1);

@@ -767,9 +767,10 @@ where
     F: Fn(Arc<Client>) -> Fut + Send + Sync + 'static,
     Fut: std::future::Future<Output = ()> + Send + 'static,
 {
-    let guard = Arc::new(FalseLogoutGuard::new(creds).with_purge_handler(
-        purge_handler_gated(plan, turso, siap, on_trusted),
-    ));
+    let guard = Arc::new(
+        FalseLogoutGuard::new(creds)
+            .with_purge_handler(purge_handler_gated(plan, turso, siap, on_trusted)),
+    );
     let mut cache = whatsapp_rust::CacheConfig::default().with_recent_messages(
         whatsapp_rust::CacheEntryConfig::new(Some(std::time::Duration::from_secs(300)), 16),
     );
