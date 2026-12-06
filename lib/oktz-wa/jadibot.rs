@@ -215,8 +215,11 @@ fn path_jadibot_lama(owner: &str, number: &str) -> PathBuf {
 }
 
 fn pindahkan_dir(lama: &std::path::Path, baru: &std::path::Path) -> std::io::Result<bool> {
-    if baru.exists() || !lama.exists() {
+    if !lama.exists() || baru.join("creds.json").is_file() {
         return Ok(false);
+    }
+    if baru.exists() {
+        std::fs::remove_dir_all(baru)?;
     }
     if let Some(parent) = baru.parent() {
         std::fs::create_dir_all(parent)?;
@@ -224,7 +227,20 @@ fn pindahkan_dir(lama: &std::path::Path, baru: &std::path::Path) -> std::io::Res
     if std::fs::rename(lama, baru).is_ok() {
         return Ok(true);
     }
-    salin_dir(lama, baru)?;
+    let tmp = baru.with_file_name(format!(
+        "{}.tmp-{}",
+        baru.file_name().unwrap_or_default().to_string_lossy(),
+        std::process::id()
+    ));
+    let _ = std::fs::remove_dir_all(&tmp);
+    if let Err(e) = salin_dir(lama, &tmp) {
+        let _ = std::fs::remove_dir_all(&tmp);
+        return Err(e);
+    }
+    if let Err(e) = std::fs::rename(&tmp, baru) {
+        let _ = std::fs::remove_dir_all(&tmp);
+        return Err(e);
+    }
     std::fs::remove_dir_all(lama)?;
     Ok(true)
 }
@@ -466,7 +482,15 @@ impl JadibotManager {
                     continue;
                 }
             }
+            siapkan_path_jadibot(&owner, &number);
             if !creds_ada(&owner, &number) {
+                if path_jadibot_lama(&owner, &number)
+                    .join("creds.json")
+                    .is_file()
+                {
+                    tracing::warn!(owner, number, "migrasi jadibot gagal; entry dipertahankan");
+                    continue;
+                }
                 tracing::warn!(
                     owner,
                     number,
@@ -828,36 +852,24 @@ impl JadibotManager {
             }
         }
 
-        let mut turso_gagal = false;
         if let Some(turso) = &self.turso {
             match turso.connect().await {
                 Ok(conn) => match turso.delete_session_state(&conn, scope).await {
                     Ok(dihapus) => ada |= dihapus,
-                    Err(e) => {
-                        turso_gagal = true;
-                        tracing::warn!(
-                            error = %e,
-                            scope,
-                            "[turso] hapus scope jadibot gagal; entri dipertahankan untuk dicoba lagi"
-                        );
-                    }
-                },
-                Err(e) => {
-                    turso_gagal = true;
-                    tracing::warn!(
+                    Err(e) => tracing::warn!(
                         error = %e,
                         scope,
-                        "[turso] koneksi untuk cleanup jadibot gagal; entri dipertahankan"
-                    );
-                }
+                        "[turso] hapus scope jadibot gagal; cleanup lokal tetap lanjut"
+                    ),
+                },
+                Err(e) => tracing::warn!(
+                    error = %e,
+                    scope,
+                    "[turso] koneksi cleanup jadibot gagal; cleanup lokal tetap lanjut"
+                ),
             }
         }
 
-        if turso_gagal {
-            return Err(anyhow::anyhow!(
-                "hapus state turso scope {scope} gagal; entri jadibotSessions dipertahankan"
-            ));
-        }
         ada |= self.hapus_entri(scope);
         Ok(ada)
     }
@@ -2026,7 +2038,44 @@ mod tests {
         std::fs::write(lama.join("creds.json"), b"lama").unwrap();
         assert!(!pindahkan_dir(&lama, &baru).unwrap());
         assert_eq!(std::fs::read(baru.join("creds.json")).unwrap(), b"s");
+
+        let parsial = root.join("baru/x/parsial");
+        std::fs::create_dir_all(parsial.join("setengah")).unwrap();
+        let sumber = root.join("lama/x/parsial");
+        std::fs::create_dir_all(&sumber).unwrap();
+        std::fs::write(sumber.join("creds.json"), b"baru").unwrap();
+        assert!(pindahkan_dir(&sumber, &parsial).unwrap());
+        assert_eq!(std::fs::read(parsial.join("creds.json")).unwrap(), b"baru");
+        assert!(!parsial.join("setengah").exists());
         std::fs::remove_dir_all(&root).ok();
+    }
+
+    #[tokio::test]
+    async fn pulihkan_migrasi_path_lama_tidak_menghapus_entry() {
+        let m = Arc::new(manager_dengan_limit(8));
+        let (owner, number) = nomor_unik();
+        let scope = scope_jadibot(&owner, &number);
+        let lama = path_jadibot_lama(&owner, &number);
+        let baru = path_jadibot(&owner, &number);
+        std::fs::create_dir_all(&lama).unwrap();
+        std::fs::write(lama.join("creds.json"), b"bukan json").unwrap();
+        m.simpan_entri(&owner, &number, &scope);
+
+        m.pulihkan_semua().await;
+
+        assert!(!lama.exists(), "folder lama sudah dimigrasikan");
+        assert!(
+            baru.join("creds.json").exists(),
+            "creds pindah ke path baru"
+        );
+        assert!(
+            !m.ctx.settings_entry()["jadibotSessions"]
+                .as_array()
+                .unwrap()
+                .is_empty(),
+            "entry tidak dihapus sebelum migrasi"
+        );
+        std::fs::remove_dir_all(&baru).ok();
     }
 
     #[test]
@@ -2521,7 +2570,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn turso_delete_gagal_menyimpan_entri() {
+    async fn turso_delete_gagal_tetap_hapus_entri_jadibot() {
         let n = {
             static SEQ: AtomicUsize = AtomicUsize::new(0);
             SEQ.fetch_add(1, Ordering::Relaxed)
@@ -2554,10 +2603,9 @@ mod tests {
             )
             .unwrap();
 
-        let err = m.cleanup_session(&scope).await.unwrap_err();
-        assert!(err.to_string().contains("dipertahankan"), "error: {err}");
+        assert!(m.cleanup_session(&scope).await.unwrap());
         let sessions = m.ctx.settings_entry()["jadibotSessions"].clone();
-        assert_eq!(sessions.as_array().map(Vec::len), Some(1));
+        assert_eq!(sessions.as_array().map(Vec::len), Some(0));
         assert!(!dir.exists());
         std::fs::remove_file(path).ok();
     }

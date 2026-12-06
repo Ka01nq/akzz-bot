@@ -382,12 +382,20 @@ pub struct OpsPenutup {
     pub(crate) prune: Option<tokio::task::JoinHandle<()>>,
 }
 
+impl Drop for OpsPenutup {
+    fn drop(&mut self) {
+        if let Some(h) = self.prune.take() {
+            h.abort();
+        }
+    }
+}
+
 impl OpsPenutup {
-    pub async fn hentikan(self) {
-        if let Some(wiring) = self.wiring {
+    pub async fn hentikan(mut self) {
+        if let Some(wiring) = self.wiring.take() {
             wiring.hentikan().await;
         }
-        if let Some(prune) = self.prune {
+        if let Some(prune) = self.prune.take() {
             prune.abort();
             let _ = prune.await;
         }
@@ -1516,6 +1524,22 @@ mod tests {
         assert_eq!(b.delete_expired_tc_tokens(1000, 1000).await.unwrap(), 1);
         assert!(a.get_tc_token("satu@lid").await.unwrap().is_some());
         assert!(b.get_tc_token("dua@lid").await.unwrap().is_none());
+    }
+
+    #[tokio::test]
+    async fn ops_penutup_drop_mengabort_prune() {
+        let h = tokio::spawn(std::future::pending::<()>());
+        let abort = h.abort_handle();
+        let ops = OpsPenutup {
+            wiring: None,
+            prune: Some(h),
+        };
+        drop(ops);
+        tokio::task::yield_now().await;
+        assert!(
+            abort.is_finished(),
+            "task prune harus abort saat OpsPenutup drop"
+        );
     }
 
     #[test]

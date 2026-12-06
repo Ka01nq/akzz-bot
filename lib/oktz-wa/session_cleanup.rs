@@ -69,6 +69,8 @@ fn bersihkan_lanjutan(db_path: &str, now: i64) -> Result<CleanupReport> {
     struct PrekeyRow {
         #[diesel(sql_type = Integer)]
         id: i32,
+        #[diesel(sql_type = Integer)]
+        device_id: i32,
         #[diesel(sql_type = diesel::sql_types::Binary)]
         key: Vec<u8>,
     }
@@ -76,6 +78,8 @@ fn bersihkan_lanjutan(db_path: &str, now: i64) -> Result<CleanupReport> {
     struct AddressRow {
         #[diesel(sql_type = Text)]
         address: String,
+        #[diesel(sql_type = Integer)]
+        device_id: i32,
     }
     #[derive(QueryableByName)]
     struct RegistryRow {
@@ -95,13 +99,14 @@ fn bersihkan_lanjutan(db_path: &str, now: i64) -> Result<CleanupReport> {
 
     let mut out = CleanupReport::default();
 
-    let prekeys: Vec<PrekeyRow> = diesel::sql_query("SELECT id, key FROM prekeys")
+    let prekeys: Vec<PrekeyRow> = diesel::sql_query("SELECT id, device_id, key FROM prekeys")
         .load(&mut conn)
         .unwrap_or_default();
     for row in prekeys {
         if wacore::libsignal::protocol::PreKeyRecord::deserialize(&row.key).is_err() {
-            diesel::sql_query("DELETE FROM prekeys WHERE id = ?1")
+            diesel::sql_query("DELETE FROM prekeys WHERE id = ?1 AND device_id = ?2")
                 .bind::<Integer, _>(row.id)
+                .bind::<Integer, _>(row.device_id)
                 .execute(&mut conn)
                 .map_err(|e| oktz_core::error::Error::Config(format!("hapus prekey: {e}")))?;
             out.prekey_rusak += 1;
@@ -139,13 +144,14 @@ fn bersihkan_lanjutan(db_path: &str, now: i64) -> Result<CleanupReport> {
             .map(|d| d as u16)
             .collect();
         if !ids.is_empty() {
-            registry.insert(row.user_id, ids);
+            registry.entry(row.user_id).or_default().extend(ids);
         }
     }
     if !registry.is_empty() {
-        let addresses: Vec<AddressRow> = diesel::sql_query("SELECT address FROM sessions")
-            .load(&mut conn)
-            .unwrap_or_default();
+        let addresses: Vec<AddressRow> =
+            diesel::sql_query("SELECT address, device_id FROM sessions")
+                .load(&mut conn)
+                .unwrap_or_default();
         for row in addresses {
             let Some((user, device)) = pecah_alamat(&row.address) else {
                 continue;
@@ -157,11 +163,12 @@ fn bersihkan_lanjutan(db_path: &str, now: i64) -> Result<CleanupReport> {
                 continue;
             }
             for sql in [
-                "DELETE FROM sessions WHERE address = ?1",
-                "DELETE FROM identities WHERE address = ?1",
+                "DELETE FROM sessions WHERE address = ?1 AND device_id = ?2",
+                "DELETE FROM identities WHERE address = ?1 AND device_id = ?2",
             ] {
                 diesel::sql_query(sql)
                     .bind::<Text, _>(&row.address)
+                    .bind::<Integer, _>(row.device_id)
                     .execute(&mut conn)
                     .map_err(|e| {
                         oktz_core::error::Error::Config(format!("hapus sesi yatim: {e}"))
@@ -251,27 +258,38 @@ mod tests {
     }
 
     fn tulis_prekey(db: &str, id: i32, bytes: &[u8]) {
+        tulis_prekey_dev(db, id, 1, bytes);
+    }
+
+    fn tulis_prekey_dev(db: &str, id: i32, device_id: i32, bytes: &[u8]) {
         use diesel::sql_types::{Binary, Integer};
         diesel::sql_query(
-            "INSERT INTO prekeys (id, key, uploaded, device_id) VALUES (?1, ?2, 0, 1)",
+            "INSERT INTO prekeys (id, key, uploaded, device_id) VALUES (?1, ?2, 0, ?3)",
         )
         .bind::<Integer, _>(id)
         .bind::<Binary, _>(bytes)
+        .bind::<Integer, _>(device_id)
         .execute(&mut conn(db))
         .unwrap();
     }
 
     fn baca_prekey_ada(db: &str, id: i32) -> bool {
+        baca_prekey_ada_dev(db, id, 1)
+    }
+
+    fn baca_prekey_ada_dev(db: &str, id: i32, device_id: i32) -> bool {
         use diesel::sql_types::Integer;
         #[derive(diesel::QueryableByName)]
         struct Baris {
             #[diesel(sql_type = Integer)]
             id: i32,
         }
-        let rows: Vec<Baris> = diesel::sql_query("SELECT id FROM prekeys WHERE id = ?1")
-            .bind::<Integer, _>(id)
-            .load(&mut conn(db))
-            .unwrap();
+        let rows: Vec<Baris> =
+            diesel::sql_query("SELECT id FROM prekeys WHERE id = ?1 AND device_id = ?2")
+                .bind::<Integer, _>(id)
+                .bind::<Integer, _>(device_id)
+                .load(&mut conn(db))
+                .unwrap();
         rows.first().is_some_and(|r| r.id == id)
     }
 
@@ -288,6 +306,21 @@ mod tests {
         assert_eq!(r.prekey_rusak, 1);
         assert!(baca_prekey_ada(&db, 2), "prekey valid tidak boleh dihapus");
         assert!(!baca_prekey_ada(&db, 1), "prekey rusak dihapus");
+    }
+
+    #[tokio::test]
+    async fn prekey_rusak_hanya_dihapus_untuk_device_yang_sama() {
+        let db = db_uji();
+        buat_tabel(&db);
+        exec(
+            &db,
+            "INSERT INTO prekeys (id, key, uploaded, device_id) VALUES (1, x'78', 0, 1)",
+        );
+        tulis_prekey_dev(&db, 1, 2, &prekey_valid_bytes());
+        let r = bersihkan(&db, 1_700_000_000).await.unwrap();
+        assert_eq!(r.prekey_rusak, 1);
+        assert!(!baca_prekey_ada_dev(&db, 1, 1));
+        assert!(baca_prekey_ada_dev(&db, 1, 2), "device lain tetap utuh");
     }
 
     #[tokio::test]
