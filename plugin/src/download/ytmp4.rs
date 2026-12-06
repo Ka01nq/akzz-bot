@@ -4,7 +4,9 @@ use oktz_plugin_api::{Ctx, MediaSource as Ms, Reply, plugin};
 use serde_json::Value;
 
 use super::douyindl::query_encode;
-use super::ytmp3::{host_youtube, kanonik, url_field, url_nama, url_video_normal};
+use super::ytmp3::{
+    host_youtube, is_http_url, js_to_string, kanonik, url_field, url_nama, url_video_normal,
+};
 
 /// `AGGREGATORS.izuka.base` + path.
 pub(crate) const ENDPOINT: &str = "https://my.izuka-api.xyz/api/downloader/ytmp4";
@@ -30,12 +32,62 @@ pub(crate) fn normalize(isi: &Value) -> Result<String, ()> {
         url = url_video_normal(isi);
     }
     if url.is_empty() {
+        url = url_media_izuka(isi);
+    }
+    if url.is_empty() {
         url = url_field(isi);
     }
     if url.is_empty() {
         return Err(());
     }
     Ok(url)
+}
+
+/// Bentuk baru izuka `result.data.medias[]`: hanya entri mp4 yang tidak
+/// terkunci dan sudah punya URL, kualitas tertinggi menang.
+fn url_media_izuka(isi: &Value) -> String {
+    let Some(daftar) = isi.pointer("/data/medias").and_then(Value::as_array) else {
+        return String::new();
+    };
+    let mut terpilih: Option<&Value> = None;
+    let mut kualitas_terpilih: i64 = 0;
+    for item in daftar {
+        if item.get("locked").and_then(Value::as_bool) == Some(true) {
+            continue;
+        }
+        let format = item
+            .get("format")
+            .map(js_to_string)
+            .unwrap_or_default()
+            .to_lowercase();
+        let url = item
+            .get("url")
+            .map(js_to_string)
+            .unwrap_or_default()
+            .trim()
+            .to_string();
+        let mp4 = format.contains("[.mp4]")
+            || url.to_lowercase().contains("mime=video%2fmp4")
+            || url.to_lowercase().contains("mime=video/mp4");
+        if !mp4 || !is_http_url(&url) {
+            continue;
+        }
+        let kualitas = item
+            .get("quality")
+            .map(js_to_string)
+            .and_then(|raw| crate::common::parse_int(&raw))
+            .unwrap_or(0);
+        if terpilih.is_none() || kualitas > kualitas_terpilih {
+            terpilih = Some(item);
+            kualitas_terpilih = kualitas;
+        }
+    }
+    terpilih
+        .and_then(|item| item.get("url"))
+        .map(js_to_string)
+        .map(|url| url.trim().to_string())
+        .filter(|url| is_http_url(url))
+        .unwrap_or_default()
 }
 
 /// `pastikanBentuk` + `lewatIzuka` digabung: pemeriksaan
@@ -48,14 +100,6 @@ fn unduh_izuka(ctx: &Ctx, kanonik: &str) -> Result<String, ()> {
         return Err(());
     }
     let result = body.get("result").filter(|r| r.is_object()).ok_or(())?;
-    let ada = match result.get("video_normal") {
-        Some(Value::Array(daftar)) => !daftar.is_empty(),
-        Some(lain) => crate::common::js_truthy_value(lain),
-        None => false,
-    };
-    if !ada {
-        return Err(());
-    }
     normalize(result)
 }
 
@@ -289,6 +333,41 @@ mod tests {
             ),
             "backend menerima URL kanonik: {}",
             seen[0]
+        );
+    }
+
+    #[test]
+    fn the_izuka_media_list_picks_the_best_unlocked_mp4() {
+        let body = serde_json::json!({
+            "status": true,
+            "result": {
+                "code": "0000",
+                "data": {
+                    "title": "Video Contoh",
+                    "medias": [
+                        { "quality": "1080p", "format": "1080p [.mp4]", "locked": true, "url": null },
+                        { "quality": "720p", "format": "720p [.mp4]", "locked": false, "url": "https://cdn.example/v-720.mp4" },
+                        { "quality": "480p", "format": "480p [.mp4]", "locked": false, "url": "https://cdn.example/v-480.mp4" },
+                        { "quality": "1080p", "format": "4K (342.00 MB) [.webm]", "locked": false, "url": "https://cdn.example/v.webm" },
+                        { "quality": "1080p", "format": "3.29 MB [.m4a]", "locked": false, "url": "https://cdn.example/a.m4a" }
+                    ]
+                }
+            }
+        });
+        let ctx = Ctx {
+            prefix: ".".into(),
+            command: "ytmp4".into(),
+            sender: "628111@s.whatsapp.net".into(),
+            chat: "628111@s.whatsapp.net".into(),
+            text: "https://youtube.com/watch?v=dQw4w9WgXcQ".into(),
+            args: vec!["https://youtube.com/watch?v=dQw4w9WgXcQ".into()],
+            http: Stub::per_backend(vec![("izuka", Some(body))]),
+            ..Default::default()
+        };
+        let kanonik = kanonik("https://youtube.com/watch?v=dQw4w9WgXcQ").unwrap();
+        assert_eq!(
+            unduh_izuka(&ctx, &kanonik).unwrap(),
+            "https://cdn.example/v-720.mp4"
         );
     }
 

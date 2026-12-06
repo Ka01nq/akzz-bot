@@ -313,9 +313,8 @@ fn coba_savetube(http: &dyn HttpGet, id: &str, format: &str) -> Result<Value, Ht
     if let Some(k) = info.get("key") {
         body.insert("key".to_string(), k.clone());
     }
-    if let Some(id) = info.get("id") {
-        body.insert("id".to_string(), id.clone());
-    }
+    // `id` membuat endpoint membalas tautan `/file/` yang 302 ke HTML;
+    // tanpa `id` tautan `/media/` langsung bisa diunduh.
 
     let dl_res = http.call(
         &HttpCall::post(format!("https://{cdn}/download"))
@@ -999,7 +998,7 @@ mod tests {
         assert_eq!(p[2].url, "https://cdn.savetube.vip/download");
         assert_eq!(
             p[2].body.as_ref().unwrap().bytes(),
-            br#"{"downloadType":"video","quality":"360","key":"K3Y9x","id":"dQw4w9WgXcQ"}"#
+            br#"{"downloadType":"video","quality":"360","key":"K3Y9x"}"#
         );
     }
 
@@ -1019,7 +1018,7 @@ mod tests {
         let p = http.permintaan.lock().unwrap();
         assert_eq!(
             p[2].body.as_ref().unwrap().bytes(),
-            br#"{"downloadType":"audio","quality":"128","key":"K3Y9x","id":"dQw4w9WgXcQ"}"#
+            br#"{"downloadType":"audio","quality":"128","key":"K3Y9x"}"#
         );
     }
 
