@@ -202,9 +202,51 @@ pub fn scope_jadibot(owner: &str, number: &str) -> String {
 }
 
 pub fn path_jadibot(owner: &str, number: &str) -> PathBuf {
+    PathBuf::from("storage/jadibot").join(owner).join(number)
+}
+
+fn path_jadibot_lama(owner: &str, number: &str) -> PathBuf {
     PathBuf::from("database/wa/jadibot")
         .join(owner)
         .join(number)
+}
+
+fn pindahkan_dir(lama: &std::path::Path, baru: &std::path::Path) -> std::io::Result<bool> {
+    if baru.exists() || !lama.exists() {
+        return Ok(false);
+    }
+    if let Some(parent) = baru.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    if std::fs::rename(lama, baru).is_ok() {
+        return Ok(true);
+    }
+    salin_dir(lama, baru)?;
+    std::fs::remove_dir_all(lama)?;
+    Ok(true)
+}
+
+fn salin_dir(lama: &std::path::Path, baru: &std::path::Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(baru)?;
+    for entri in std::fs::read_dir(lama)? {
+        let entri = entri?;
+        let tujuan = baru.join(entri.file_name());
+        if entri.file_type()?.is_dir() {
+            salin_dir(&entri.path(), &tujuan)?;
+        } else {
+            std::fs::copy(entri.path(), tujuan)?;
+        }
+    }
+    Ok(())
+}
+
+fn siapkan_path_jadibot(owner: &str, number: &str) {
+    if let Err(e) = pindahkan_dir(
+        &path_jadibot_lama(owner, number),
+        &path_jadibot(owner, number),
+    ) {
+        tracing::warn!(error = %e, owner, number, "gagal migrasi folder jadibot");
+    }
 }
 
 fn pecah_scope(scope: &str) -> Option<(&str, &str)> {
@@ -219,6 +261,7 @@ fn params_jadibot(
     number: &str,
     shared_store: Arc<StoreContext>,
 ) -> crate::bot::ConnectionParams {
+    siapkan_path_jadibot(owner, number);
     let dir = path_jadibot(owner, number);
     crate::bot::ConnectionParams {
         creds_path: dir.join("creds.json"),
@@ -1732,8 +1775,30 @@ mod tests {
         assert_eq!(scope_jadibot("6281", "6282"), "main:jadibot:6281:6282");
         assert_eq!(
             path_jadibot("6281", "6282"),
+            PathBuf::from("storage/jadibot/6281/6282")
+        );
+        assert_eq!(
+            path_jadibot_lama("6281", "6282"),
             PathBuf::from("database/wa/jadibot/6281/6282")
         );
+    }
+
+    #[test]
+    fn pindahkan_dir_rename_dan_target_ada_tidak_menimpa() {
+        let root = std::env::temp_dir().join(format!("oktz-migrasi-{}", std::process::id()));
+        let lama = root.join("lama/x/y");
+        let baru = root.join("baru/x/y");
+        std::fs::create_dir_all(&lama).unwrap();
+        std::fs::write(lama.join("creds.json"), b"s").unwrap();
+        assert!(pindahkan_dir(&lama, &baru).unwrap());
+        assert!(baru.join("creds.json").exists());
+        assert!(!lama.exists());
+
+        std::fs::create_dir_all(&lama).unwrap();
+        std::fs::write(lama.join("creds.json"), b"lama").unwrap();
+        assert!(!pindahkan_dir(&lama, &baru).unwrap());
+        assert_eq!(std::fs::read(baru.join("creds.json")).unwrap(), b"s");
+        std::fs::remove_dir_all(&root).ok();
     }
 
     #[tokio::test]
