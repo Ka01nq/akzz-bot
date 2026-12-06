@@ -1414,6 +1414,11 @@ impl Ctx {
         self.media_fetch.download(MediaOrigin::Quoted)
     }
 
+    /// Audio yang menempel pada sound sticker di pesan yang di-reply.
+    pub fn download_quoted_audio(&self) -> Result<Vec<u8>, MediaError> {
+        self.media_fetch.download_quoted_audio()
+    }
+
     /// `config.js` — nilai runtime yang dibaca plugin.
     pub fn config(&self) -> &oktz_core::config::Runtime {
         &self.config
@@ -2171,6 +2176,12 @@ pub struct MediaError {
 /// kalau memang tidak ada media atau CDN menolak.
 pub trait MediaFetch: Send + Sync + std::fmt::Debug {
     fn download(&self, origin: MediaOrigin) -> Result<Vec<u8>, MediaError>;
+
+    fn download_quoted_audio(&self) -> Result<Vec<u8>, MediaError> {
+        Err(MediaError {
+            message: "audio sticker yang di-reply tidak tersedia di konteks ini".to_string(),
+        })
+    }
 }
 
 /// Default [`Ctx::media_fetch`]: selalu gagal, tidak pernah menyentuh jaringan.

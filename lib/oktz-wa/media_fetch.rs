@@ -31,6 +31,7 @@ use oktz_plugin_api::{IncomingKind, IncomingMedia, MediaError, MediaFetch, Media
 use whatsapp_rust::download::DownloadLimits;
 use whatsapp_rust::prelude::*;
 use whatsapp_rust::wacore::download::{Downloadable, MediaType};
+use whatsapp_rust::waproto::whatsapp as wa;
 
 use crate::pipeline::extract_body;
 
@@ -196,6 +197,7 @@ pub struct WaMediaFetch {
     client: Arc<Client>,
     trigger: Option<MediaData>,
     quoted: Option<MediaData>,
+    quoted_audio: Option<MediaData>,
     indexed: Arc<Mutex<HashMap<String, MediaData>>>,
 }
 
@@ -257,12 +259,29 @@ impl MediaFetch for WaMediaFetch {
                 message: format!("unduh media {label} gagal: {e}"),
             })
     }
+
+    fn download_quoted_audio(&self) -> Result<Vec<u8>, MediaError> {
+        let Some(data) = self.quoted_audio.clone() else {
+            return Err(MediaError {
+                message: "tidak ada audio sticker di pesan yang di-reply".to_string(),
+            });
+        };
+        validasi_kunci(&data, MediaOrigin::Quoted)?;
+        let client = self.client.clone();
+        crate::bridge::blokir(client.download(&data, DownloadLimits::default()))
+            .map_err(|e| MediaError {
+                message: format!("unduh audio sticker: {e}"),
+            })?
+            .map_err(|e| MediaError {
+                message: format!("unduh audio sticker gagal: {e}"),
+            })
+    }
 }
 
 /// Media pesan yang di-reply, kalau ada (`contextInfo.quotedMessage`).
-fn quoted_media_of(m: &wa::Message) -> Option<MediaData> {
+fn quoted_context_info(m: &wa::Message) -> Option<&wa::ContextInfo> {
     let b = m.get_base_message();
-    let ci = [
+    [
         b.extended_text_message
             .as_option()
             .and_then(|v| v.context_info.as_option()),
@@ -284,8 +303,35 @@ fn quoted_media_of(m: &wa::Message) -> Option<MediaData> {
     ]
     .into_iter()
     .flatten()
-    .next()?;
-    MediaData::of(ci.quoted_message.as_option()?)
+    .next()
+}
+
+fn quoted_media_of(m: &wa::Message) -> Option<MediaData> {
+    MediaData::of(quoted_context_info(m)?.quoted_message.as_option()?)
+}
+
+fn quoted_audio_of(m: &wa::Message) -> Option<MediaData> {
+    let quoted = quoted_context_info(m)?.quoted_message.as_option()?;
+    let sticker = quoted.get_base_message().sticker_message.as_option()?;
+    let audio = match sticker.audio.as_ref()? {
+        wa::message::sticker_message::Audio::AudioMessage(audio) => audio,
+        _ => return None,
+    };
+    Some(MediaData {
+        info: IncomingMedia {
+            kind: IncomingKind::Audio,
+            mimetype: audio.mimetype.clone(),
+            file_name: None,
+            caption: String::new(),
+        },
+        direct_path: audio.direct_path.clone(),
+        static_url: None,
+        media_key: audio.media_key.clone().unwrap_or_default(),
+        file_enc_sha256: audio.file_enc_sha256.clone().unwrap_or_default(),
+        file_sha256: audio.file_sha256.clone().unwrap_or_default(),
+        file_length: audio.file_length.unwrap_or_default(),
+        media_type: MediaType::Audio,
+    })
 }
 
 /// Susun isi `Ctx::media` dan `Ctx::media_fetch` untuk satu pesan masuk.
@@ -299,17 +345,20 @@ pub fn ctx_media(
 ) -> (Option<IncomingMedia>, Option<Arc<dyn MediaFetch>>) {
     let trigger = MediaData::of(&m.message);
     let quoted = quoted_media_of(&m.message);
+    let quoted_audio = quoted_audio_of(&m.message);
     let info = trigger.as_ref().map(|d| d.info.clone());
     let fetch: Option<Arc<dyn MediaFetch>> = match client {
         Some(client)
             if trigger.is_some()
                 || quoted.is_some()
+                || quoted_audio.is_some()
                 || !recent.lock().unwrap_or_else(|e| e.into_inner()).is_empty() =>
         {
             Some(Arc::new(WaMediaFetch {
                 client,
                 trigger,
                 quoted,
+                quoted_audio,
                 indexed: Arc::clone(recent),
             }))
         }
@@ -483,5 +532,43 @@ mod tests {
         assert_eq!(q.direct_path(), Some("/v/t62/gambar"));
         // Pesan pemicunya sendiri teks: `Ctx::media` harus kosong.
         assert!(MediaData::of(&pesan).is_none());
+    }
+
+    #[test]
+    fn kutipan_sound_sticker_menyimpan_audio() {
+        let mut audio = wa::message::AudioMessage::default();
+        audio.mimetype = Some("audio/ogg; codecs=opus".to_string());
+        audio.media_key = Some(vec![1, 2, 3]);
+        audio.direct_path = Some("/v/audio".to_string());
+        audio.file_sha256 = Some(vec![4, 5]);
+        audio.file_enc_sha256 = Some(vec![6, 7]);
+        audio.file_length = Some(99);
+        let mut sticker = wa::message::StickerMessage::default();
+        sticker.audio = Some(wa::message::sticker_message::Audio::AudioMessage(Box::new(
+            audio,
+        )));
+        let mut inner = wa::Message::default();
+        inner.sticker_message = MessageField::some(sticker);
+        let mut wrapper = wa::message::FutureProofMessage::default();
+        wrapper.message = MessageField::some(inner);
+
+        let mut ci = wa::ContextInfo::default();
+        ci.quoted_message = MessageField::some({
+            let mut quoted = wa::Message::default();
+            quoted.audio_sticker_message = MessageField::some(wrapper);
+            quoted
+        });
+        let mut ext = wa::message::ExtendedTextMessage::default();
+        ext.text = Some(".swm Foto-AI".to_string());
+        ext.context_info = MessageField::some(ci);
+        let mut pesan = wa::Message::default();
+        pesan.extended_text_message = MessageField::some(ext);
+
+        let q = quoted_audio_of(&pesan).expect("audio sticker harus terbaca");
+        assert_eq!(q.info.kind, IncomingKind::Audio);
+        assert_eq!(q.info.mimetype.as_deref(), Some("audio/ogg; codecs=opus"));
+        assert_eq!(q.direct_path(), Some("/v/audio"));
+        assert_eq!(q.media_key(), Some([1u8, 2, 3].as_slice()));
+        assert_eq!(q.file_length(), Some(99));
     }
 }
