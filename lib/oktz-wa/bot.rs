@@ -508,6 +508,11 @@ impl PipelineWiring {
         let penjaga = Arc::clone(&manager);
         let h = tokio::spawn(async move { penjaga.jaga_memori().await });
         *self.jadibot_guard.lock().unwrap_or_else(|e| e.into_inner()) = Some(h);
+        let pemulih = Arc::clone(&manager);
+        tokio::spawn(async move {
+            tokio::time::sleep(std::time::Duration::from_secs(5)).await;
+            pemulih.pulihkan_semua().await;
+        });
         manager
     }
 

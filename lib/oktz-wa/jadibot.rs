@@ -263,6 +263,10 @@ fn siapkan_path_jadibot(owner: &str, number: &str) {
     }
 }
 
+fn creds_ada(owner: &str, number: &str) -> bool {
+    path_jadibot(owner, number).join("creds.json").is_file()
+}
+
 fn pecah_scope(scope: &str) -> Option<(&str, &str)> {
     let sisa = scope.strip_prefix("main:jadibot:")?;
     let (owner, number) = sisa.split_once(':')?;
@@ -404,6 +408,174 @@ impl JadibotManager {
 
     pub fn reserve(&self, owner: &str, number: &str) -> Result<(), Penolakan> {
         self.reserve_generation(owner, number).map(|_| ())
+    }
+
+    fn reserve_restore(&self, owner: &str, number: &str) -> Option<u64> {
+        let mut st = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        let scope = scope_jadibot(owner, number);
+        let key = format!("{owner}:{number}");
+        if st.aktif.contains_key(&scope)
+            || st.pairing.contains_key(&key)
+            || st.reservasi.contains_key(&key)
+            || st.kunci_nomor.contains_key(number)
+        {
+            return None;
+        }
+        let generation = st.generation + 1;
+        st.generation = generation;
+        st.reservasi.insert(key, (Instant::now(), generation));
+        st.kunci_nomor
+            .insert(number.to_string(), (Instant::now(), generation));
+        Some(generation)
+    }
+
+    pub async fn pulihkan_semua(self: &Arc<Self>) {
+        let entries: Vec<(String, String, String)> = self
+            .ctx
+            .settings_entry()
+            .get("jadibotSessions")
+            .and_then(Value::as_array)
+            .map(|arr| {
+                arr.iter()
+                    .filter_map(|e| {
+                        Some((
+                            e.get("owner")?.as_str()?.to_string(),
+                            e.get("number")?.as_str()?.to_string(),
+                            e.get("scope")
+                                .and_then(Value::as_str)
+                                .map(str::to_string)
+                                .unwrap_or_default(),
+                        ))
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+
+        for (owner, number, scope) in entries {
+            let scope = if scope.is_empty() {
+                scope_jadibot(&owner, &number)
+            } else {
+                scope
+            };
+            {
+                let st = self.state.lock().unwrap_or_else(|e| e.into_inner());
+                if st.aktif.contains_key(&scope)
+                    || st.pairing.contains_key(&format!("{owner}:{number}"))
+                    || st.reservasi.contains_key(&format!("{owner}:{number}"))
+                {
+                    continue;
+                }
+            }
+            if !creds_ada(&owner, &number) {
+                tracing::warn!(owner, number, "jadibot tanpa creds; entri dan folder dibersihkan");
+                let dir = path_jadibot(&owner, &number);
+                let _ = std::fs::remove_dir_all(&dir);
+                self.hapus_entri(&scope);
+                continue;
+            }
+            if let Err(e) = self.pulihkan_satu(&owner, &number).await {
+                tracing::warn!(error = %e, owner, number, "pulihkan jadibot gagal; sesi dipertahankan");
+            }
+        }
+    }
+
+    async fn pulihkan_satu(&self, owner: &str, number: &str) -> anyhow::Result<()> {
+        let Some(generation) = self.reserve_restore(owner, number) else {
+            anyhow::bail!("scope jadibot sedang aktif atau pairing");
+        };
+        let hasil = self.pulihkan_dengan_generation(owner, number, generation).await;
+        if hasil.is_err() {
+            self.lepas_reservation(owner, number, generation);
+        }
+        hasil
+    }
+
+    async fn pulihkan_dengan_generation(
+        &self,
+        owner: &str,
+        number: &str,
+        generation: u64,
+    ) -> anyhow::Result<()> {
+        use anyhow::Context as _;
+        let params = params_jadibot(self.ctx.path.clone(), owner, number, Arc::clone(&self.ctx));
+        let creds_path = params
+            .creds_path
+            .to_str()
+            .context("path creds jadibot tidak utf8")?
+            .to_string();
+        let store_path = params
+            .store_path
+            .to_str()
+            .context("path db jadibot tidak utf8")?
+            .to_string();
+        let store = crate::bot::prepare_store(&creds_path, &store_path).await?;
+        let (siap_tx, siap_rx) = tokio::sync::oneshot::channel();
+        let siap_tx = Arc::new(Mutex::new(Some(siap_tx)));
+        let (handle, ops) = crate::bot::connect_device_with_params(&params, store, move |_| {
+            let siap_tx = Arc::clone(&siap_tx);
+            async move {
+                if let Some(tx) = siap_tx.lock().unwrap_or_else(|e| e.into_inner()).take() {
+                    let _ = tx.send(());
+                }
+            }
+        })
+        .await
+        .context("buka koneksi jadibot")?;
+
+        let mut siap_rx = siap_rx;
+        let siap = match tokio::time::timeout(Duration::from_secs(60), &mut siap_rx).await {
+            Ok(Ok(())) => true,
+            _ => false,
+        };
+        if !siap {
+            tutup_sesi(
+                owner,
+                number,
+                Some(handle.client()),
+                Some(handle),
+                Some(ops),
+                false,
+            )
+            .await;
+            anyhow::bail!("koneksi jadibot tidak siap dalam 60 detik");
+        }
+
+        let scope = params.session_scope.clone();
+        let mut handle = Some(handle);
+        let mut ops = Some(ops);
+        let now = Instant::now();
+        let inserted = {
+            let mut st = self.state.lock().unwrap_or_else(|e| e.into_inner());
+            let key = format!("{owner}:{number}");
+            let milik = st
+                .reservasi
+                .get(&key)
+                .is_some_and(|(_, g)| *g == generation);
+            if milik {
+                st.reservasi.remove(&key);
+                st.kunci_nomor.remove(number);
+                st.aktif.insert(
+                    scope.clone(),
+                    Sesi {
+                        owner: owner.to_string(),
+                        number: number.to_string(),
+                        started: now,
+                        last_activity: now,
+                        generation,
+                        handle: handle.take(),
+                        client: None,
+                        ops: ops.take(),
+                    },
+                );
+            }
+            milik
+        };
+        if !inserted {
+            tutup_sesi(owner, number, None, handle, ops, false).await;
+            anyhow::bail!("reservation restore hilang");
+        }
+        simpan_entri(&self.ctx, &self.tulis, owner, number, &scope);
+        Ok(())
     }
 
     fn reserve_generation(&self, owner: &str, number: &str) -> Result<u64, Penolakan> {
@@ -1849,6 +2021,43 @@ mod tests {
         assert!(!pindahkan_dir(&lama, &baru).unwrap());
         assert_eq!(std::fs::read(baru.join("creds.json")).unwrap(), b"s");
         std::fs::remove_dir_all(&root).ok();
+    }
+
+    #[test]
+    fn reserve_restore_tidak_menghitung_entry_yang_dipulihkan() {
+        let m = manager_dengan_limit(1);
+        m.simpan_entri("6281", "6282", &scope_jadibot("6281", "6282"));
+        let g = m.reserve_restore("6281", "6282").expect("restore boleh");
+        m.lepas_reservation("6281", "6282", g);
+    }
+
+    #[test]
+    fn entri_dengan_creds_hilang_ditandai_yatim() {
+        let (owner, number) = nomor_unik();
+        let dir = path_jadibot(&owner, &number);
+        std::fs::create_dir_all(&dir).unwrap();
+        assert!(!creds_ada(&owner, &number));
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[tokio::test]
+    async fn restore_gagal_tidak_menghapus_creds_atau_entry() {
+        let m = manager_dengan_limit(8);
+        let (owner, number) = nomor_unik();
+        let dir = path_jadibot(&owner, &number);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("creds.json"), b"bukan json").unwrap();
+        m.simpan_entri(&owner, &number, &scope_jadibot(&owner, &number));
+        assert!(m.pulihkan_satu(&owner, &number).await.is_err());
+        assert!(dir.join("creds.json").exists(), "creds gagal restore tetap ada");
+        assert!(
+            !m.ctx.settings_entry()["jadibotSessions"]
+                .as_array()
+                .unwrap()
+                .is_empty(),
+            "entry tidak dihapus saat restore gagal"
+        );
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     #[tokio::test]
