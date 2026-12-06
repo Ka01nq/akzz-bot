@@ -6,6 +6,7 @@
 use oktz_plugin_api::{Ctx, EXIF_EMOJIS, MediaSource, Reply, StickerOpsi, plugin};
 
 use crate::search::applemusic::error_reply;
+use crate::sticker::saudio::webp_beranimasi;
 
 /// Kartu cara pakai saat tidak ada pesan yang di-reply.
 pub(crate) fn usage_card(prefix: &str) -> String {
@@ -50,7 +51,7 @@ pub(crate) fn is_video(bytes: &[u8]) -> bool {
 
 /// Tempel EXIF ke WebP, konversi gambar/video non-WebP
 /// dulu (pola `sticker::siapkan`). `Err` = cabang `catch` versi awal.
-fn siapkan(bytes: &[u8], packname: &str, author: &str) -> Result<Vec<u8>, String> {
+fn siapkan(bytes: &[u8], packname: &str, author: &str) -> Result<(Vec<u8>, bool), String> {
     let webp = if is_webp(bytes) {
         bytes.to_vec()
     } else if is_video(bytes) {
@@ -58,10 +59,10 @@ fn siapkan(bytes: &[u8], packname: &str, author: &str) -> Result<Vec<u8>, String
     } else {
         oktz_plugin_api::gambar_ke_stiker_webp(bytes, &[])?
     };
-    Ok(
-        oktz_plugin_api::tempel_metadata_stiker(&webp, packname, author, &EXIF_EMOJIS)
-            .unwrap_or(webp),
-    )
+    let animasi = webp_beranimasi(&webp);
+    let webp = oktz_plugin_api::tempel_metadata_stiker(&webp, packname, author, &EXIF_EMOJIS)
+        .unwrap_or(webp);
+    Ok((webp, animasi))
 }
 #[plugin(
     name = "swm",
@@ -118,10 +119,17 @@ pub fn swm(ctx: Ctx) -> Reply {
     }
 
     match siapkan(&bytes, &packname, &author) {
-        Ok(webp) => {
-            let opsi = StickerOpsi::gambar()
+        Ok((webp, animasi)) => {
+            let mut opsi = StickerOpsi::gambar()
                 .with_packname(packname)
-                .with_author(author);
+                .with_author(author)
+                .with_animated(animasi);
+            if let Ok(audio) = ctx.download_quoted_audio()
+                && !audio.is_empty()
+            {
+                opsi = opsi
+                    .with_audio(MediaSource::bytes(audio).with_mimetype("audio/ogg; codecs=opus"));
+            }
             Reply::sticker_opsi(MediaSource::bytes(webp).with_mimetype("image/webp"), opsi)
                 .with_reaction("✅")
         }
@@ -165,6 +173,42 @@ mod tests {
         }
     }
 
+    #[derive(Debug)]
+    struct UnduhAudio(Vec<u8>, Vec<u8>);
+
+    impl MediaFetch for UnduhAudio {
+        fn download(&self, _: MediaOrigin) -> Result<Vec<u8>, MediaError> {
+            Ok(self.0.clone())
+        }
+
+        fn download_quoted_audio(&self) -> Result<Vec<u8>, MediaError> {
+            Ok(self.1.clone())
+        }
+    }
+
+    fn webp_animasi() -> Vec<u8> {
+        let mut body = Vec::new();
+        body.extend_from_slice(b"VP8X");
+        body.extend_from_slice(&10u32.to_le_bytes());
+        body.extend_from_slice(&[0x12, 0, 0, 0, 0xff, 0, 0, 0xff, 0, 0]);
+        body.extend_from_slice(b"ANIM");
+        body.extend_from_slice(&6u32.to_le_bytes());
+        body.extend_from_slice(&[0; 6]);
+        body.extend_from_slice(b"ANMF");
+        body.extend_from_slice(&16u32.to_le_bytes());
+        body.extend_from_slice(&[0; 16]);
+        body.extend_from_slice(b"VP8L");
+        body.extend_from_slice(&5u32.to_le_bytes());
+        body.extend_from_slice(&[0x2f, 1, 2, 3, 4]);
+        body.push(0);
+        let mut out = Vec::new();
+        out.extend_from_slice(b"RIFF");
+        out.extend_from_slice(&(4 + body.len() as u32).to_le_bytes());
+        out.extend_from_slice(b"WEBP");
+        out.extend_from_slice(&body);
+        out
+    }
+
     fn quoted(kind: QuotedKind) -> Option<QuotedMessage> {
         Some(QuotedMessage {
             id: "MSG1".into(),
@@ -179,7 +223,7 @@ mod tests {
         })
     }
 
-    fn run(text: &str, q: Option<QuotedMessage>, fetch: Arc<Unduh>) -> Reply {
+    fn run(text: &str, q: Option<QuotedMessage>, fetch: Arc<dyn MediaFetch>) -> Reply {
         let ctx = Ctx {
             prefix: ".".into(),
             command: "swm".into(),
@@ -352,6 +396,45 @@ mod tests {
                 "harus bereaksi ✅"
             );
         }
+    }
+
+    #[test]
+    fn sound_sticker_mempertahankan_audio() {
+        let r = run(
+            "Foto-AI",
+            quoted(QuotedKind::Sticker),
+            Arc::new(UnduhAudio(webp_bytes(), b"opus".to_vec())),
+        );
+        let inner = match r.without_mutations() {
+            Reply::Reaction { reply, .. } => reply.as_ref(),
+            lain => lain,
+        };
+        let Reply::Sticker { opsi, .. } = inner else {
+            panic!("harus sticker, dapat {inner:?}");
+        };
+        let audio = opsi.audio.as_ref().expect("audio harus ikut");
+        assert_eq!(audio.mimetype(), Some("audio/ogg; codecs=opus"));
+        let MediaSource::Bytes { data, .. } = audio else {
+            panic!("audio harus bytes, dapat {audio:?}");
+        };
+        assert_eq!(&data[..], b"opus".as_slice());
+    }
+
+    #[test]
+    fn sticker_animasi_tetap_animasi() {
+        let r = run(
+            "Foto-AI",
+            quoted(QuotedKind::Sticker),
+            Arc::new(Unduh(Ok(webp_animasi()))),
+        );
+        let inner = match r.without_mutations() {
+            Reply::Reaction { reply, .. } => reply.as_ref(),
+            lain => lain,
+        };
+        let Reply::Sticker { opsi, .. } = inner else {
+            panic!("harus sticker, dapat {inner:?}");
+        };
+        assert!(opsi.animated);
     }
 
     #[test]

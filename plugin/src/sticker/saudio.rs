@@ -47,7 +47,7 @@ fn url_audio(teks: &str) -> Option<&str> {
 }
 
 /// `checkIsAnimatedWebp`: flag animasi VP8X atau chunk `ANIM`.
-fn webp_beranimasi(data: &[u8]) -> bool {
+pub(crate) fn webp_beranimasi(data: &[u8]) -> bool {
     if data.len() < 30 {
         return false;
     }
