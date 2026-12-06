@@ -4,10 +4,12 @@ use oktz_plugin_api::{Ctx, Reply, plugin};
 
 fn help(prefix: &str) -> String {
     format!(
-        "╭┈┈⬡「 🧹 *ᴄʟᴇᴀʀ sᴇssɪᴏɴ* 」\n┃\n┃ Hapus session basi: karantina lokal,\n┃ prune tabel kedaluwarsa, backup/legacy\n┃ Turso. Prekey & session aktif TIDAK disentuh.\n┃\n┃ Contoh: `{prefix}clearsessiondb`\n╰┈┈⬡",
+        "╭┈┈⬡「 🧹 *ᴄʟᴇᴀʀ sᴇssɪᴏɴ* 」\n┃\n┃ Hapus session basi: karantina lokal,\n┃ tabel kedaluwarsa, prekey rusak, sesi\n┃ yatim, child basi, DB jadibot, backup/\n┃ legacy Turso. Prekey & session aktif valid\n┃ TIDAK disentuh.\n┃\n┃ Contoh: `{prefix}clearsessiondb`\n╰┈┈⬡",
         prefix = prefix
     )
 }
+
+const ROOT_JADIBOT: &str = "storage/jadibot";
 
 /// Folder db session mengikuti binary (`src/main.rs::run`): `OKTZ_DB_DIR`
 /// atau `database/wa`. Bisa relatif (cwd launcher) atau absolut.
@@ -49,23 +51,21 @@ fn bersih_karantina(db_dir: &str, base: &str) -> (usize, Vec<String>) {
 }
 
 /// Prune SQLite lokal di thread + runtime sendiri, bukan `block_in_place`.
-fn prune_lokal(db_path: &str) -> Result<oktz_store::session_db::PruneReport, String> {
+fn bersih_db(db_path: &str) -> Result<oktz_wa::session_cleanup::CleanupReport, String> {
     let now = crate::common::now_ms() / 1000;
+    let path = db_path.to_string();
     std::thread::scope(|s| {
-        s.spawn(
-            move || -> Result<oktz_store::session_db::PruneReport, String> {
-                let rt = tokio::runtime::Builder::new_current_thread()
-                    .enable_all()
-                    .build()
-                    .map_err(|e| format!("runtime: {e}"))?;
-                rt.block_on(async move {
-                    oktz_store::session_db::prune_expired(db_path, now)
-                        .await
-                        .map(|r| r.unwrap_or_default())
-                        .map_err(|e| e.to_string())
-                })
-            },
-        )
+        s.spawn(move || -> Result<oktz_wa::session_cleanup::CleanupReport, String> {
+            let rt = tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .map_err(|e| format!("runtime: {e}"))?;
+            rt.block_on(async move {
+                oktz_wa::session_cleanup::bersihkan(&path, now)
+                    .await
+                    .map_err(|e| e.to_string())
+            })
+        })
         .join()
     })
     .map_err(|_| "thread prune panic".to_string())?
@@ -77,11 +77,83 @@ fn bersih_lokal(
 ) -> (
     usize,
     Vec<String>,
-    Result<oktz_store::session_db::PruneReport, String>,
+    Result<oktz_wa::session_cleanup::CleanupReport, String>,
 ) {
     let (n, gagal) = bersih_karantina(db_dir, base);
     let path = std::path::Path::new(db_dir).join(base);
-    (n, gagal, prune_lokal(&path.to_string_lossy()))
+    (n, gagal, bersih_db(&path.to_string_lossy()))
+}
+
+fn buang_folder_yatim(jalur: &std::path::Path, now: i64) -> bool {
+    if jalur.join("creds.json").exists() || jalur.join("session.db").exists() {
+        return false;
+    }
+    let mtime = std::fs::metadata(jalur)
+        .and_then(|m| m.modified())
+        .ok()
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .map(|d| d.as_secs() as i64);
+    if mtime.is_none_or(|t| now.saturating_sub(t) <= 3_600) {
+        return false;
+    }
+    std::fs::remove_dir_all(jalur).is_ok()
+}
+
+fn tambah_report(
+    total: &mut oktz_wa::session_cleanup::CleanupReport,
+    r: &oktz_wa::session_cleanup::CleanupReport,
+) {
+    total.msg_secrets += r.msg_secrets;
+    total.sent_messages += r.sent_messages;
+    total.pending_inbound += r.pending_inbound;
+    total.prekey_rusak += r.prekey_rusak;
+    total.identity_rusak += r.identity_rusak;
+    total.sesi_kosong += r.sesi_kosong;
+    total.sesi_yatim += r.sesi_yatim;
+    total.child_basi += r.child_basi;
+    total.registry_basi += r.registry_basi;
+    total.base_basi += r.base_basi;
+}
+
+fn bersih_jadibot(
+    root: &str,
+    now: i64,
+) -> (
+    usize,
+    usize,
+    oktz_wa::session_cleanup::CleanupReport,
+) {
+    let mut report = oktz_wa::session_cleanup::CleanupReport::default();
+    let mut db = 0usize;
+    let mut yatim = 0usize;
+    let Ok(owners) = std::fs::read_dir(root) else {
+        return (db, yatim, report);
+    };
+    for owner in owners.flatten() {
+        if !owner.file_type().is_ok_and(|t| t.is_dir()) {
+            continue;
+        }
+        let Ok(nomor) = std::fs::read_dir(owner.path()) else {
+            continue;
+        };
+        for sesi in nomor.flatten() {
+            if !sesi.file_type().is_ok_and(|t| t.is_dir()) {
+                continue;
+            }
+            let jalur = sesi.path();
+            if buang_folder_yatim(&jalur, now) {
+                yatim += 1;
+                continue;
+            }
+            if jalur.join("session.db").exists()
+                && let Ok(r) = bersih_db(&jalur.join("session.db").to_string_lossy())
+            {
+                db += 1;
+                tambah_report(&mut report, &r);
+            }
+        }
+    }
+    (db, yatim, report)
 }
 
 /// Hapus snapshot basi di Turso. `Ok(None)` = Turso tidak dikonfigurasi.
@@ -138,16 +210,24 @@ pub fn clearsessiondb(ctx: Ctx) -> Reply {
 
     let db_dir = dir_db_session();
     let (lokal, gagal, prune) = bersih_lokal(&db_dir, "oktz-run.db");
+    let mut total = oktz_wa::session_cleanup::CleanupReport::default();
 
     let mut laporan = vec![format!("┃ 📁 Karantina lokal dihapus: *{lokal}*")];
     match prune {
-        Ok(r) => {
-            laporan.push(format!("┃ 🗃️ msg_secrets: *{}*", r.msg_secrets));
-            laporan.push(format!("┃ 🗃️ sent_messages: *{}*", r.sent_messages));
-            laporan.push(format!("┃ 🗃️ pending_inbound: *{}*", r.pending_inbound));
-        }
+        Ok(r) => total = r,
         Err(e) => laporan.push(format!("┃ ⚠️ Prune lokal: {e}")),
     }
+    let now = crate::common::now_ms() as i64 / 1000;
+    let (db_jadibot, yatim_jadibot, laporan_jadibot) = bersih_jadibot(ROOT_JADIBOT, now);
+    tambah_report(&mut total, &laporan_jadibot);
+    laporan.push(format!("┃ 🗃️ msg_secrets: *{}*", total.msg_secrets));
+    laporan.push(format!("┃ 🗃️ sent_messages: *{}*", total.sent_messages));
+    laporan.push(format!("┃ 🗃️ pending_inbound: *{}*", total.pending_inbound));
+    laporan.push(format!("┃ 🗃️ prekey rusak: *{}*", total.prekey_rusak));
+    laporan.push(format!("┃ 🗃️ sesi yatim: *{}*", total.sesi_yatim));
+    laporan.push(format!("┃ 🗃️ child basi: *{}*", total.child_basi));
+    laporan.push(format!("┃ 🗃️ registry basi: *{}*", total.registry_basi));
+    laporan.push(format!("┃ 🗃️ DB jadibot: *{db_jadibot}* (folder yatim: *{yatim_jadibot}*)"));
     if !gagal.is_empty() {
         laporan.push(format!("┃ ⚠️ Gagal hapus: {}", gagal.join(", ")));
     }
@@ -192,6 +272,56 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         d
+    }
+
+    fn filetime_set(p: &std::path::Path, t: std::time::SystemTime) {
+        std::fs::File::open(p)
+            .unwrap()
+            .set_modified(t)
+            .unwrap();
+    }
+
+    #[test]
+    fn folder_tanpa_creds_dan_db_dihapus_hanya_jika_lama() {
+        let root = scratch("yatim-root");
+        let baru = root.join("a/1");
+        let lama = root.join("a/2");
+        std::fs::create_dir_all(&baru).unwrap();
+        std::fs::create_dir_all(&lama).unwrap();
+        assert!(!buang_folder_yatim(&baru, crate::common::now_ms() as i64 / 1000));
+        let umur = std::time::SystemTime::now() - std::time::Duration::from_secs(7200);
+        filetime_set(&lama, umur);
+        assert!(buang_folder_yatim(&lama, crate::common::now_ms() as i64 / 1000));
+        std::fs::remove_dir_all(&root).ok();
+    }
+
+    #[test]
+    fn creds_only_dan_pairing_inflight_tidak_dihapus() {
+        let root = scratch("aman-root");
+        let creds = root.join("b/3");
+        let pairing = root.join("b/4");
+        std::fs::create_dir_all(&creds).unwrap();
+        std::fs::create_dir_all(&pairing).unwrap();
+        std::fs::write(creds.join("creds.json"), b"x").unwrap();
+        std::fs::write(pairing.join("session.db"), b"x").unwrap();
+        assert!(!buang_folder_yatim(&creds, 0));
+        assert!(!buang_folder_yatim(&pairing, 0));
+        std::fs::remove_dir_all(&root).ok();
+    }
+
+    #[test]
+    fn balasan_memuat_kategori_baru() {
+        let _g = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let d = scratch("ui");
+        std::fs::write(d.join("oktz-run.db"), b"").unwrap();
+        unsafe { std::env::set_var("OKTZ_DB_DIR", &d) };
+        let r = clearsessiondb(ctx_of());
+        unsafe { std::env::remove_var("OKTZ_DB_DIR") };
+        let t = r.text_body().unwrap();
+        assert!(t.contains("prekey rusak"), "{t}");
+        assert!(t.contains("sesi yatim"), "{t}");
+        assert!(t.contains("child basi"), "{t}");
+        std::fs::remove_dir_all(&d).ok();
     }
 
     #[test]
@@ -250,7 +380,7 @@ mod tests {
         assert_eq!(lokal, 0, "tidak ada karantina");
         assert!(gagal.is_empty(), "{gagal:?}");
         let r = prune.expect("db kosong tetap harus diproses");
-        assert_eq!(r, oktz_store::session_db::PruneReport::default());
+        assert_eq!(r, oktz_wa::session_cleanup::CleanupReport::default());
         std::fs::remove_dir_all(&d).ok();
     }
 
