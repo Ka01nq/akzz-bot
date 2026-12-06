@@ -462,23 +462,19 @@ pub fn tempel_metadata_stiker(
         return Err("bukan WebP".to_string());
     }
     // Trim trailing slack (byte sisa di luar chunk terakhir). WA menolak
-    // "garbage bytes at end".
+    // "garbage bytes at end". RIFF size tidak dipercaya: sticker dari WA bisa
+    // membawa size 0/stale, dan memakainya akan memotong semua chunk.
     let mut end = 12usize;
-    let riff_size = u32::from_le_bytes([webp[4], webp[5], webp[6], webp[7]]) as usize;
-    let limit = (12 + riff_size).min(webp.len());
-    while end + 8 <= limit {
+    while end + 8 <= webp.len() {
         let size = u32::from_le_bytes([webp[end + 4], webp[end + 5], webp[end + 6], webp[end + 7]])
             as usize;
-        if end + 8 + size > limit {
+        let next = end + 8 + size + (size % 2);
+        if next > webp.len() {
             break;
         }
-        end += 8 + size + (size % 2);
+        end = next;
     }
-    let clean = if end < webp.len() && end >= 12 {
-        &webp[..end]
-    } else {
-        webp
-    };
+    let clean = &webp[..end];
     // Recompute chunks from clean bytes.
     let chunks = parse_chunks(clean).ok_or_else(|| "WebP rusak".to_string())?;
 
@@ -487,33 +483,42 @@ pub fn tempel_metadata_stiker(
         .any(|(id, p)| id == b"ALPH" || (id == b"VP8L" && p.len() >= 5 && (p[4] >> 4) & 1 == 1));
     let has_anim = chunks.iter().any(|(id, _)| id == b"ANIM" || id == b"ANMF");
 
-    let (width, height) = webp_dimensions(clean);
-
     let exif = exif_payload(&sticker_metadata_json(packname, author, emojis));
 
     let mut body: Vec<u8> = Vec::new();
-    if width > 0 && height > 0 {
-        // `Rubby-MD/lib/exif.js:185-197` — bit RFC: EXIF 0x08, alpha 0x10,
-        // animasi 0x02. VP8X lama (ffmpeg) di-OR 0x08 seperti `flags |= 0x08`.
-        let flags = chunks
-            .iter()
-            .find(|(id, _)| id == b"VP8X")
-            .and_then(|(_, p)| p.first().copied())
-            .map(|f| f | 0x08)
-            .unwrap_or(
-                0x08 | (if has_alpha { 0x10 } else { 0 }) | (if has_anim { 0x02 } else { 0 }),
-            );
-        let mut vp8x = vec![flags, 0, 0, 0];
-        let cw = (width.max(1) - 1).min(0x00FF_FFFF);
-        let ch = (height.max(1) - 1).min(0x00FF_FFFF);
-        vp8x.push((cw & 0xFF) as u8);
-        vp8x.push(((cw >> 8) & 0xFF) as u8);
-        vp8x.push(((cw >> 16) & 0xFF) as u8);
-        vp8x.push((ch & 0xFF) as u8);
-        vp8x.push(((ch >> 8) & 0xFF) as u8);
-        vp8x.push(((ch >> 16) & 0xFF) as u8);
-        put_chunk(&mut body, b"VP8X", &vp8x);
-    }
+    let vp8x_asli = chunks
+        .iter()
+        .find(|(id, _)| id == b"VP8X")
+        .map(|(_, payload)| payload.clone());
+    let vp8x = match vp8x_asli {
+        Some(mut payload) if payload.len() >= 10 => {
+            payload[0] |= 0x08;
+            payload
+        }
+        _ => {
+            let (width, height) = webp_dimensions(clean);
+            let (width, height) = if width > 0 && height > 0 {
+                (width, height)
+            } else {
+                (512, 512)
+            };
+            // `Rubby-MD/lib/exif.js:185-197` — bit RFC: EXIF 0x08, alpha 0x10,
+            // animasi 0x02.
+            let flags =
+                0x08 | (if has_alpha { 0x10 } else { 0 }) | (if has_anim { 0x02 } else { 0 });
+            let mut payload = vec![flags, 0, 0, 0];
+            let cw = (width.max(1) - 1).min(0x00FF_FFFF);
+            let ch = (height.max(1) - 1).min(0x00FF_FFFF);
+            payload.push((cw & 0xFF) as u8);
+            payload.push(((cw >> 8) & 0xFF) as u8);
+            payload.push(((cw >> 16) & 0xFF) as u8);
+            payload.push((ch & 0xFF) as u8);
+            payload.push(((ch >> 8) & 0xFF) as u8);
+            payload.push(((ch >> 16) & 0xFF) as u8);
+            payload
+        }
+    };
+    put_chunk(&mut body, b"VP8X", &vp8x);
     // copy non-exif/vp8x chunks (XMP dipertahankan — `Rubby-MD/lib/exif.js:179`)
     for (id, payload) in chunks
         .iter()
@@ -573,19 +578,17 @@ fn webp_dimensions(data: &[u8]) -> (u32, u32) {
 
 fn find_chunk(data: &[u8], id: &[u8; 4]) -> Option<usize> {
     let mut pos = 12usize;
-    let riff_size = if data.len() >= 8 {
-        u32::from_le_bytes([data[4], data[5], data[6], data[7]]) as usize
-    } else {
-        0
-    };
-    let limit = (12 + riff_size).min(data.len());
-    while pos + 8 <= limit {
+    while pos + 8 <= data.len() {
         if &data[pos..pos + 4] == id {
             return Some(pos);
         }
         let size = u32::from_le_bytes([data[pos + 4], data[pos + 5], data[pos + 6], data[pos + 7]])
             as usize;
-        pos += 8 + size + (size % 2);
+        let next = pos + 8 + size + (size % 2);
+        if next > data.len() {
+            return None;
+        }
+        pos = next;
     }
     None
 }
@@ -814,6 +817,33 @@ mod tests {
             vp8x[0], 0x1A,
             "VP8X ffmpeg 0x12 | EXIF 0x08 — `exif.js:188`"
         );
+    }
+
+    #[test]
+    fn vp8x_asli_dipertahankan_walau_riff_size_nol() {
+        let mut body = Vec::new();
+        let mut vp8x = vec![0x10, 0, 0, 0];
+        vp8x.extend_from_slice(&[0x63, 0, 0]);
+        vp8x.extend_from_slice(&[0x63, 0, 0]);
+        put_chunk(&mut body, b"VP8X", &vp8x);
+        put_chunk(&mut body, b"VP8L", &[0x2f, 1, 2, 3, 4]);
+        let mut input = Vec::new();
+        input.extend_from_slice(b"RIFF");
+        input.extend_from_slice(&0u32.to_le_bytes());
+        input.extend_from_slice(b"WEBP");
+        input.extend_from_slice(&body);
+
+        let out = tempel_metadata_stiker(&input, "P", "A", &["🤖"]).unwrap();
+        let chunks = parse_chunks(&out).unwrap();
+        let vp8x = chunks
+            .iter()
+            .find(|(id, _)| id == b"VP8X")
+            .map(|(_, payload)| payload)
+            .expect("VP8X asli harus dipertahankan");
+        assert_eq!(vp8x[0], 0x18, "flag EXIF ditambahkan, alpha dipertahankan");
+        assert_eq!(&vp8x[4..10], &[0x63, 0, 0, 0x63, 0, 0]);
+        assert!(chunks.iter().any(|(id, _)| id == b"VP8L"));
+        assert!(chunks.iter().any(|(id, _)| id == b"EXIF"));
     }
 
     #[test]
