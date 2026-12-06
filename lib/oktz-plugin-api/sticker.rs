@@ -444,10 +444,7 @@ fn parse_chunks(data: &[u8]) -> Option<Vec<([u8; 4], Vec<u8>)>> {
             return None;
         }
         chunks.push((id, data[start..end].to_vec()));
-        pos = end + (size % 2);
-        if pos > data.len() {
-            return None;
-        }
+        pos = (end + (size % 2)).min(data.len());
     }
     Some(chunks)
 }
@@ -468,11 +465,11 @@ pub fn tempel_metadata_stiker(
     while end + 8 <= webp.len() {
         let size = u32::from_le_bytes([webp[end + 4], webp[end + 5], webp[end + 6], webp[end + 7]])
             as usize;
-        let next = end + 8 + size + (size % 2);
-        if next > webp.len() {
+        let chunk_end = end + 8 + size;
+        if chunk_end > webp.len() {
             break;
         }
-        end = next;
+        end = (chunk_end + (size % 2)).min(webp.len());
     }
     let clean = &webp[..end];
     // Recompute chunks from clean bytes.
@@ -492,7 +489,8 @@ pub fn tempel_metadata_stiker(
         .map(|(_, payload)| payload.clone());
     let vp8x = match vp8x_asli {
         Some(mut payload) if payload.len() >= 10 => {
-            payload[0] |= 0x08;
+            payload[0] |=
+                0x08 | (if has_alpha { 0x10 } else { 0 }) | (if has_anim { 0x02 } else { 0 });
             payload
         }
         _ => {
@@ -540,6 +538,7 @@ fn webp_dimensions(data: &[u8]) -> (u32, u32) {
     // VP8X
     if let Some(pos) = find_chunk(data, b"VP8X")
         && pos + 18 <= data.len()
+        && u32::from_le_bytes([data[pos + 4], data[pos + 5], data[pos + 6], data[pos + 7]]) >= 10
     {
         let w =
             u32::from_le_bytes([data[pos + 12], data[pos + 13], data[pos + 14], 0]) & 0x00FF_FFFF;
@@ -550,6 +549,7 @@ fn webp_dimensions(data: &[u8]) -> (u32, u32) {
     // VP8 (lossy)
     if let Some(pos) = find_chunk(data, b"VP8 ")
         && pos + 20 <= data.len()
+        && u32::from_le_bytes([data[pos + 4], data[pos + 5], data[pos + 6], data[pos + 7]]) >= 10
     {
         let w = u16::from_le_bytes([data[pos + 14], data[pos + 15]]) as u32 & 0x3FFF;
         let h = u16::from_le_bytes([data[pos + 16], data[pos + 17]]) as u32 & 0x3FFF;
@@ -560,6 +560,7 @@ fn webp_dimensions(data: &[u8]) -> (u32, u32) {
     // VP8L
     if let Some(pos) = find_chunk(data, b"VP8L")
         && pos + 13 <= data.len()
+        && u32::from_le_bytes([data[pos + 4], data[pos + 5], data[pos + 6], data[pos + 7]]) >= 5
     {
         let bits = u32::from_le_bytes([
             data[pos + 9],
@@ -848,6 +849,81 @@ mod tests {
         assert!(chunks.iter().any(|(id, _)| id == b"ANMF"));
         assert!(chunks.iter().any(|(id, _)| id == b"VP8L"));
         assert!(chunks.iter().any(|(id, _)| id == b"EXIF"));
+    }
+
+    #[test]
+    fn chunk_terakhir_tanpa_pad_tidak_dibuang() {
+        let payload = [0x2f, 1, 2, 3, 4];
+        let mut body = Vec::new();
+        body.extend_from_slice(b"VP8L");
+        body.extend_from_slice(&(payload.len() as u32).to_le_bytes());
+        body.extend_from_slice(&payload);
+        let mut input = Vec::new();
+        input.extend_from_slice(b"RIFF");
+        input.extend_from_slice(&(4 + body.len() as u32).to_le_bytes());
+        input.extend_from_slice(b"WEBP");
+        input.extend_from_slice(&body);
+
+        let out = tempel_metadata_stiker(&input, "P", "A", &["🤖"]).unwrap();
+        let chunks = parse_chunks(&out).unwrap();
+        assert!(
+            chunks.iter().any(|(id, _)| id == b"VP8L"),
+            "chunk terakhir tanpa pad byte tidak boleh hilang"
+        );
+    }
+
+    #[test]
+    fn flag_animasi_dari_chunk_anim_ditambahkan() {
+        let mut body = Vec::new();
+        put_chunk(&mut body, b"VP8X", &[0x00, 0, 0, 0, 0x63, 0, 0, 0x63, 0, 0]);
+        put_chunk(&mut body, b"ANIM", &[0; 6]);
+        put_chunk(&mut body, b"ANMF", &[0; 16]);
+        put_chunk(&mut body, b"VP8L", &[0x2f, 1, 2, 3, 4]);
+        let mut input = Vec::new();
+        input.extend_from_slice(b"RIFF");
+        input.extend_from_slice(&(4 + body.len() as u32).to_le_bytes());
+        input.extend_from_slice(b"WEBP");
+        input.extend_from_slice(&body);
+
+        let out = tempel_metadata_stiker(&input, "P", "A", &["🤖"]).unwrap();
+        let chunks = parse_chunks(&out).unwrap();
+        let vp8x = chunks
+            .iter()
+            .find(|(id, _)| id == b"VP8X")
+            .map(|(_, payload)| payload)
+            .unwrap();
+        assert_eq!(vp8x[0] & 0x02, 0x02, "flag animasi dari ANIM/ANMF");
+        assert!(chunks.iter().any(|(id, _)| id == b"ANIM"));
+        assert!(chunks.iter().any(|(id, _)| id == b"ANMF"));
+    }
+
+    #[test]
+    fn vp8x_pendek_tidak_membaca_dimensi_dari_chunk_berikutnya() {
+        let mut body = Vec::new();
+        put_chunk(&mut body, b"VP8X", &[0x00, 0, 0]);
+        let bits = (10u32 - 1) | ((20u32 - 1) << 14);
+        let mut vp8l = vec![0x2f];
+        vp8l.extend_from_slice(&bits.to_le_bytes());
+        put_chunk(&mut body, b"VP8L", &vp8l);
+        let mut input = Vec::new();
+        input.extend_from_slice(b"RIFF");
+        input.extend_from_slice(&(4 + body.len() as u32).to_le_bytes());
+        input.extend_from_slice(b"WEBP");
+        input.extend_from_slice(&body);
+
+        let out = tempel_metadata_stiker(&input, "P", "A", &["🤖"]).unwrap();
+        let chunks = parse_chunks(&out).unwrap();
+        let vp8x = chunks
+            .iter()
+            .find(|(id, _)| id == b"VP8X")
+            .map(|(_, payload)| payload)
+            .unwrap();
+        assert_eq!(
+            &vp8x[4..7],
+            &[9, 0, 0],
+            "lebar dari VP8L, bukan header chunk"
+        );
+        assert_eq!(&vp8x[7..10], &[19, 0, 0], "tinggi dari VP8L");
     }
 
     #[test]
