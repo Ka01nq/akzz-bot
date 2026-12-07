@@ -1,6 +1,6 @@
 //! Toggle `groups[chat].notifOpenGroup`.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 use crate::group::notifclosegroup::{NotifToggle, notif_toggle};
 
@@ -32,7 +32,7 @@ mod tests {
     use super::*;
 
     use crate::group::notifclosegroup::ADMIN_ONLY;
-    use oktz_plugin_api::{Mutation, Participant};
+    use akzz_plugin_api::{Mutation, Participant};
     use serde_json::Value;
 
     fn run(group: Value, arg: Option<&str>) -> Reply {
@@ -45,7 +45,7 @@ mod tests {
             is_owner: true,
             args: arg.into_iter().map(String::from).collect(),
             group_data: group,
-            roster: oktz_plugin_api::registry::GroupRoster {
+            roster: akzz_plugin_api::registry::GroupRoster {
                 participants: vec![Participant {
                     jid: "628111@s.whatsapp.net".into(),
                     is_admin: false,
@@ -56,7 +56,7 @@ mod tests {
             },
             ..Default::default()
         };
-        (oktz_plugin_api::find("notifopengroup").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("notifopengroup").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -73,7 +73,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("notifopengroup").unwrap();
+        let p = akzz_plugin_api::find("notifopengroup").unwrap();
         assert_eq!(p.meta.name, "notifopengroup");
         assert_eq!(p.meta.alias, ["notifopen"]);
         assert_eq!(p.meta.category, "group");
@@ -89,7 +89,7 @@ mod tests {
     #[test]
     fn alias_resolves() {
         assert_eq!(
-            oktz_plugin_api::find("notifopen").unwrap().meta.name,
+            akzz_plugin_api::find("notifopen").unwrap().meta.name,
             "notifopengroup"
         );
     }
@@ -145,7 +145,7 @@ mod tests {
             args: vec!["on".into()],
             ..Default::default()
         };
-        let r = (oktz_plugin_api::find("notifopengroup").unwrap().handler)(ctx);
+        let r = (akzz_plugin_api::find("notifopengroup").unwrap().handler)(ctx);
         assert_eq!(text_of(&r), ADMIN_ONLY);
         assert!(r.mutations().is_empty());
     }

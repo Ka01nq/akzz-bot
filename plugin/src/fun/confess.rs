@@ -1,6 +1,6 @@
 //! Kirim pesan anonim ke seseorang (menfess).
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 const CONFESS_SESSION_PREFIX: &str = "confess:";
 
@@ -73,7 +73,7 @@ pub(crate) enum StatusWa {
 /// `Sock::ada_whatsapp` mengembalikan `Vec<AdaWhatsapp>`; daftar kosong
 /// berarti tidak ada entri untuk nomor itu — dipetakan
 /// [`StatusWa::BelumPasti`] (setara `exists === undefined`).
-pub(crate) fn cek_whatsapp(hasil: &[oktz_plugin_api::AdaWhatsapp], jid: &str) -> StatusWa {
+pub(crate) fn cek_whatsapp(hasil: &[akzz_plugin_api::AdaWhatsapp], jid: &str) -> StatusWa {
     match hasil.iter().find(|a| a.jid == jid) {
         Some(a) if a.ada => StatusWa::Terdaftar,
         Some(_) => StatusWa::TidakTerdaftar,
@@ -187,7 +187,7 @@ pub fn confess(ctx: Ctx) -> Reply {
 /// versi awal asli mengirim balasan ke `confessInfo.senderChat` (bukan `m.chat`),
 /// yang tidak dapat direplikasi dengan `Reply` karena semua balasan
 /// mengikuti `ctx.chat`. Sini hanya mengonfirmasi di chat saat ini.
-#[oktz_plugin_api::answer_handler]
+#[akzz_plugin_api::answer_handler]
 pub fn confess_reply(ctx: &Ctx) -> Option<Reply> {
     ctx.quoted()?;
 
@@ -224,7 +224,7 @@ pub fn confess_reply(ctx: &Ctx) -> Option<Reply> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{AdaWhatsapp, Sock, SockError};
+    use akzz_plugin_api::{AdaWhatsapp, Sock, SockError};
     use serde_json::Value;
     use std::sync::Arc;
 
@@ -251,7 +251,7 @@ mod tests {
             &self,
             _: &str,
             _: &[String],
-            _: oktz_plugin_api::AksiPeserta,
+            _: akzz_plugin_api::AksiPeserta,
         ) -> Result<(), SockError> {
             Err(SockError::baru("x"))
         }
@@ -314,7 +314,7 @@ mod tests {
             sock: Arc::new(SockGagal),
             ..Default::default()
         };
-        (oktz_plugin_api::find("confess").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("confess").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> String {
@@ -410,7 +410,7 @@ mod tests {
             ..Default::default()
         };
         assert_eq!(
-            text_of(&(oktz_plugin_api::find("confess").unwrap().handler)(ctx)),
+            text_of(&(akzz_plugin_api::find("confess").unwrap().handler)(ctx)),
             "Ih masa ngirim menfess buat diri sendiri sih kak? Kasih buat orang lain dong! 😂"
         );
     }

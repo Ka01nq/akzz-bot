@@ -1,6 +1,6 @@
 //! Mengatur variant tampilan goodbye message.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 
 const VARIANTS: &[(&str, &str, &str, &str)] = &[
     (
@@ -143,7 +143,7 @@ mod tests {
 
     #[test]
     fn meta_sama_dengan_js() {
-        let p = oktz_plugin_api::find("setgoodbyetype").unwrap();
+        let p = akzz_plugin_api::find("setgoodbyetype").unwrap();
         assert_eq!(p.meta.name, "setgoodbyetype");
         assert_eq!(
             p.meta.alias,
@@ -160,7 +160,7 @@ mod tests {
     fn setiap_alias_menunjuk_ke_plugin_ini() {
         for a in ["goodbyetype", "goodbyevariant", "goodbyestyle"] {
             assert_eq!(
-                oktz_plugin_api::find(a).unwrap().meta.name,
+                akzz_plugin_api::find(a).unwrap().meta.name,
                 "setgoodbyetype"
             );
         }

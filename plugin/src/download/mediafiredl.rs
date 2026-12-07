@@ -1,6 +1,6 @@
 //! Unduh file dari MediaFire.
 
-use oktz_plugin_api::{Ctx, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, MediaSource, Reply, plugin};
 use serde_json::Value;
 
 use crate::common::now_ms;
@@ -135,7 +135,7 @@ pub fn mediafiredl(ctx: Ctx) -> Reply {
 
     // melempar saat `link_download` kosong, jadi scraper itu
     // tidak pernah sampai ke pemeriksaan.
-    let Ok(value) = oktz_scraper::mediafire::mediafire(ctx.http.as_ref(), url) else {
+    let Ok(value) = akzz_scraper::mediafire::mediafire(ctx.http.as_ref(), url) else {
         return Reply::text(crate::common::error_template(&ctx)).with_reaction("🕕");
     };
     let result = hasil_dari(&value);
@@ -155,7 +155,7 @@ pub fn mediafiredl(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpCall, HttpError, HttpGet, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpCall, HttpError, HttpGet, HttpResponse};
     use std::sync::{Arc, Mutex};
 
     const SENDER: &str = "628111@s.whatsapp.net";
@@ -206,7 +206,7 @@ mod tests {
     }
 
     fn run(text: &str) -> Reply {
-        (oktz_plugin_api::find("mediafiredl").unwrap().handler)(ctx_http(stub(""), text))
+        (akzz_plugin_api::find("mediafiredl").unwrap().handler)(ctx_http(stub(""), text))
     }
 
     fn ctx_http(http: Arc<StubHttp>, text: &str) -> Ctx {
@@ -257,7 +257,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("mediafiredl").unwrap();
+        let p = akzz_plugin_api::find("mediafiredl").unwrap();
         assert_eq!(p.meta.name, "mediafiredl");
         assert_eq!(p.meta.alias, ["mfdl", "mediafire", "mf"]);
         assert_eq!(p.meta.category, "download");
@@ -274,7 +274,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["mfdl", "mediafire", "mf"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "mediafiredl");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "mediafiredl");
         }
     }
 
@@ -346,7 +346,7 @@ mod tests {
     fn the_scraper_failure_branch_is_the_error_template() {
         // Halaman tanpa tombol unduh → melempar, persis
         // terjadi kalau parsing HTML gagal di Node.
-        let r = (oktz_plugin_api::find("mediafiredl").unwrap().handler)(ctx_dengan(
+        let r = (akzz_plugin_api::find("mediafiredl").unwrap().handler)(ctx_dengan(
             "https://www.mediafire.com/file/xxx",
             "<html><body>kosong</body></html>",
         ));
@@ -363,7 +363,7 @@ mod tests {
     #[test]
     fn a_parsed_page_is_sent_as_a_document_named_by_get_file_name() {
         let http = stub(HALAMAN);
-        let r = (oktz_plugin_api::find("mediafiredl").unwrap().handler)(ctx_http(
+        let r = (akzz_plugin_api::find("mediafiredl").unwrap().handler)(ctx_http(
             http.clone(),
             "https://www.mediafire.com/file/xxx",
         ));
@@ -383,7 +383,7 @@ mod tests {
                 let src = media.as_ref().expect("sumber media harus terisi");
                 assert_eq!(
                     src,
-                    &oktz_plugin_api::MediaSource::Url {
+                    &akzz_plugin_api::MediaSource::Url {
                         url: "https://download.mediafire.com/a%20video.mp4?k=1".to_string(),
                         mimetype: Some("video/mp4".to_string()),
                     }

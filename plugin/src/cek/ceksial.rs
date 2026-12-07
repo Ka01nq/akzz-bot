@@ -1,7 +1,7 @@
 //! Cek tingkat kesialan 0-100%, lima ambang `>= 90/70/50/30`.
 
 use crate::common::{cek_reply, percent_101};
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 #[plugin(
     name = "ceksial",
@@ -54,7 +54,7 @@ mod tests {
     const SAMPLES: usize = 2_000;
 
     fn run(ctx: Ctx) -> Reply {
-        (oktz_plugin_api::find("ceksial").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("ceksial").unwrap().handler)(ctx)
     }
 
     fn base() -> Ctx {
@@ -91,7 +91,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("ceksial").unwrap();
+        let p = akzz_plugin_api::find("ceksial").unwrap();
         assert_eq!(p.meta.name, "ceksial");
         assert_eq!(p.meta.alias, ["sial", "apes"]);
         assert_eq!(p.meta.category, "cek");
@@ -109,7 +109,7 @@ mod tests {
     fn every_alias_resolves_to_this_plugin() {
         for key in ["ceksial", "sial", "apes"] {
             assert_eq!(
-                oktz_plugin_api::find(key).map(|p| p.meta.name.as_str()),
+                akzz_plugin_api::find(key).map(|p| p.meta.name.as_str()),
                 Some("ceksial"),
                 "key {key} salah resolve"
             );

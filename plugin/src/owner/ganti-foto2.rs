@@ -1,6 +1,6 @@
 //! Ganti gambar foto2.jpg.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 /// Judul kartu.
 const JUDUL: &str = "🖼️ *ɢᴀɴᴛɪ ꜰᴏᴛᴏ2.ᴊᴘɢ*";
@@ -46,9 +46,9 @@ pub fn ganti_foto2(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::IncomingMedia;
-    use oktz_plugin_api::berkas::{Berkas, BerkasPalsu};
-    use oktz_plugin_api::find;
+    use akzz_plugin_api::IncomingMedia;
+    use akzz_plugin_api::berkas::{Berkas, BerkasPalsu};
+    use akzz_plugin_api::find;
     use std::sync::Arc;
 
     const ME: &str = "628111@s.whatsapp.net";
@@ -59,15 +59,15 @@ mod tests {
         bytes: Vec<u8>,
     }
 
-    impl oktz_plugin_api::MediaFetch for StubFetch {
+    impl akzz_plugin_api::MediaFetch for StubFetch {
         fn download(
             &self,
-            _: oktz_plugin_api::MediaOrigin,
-        ) -> Result<Vec<u8>, oktz_plugin_api::MediaError> {
+            _: akzz_plugin_api::MediaOrigin,
+        ) -> Result<Vec<u8>, akzz_plugin_api::MediaError> {
             if self.ok {
                 Ok(self.bytes.clone())
             } else {
-                Err(oktz_plugin_api::MediaError {
+                Err(akzz_plugin_api::MediaError {
                     message: "gagal".into(),
                 })
             }
@@ -77,7 +77,7 @@ mod tests {
     fn run(is_image: bool, download_ok: bool) -> (Reply, Arc<BerkasPalsu>) {
         let media = if is_image {
             Some(IncomingMedia {
-                kind: oktz_plugin_api::IncomingKind::Image,
+                kind: akzz_plugin_api::IncomingKind::Image,
                 mimetype: Some("image/jpeg".into()),
                 file_name: None,
                 caption: String::new(),

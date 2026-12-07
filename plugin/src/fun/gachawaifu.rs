@@ -3,8 +3,8 @@
 //! Yang tidak bisa dicerminkan persis (semua ditandai `Keterbatasan:` di tempat
 //! pemakaiannya):
 
-use oktz_plugin_api::registry::{CardHeader, InteractiveButton};
-use oktz_plugin_api::{Ctx, MediaSource, Mutation, Reply, plugin};
+use akzz_plugin_api::registry::{CardHeader, InteractiveButton};
+use akzz_plugin_api::{Ctx, MediaSource, Mutation, Reply, plugin};
 use serde_json::{Map, Value};
 
 use crate::common::{
@@ -2046,7 +2046,7 @@ fn guide(prefix: &str) -> String {
 /// `getWaifuImage` — satu URL Pinterest acak
 /// `imageUrl`; `IMAGE_FALLBACK` kalau pencarian gagal atau kosong.
 fn gambar_waifu(ctx: &Ctx, keyword: &str, rng: &mut dyn FnMut() -> f64) -> String {
-    let Ok(urls) = oktz_scraper::rinn::pinterest(&*ctx.http, keyword, 5) else {
+    let Ok(urls) = akzz_scraper::rinn::pinterest(&*ctx.http, keyword, 5) else {
         return IMAGE_FALLBACK.to_string();
     };
     if urls.is_empty() {
@@ -2633,7 +2633,7 @@ pub fn gachawaifu(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
     use std::collections::VecDeque;
     use std::sync::Arc;
 
@@ -2783,7 +2783,7 @@ mod tests {
 
     #[test]
     fn meta_sesuai_config_js() {
-        let p = oktz_plugin_api::find("gachawaifu").unwrap();
+        let p = akzz_plugin_api::find("gachawaifu").unwrap();
         assert_eq!(p.meta.name, "gachawaifu");
         assert_eq!(
             p.meta.commands,
@@ -2815,7 +2815,7 @@ mod tests {
             "istriku",
         ] {
             assert_eq!(
-                oktz_plugin_api::find(key).map(|p| p.meta.name.as_str()),
+                akzz_plugin_api::find(key).map(|p| p.meta.name.as_str()),
                 Some("gachawaifu"),
                 "key {key} salah resolve"
             );

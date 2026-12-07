@@ -6,7 +6,7 @@
 //! `clan/clancreate.rs` untuk `clans` dan `rpg/guild.rs` untuk `guilds`. Bentuk isinya sama
 //! dengan versi awal, hanya lokasinya berbeda.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 
 use serde_json::{Map, Value};
 
@@ -809,8 +809,8 @@ fn strip_leading_ci(text: &str, prefix: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::registry::GroupRoster;
-    use oktz_plugin_api::{Participant, find};
+    use akzz_plugin_api::registry::GroupRoster;
+    use akzz_plugin_api::{Participant, find};
     use serde_json::Value;
 
     const CHAT: &str = "120363@g.us";

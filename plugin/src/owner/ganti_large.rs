@@ -1,6 +1,6 @@
 //! Ganti tiga aset gambar besar sekaligus.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 /// Folder tujuan.
 pub(crate) const FOLDER: &str = "assets/images";
@@ -18,7 +18,7 @@ pub(crate) fn pakai() -> String {
 
 /// `isImage`.
 fn is_image(ctx: &Ctx) -> bool {
-    ctx.is_media_kind(oktz_plugin_api::IncomingKind::Image)
+    ctx.is_media_kind(akzz_plugin_api::IncomingKind::Image)
         || ctx.quoted().is_some_and(|q| q.kind.is_image())
 }
 
@@ -95,8 +95,8 @@ pub fn ganti_large(ctx: Ctx) -> Reply {
 mod tests {
     use super::*;
     use crate::common::uji::{MediaStub, reaksi, teks};
-    use oktz_plugin_api::berkas::{Berkas, BerkasPalsu};
-    use oktz_plugin_api::{IncomingKind, IncomingMedia, MediaError};
+    use akzz_plugin_api::berkas::{Berkas, BerkasPalsu};
+    use akzz_plugin_api::{IncomingKind, IncomingMedia, MediaError};
     use std::sync::Arc;
 
     const ME: &str = "628111@s.whatsapp.net";
@@ -125,7 +125,7 @@ mod tests {
 
     #[test]
     fn meta_sama_dengan_js() {
-        let p = oktz_plugin_api::find("ganti-large.jpg").unwrap();
+        let p = akzz_plugin_api::find("ganti-large.jpg").unwrap();
         assert_eq!(p.meta.name, "ganti-large.jpg");
         assert_eq!(p.meta.alias, ["gantilarge", "setlarge"]);
         assert_eq!(

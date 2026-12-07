@@ -2,15 +2,15 @@
 //!
 //! `Keterbatasan:` inti plugin versi awal adalah loop piksel mentah sharp
 //! (`image.raw().toBuffer()` + rata-rata blok per `block` piksel,). `Gambar`
-//! (`oktz_plugin_api::gambar`) tidak membuka akses piksel mentah dan crate `image` bukan
-//! dependensi langsung `oktz-plugins` (`Cargo.toml` di luar jangkauan port ini), jadi
+//! (`akzz_plugin_api::gambar`) tidak membuka akses piksel mentah dan crate `image` bukan
+//! dependensi langsung `akzz-plugins` (`Cargo.toml` di luar jangkauan port ini), jadi
 //! render 1:1 mustahil. Yang diport: seluruh cabang validasi + `getBlock` persis versi
 //! awal; langkah pixelate jatuh ke cabang `catch` versi awal.
 //!
 //! `Keterbatasan:` reaksi `🕕` hilang — `Reply` hanya membawa satu reaksi; yang dipegang
 //! reaksi catch (`☢`).
 
-use oktz_plugin_api::{Ctx, IncomingKind, Reply, plugin};
+use akzz_plugin_api::{Ctx, IncomingKind, Reply, plugin};
 
 /// `Math.min(Math.max(Number(level) || 12, 1), 40)`,
 /// lalu `41 - value`.
@@ -167,7 +167,7 @@ pub fn topixel(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{
+    use akzz_plugin_api::{
         IncomingMedia, MediaError, MediaFetch, MediaOrigin, QuotedKind, QuotedMessage,
     };
     use std::sync::Arc;
@@ -205,7 +205,7 @@ mod tests {
     }
 
     fn run(ctx: Ctx) -> Reply {
-        (oktz_plugin_api::find("topixel").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("topixel").unwrap().handler)(ctx)
     }
 
     fn teks(r: &Reply) -> String {
@@ -224,7 +224,7 @@ mod tests {
 
     #[test]
     fn meta_dan_alias_sesuai_js() {
-        let p = oktz_plugin_api::find("topixel").unwrap();
+        let p = akzz_plugin_api::find("topixel").unwrap();
         assert_eq!(p.meta.name, "topixel");
         assert_eq!(p.meta.alias, ["pixelate", "pixelart"]);
         assert_eq!(p.meta.category, "canvas");
@@ -237,7 +237,7 @@ mod tests {
         assert_eq!(p.meta.cooldown, 10);
         assert_eq!(p.meta.energi, 2);
         for k in ["topixel", "pixelate", "pixelart"] {
-            assert_eq!(oktz_plugin_api::find(k).unwrap().meta.name, "topixel");
+            assert_eq!(akzz_plugin_api::find(k).unwrap().meta.name, "topixel");
         }
     }
 

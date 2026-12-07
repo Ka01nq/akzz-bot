@@ -1,15 +1,16 @@
 [package]
-name = "oktz-plugins"
+name = "akzz-plugins"
 version.workspace = true
+authors.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 
 [dependencies]
-oktz-plugin-api = { path = "../lib/oktz-plugin-api" }
+akzz-plugin-api = { path = "../lib/akzz-plugin-api" }
 tracing.workspace = true
 # Scraper hasil port `src/scraper/` JS. Plugin memanggil crate ini, bukan
 # menyalin logikanya — supaya hanya ada satu versi tiap scraper.
-oktz-scraper = { path = "../lib/oktz-scraper" }
+akzz-scraper = { path = "../lib/akzz-scraper" }
 # `#[plugin]` memancarkan `linkme::distributed_slice`, jadi crate yang memakai
 # macro WAJIB punya linkme sebagai direct dependency.
 linkme = "0.3"
@@ -21,10 +22,10 @@ sha2 = "0.11"
 # Tipe `Value` hanya, untuk baca state tersimpan lewat `Ctx::user_field` /
 # `group_field`. Tidak ada I/O store di crate ini.
 serde_json.workspace = true
-# `.clearsession`: hapus snapshot basi di Turso (helper murni di oktz-store).
-oktz-store = { path = "../lib/oktz-store" }
-oktz-core = { path = "../lib/oktz-core" }
-oktz-wa = { path = "../lib/oktz-wa" }
+# `.clearsession`: hapus snapshot basi di Turso (helper murni di akzz-store).
+akzz-store = { path = "../lib/akzz-store" }
+akzz-core = { path = "../lib/akzz-core" }
+akzz-wa = { path = "../lib/akzz-wa" }
 image = { version = "0.24", default-features = false, features = ["jpeg", "png", "webp", "gif", "webp-encoder"] }
 ab_glyph = "0.2"
 tokio = { version = "1.53", features = ["rt", "macros"] }

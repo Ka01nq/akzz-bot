@@ -1,6 +1,6 @@
 //! Sakelar ubah gambar/video jadi sticker.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 
 const ALREADY_ON: &str = "🖼️ *ᴀᴜᴛᴏsᴛɪᴄᴋᴇʀ*\n\n> Sudah aktif!";
 const ALREADY_OFF: &str = "🖼️ *ᴀᴜᴛᴏsᴛɪᴄᴋᴇʀ*\n\n> Sudah nonaktif!";
@@ -80,7 +80,7 @@ mod tests {
             group_data: group,
             ..Default::default()
         };
-        (oktz_plugin_api::find("autosticker").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("autosticker").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -100,7 +100,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("autosticker").unwrap();
+        let p = akzz_plugin_api::find("autosticker").unwrap();
         assert_eq!(p.meta.name, "autosticker");
         assert_eq!(p.meta.alias, ["autostiker", "as"]);
         assert_eq!(p.meta.category, "group");
@@ -122,7 +122,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["autostiker", "as"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "autosticker");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "autosticker");
         }
     }
 
@@ -154,7 +154,7 @@ mod tests {
             is_group: true,
             ..Default::default()
         };
-        let r = (oktz_plugin_api::find("autosticker").unwrap().handler)(ctx);
+        let r = (akzz_plugin_api::find("autosticker").unwrap().handler)(ctx);
         assert!(text_of(&r).contains("`!autosticker on`"), "{}", text_of(&r));
         assert!(!text_of(&r).contains("`.autosticker"));
     }

@@ -6,7 +6,7 @@
 //! `sock.updateProfilePicture`. `Ctx` juga tidak membawa flag "pesan yang dipicu adalah
 //! gambar", jadi cabang `m.isImage` tidak punya sumber.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 pub(crate) const NO_IMAGE: &str = "⚠️ *ᴄᴀʀᴀ ᴘᴀᴋᴀɪ*\n\n\
      > Reply gambar + `{}setppgc`\n\
@@ -41,7 +41,7 @@ pub fn setppgc(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{QuotedKind, QuotedMessage};
+    use akzz_plugin_api::{QuotedKind, QuotedMessage};
 
     fn quoted(kind: QuotedKind) -> QuotedMessage {
         QuotedMessage {
@@ -67,7 +67,7 @@ mod tests {
             quoted: q,
             ..Default::default()
         };
-        (oktz_plugin_api::find("setppgc").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("setppgc").unwrap().handler)(ctx)
     }
 
     fn body(r: &Reply) -> &str {
@@ -76,7 +76,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("setppgc").unwrap();
+        let p = akzz_plugin_api::find("setppgc").unwrap();
         assert_eq!(p.meta.name, "setppgc");
         assert_eq!(p.meta.alias, ["setprofilegc", "setppgroup", "setppgrup"]);
         assert_eq!(p.meta.category, "group");
@@ -93,7 +93,7 @@ mod tests {
     fn every_alias_resolves_back_to_this_plugin() {
         for a in ["setprofilegc", "setppgroup", "setppgrup"] {
             assert_eq!(
-                oktz_plugin_api::find(a).map(|p| p.meta.name.as_str()),
+                akzz_plugin_api::find(a).map(|p| p.meta.name.as_str()),
                 Some("setppgc")
             );
         }

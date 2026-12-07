@@ -2,7 +2,7 @@
 //!
 //! `Keterbatasan:` inti plugin versi awal adalah render pixel `@napi-rs/canvas` 1080x1080
 //! (background kode Python acak, gradien radial, avatar lingkaran dari gambar yang diunduh,
-//! teks melingkar, badge crown/leaf/blue tick). `Kanvas` (`oktz_plugin_api::kanvas`) tidak
+//! teks melingkar, badge crown/leaf/blue tick). `Kanvas` (`akzz_plugin_api::kanvas`) tidak
 //! punya compositing gambar/gradien radial terhadap gambar/font ganda, dan `Gambar` tidak
 //! membuka akses piksel mentah — render 1:1 mustahil tanpa dependensi baru (`Cargo.toml` di
 //! luar jangkauan port ini). Yang diport: seluruh cabang sebelum render persis versi awal
@@ -11,7 +11,7 @@
 //! `Keterbatasan:` reaksi `🕕` hilang — `Reply` hanya membawa satu reaksi; yang dipegang
 //! reaksi catch (`❌`).
 
-use oktz_plugin_api::{Ctx, IncomingKind, Reply, plugin};
+use akzz_plugin_api::{Ctx, IncomingKind, Reply, plugin};
 
 /// Kartu saat nama kosong.
 pub(crate) fn help(prefix: &str) -> String {
@@ -123,8 +123,8 @@ pub fn fakedev7(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::sock::{AdaWhatsapp, AksiPeserta};
-    use oktz_plugin_api::{
+    use akzz_plugin_api::sock::{AdaWhatsapp, AksiPeserta};
+    use akzz_plugin_api::{
         HttpBody, HttpCall, HttpError, HttpResponse, MediaError, MediaFetch, MediaOrigin,
         QuotedKind, QuotedMessage, Sock, SockError,
     };
@@ -138,7 +138,7 @@ mod tests {
         pp: Option<Vec<u8>>,
     }
 
-    impl oktz_plugin_api::HttpGet for StubHttp {
+    impl akzz_plugin_api::HttpGet for StubHttp {
         fn call(&self, req: &HttpCall) -> Result<HttpResponse, HttpError> {
             let isi = if req.url.contains("pp.example") {
                 self.pp.clone().unwrap_or_default()
@@ -275,7 +275,7 @@ mod tests {
     }
 
     fn run(ctx: Ctx) -> Reply {
-        (oktz_plugin_api::find("fakedev7").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("fakedev7").unwrap().handler)(ctx)
     }
 
     fn teks(r: &Reply) -> String {
@@ -294,7 +294,7 @@ mod tests {
 
     #[test]
     fn meta_sesuai_config_js() {
-        let p = oktz_plugin_api::find("fakedev7").unwrap();
+        let p = akzz_plugin_api::find("fakedev7").unwrap();
         assert_eq!(p.meta.name, "fakedev7");
         assert!(p.meta.alias.is_empty());
         assert_eq!(p.meta.category, "canvas");
@@ -337,7 +337,7 @@ mod tests {
     #[test]
     fn unduhan_gagal_membalas_error_template_tanpa_reaksi() {
         let mut ctx = ctx_of("Misaki");
-        ctx.media = Some(oktz_plugin_api::IncomingMedia {
+        ctx.media = Some(akzz_plugin_api::IncomingMedia {
             kind: IncomingKind::Image,
             mimetype: Some("image/jpeg".into()),
             file_name: None,

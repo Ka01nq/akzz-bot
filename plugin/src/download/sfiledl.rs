@@ -1,6 +1,6 @@
 //! Unduh file dari Sfile.mobi.
 
-use oktz_plugin_api::{Ctx, HttpCall, HttpGet, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, HttpCall, HttpGet, MediaSource, Reply, plugin};
 use serde_json::Value;
 
 use crate::common::host_dari;
@@ -115,7 +115,7 @@ enum ResolveFailure {
 /// `neoxr`. `aggregator.hit` melewati
 /// aggregator tanpa request bila key kosong.
 fn resolve_sfile(http: &dyn HttpGet, url: &str, apikey: &str) -> Result<SfileData, ResolveFailure> {
-    if let Ok(body) = oktz_scraper::sfiledl::sfile(http, url)
+    if let Ok(body) = akzz_scraper::sfiledl::sfile(http, url)
         && let Ok(data) = normalize_sfile(&body)
     {
         return Ok(data);
@@ -189,8 +189,8 @@ pub fn sfiledl(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::find;
-    use oktz_plugin_api::{HttpBody, HttpCall, HttpError, HttpResponse};
+    use akzz_plugin_api::find;
+    use akzz_plugin_api::{HttpBody, HttpCall, HttpError, HttpResponse};
     use std::sync::{Arc, Mutex};
 
     const SENDER: &str = "628111@s.whatsapp.net";
@@ -357,7 +357,7 @@ mod tests {
         }
     }
 
-    impl oktz_plugin_api::HttpGet for StubSfile {
+    impl akzz_plugin_api::HttpGet for StubSfile {
         fn get(&self, url: &str) -> Result<HttpResponse, HttpError> {
             self.seen.lock().unwrap().push(url.to_string());
             let mut antrean = self.halaman.lock().unwrap();
@@ -368,7 +368,7 @@ mod tests {
             };
             Ok(HttpResponse {
                 status: 200,
-                body: oktz_plugin_api::HttpBody::Bytes {
+                body: akzz_plugin_api::HttpBody::Bytes {
                     data: std::sync::Arc::from(teks.into_bytes()),
                     mimetype: None,
                 },
@@ -388,7 +388,7 @@ mod tests {
         fn post_multipart(
             &self,
             _: &str,
-            _: &[(&str, oktz_plugin_api::HttpBody)],
+            _: &[(&str, akzz_plugin_api::HttpBody)],
         ) -> Result<HttpResponse, HttpError> {
             Err(HttpError {
                 message: "cuma GET".into(),
@@ -415,7 +415,7 @@ mod tests {
         }
     }
 
-    impl oktz_plugin_api::HttpGet for StubAggregate {
+    impl akzz_plugin_api::HttpGet for StubAggregate {
         fn get(&self, url: &str) -> Result<HttpResponse, HttpError> {
             self.call(&HttpCall::get(url))
         }
@@ -624,14 +624,14 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "uji jaringan Sfile; set OKTZ_TEST_SFILE_URL dan APIKEY_NEOXR bila perlu"]
+    #[ignore = "uji jaringan Sfile; set AKZZ_TEST_SFILE_URL dan APIKEY_NEOXR bila perlu"]
     fn live_sfiledl_mengambil_dokumen() {
         // Uji live padanan.
         use crate::download::live_test::{assert_media, env_required, live_ctx};
 
-        let url = env_required("OKTZ_TEST_SFILE_URL");
+        let url = env_required("AKZZ_TEST_SFILE_URL");
         let (http, ctx) = live_ctx("sfiledl", &url, vec![url.clone()]);
-        let reply = (oktz_plugin_api::find("sfiledl").unwrap().handler)(ctx);
+        let reply = (akzz_plugin_api::find("sfiledl").unwrap().handler)(ctx);
         assert_media(&reply, &["document"], &http);
     }
 }

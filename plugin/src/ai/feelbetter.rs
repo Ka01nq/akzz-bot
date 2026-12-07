@@ -4,7 +4,7 @@
 //! punya setter header per-request), jadi `makeMemoryId()` sengaja tidak ditulis — id-nya
 //! cuma dipakai untuk header itu. `saluranCtx()` juga tidak ada padanannya di `Reply`.
 
-use oktz_plugin_api::{Ctx, HttpGet, Reply, plugin};
+use akzz_plugin_api::{Ctx, HttpGet, Reply, plugin};
 use serde_json::Value;
 
 use super::aiassist::{AiFailure, clip, failed};
@@ -123,7 +123,7 @@ pub fn feelbetter(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpResponse};
     use std::sync::{Arc, Mutex};
 
     #[derive(Debug)]
@@ -147,7 +147,7 @@ mod tests {
         }
         fn respond(&self) -> Result<HttpResponse, HttpError> {
             let Some(text) = &self.resp else {
-                return Err(oktz_plugin_api::HttpError {
+                return Err(akzz_plugin_api::HttpError {
                     message: "offline".into(),
                 });
             };
@@ -197,7 +197,7 @@ mod tests {
             http,
             ..Default::default()
         };
-        (oktz_plugin_api::find("feelbetter").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("feelbetter").unwrap().handler)(ctx)
     }
 
     fn body(r: &Reply) -> &str {
@@ -206,7 +206,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("feelbetter").unwrap();
+        let p = akzz_plugin_api::find("feelbetter").unwrap();
         assert_eq!(p.meta.name, "feelbetter");
         assert_eq!(p.meta.alias, ["feelbetterbot", "healing"]);
         assert_eq!(p.meta.category, "ai");
@@ -226,7 +226,7 @@ mod tests {
     fn every_alias_resolves_to_this_plugin() {
         for k in ["feelbetter", "feelbetterbot", "healing"] {
             assert_eq!(
-                oktz_plugin_api::find(k).map(|p| p.meta.name.as_str()),
+                akzz_plugin_api::find(k).map(|p| p.meta.name.as_str()),
                 Some("feelbetter"),
                 "key {k} salah resolve"
             );

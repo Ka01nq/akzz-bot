@@ -13,7 +13,7 @@
 //! `Keterbatasan:` reaksi pertama (`🕕`) tidak ikut: `Reply::Reaction` hanya satu emoji, dan
 //! reaksi terakhir yang menandai hasil akhir — sama seperti `search/android1.rs`.
 
-use oktz_plugin_api::{Ctx, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, MediaSource, Reply, plugin};
 use serde_json::Value;
 
 use crate::common::js_truthy;
@@ -101,7 +101,7 @@ pub fn android1_get(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
     use std::sync::{Arc, Mutex};
 
     #[derive(Debug)]
@@ -131,7 +131,7 @@ mod tests {
             let body = self
                 .body
                 .clone()
-                .ok_or_else(|| oktz_plugin_api::HttpError {
+                .ok_or_else(|| akzz_plugin_api::HttpError {
                     message: "offline".into(),
                 })?;
             Ok(HttpResponse {
@@ -169,7 +169,7 @@ mod tests {
             http,
             ..Default::default()
         };
-        (oktz_plugin_api::find("android1-get").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("android1-get").unwrap().handler)(ctx)
     }
 
     fn body_of(r: &Reply) -> String {
@@ -191,7 +191,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("android1-get").unwrap();
+        let p = akzz_plugin_api::find("android1-get").unwrap();
         assert_eq!(p.meta.name, "android1-get");
         assert_eq!(p.meta.alias, ["an1get", "an1dl"]);
         assert_eq!(p.meta.category, "search");
@@ -209,7 +209,7 @@ mod tests {
     fn every_alias_resolves_to_this_plugin() {
         for a in ["an1get", "an1dl"] {
             assert_eq!(
-                oktz_plugin_api::find(a).unwrap().meta.name,
+                akzz_plugin_api::find(a).unwrap().meta.name,
                 "android1-get",
                 "alias {a}"
             );

@@ -7,7 +7,7 @@
 //! buatquotes;` di `src/canvas/mod.rs` secara manual (mod.rs milik plugin lain — dilarang
 //! menyentuh per brief).
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 #[cfg(test)]
 const CANVAS_WIDTH: u32 = 1254;
@@ -152,7 +152,7 @@ mod tests {
 
     #[test]
     fn meta_dan_alias() {
-        let p = oktz_plugin_api::find("buatquotes").unwrap();
+        let p = akzz_plugin_api::find("buatquotes").unwrap();
         assert_eq!(p.meta.name, "buatquotes");
         assert_eq!(p.meta.alias, ["bq", "quoteanime", "animequote"]);
         assert_eq!(p.meta.category, "canvas");

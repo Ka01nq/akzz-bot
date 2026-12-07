@@ -1,6 +1,6 @@
 //! Ubah foto menjadi gaya anime/Ghibli Studio lewat
 
-use oktz_plugin_api::{Ctx, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, MediaSource, Reply, plugin};
 
 const PROMPT: &str = "Transform this image into Studio Ghibli anime style. \n\
 Make the characters look like they belong in a Ghibli movie with soft colors, \n\
@@ -41,10 +41,10 @@ fn ambil_buffer(ctx: &Ctx) -> Option<Vec<u8>> {
     is_bot_admin = false
 )]
 pub fn toanime(ctx: Ctx) -> Reply {
-    let is_image = ctx.is_media_kind(oktz_plugin_api::IncomingKind::Image)
+    let is_image = ctx.is_media_kind(akzz_plugin_api::IncomingKind::Image)
         || ctx
             .quoted()
-            .is_some_and(|q| matches!(q.kind, oktz_plugin_api::QuotedKind::Image));
+            .is_some_and(|q| matches!(q.kind, akzz_plugin_api::QuotedKind::Image));
 
     if !is_image {
         return Reply::text(help(&ctx.prefix));
@@ -58,7 +58,7 @@ pub fn toanime(ctx: Ctx) -> Reply {
     };
 
     let jam = || Reply::None.with_reaction("🕕");
-    match oktz_scraper::seaart::live3d(ctx.http.as_ref(), &buffer, PROMPT) {
+    match akzz_scraper::seaart::live3d(ctx.http.as_ref(), &buffer, PROMPT) {
         Ok(gambar) => Reply::sequence(vec![
             jam(),
             Reply::None.with_reaction("✅"),
@@ -76,7 +76,7 @@ pub fn toanime(ctx: Ctx) -> Reply {
 mod tests {
     use super::*;
     use crate::common::uji::{HttpRangkaian, MediaStub, alur_live3d, reaksi, teks};
-    use oktz_plugin_api::{IncomingKind, IncomingMedia, MediaError, QuotedKind, QuotedMessage};
+    use akzz_plugin_api::{IncomingKind, IncomingMedia, MediaError, QuotedKind, QuotedMessage};
     use std::sync::Arc;
 
     const ME: &str = "628111@s.whatsapp.net";

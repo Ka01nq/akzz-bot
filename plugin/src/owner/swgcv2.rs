@@ -1,7 +1,7 @@
 //! Post Group Status V2 ke grup pilihan.
 
-use oktz_plugin_api::registry::{CardList, CardRow, CardSection, InteractiveButton};
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::registry::{CardList, CardRow, CardSection, InteractiveButton};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 use serde_json::Value;
 
 /// Teks bantuan.
@@ -115,9 +115,9 @@ pub fn swgcv2(ctx: Ctx) -> Reply {
     let quoted_gambar = ctx.quoted().is_some_and(|q| q.kind.is_image());
     let quoted_video = ctx.quoted().is_some_and(|q| q.kind.is_video());
     let quoted_audio = ctx.quoted().is_some_and(|q| q.kind.is_audio());
-    let trigger_gambar = ctx.is_media_kind(oktz_plugin_api::IncomingKind::Image);
-    let trigger_video = ctx.is_media_kind(oktz_plugin_api::IncomingKind::Video);
-    let trigger_audio = ctx.is_media_kind(oktz_plugin_api::IncomingKind::Audio);
+    let trigger_gambar = ctx.is_media_kind(akzz_plugin_api::IncomingKind::Image);
+    let trigger_video = ctx.is_media_kind(akzz_plugin_api::IncomingKind::Video);
+    let trigger_audio = ctx.is_media_kind(akzz_plugin_api::IncomingKind::Audio);
 
     let gambar = quoted_gambar || trigger_gambar;
     let video = quoted_video || trigger_video;
@@ -202,7 +202,7 @@ mod tests {
 
     #[test]
     fn meta_dan_alias_sama_dengan_js() {
-        let p = oktz_plugin_api::find("swgcv2").unwrap();
+        let p = akzz_plugin_api::find("swgcv2").unwrap();
         assert_eq!(p.meta.name, "swgcv2");
         assert_eq!(p.meta.alias, ["statusgrupv2"]);
         assert_eq!(p.meta.category, "owner");

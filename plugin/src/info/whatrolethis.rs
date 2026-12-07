@@ -1,6 +1,6 @@
 //! Syarat akses tiap command dari registry.
 
-use oktz_plugin_api::{Ctx, PluginMeta, Reply, plugin};
+use akzz_plugin_api::{Ctx, PluginMeta, Reply, plugin};
 use serde_json::Value;
 
 use crate::common::{js_truthy, render_probe};
@@ -66,7 +66,7 @@ pub fn whatrolethis(ctx: Ctx) -> Reply {
     }
     let overrides = ctx.setting("capprem").and_then(Value::as_object);
     let body = render_probe(HEADER, &ctx.args, |name| {
-        match oktz_plugin_api::find(name) {
+        match akzz_plugin_api::find(name) {
             Some(p) => {
                 // `overrides[name] !== undefined ? overrides[name]: isPremium`
                 let premium = overrides
@@ -83,7 +83,7 @@ pub fn whatrolethis(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::Ctx;
+    use akzz_plugin_api::Ctx;
     use serde_json::Value;
 
     fn run(args: &[&str]) -> String {
@@ -107,11 +107,11 @@ mod tests {
             settings,
             ..Default::default()
         };
-        (oktz_plugin_api::find("whatrolethis").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("whatrolethis").unwrap().handler)(ctx)
     }
 
     fn meta_of(name: &str) -> PluginMeta {
-        oktz_plugin_api::find(name).unwrap().meta.clone()
+        akzz_plugin_api::find(name).unwrap().meta.clone()
     }
 
     /// Roles dari `pluginConfig` apa adanya — tanpa `capprem`.
@@ -122,7 +122,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("whatrolethis").unwrap();
+        let p = akzz_plugin_api::find("whatrolethis").unwrap();
         assert_eq!(p.meta.name, "whatrolethis");
         assert_eq!(p.meta.alias, ["whatrole", "cekrole", "cekakses"]);
         assert_eq!(p.meta.category, "info");
@@ -142,7 +142,7 @@ mod tests {
     #[test]
     fn aliases_resolve() {
         for a in ["whatrole", "cekrole", "cekakses"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "whatrolethis");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "whatrolethis");
         }
     }
 
@@ -313,7 +313,7 @@ mod tests {
 
     #[test]
     fn capprem_false_removes_the_premium_line_from_a_premium_command() {
-        let meta = oktz_plugin_api::find("cekprem").unwrap().meta.clone();
+        let meta = akzz_plugin_api::find("cekprem").unwrap().meta.clone();
         assert!(meta.is_premium, "premis test: cekprem harus plugin premium");
         assert!(
             !meta.is_group && !meta.is_private,

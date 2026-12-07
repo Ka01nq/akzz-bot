@@ -9,7 +9,7 @@
 //! `Keterbatasan:` `ctx.berkas()` berakar ke direktori kerja, bukan folder `plugins/` —
 //! jadi penulisan berkas plugin sumber juga tidak tersedia di sini.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 /// Teks bantuan.
 fn bantuan(prefix: &str) -> String {
@@ -46,7 +46,7 @@ pub fn disableplugin(ctx: Ctx) -> Reply {
         return Reply::text(bantuan(&ctx.prefix));
     };
 
-    let Some(found) = oktz_plugin_api::find(&plugin_name) else {
+    let Some(found) = akzz_plugin_api::find(&plugin_name) else {
         return Reply::text(format!("❌ Plugin *{plugin_name}* tidak ditemukan!"));
     };
 
@@ -68,7 +68,7 @@ pub fn disableplugin(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::find;
+    use akzz_plugin_api::find;
 
     const ME: &str = "628111@s.whatsapp.net";
 

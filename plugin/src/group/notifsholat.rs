@@ -1,6 +1,6 @@
 //! `groups[chat].notifSholat` on/off.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 use serde_json::Value;
 
 use crate::group::notifclosegroup::ADMIN_ONLY;
@@ -120,8 +120,8 @@ pub fn notifsholat(ctx: Ctx) -> Reply {
 mod tests {
     use super::*;
 
-    use oktz_plugin_api::Participant;
-    use oktz_plugin_api::registry::GroupRoster;
+    use akzz_plugin_api::Participant;
+    use akzz_plugin_api::registry::GroupRoster;
 
     fn run(group: Value, settings: Value, arg: Option<&str>, admin: bool) -> Reply {
         let ctx = Ctx {
@@ -144,7 +144,7 @@ mod tests {
             },
             ..Default::default()
         };
-        (oktz_plugin_api::find("notifsholat").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("notifsholat").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -164,7 +164,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("notifsholat").unwrap();
+        let p = akzz_plugin_api::find("notifsholat").unwrap();
         assert_eq!(p.meta.name, "notifsholat");
         assert_eq!(p.meta.alias, ["notifsolat"]);
         assert_eq!(p.meta.category, "group");
@@ -186,7 +186,7 @@ mod tests {
     #[test]
     fn alias_resolves() {
         assert_eq!(
-            oktz_plugin_api::find("notifsolat").unwrap().meta.name,
+            akzz_plugin_api::find("notifsolat").unwrap().meta.name,
             "notifsholat"
         );
     }

@@ -1,6 +1,6 @@
 //! Convert file ke format lain lewat
 
-use oktz_plugin_api::{Ctx, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, MediaSource, Reply, plugin};
 use serde_json::Value;
 
 fn usage(prefix: &str) -> String {
@@ -102,7 +102,7 @@ pub fn converter(ctx: Ctx) -> Reply {
         return Reply::text(crate::common::error_template(&ctx)).with_reaction("☢");
     }
 
-    let hasil = oktz_scraper::mconverter::convert(&*ctx.http, &temp_path, &target_format);
+    let hasil = akzz_scraper::mconverter::convert(&*ctx.http, &temp_path, &target_format);
     let _ = ctx.berkas().hapus(&temp_path);
 
     let hasil = match hasil {
@@ -134,7 +134,7 @@ pub fn converter(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{Ctx, QuotedKind, QuotedMessage, Reply as R};
+    use akzz_plugin_api::{Ctx, QuotedKind, QuotedMessage, Reply as R};
 
     const ME: &str = "628111@s.whatsapp.net";
 

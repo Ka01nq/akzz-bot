@@ -1,5 +1,5 @@
 use crate::common::{tanya_plugin, tanya_reply};
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 pub(crate) const BERAPA: [&str; 21] = [
     "1",
@@ -51,12 +51,12 @@ mod tests {
             text: text.into(),
             ..Default::default()
         };
-        (oktz_plugin_api::find("berapa").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("berapa").unwrap().handler)(ctx)
     }
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("berapa").unwrap();
+        let p = akzz_plugin_api::find("berapa").unwrap();
         assert_eq!(p.meta.name, "berapa");
         assert_eq!(p.meta.alias, ["howmuch", "howmany"]);
         assert_eq!(p.meta.category, "fun");
@@ -72,11 +72,11 @@ mod tests {
     #[test]
     fn both_aliases_resolve_back_to_this_plugin() {
         assert_eq!(
-            oktz_plugin_api::find("howmuch").unwrap().meta.name,
+            akzz_plugin_api::find("howmuch").unwrap().meta.name,
             "berapa"
         );
         assert_eq!(
-            oktz_plugin_api::find("howmany").unwrap().meta.name,
+            akzz_plugin_api::find("howmany").unwrap().meta.name,
             "berapa"
         );
     }

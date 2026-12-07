@@ -1,6 +1,6 @@
 //! Sakelar deteksi-kick bot per grup.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 
 const ON: &str = "✅ *AntiBot diaktifkan*";
 const OFF: &str = "❌ *AntiBot dinonaktifkan*";
@@ -68,7 +68,7 @@ mod tests {
             group_data: group,
             ..Default::default()
         };
-        (oktz_plugin_api::find("antibot").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("antibot").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -88,7 +88,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("antibot").unwrap();
+        let p = akzz_plugin_api::find("antibot").unwrap();
         assert_eq!(p.meta.name, "antibot");
         assert_eq!(p.meta.commands, ["botdetect"]);
         assert!(p.meta.alias.is_empty(), "alias JS: []");
@@ -109,7 +109,7 @@ mod tests {
     #[test]
     fn the_second_entry_of_the_js_name_array_is_the_alias() {
         assert_eq!(
-            oktz_plugin_api::find("botdetect").unwrap().meta.name,
+            akzz_plugin_api::find("botdetect").unwrap().meta.name,
             "antibot"
         );
     }

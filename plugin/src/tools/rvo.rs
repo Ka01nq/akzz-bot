@@ -1,6 +1,6 @@
 //! Baca pesan sekali lihat (view once).
 
-use oktz_plugin_api::{Ctx, MediaOrigin, QuotedKind, Reply, plugin};
+use akzz_plugin_api::{Ctx, MediaOrigin, QuotedKind, Reply, plugin};
 
 fn no_quote(prefix: &str) -> String {
     format!(
@@ -47,7 +47,7 @@ fn galat_mengarah_ke_kadaluarsa(msg: &str) -> bool {
     .any(|k| msg.contains(k))
 }
 
-fn mimetype_default(default: &str, quoted: &oktz_plugin_api::QuotedMessage) -> String {
+fn mimetype_default(default: &str, quoted: &akzz_plugin_api::QuotedMessage) -> String {
     quoted
         .mimetype
         .clone()
@@ -62,7 +62,7 @@ fn caption_of(quoted_text: &str) -> String {
     }
 }
 
-fn ekstensi_dari_kind(kind: &oktz_plugin_api::QuotedKind) -> String {
+fn ekstensi_dari_kind(kind: &akzz_plugin_api::QuotedKind) -> String {
     // `wire_type()` = "imageMessage" dst; `Other(s)` menyimpan tipe wire mentah.
     let wire = kind.wire_type();
     let ext = wire.trim_end_matches("Message").to_lowercase();
@@ -109,23 +109,23 @@ pub fn rvo(ctx: Ctx) -> Reply {
         Ok(buffer) if !buffer.is_empty() => {
             let reply = match &quoted.kind {
                 QuotedKind::Image => Reply::image(
-                    oktz_plugin_api::MediaSource::bytes(buffer)
+                    akzz_plugin_api::MediaSource::bytes(buffer)
                         .with_mimetype(mimetype_default("image/jpeg", quoted)),
                     caption,
                 ),
                 QuotedKind::Video => Reply::video(
-                    oktz_plugin_api::MediaSource::bytes(buffer)
+                    akzz_plugin_api::MediaSource::bytes(buffer)
                         .with_mimetype(mimetype_default("video/mp4", quoted)),
                     caption,
                 ),
                 QuotedKind::Audio => Reply::audio(
-                    oktz_plugin_api::MediaSource::bytes(buffer)
+                    akzz_plugin_api::MediaSource::bytes(buffer)
                         .with_mimetype(mimetype_default("audio/mpeg", quoted)),
                 ),
                 _ => {
                     let ext = ekstensi_dari_kind(&quoted.kind);
                     Reply::document(
-                        oktz_plugin_api::MediaSource::bytes(buffer)
+                        akzz_plugin_api::MediaSource::bytes(buffer)
                             .with_mimetype(mimetype_default("application/octet-stream", quoted)),
                         format!("rvo_{}.{ext}", timestamp_now()),
                     )
@@ -153,7 +153,7 @@ pub fn rvo(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{
+    use akzz_plugin_api::{
         IncomingKind, IncomingMedia, MediaError, MediaFetch, QuotedKind, QuotedMessage, Reply as R,
     };
     use std::sync::{Arc, Mutex};
@@ -204,7 +204,7 @@ mod tests {
     }
 
     fn run(ctx: Ctx) -> R {
-        (oktz_plugin_api::find("rvo").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("rvo").unwrap().handler)(ctx)
     }
 
     /// Buka pembungkus `Mutate`/`Reaction` — balasan inti di dalamnya.
@@ -221,7 +221,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("rvo").unwrap();
+        let p = akzz_plugin_api::find("rvo").unwrap();
         assert_eq!(p.meta.name, "rvo");
         assert_eq!(p.meta.alias, ["readvo", "readviewonce", "readview"]);
         assert_eq!(p.meta.cooldown, 5);
@@ -270,7 +270,7 @@ mod tests {
         assert_eq!(*stub.unduhan.lock().unwrap(), vec![MediaOrigin::Quoted]);
         match payload(&r) {
             R::Image {
-                media: Some(oktz_plugin_api::MediaSource::Bytes { data, mimetype }),
+                media: Some(akzz_plugin_api::MediaSource::Bytes { data, mimetype }),
                 caption,
                 ..
             } => {

@@ -5,7 +5,7 @@
 //! `🕕` / `❌` dari versi awal diruntuhkan jadi satu reaksi terakhir karena
 //! `Reply::with_reaction` hanya boleh satu emoji.
 
-use oktz_plugin_api::{Ctx, HttpGet, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, HttpGet, MediaSource, Reply, plugin};
 use serde_json::Value;
 
 const DIR: &str = "src/tiktok";
@@ -28,7 +28,7 @@ const ERR_DATA_EMPTY: &str = "❌ Data asupan tidak tersedia";
 const ERR_AMBIL: &str = "❌ *ᴇʀʀᴏʀ*\n\n> Video asupan tidak ditemukan";
 
 /// `loadJsonData` — gabungkan `url` dari semua berkas JSON —.
-fn muat_url(berkas: &dyn oktz_plugin_api::berkas::Berkas) -> Vec<String> {
+fn muat_url(berkas: &dyn akzz_plugin_api::berkas::Berkas) -> Vec<String> {
     let mut urls: Vec<String> = Vec::new();
     for file in FILES {
         let path = format!("{DIR}/{file}");
@@ -106,7 +106,7 @@ fn ambil_video(http: &dyn HttpGet, urls: &[String]) -> Option<Vec<u8>> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{
+    use akzz_plugin_api::{
         HttpBody, HttpError, HttpGet, HttpResponse,
         berkas::{Berkas, BerkasPalsu},
     };
@@ -170,7 +170,7 @@ mod tests {
                     },
                     headers: Vec::new(),
                 }),
-                None => Err(oktz_plugin_api::HttpError {
+                None => Err(akzz_plugin_api::HttpError {
                     message: "offline".into(),
                 }),
             }

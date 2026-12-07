@@ -23,7 +23,7 @@ Kondisi sekarang (root cause bug "hapus session lokal → restore Turso → rusa
 - Turso mati = warning, TIDAK pernah gagalkan boot.
 - Snapshot Turso hanya ditulis kalau sidik creds lokal == sidik yang dipakai
   runtime (marker `.ident`); kalau tidak (=creds sudah di-kuarantin), jangan tulis.
-- libsql tetap `remote`-only (oktz-store/Cargo.toml); tanpa embedded replica.
+- libsql tetap `remote`-only (akzz-store/Cargo.toml); tanpa embedded replica.
 - `cargo fmt` + `cargo clippy --release --all-targets` + `cargo check` sebelum commit.
 - Build/test penuh di GitHub Actions; lokal `cargo check` + test package terfokus.
 
@@ -33,7 +33,7 @@ Kondisi sekarang (root cause bug "hapus session lokal → restore Turso → rusa
   menimpa Turso dengan sesi yang baru di-purge (guard marker `.ident`).
 - Urutan restore: db → creds → `.ident`; gagal di tengah = hapus semua, bukan
   setengah-setengah.
-- Blob db di Turso: ukuran (oktz-run.db bisa MB-an) — gzip + base64 di TEXT kolom.
+- Blob db di Turso: ukuran (akzz-bot-run.db bisa MB-an) — gzip + base64 di TEXT kolom.
 
 ## Tasks
 
@@ -41,7 +41,7 @@ Kondisi sekarang (root cause bug "hapus session lokal → restore Turso → rusa
 
 - New: `plugin/src/owner/clearsession.rs` (ikuti pola `stopdandeletejadibot.rs`).
 - Owner-only. TIDAK PERNAH menyentuh:
-  - db session aktif (`database/wa/oktz-run.db` + sidecar + `.ident`),
+  - db session aktif (`database/wa/akzz-bot-run.db` + sidecar + `.ident`),
   - `creds.json` aktif,
   - Turso `session_state` scope `main`.
 - Yang dibersihkan (keduanya, laporan per item):
@@ -52,16 +52,16 @@ Kondisi sekarang (root cause bug "hapus session lokal → restore Turso → rusa
     (`DELETE FROM` keduanya).
 - Ctx tidak membawa TursoStore (`ponytail:` plugin API belum punya jalur Turso;
   upgrade path: `Ctx::turso()`). Plugin mengembalikan instruksi + jalur lokal;
-  penghapusan Turso lewat helper binary `oktz clear-session --turso` ATAU
+  penghapusan Turso lewat helper binary `akzz-bot clear-session --turso` ATAU
   lewat env `TURSO_*` dibaca plugin langsung via `libsql` remote dari
-  `oktz-store` — pilih: panggil helper `oktz_wa::clear_turso_session_backup`
+  `akzz-store` — pilih: panggil helper `akzz_wa::clear_turso_session_backup`
   publik yang dibuat di modul `pairing_run` (dipanggil lewat `tokio::spawn`).
 - Test: per plugin — karantina palsu di temp dir + scope `purged-<ts>` di
   `:memory:` → dibersihkan; scope `main` + db aktif UTUH.
 
-### Task 1: Helper `session_state` di `oktz-store/turso.rs`
+### Task 1: Helper `session_state` di `akzz-store/turso.rs`
 
-- Modify: `lib/oktz-store/turso.rs`
+- Modify: `lib/akzz-store/turso.rs`
 - Tambah tabel ke `ensure_tables`:
   `CREATE TABLE IF NOT EXISTS session_state (scope TEXT PRIMARY KEY, creds TEXT, db TEXT, ident TEXT, updated_at INTEGER)`
 - Interface baru:
@@ -75,23 +75,23 @@ Kondisi sekarang (root cause bug "hapus session lokal → restore Turso → rusa
 
 ### Task 2: Purge logout hapus `session_state` Turso
 
-- Modify: `lib/oktz-wa/pairing_run.rs`
+- Modify: `lib/akzz-wa/pairing_run.rs`
 - `PurgeReport` tambah field `turso_deleted: bool` (default `false`).
-- `PurgePlan` tambah `turso: Option<oktz_store::turso::TursoStore>`.
+- `PurgePlan` tambah `turso: Option<akzz_store::turso::TursoStore>`.
 - `PurgePlan::resolve()` tetap tanpa Turso (env process-wide; pemanggil yang
   menempelkan store — `connect_device` di `bot.rs`).
 - Backup 401 palsu: SEBELUM delete, salin row ke scope `purged-<now_ms>`.
 - Hapus → `DELETE FROM session_state WHERE scope='main'`.
 - `purge_session` murni filesystem sekarang; penanganan Turso di
   `purge_handler` (async, spawn task) supaya signature lama tidak pecah.
-- Modify: `lib/oktz-wa/bot.rs` — `connect_device` menempelkan
+- Modify: `lib/akzz-wa/bot.rs` — `connect_device` menempelkan
   `TursoStore::bare` (kalau `cfg.turso.enabled`) ke plan.
 - Test: plan dengan store `:memory:` → put_session_state("main") → purge →
   scope "main" hilang + scope `purged-<ts>` ada.
 
 ### Task 3: Snapshot db → Turso saat runtime (ganti mirror per-baris)
 
-- Modify: `lib/oktz-wa/bot.rs`
+- Modify: `lib/akzz-wa/bot.rs`
 - Buang: `SESSION_MIRROR_TABLES`, `mirror_sqlite_table`, `unwrap_json1_strings`
   beserta tesnya, dan pemanggilan mirror di `turso_boot_once`.
 - Ganti: `snapshot_session_to_turso(store, conn, db_path) -> Result<bool>` —
@@ -114,10 +114,10 @@ Kondisi sekarang (root cause bug "hapus session lokal → restore Turso → rusa
 - Modify: `launcher.js`
 - Ganti `pulihkanTurso`: baca `session_state` scope `main`
   (`SELECT creds, db, ident FROM session_state WHERE scope = ?`).
-- Tulis: `creds.json` dari kolom `creds`; `database/wa/oktz-run.db` dari kolom
+- Tulis: `creds.json` dari kolom `creds`; `database/wa/akzz-bot-run.db` dari kolom
   `db` (base64 → gunzip → buffer, mode 0o600); marker `.ident` dari kolom
   `ident` (path: `<db>.ident` = `with_extension("ident")` dari bot.rs:602 —
-  `oktz-run.ident`).
+  `akzz-bot-run.ident`).
 - Hapus logika `session_keys` + fixture + `turso-session.json`.
 - Guard: kolom `db` kosong → restore creds saja (pairing ulang db, perilaku
   lama) — TIDAK setengah-setengah: kalau creds ada tapi db gagal ditulis,
@@ -128,7 +128,7 @@ Kondisi sekarang (root cause bug "hapus session lokal → restore Turso → rusa
 
 - Modify: `src/main.rs` — hapus `SESSION_FIXTURE_ENV` + `fixture_sesi` +
   argumen fixture dari `run`/`smoke`; `prepare_store` dipanggil `fixture: None`.
-- Modify: `lib/oktz-wa/bot.rs` — `prepare_store` buang parameter
+- Modify: `lib/akzz-wa/bot.rs` — `prepare_store` buang parameter
   `session_fixture` + jalur `load::load_into_store`; `crate::load` modul
   importer onigis dibiarkan (dipakai fixture test) ATAU dihapus kalau tidak ada
   pemakai lain — cek pemakai.

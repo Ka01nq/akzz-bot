@@ -1,6 +1,6 @@
 //! Flag `onlyAdmin` per-grup atau global.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 
 const OFF_TEXT: &str = "❌ *ᴏɴʟʏᴀᴅᴍɪɴ ɴᴏɴᴀᴋᴛɪꜰ*\n\n> Bot bisa diakses semua orang";
 const WARN_OFF: &str = "⚠️ OnlyAdmin sudah nonaktif.";
@@ -152,7 +152,7 @@ mod tests {
             settings,
             ..Default::default()
         };
-        (oktz_plugin_api::find(command).unwrap().handler)(ctx)
+        (akzz_plugin_api::find(command).unwrap().handler)(ctx)
     }
 
     fn private(command: &str, args: &str, settings: Value) -> Reply {
@@ -176,7 +176,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("onlyadmin").unwrap();
+        let p = akzz_plugin_api::find("onlyadmin").unwrap();
         assert_eq!(p.meta.name, "onlyadmin");
         assert_eq!(p.meta.alias, ["selfadmin", "publicadmin", "adminonly"]);
         assert_eq!(p.meta.category, "owner");
@@ -195,7 +195,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["selfadmin", "publicadmin", "adminonly"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "onlyadmin");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "onlyadmin");
         }
     }
 

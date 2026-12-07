@@ -7,7 +7,7 @@
 //! mention (`.birthday`) kalau butuh hasil yang persis sama dengan versi awal. Perbaiki di
 //! `Ctx` lebih dulu kalau mention harus didukung.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 use crate::common::{MONTHS_ID, days_from_civil, jakarta_parts};
 
@@ -134,7 +134,7 @@ mod tests {
 
     #[test]
     fn the_registered_handler_answers_with_the_same_shape() {
-        let entry = oktz_plugin_api::find("birthday").unwrap();
+        let entry = akzz_plugin_api::find("birthday").unwrap();
         // Tanpa birthday -> cabang error; dengan birthday -> kartu; rusak ->
         // kembali ke cabang error. Ketiganya harus tetap berupa teks.
         for (user, head) in [
@@ -167,7 +167,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("birthday").unwrap();
+        let p = akzz_plugin_api::find("birthday").unwrap();
         assert_eq!(p.meta.name, "birthday");
         assert_eq!(p.meta.alias, ["bday", "ultah", "ulangtahun"]);
         assert_eq!(p.meta.category, "user");
@@ -181,7 +181,7 @@ mod tests {
     #[test]
     fn aliases_resolve() {
         for a in ["bday", "ultah", "ulangtahun"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "birthday");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "birthday");
         }
     }
 

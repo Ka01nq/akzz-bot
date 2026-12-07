@@ -6,7 +6,7 @@
 
 **Architecture:** Manager menyimpan pengirim notif (`chat` + `Arc<dyn Notifier>`) di state pairing. Task pairing yang sudah ada menangani deadline, notif, dan pembersihan; tidak ada task baru per sesi. `.bataljadibot` memakai `cleanup_session` yang sudah ada.
 
-**Tech Stack:** Rust, `oktz-wa`, `oktz-plugin-api`, `oktz-plugins`, tokio, Turso (libsql).
+**Tech Stack:** Rust, `akzz-wa`, `akzz-plugin-api`, `akzz-plugins`, tokio, Turso (libsql).
 
 **Spec:** `docs/superpowers/specs/2026-12-05-jadibot-kode-kedaluwarsa-design.md`
 
@@ -17,8 +17,8 @@
 - Notif hanya ke chat tempat `.jadibot` diketik.
 - Scope `main` tidak boleh tersentuh.
 - `cargo fmt`, `cargo clippy --release --all-targets`, `cargo check`, `cargo test --workspace`.
-- Identitas commit `OktzO <oktznih@outlook.com>` (author & committer), hooks `.githooks`.
-- Build lokal: `CARGO_TARGET_DIR=/data/home/oktz-rs/target CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO_INCREMENTAL=0`.
+- Identitas commit `ka01nq <ka01nq@users.noreply.github.com>` (author & committer), hooks `.githooks`.
+- Build lokal: `CARGO_TARGET_DIR=/data/home/akzz-bot/target CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO_INCREMENTAL=0`.
 
 ## Review Focus
 
@@ -33,11 +33,11 @@
 ### Task 1: Kontrak `JadibotControl` (chat + socket + cancel)
 
 **Files:**
-- Modify: `lib/oktz-plugin-api/jadibot.rs`
-- Modify: `lib/oktz-wa/jadibot.rs` (`JadibotManager`, `JadibotApi`)
+- Modify: `lib/akzz-plugin-api/jadibot.rs`
+- Modify: `lib/akzz-wa/jadibot.rs` (`JadibotManager`, `JadibotApi`)
 - Modify: `plugin/src/main/jadibot.rs` (call site)
 - Modify: `plugin/src/test_jadibot.rs` (stub)
-- Test: `lib/oktz-plugin-api/jadibot.rs`, `lib/oktz-wa/jadibot.rs` (mod tests), `plugin/src/main/jadibot.rs` (mod tests)
+- Test: `lib/akzz-plugin-api/jadibot.rs`, `lib/akzz-wa/jadibot.rs` (mod tests), `plugin/src/main/jadibot.rs` (mod tests)
 
 **Interfaces:**
 - Consumes: `Ctx.chat: String`, `Ctx.sock: Arc<dyn Sock>`; `JadibotManager::cleanup_session(&self, scope: &str) -> anyhow::Result<bool>`.
@@ -48,14 +48,14 @@
 
 - [ ] **Step 1: Write the failing tests**
 
-In `lib/oktz-plugin-api/jadibot.rs` extend `jadibot_mati_selalu_error` (tambah `use crate::sock::SockMati;` di mod tests):
+In `lib/akzz-plugin-api/jadibot.rs` extend `jadibot_mati_selalu_error` (tambah `use crate::sock::SockMati;` di mod tests):
 
 ```rust
-assert!(api.jadibot_start("6281", "6282", "OKTZZLAH", "6281@s.whatsapp.net", Arc::new(SockMati)).is_err());
+assert!(api.jadibot_start("6281", "6282", "FAZZPROJ", "6281@s.whatsapp.net", Arc::new(SockMati)).is_err());
 assert!(api.jadibot_cancel("6281", "6282").is_err());
 ```
 
-In `lib/oktz-wa/jadibot.rs` mod tests:
+In `lib/akzz-wa/jadibot.rs` mod tests:
 
 ```rust
 #[tokio::test]
@@ -68,14 +68,14 @@ async fn cancel_tanpa_sesi_mengembalikan_false() {
 - [ ] **Step 2: Run tests to verify they fail**
 
 Run:
-`cargo test -p oktz-plugin-api jadibot_mati_selalu_error` dan `cargo test -p oktz-wa --lib cancel_tanpa_sesi`
+`cargo test -p akzz-plugin-api jadibot_mati_selalu_error` dan `cargo test -p akzz-wa --lib cancel_tanpa_sesi`
 Expected: compile error `no method named jadibot_cancel` / `cancel`.
 
 - [ ] **Step 3: Implement the signature changes**
 
-`lib/oktz-plugin-api/jadibot.rs`: tambah `use std::sync::Arc;`, ubah trait seperti Interfaces, `JadibotMati` mengembalikan Err untuk `jadibot_start` (dengan parameter baru) dan `jadibot_cancel`.
+`lib/akzz-plugin-api/jadibot.rs`: tambah `use std::sync::Arc;`, ubah trait seperti Interfaces, `JadibotMati` mengembalikan Err untuk `jadibot_start` (dengan parameter baru) dan `jadibot_cancel`.
 
-`lib/oktz-wa/jadibot.rs`:
+`lib/akzz-wa/jadibot.rs`:
 
 ```rust
 impl JadibotManager {
@@ -93,13 +93,13 @@ impl JadibotManager {
 
 - [ ] **Step 4: Run tests to verify they pass**
 
-Run: `cargo test -p oktz-plugin-api jadibot` dan `cargo test -p oktz-wa --lib cancel_tanpa_sesi`
+Run: `cargo test -p akzz-plugin-api jadibot` dan `cargo test -p akzz-wa --lib cancel_tanpa_sesi`
 Expected: PASS.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add lib/oktz-plugin-api/jadibot.rs lib/oktz-wa/jadibot.rs plugin/src/main/jadibot.rs plugin/src/test_jadibot.rs
+git add lib/akzz-plugin-api/jadibot.rs lib/akzz-wa/jadibot.rs plugin/src/main/jadibot.rs plugin/src/test_jadibot.rs
 git commit -m "feat(api): jadibot_start chat/sock dan jadibot_cancel"
 ```
 
@@ -108,8 +108,8 @@ git commit -m "feat(api): jadibot_start chat/sock dan jadibot_cancel"
 ### Task 2: Deadline 300 detik + notif kedaluwarsa/gagal
 
 **Files:**
-- Modify: `lib/oktz-wa/jadibot.rs`
-- Test: `lib/oktz-wa/jadibot.rs` (mod tests)
+- Modify: `lib/akzz-wa/jadibot.rs`
+- Test: `lib/akzz-wa/jadibot.rs` (mod tests)
 
 **Interfaces:**
 - Consumes: `jadibot_start(..., chat, sock)` dari Task 1.
@@ -218,7 +218,7 @@ async fn paired_setelah_kedaluwarsa_diabaikan() {
 
 - [ ] **Step 2: Run tests to verify they fail**
 
-Run: `cargo test -p oktz-wa --lib kode_berlaku_lima_menit kedaluwarsa_mengirim_notif cleanup_pairing_tanpa_notif`
+Run: `cargo test -p akzz-wa --lib kode_berlaku_lima_menit kedaluwarsa_mengirim_notif cleanup_pairing_tanpa_notif`
 Expected: compile error (Notifier/Notif/parameter baru belum ada).
 
 - [ ] **Step 3: Implement constants, notifier, notif di pairing**
@@ -240,19 +240,19 @@ async fn kirim_notif(notif: &Notif, teks: String) {
 }
 ```
 
-- `SockNotifier(Arc<dyn oktz_plugin_api::Sock>)` implements `Notifier` via `kirim_ke`. `JadibotApi::jadibot_start` membangun `Notif { chat: chat.into(), pengirim: Arc::new(SockNotifier(sock)) }`.
+- `SockNotifier(Arc<dyn akzz_plugin_api::Sock>)` implements `Notifier` via `kirim_ke`. `JadibotApi::jadibot_start` membangun `Notif { chat: chat.into(), pengirim: Arc::new(SockNotifier(sock)) }`.
 - `cleanup_session` mengisi `Pairing.notif` tidak berubah; tidak ada notif di jalur cleanup manual.
 - Test lama yang membangun `Pairing` literal ditambah `notif: notif_uji().0`.
 
 - [ ] **Step 4: Run tests to verify they pass**
 
-Run: `cargo test -p oktz-wa --lib jadibot`
+Run: `cargo test -p akzz-wa --lib jadibot`
 Expected: PASS (termasuk `kode_berlaku_lima_menit`, `kedaluwarsa_mengirim_notif_dan_bersih`, `cleanup_pairing_tanpa_notif`, `paired_setelah_kedaluwarsa_diabaikan`).
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add lib/oktz-wa/jadibot.rs
+git add lib/akzz-wa/jadibot.rs
 git commit -m "feat(jadibot): kode 5 menit dan notif gagal"
 ```
 
@@ -261,8 +261,8 @@ git commit -m "feat(jadibot): kode 5 menit dan notif gagal"
 ### Task 3: Gagal connect awal → logout + hapus + notif
 
 **Files:**
-- Modify: `lib/oktz-wa/jadibot.rs`
-- Test: `lib/oktz-wa/jadibot.rs` (mod tests)
+- Modify: `lib/akzz-wa/jadibot.rs`
+- Test: `lib/akzz-wa/jadibot.rs` (mod tests)
 
 **Interfaces:**
 - Consumes: `Notif`, `kirim_notif`, `Inti` dari Task 2; `crate::bot::OpsPenutup`.
@@ -283,7 +283,7 @@ async fn gagal_koneksi_bersih_dan_notif() {
     let dir = path_jadibot(&owner, &number);
     std::fs::create_dir_all(&dir).unwrap();
     turso.put_session_state(&conn, &scope, "c", "d", "s").await.unwrap();
-    m.ctx.apply(&[oktz_plugin_api::Mutation::SetSetting {
+    m.ctx.apply(&[akzz_plugin_api::Mutation::SetSetting {
         key: "jadibotSessions".into(),
         value: json!([{"owner": owner, "number": number, "scope": scope}]),
     }], 1).unwrap();
@@ -317,7 +317,7 @@ async fn gagal_koneksi_tetap_bersih_saat_notif_gagal() {
 
 - [ ] **Step 2: Run tests to verify they fail**
 
-Run: `cargo test -p oktz-wa --lib gagal_koneksi`
+Run: `cargo test -p akzz-wa --lib gagal_koneksi`
 Expected: compile error (`gagal_koneksi` belum ada).
 
 - [ ] **Step 3: Implement on_ready wait + cleanup**
@@ -343,13 +343,13 @@ if tokio::time::timeout(KONEKSI_TTL, siap_rx).await.is_err() {
 
 - [ ] **Step 4: Run tests to verify they pass**
 
-Run: `cargo test -p oktz-wa --lib jadibot`
+Run: `cargo test -p akzz-wa --lib jadibot`
 Expected: PASS.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add lib/oktz-wa/jadibot.rs
+git add lib/akzz-wa/jadibot.rs
 git commit -m "feat(jadibot): logout dan bersihkan saat connect awal gagal"
 ```
 
@@ -414,14 +414,14 @@ fn balasan_kode_punya_tombol_batal() {
 fn target_reply_tanpa_kode_dan_ada_tombol() {
     let api = Arc::new(StubJadibot::default());
     let r = jadibot(ctx(&["6282"], api, Arc::new(StubSock::default())));
-    assert!(!teks(&r).contains("OKTZZLAH"));
+    assert!(!teks(&r).contains("FAZZPROJ"));
     assert_eq!(tombol_batal(&r).1, ".bataljadibot 6282");
 }
 ```
 
 - [ ] **Step 2: Run tests to verify they fail**
 
-Run: `cargo test -p oktz-plugins bataljadibot`
+Run: `cargo test -p akzz-plugins bataljadibot`
 Expected: file/module belum ada.
 
 - [ ] **Step 3: Implement command and button**
@@ -456,7 +456,7 @@ pub fn bataljadibot(ctx: Ctx) -> Reply {
 
 - [ ] **Step 4: Run tests to verify they pass**
 
-Run: `cargo test -p oktz-plugins jadibot`
+Run: `cargo test -p akzz-plugins jadibot`
 Expected: PASS.
 
 - [ ] **Step 5: Commit**
@@ -492,7 +492,7 @@ cargo check --workspace
 cargo test --workspace
 ```
 
-Expected: fmt bersih; clippy bersih selain warning lama `pipeline::exp_terkini` dan `oktz-store` collapsible_if; check sukses; test 0 failed.
+Expected: fmt bersih; clippy bersih selain warning lama `pipeline::exp_terkini` dan `akzz-store` collapsible_if; check sukses; test 0 failed.
 
 - [ ] **Step 3: Commit**
 

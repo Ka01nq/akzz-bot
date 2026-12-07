@@ -7,7 +7,7 @@
 //! `src/owner/mod.rs` secara manual (mod.rs milik plugin lain — dilarang menyentuh per
 //! brief).
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 /// Daftar scheduler yang dikenal.
 #[cfg(test)]
@@ -90,7 +90,7 @@ mod tests {
 
     #[test]
     fn meta_dan_alias() {
-        let p = oktz_plugin_api::find("stopschedule").unwrap();
+        let p = akzz_plugin_api::find("stopschedule").unwrap();
         assert_eq!(p.meta.name, "stopschedule");
         assert_eq!(
             p.meta.alias,

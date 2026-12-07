@@ -1,6 +1,6 @@
 //! Pin pesan yang di-reply.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 use crate::common::parse_int;
 
@@ -57,9 +57,9 @@ pub fn pinchat(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::QuotedKind;
-    use oktz_plugin_api::QuotedMessage;
-    use oktz_plugin_api::find;
+    use akzz_plugin_api::QuotedKind;
+    use akzz_plugin_api::QuotedMessage;
+    use akzz_plugin_api::find;
 
     fn ctx_with_quoted(args: &[&str]) -> Ctx {
         Ctx {

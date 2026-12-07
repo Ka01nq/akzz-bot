@@ -1,6 +1,6 @@
 //! Tandai pesan sebagai sudah dibaca.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 #[plugin(
     name = "baca",
@@ -27,7 +27,7 @@ pub fn baca(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::sock::{AdaWhatsapp, Sock, SockError};
+    use akzz_plugin_api::sock::{AdaWhatsapp, Sock, SockError};
 
     #[derive(Debug, Default)]
     struct StubSock {
@@ -51,7 +51,7 @@ mod tests {
             &self,
             _: &str,
             _: &[String],
-            _: oktz_plugin_api::sock::AksiPeserta,
+            _: akzz_plugin_api::sock::AksiPeserta,
         ) -> Result<(), SockError> {
             Err(SockError::baru("tidak dipakai"))
         }

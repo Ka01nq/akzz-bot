@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Launcher Node.js untuk binary Rust `oktz` (panel egg Node.js).
-// Kalau bin/oktz belum ada, binary diunduh dari GitHub Release repo ini.
+// Launcher Node.js untuk binary Rust `akzz-bot` (panel egg Node.js).
+// Kalau bin/akzz-bot belum ada, binary diunduh dari GitHub Release repo ini.
 // Versi target diambil dari tag rilis terbaru, jadi rilis baru terambil
 // otomatis tanpa perlu menanda versi manual.
 // Path dihitung dari lokasi berkas ini, bukan cwd panel.
@@ -12,8 +12,8 @@
 //   2. Turso aktif dan punya sesi      -> pulihkan snapshot utuh (creds + db), run
 //   3. belum ada sesi                  -> pairing code / QR, lalu run
 //
-//   node launcher.js [argumen oktz...]
-//   OKTZ_BIN=/path/ke/oktz node launcher.js
+//   node launcher.js [argumen akzz-bot...]
+//   AKZZ_BIN=/path/ke/akzz-bot node launcher.js
 import { execFileSync, spawn } from "node:child_process";
 import {
   accessSync,
@@ -37,7 +37,7 @@ import { gunzipSync } from "node:zlib";
 
 const FILE_INI = fileURLToPath(import.meta.url);
 const AKAR = path.dirname(FILE_INI);
-const REPO = "OktzO/oktz-rs";
+const REPO = "ka01nq/akzz-bot";
 const require = createRequire(import.meta.url);
 
 // Muat .env (jika ada) supaya setting env-first konsisten dengan binary Rust.
@@ -75,10 +75,10 @@ const UTAMA = (() => {
 // Statis dipilih lebih dulu: binary dinamis butuh loader glibc, dan panel
 // Alpine/musl tidak punya loader itu sehingga exec gagal ENOENT walau
 // berkasnya ada. Kalau rilis belum punya aset statis, pakai aset dinamis.
-// `OKTZ_ASET` bisa memaksa nama aset tertentu.
-const ASET_STATIS = "oktz-linux-x64-static";
-const ASET_GLIBC = "oktz-linux-x64";
-const ASET = process.env.OKTZ_ASET || ASET_STATIS;
+// `AKZZ_ASET` bisa memaksa nama aset tertentu.
+const ASET_STATIS = "akzz-bot-linux-x64-static";
+const ASET_GLIBC = "akzz-bot-linux-x64";
+const ASET = process.env.AKZZ_ASET || ASET_STATIS;
 // Versi binary yang dipasang panel. Target sebenarnya diambil dari tag
 // rilis terbaru (lihat `ambilVersiTerbaru`), jadi rilis baru terambil
 // otomatis tanpa menanda manual di sini. `VERSI_BIN` cuma cadangan saat
@@ -141,10 +141,10 @@ const ASET = process.env.OKTZ_ASET || ASET_STATIS;
 //           call-andro|call-ios`, avatar via `pp`); `.afk` kini menghapus
 //           status dan membalas saat user kembali (checkAfk diport).
 // v0.2.115 — log pesan gaya badge `[TIPE] nama(id) [REPLY] » isi` + status
-//           `↳ ✓ Terkirim`; tracing ringkas `[jam] [tag]` + `OKTZ_LOG`;
-//           penanda `oktz bot online` untuk deteksi Running panel.
+//           `↳ ✓ Terkirim`; tracing ringkas `[jam] [tag]` + `AKZZ_LOG`;
+//           penanda `fazzproject bot online` untuk deteksi Running panel.
 // v0.2.116 — log per-pesan `pesan inbound diproses` & `gate anti grup` turun ke
-//           level debug (default `info` bersih); lihat lagi dengan `OKTZ_LOG=debug`.
+//           level debug (default `info` bersih); lihat lagi dengan `AKZZ_LOG=debug`.
 // v0.2.130 — welcome/goodbye: metadata gagal tidak membatalkan sapaan; gambar
 //           fallback PP peserta → `pp-kosong` (retry kalau PP gagal kirim);
 //           kegagalan kirim satu peserta tidak menghentikan peserta lain.
@@ -161,7 +161,7 @@ export const VERSI_BIN = "v0.2.139";
 /** Jeda sebelum keluar dengan kode gagal, supaya panel tidak restart seeketap. */
 export function jedaMundurMs(code, signal, env = process.env) {
   if (signal || !code) return 0;
-  const n = Number(env.OKTZ_RESTART_DELAY_MS ?? 10000);
+  const n = Number(env.AKZZ_RESTART_DELAY_MS ?? 10000);
   return Number.isFinite(n) && n > 0 ? n : 0;
 }
 export function sha256(data) {
@@ -219,7 +219,7 @@ export async function ambilVersiTerbaru(fetchImpl = fetch) {
   try {
     const r = await fetchImpl(`https://github.com/${REPO}/releases/latest`, {
       redirect: "follow",
-      headers: { "user-agent": "oktz-launcher" },
+      headers: { "user-agent": "akzz-bot-launcher" },
       signal: AbortSignal.timeout(5_000),
     });
     if (!r.ok) return null;
@@ -259,9 +259,9 @@ export async function ambilAset(nama, tag = null, fetchImpl = fetch) {
 export function versiCocok(penanda, versi) {
   return String(penanda ?? "").trim() === String(versi ?? "").trim();
 }
-const KANDIDAT = ["bin/oktz", "target/release/oktz"].map((p) => path.join(AKAR, p));
-const BIN = process.env.OKTZ_BIN
-  ? path.resolve(process.env.OKTZ_BIN)
+const KANDIDAT = ["bin/akzz-bot", "target/release/akzz-bot"].map((p) => path.join(AKAR, p));
+const BIN = process.env.AKZZ_BIN
+  ? path.resolve(process.env.AKZZ_BIN)
   : KANDIDAT.find((p) => existsSync(p)) || KANDIDAT[0];
 const ARGS = process.argv.slice(2);
 const KANDIDAT_CREDS = [
@@ -367,7 +367,7 @@ async function tursoQuery(endpoint, token, sql, args = []) {
 
 /** Path marker sidik identitas untuk db sesi. HARUS sama dengan yang dibaca
  * binary Rust (`PathBuf::with_extension("ident")` → ganti ekstensi, jadi
- * `oktz-run.db` → `oktz-run.ident`). `prepare_store` menolak pakai-ulang db
+ * `akzz-bot-run.db` → `akzz-bot-run.ident`). `prepare_store` menolak pakai-ulang db
  * yang marker-nya tidak ketemu, dan db tanpa marker valid dibangun ulang —
  * sesi ratchet hasil restore Turso ikut hilang.
  */
@@ -482,11 +482,11 @@ export function tulisArtefakPulihkan({
   }
 }
 
-/** Path db sesi: `OKTZ_DB_DIR` (relatif `akar`) atau `database/wa/oktz-run.db`. */
+/** Path db sesi: `AKZZ_DB_DIR` (relatif `akar`) atau `database/wa/akzz-bot-run.db`. */
 export function pathDbSession(akar) {
   return path.join(
-    path.resolve(akar, process.env.OKTZ_DB_DIR || "database/wa"),
-    "oktz-run.db"
+    path.resolve(akar, process.env.AKZZ_DB_DIR || "database/wa"),
+    "akzz-bot-run.db"
   );
 }
 
@@ -533,7 +533,7 @@ async function pulihkanTurso(creds, turso) {
   }
 
   // Lokasi db harus SAMA dengan yang dibaca binary saat `run`:
-  // OKTZ_DB_DIR atau database/wa/oktz-run.db (src/main.rs::run).
+  // AKZZ_DB_DIR atau database/wa/akzz-bot-run.db (src/main.rs::run).
   const dbPath = pathDbSession(AKAR);
   const markerPath = pathMarker(dbPath);
   let mtimeDbLokal = null;
@@ -568,10 +568,10 @@ function siap_dipakai(p) {
   }
 }
 
-// Hanya bin/oktz hasil unduhan yang dicek versinya; binary dev di
-// target/release dan OKTZ_BIN tidak boleh dipaksa unduh.
-const BIN_UNDUHAN = BIN === KANDIDAT[0] && !process.env.OKTZ_BIN;
-const PENANDA = path.join(path.dirname(BIN), ".oktz-versi");
+// Hanya bin/akzz-bot hasil unduhan yang dicek versinya; binary dev di
+// target/release dan AKZZ_BIN tidak boleh dipaksa unduh.
+const BIN_UNDUHAN = BIN === KANDIDAT[0] && !process.env.AKZZ_BIN;
+const PENANDA = path.join(path.dirname(BIN), ".akzz-versi");
 // Tag rilis terbaru yang dipakai; dipakai lagi saat unduh ulang karena
 // loader binary hilang.
 let TAG_TERBARU = null;
@@ -599,7 +599,7 @@ function simpanBinary(data) {
  * mencoba unduh lagi saat tag target sudah siap.
  */
 async function siapkanBinary() {
-  // Binary dev (target/release, OKTZ_BIN) tidak diunduh ulang, jadi tidak
+  // Binary dev (target/release, AKZZ_BIN) tidak diunduh ulang, jadi tidak
   // perlu cek versi GitHub sama sekali.
   if (siap_dipakai(BIN) && !BIN_UNDUHAN) return;
   TAG_TERBARU = await ambilVersiTerbaru();
@@ -608,8 +608,8 @@ async function siapkanBinary() {
     (BIN_UNDUHAN && TAG_TERBARU && !versiCocok(bacaPenanda(), TAG_TERBARU));
   if (!perlu) return;
 
-  if (process.env.OKTZ_BIN && !siap_dipakai(BIN)) {
-    console.error(`binary ${BIN} tidak ada/kosong (dari OKTZ_BIN)`);
+  if (process.env.AKZZ_BIN && !siap_dipakai(BIN)) {
+    console.error(`binary ${BIN} tidak ada/kosong (dari AKZZ_BIN)`);
     process.exit(127);
   }
   if (existsSync(BIN)) {
@@ -677,7 +677,7 @@ function binerTerpasang(p) {
  * tanpa npm). Gagal unduh tidak menghentikan boot: bot tetap jalan, hanya
  * fitur audio/video yang menurun — perilaku sama seperti bot JS lama.
  *
- * @param {string|null} tag tag rilis oktz (aset ikut tag ini).
+ * @param {string|null} tag tag rilis akzz-bot (aset ikut tag ini).
  * @param {typeof fetch} fetchImpl
  * @param {string} dir folder tujuan biner (default `bin/` repo).
  */
@@ -741,7 +741,7 @@ const ASET_YTDLP = [["yt-dlp-linux-x64", "yt-dlp"]];
  * tidak menghentikan boot: hanya plugin video NSFW yang menurun; plugin
  * gambar dan `r34vid` tidak memakai biner ini.
  *
- * @param {string|null} tag tag rilis oktz (aset ikut tag ini).
+ * @param {string|null} tag tag rilis akzz-bot (aset ikut tag ini).
  * @param {typeof fetch} fetchImpl
  * @param {string} dir folder tujuan biner (default `bin/` repo).
  */
@@ -861,7 +861,7 @@ let sudahUnduhUlang = false;
 // paket JS lama → PATH). Launcher hanya meneruskan env dari operator, tapi
 // ikut memeriksa lokasi yang sama supaya peringatan di log tidak menyesatkan.
 function ffmpegPath() {
-  const dariEnv = process.env.OTKZ_FFMPEG_PATH || process.env.FFMPEG_PATH;
+  const dariEnv = process.env.AKZZ_FFMPEG_PATH || process.env.FFMPEG_PATH;
   if (dariEnv && existsSync(dariEnv)) return dariEnv;
   const kandidat = [
     path.join(AKAR, "bin/ffmpeg"),
@@ -880,7 +880,7 @@ function ffmpegPath() {
 function jalankan(args, extraEnv = {}) {
   const ff = ffmpegPath();
   if (ff) {
-    extraEnv = { ...extraEnv, OTKZ_FFMPEG_PATH: ff };
+    extraEnv = { ...extraEnv, AKZZ_FFMPEG_PATH: ff };
     console.log(`[launcher] ffmpeg: ${ff}`);
   } else {
     console.error("[launcher] ffmpeg tidak ditemukan: fitur audio (.play2/.tovn) akan gagal");
@@ -896,8 +896,8 @@ function jalankan(args, extraEnv = {}) {
 
   anak.on("error", async (e) => {
     console.error(`[launcher] gagal menjalankan ${BIN_ABS}: ${e.message}`);
-    if (e.code === "ENOENT" && !sudahUnduhUlang && !process.env.OKTZ_BIN) {
-      // Binary lama (dinamis) bisa tertinggal di bin/oktz; unduh ulang aset
+    if (e.code === "ENOENT" && !sudahUnduhUlang && !process.env.AKZZ_BIN) {
+      // Binary lama (dinamis) bisa tertinggal di bin/akzz-bot; unduh ulang aset
       // yang dipilih lalu coba sekali lagi.
       sudahUnduhUlang = true;
       console.error(`[launcher] unduh ulang aset ${ASET} lalu coba lagi`);
@@ -920,7 +920,7 @@ function jalankan(args, extraEnv = {}) {
           `panel: ${process.platform}/${process.arch}`
       );
       console.error(
-        "[launcher] coba paksa aset lain: hapus bin/oktz lalu jalankan dengan OKTZ_ASET=" +
+        "[launcher] coba paksa aset lain: hapus bin/akzz-bot lalu jalankan dengan AKZZ_ASET=" +
           ASET_GLIBC
       );
     }
@@ -973,8 +973,8 @@ async function pairing(creds) {
   const pakaiKode = konf.usePairingCode !== false;
   const db = path.resolve(
     AKAR,
-    process.env.OKTZ_DB_DIR || "database/wa",
-    "oktz-run.db"
+    process.env.AKZZ_DB_DIR || "database/wa",
+    "akzz-bot-run.db"
   );
 
   const args = pakaiKode ? ["pair-code", nomor, db] : ["pair-qr", db];
@@ -990,7 +990,7 @@ async function pairing(creds) {
   );
   // Binary menulis creds.json + marker ident ke sini setelah PAIRED, supaya
   // `run` memakai ulang db pairing (prekey tidak dibangun ulang).
-  process.env.OKTZ_CREDS = creds;
+  process.env.AKZZ_CREDS = creds;
   const rc = await spawnTunggu(args);
   if (rc !== 0) {
     console.error(`[launcher] pairing gagal (exit ${rc})`);

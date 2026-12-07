@@ -10,7 +10,7 @@
 
 #![allow(dead_code)] // jalur HTTP tidak terjangkau tanpa kunci covenant
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 use serde_json::Value;
 
 /// Batas default `trimText` — 90, bukan 60 seperti plugin
@@ -222,7 +222,7 @@ mod tests {
             args: text.split_whitespace().map(str::to_string).collect(),
             ..Default::default()
         };
-        (oktz_plugin_api::find("melolo").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("melolo").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> String {
@@ -234,7 +234,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("melolo").unwrap();
+        let p = akzz_plugin_api::find("melolo").unwrap();
         assert_eq!(p.meta.name, "melolo");
         assert_eq!(p.meta.alias, ["melolodrama", "dramamelolo"]);
         assert_eq!(p.meta.category, "search");
@@ -254,7 +254,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["melolodrama", "dramamelolo"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "melolo");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "melolo");
         }
     }
 

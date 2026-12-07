@@ -18,7 +18,7 @@
 //! `settings.premiumUsers` (salinan
 //! terjangkau `Ctx`).
 
-use oktz_plugin_api::{Ctx, MediaSource, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, MediaSource, Mutation, Reply, plugin};
 use serde_json::Value;
 
 use crate::store::done::date_ke_ms;
@@ -431,7 +431,7 @@ pub fn profile(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::berkas::{Berkas, BerkasPalsu};
+    use akzz_plugin_api::berkas::{Berkas, BerkasPalsu};
 
     const STORE: &str = r#"{"users":{
         "628111":{"name":"Andi","isRegistered":true,"regName":"Andi Wijaya","regAge":21,"regGender":"Laki-laki","registeredAt":"2026-01-01T00:00:00.000Z","exp":25000,"koin":1234567,"energi":50,"inventory":{"ayam":3,"emas":0},"unlockedFeatures":["stickerwm"],"clanId":"GG-01","rpg":{"bank":500000,"spouse":"628555@s.whatsapp.net","health":80}}
@@ -457,7 +457,7 @@ mod tests {
 
     #[test]
     fn meta_sama_dengan_js() {
-        let p = oktz_plugin_api::find("profile").unwrap();
+        let p = akzz_plugin_api::find("profile").unwrap();
         assert_eq!(p.meta.name, "profile");
         assert_eq!(
             p.meta.alias,
@@ -475,11 +475,11 @@ mod tests {
     fn alias_stats_kalah_dari_main_stats_seperti_js() {
         // `stats` milik (command) — lookup commands dulu.
         assert_eq!(
-            oktz_plugin_api::find("stats").map(|p| p.meta.name.as_str()),
+            akzz_plugin_api::find("stats").map(|p| p.meta.name.as_str()),
             Some("stats")
         );
         assert_eq!(
-            oktz_plugin_api::find("profil").map(|p| p.meta.name.as_str()),
+            akzz_plugin_api::find("profil").map(|p| p.meta.name.as_str()),
             Some("profile")
         );
     }
@@ -539,11 +539,11 @@ mod tests {
     #[test]
     fn avatar_jatuh_ke_asset_pp_kosong() {
         let mut c = ctx_of("", "profile");
-        let mut assets = oktz_plugin_api::config::Assets::default();
+        let mut assets = akzz_plugin_api::config::Assets::default();
         assets
             .0
             .insert("pp-kosong".into(), "./assets/image/pp-kosong.jpeg".into());
-        c.config = std::sync::Arc::new(oktz_plugin_api::config::Runtime {
+        c.config = std::sync::Arc::new(akzz_plugin_api::config::Runtime {
             assets,
             ..Default::default()
         });

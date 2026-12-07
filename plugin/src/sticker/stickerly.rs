@@ -12,15 +12,15 @@
 //! tidak bisa — butir berikut.
 //! - Reaksi tidak bisa dibarengkan dengan `Reply::Sequence`: jalur reaksi
 //! pipeline merender isinya lewat `render_reply`, dan `Sequence` ditolak
-//! sana (`oktz-wa/src/pipeline.rs:2999-3008`, penolakan di `:1647-1649`) —
+//! sana (`akzz-wa/src/pipeline.rs:2999-3008`, penolakan di `:1647-1649`) —
 //! seluruh balasan jadi error. Sticker pack dikirim sebagai `Sequence`
 //! TANPA reaksi `✅`; mengirim sticker lebih penting daripada reaksi.
 //! - `stickerlyAnswerHandler` diport sebagai
-//! `answer_handler`. Pipeline `oktz-wa` mengisi `Ctx` (store, sessions,
+//! `answer_handler`. Pipeline `akzz-wa` mengisi `Ctx` (store, sessions,
 //! http) untuk jalur answer lewat `PluginCtxSource::fill`, dan mutasi
 //! balasan ikut ditulis, jadi balasan angka/batal sudah terbaca.
 
-use oktz_plugin_api::{Ctx, MediaSource, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, MediaSource, Mutation, Reply, plugin};
 use serde_json::{Value, json};
 
 use crate::common::{error_template, js_truthy, now_ms, parse_int};
@@ -266,9 +266,9 @@ pub fn stickerly(ctx: Ctx) -> Reply {
 ///
 /// `None` = `return false` di versi awal. `m.isCommand` tidak diperiksa karena
 /// pipeline hanya memanggil rantai answer untuk pesan non-command
-/// (`oktz-wa/src/pipeline.rs:2881`). `session.results` yang hilang di versi awal
+/// (`akzz-wa/src/pipeline.rs:2881`). `session.results` yang hilang di versi awal
 /// melempar TypeError (di luar `try`), di sini menjadi `None`.
-#[oktz_plugin_api::answer_handler]
+#[akzz_plugin_api::answer_handler]
 pub fn stickerly_answer(ctx: &Ctx) -> Option<Reply> {
     // `if (!m.body || m.isCommand) return false;`.
     if ctx.text.trim().is_empty() {
@@ -317,7 +317,7 @@ pub fn stickerly_answer(ctx: &Ctx) -> Option<Reply> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
     use std::sync::{Arc, Mutex};
 
     const ME: &str = "628111@s.whatsapp.net";
@@ -510,7 +510,7 @@ mod tests {
 
     #[test]
     fn meta_dan_alias_sesuai_plugin_config_js() {
-        let p = oktz_plugin_api::find("stickerly").unwrap();
+        let p = akzz_plugin_api::find("stickerly").unwrap();
         assert_eq!(p.meta.name, "stickerly");
         assert_eq!(p.meta.alias, ["stikerly", "stickerlysearch"]);
         assert_eq!(p.meta.category, "sticker");

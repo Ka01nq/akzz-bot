@@ -1,6 +1,6 @@
 //! Aksi malam Werewolf: intip role target.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 use crate::game::wwkill::night_action;
 
@@ -49,7 +49,7 @@ mod tests {
             games.insert("120363@g.us".into(), g);
         }
         let ctx = night_ctx(SEER, "wwsee", arg, games);
-        (oktz_plugin_api::find("wwsee").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("wwsee").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -58,7 +58,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("wwsee").unwrap();
+        let p = akzz_plugin_api::find("wwsee").unwrap();
         assert_eq!(p.meta.name, "wwsee");
         assert_eq!(p.meta.alias, ["seer", "vision", "wse"]);
         assert_eq!(p.meta.category, "game");
@@ -74,7 +74,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["seer", "vision", "wse"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "wwsee");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "wwsee");
         }
     }
 
@@ -98,7 +98,7 @@ mod tests {
             .into_iter()
             .collect();
         let ctx = night_ctx(SEER, "wwsee", "2", games);
-        let r = (oktz_plugin_api::find("wwsee").unwrap().handler)(ctx.clone());
+        let r = (akzz_plugin_api::find("wwsee").unwrap().handler)(ctx.clone());
         assert!(text_of(&r).contains("HASIL PENGLIHATAN"));
         let g = ctx.session_get(GAMES_KEY).unwrap();
         assert!(

@@ -1,7 +1,7 @@
 //! Cek hoki gacha kamu.
 
 use crate::common::{cek_reply, percent_101};
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 #[plugin(
     name = "cekgacha",
@@ -37,7 +37,7 @@ pub fn cekgacha(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::find;
+    use akzz_plugin_api::find;
 
     /// Tier — urutan dari ambang tertinggi.
     const TIERS: [&str; 5] = [

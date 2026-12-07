@@ -4,7 +4,7 @@
 //! per-pesan dan butuh `m.download()` plus `sock.sendMedia` — keduanya tidak ada di `Ctx`.
 //! Yang dipindah hanya perintahnya.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 
 use crate::common::js_truthy;
 
@@ -92,7 +92,7 @@ mod tests {
             group_data: group,
             ..Default::default()
         };
-        (oktz_plugin_api::find("automedia").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("automedia").unwrap().handler)(ctx)
     }
 
     fn body(r: &Reply) -> &str {
@@ -112,7 +112,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("automedia").unwrap();
+        let p = akzz_plugin_api::find("automedia").unwrap();
         assert_eq!(p.meta.name, "automedia");
         assert_eq!(p.meta.alias, ["automedi"]);
         assert_eq!(p.meta.category, "group");
@@ -132,7 +132,7 @@ mod tests {
     #[test]
     fn alias_resolves() {
         assert_eq!(
-            oktz_plugin_api::find("automedi").unwrap().meta.name,
+            akzz_plugin_api::find("automedi").unwrap().meta.name,
             "automedia"
         );
     }

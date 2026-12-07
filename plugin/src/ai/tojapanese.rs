@@ -6,7 +6,7 @@
 //! `pub mod tojapanese;` di `src/ai/mod.rs` secara manual (mod.rs milik plugin lain —
 //! dilarang menyentuh per brief).
 
-use oktz_plugin_api::{Ctx, IncomingKind, Reply, plugin};
+use akzz_plugin_api::{Ctx, IncomingKind, Reply, plugin};
 
 /// Kartu pakai / penolakan bukan gambar.
 pub(crate) fn pakai(prefix: &str) -> String {
@@ -64,7 +64,7 @@ pub fn tojapanese(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{IncomingMedia, QuotedKind, QuotedMessage};
+    use akzz_plugin_api::{IncomingMedia, QuotedKind, QuotedMessage};
     use std::sync::Arc;
 
     #[derive(Debug, Default)]
@@ -73,15 +73,15 @@ mod tests {
         bytes: Vec<u8>,
     }
 
-    impl oktz_plugin_api::MediaFetch for StubFetch {
+    impl akzz_plugin_api::MediaFetch for StubFetch {
         fn download(
             &self,
-            _: oktz_plugin_api::MediaOrigin,
-        ) -> Result<Vec<u8>, oktz_plugin_api::MediaError> {
+            _: akzz_plugin_api::MediaOrigin,
+        ) -> Result<Vec<u8>, akzz_plugin_api::MediaError> {
             if self.ok {
                 Ok(self.bytes.clone())
             } else {
-                Err(oktz_plugin_api::MediaError {
+                Err(akzz_plugin_api::MediaError {
                     message: "gagal".into(),
                 })
             }
@@ -146,7 +146,7 @@ mod tests {
 
     #[test]
     fn meta_dan_alias() {
-        let p = oktz_plugin_api::find("tojapanese").unwrap();
+        let p = akzz_plugin_api::find("tojapanese").unwrap();
         assert_eq!(p.meta.name, "tojapanese");
         assert_eq!(p.meta.alias, ["japanese", "japanesestyle"]);
         assert_eq!(p.meta.category, "ai");

@@ -1,7 +1,7 @@
 //! Extract teks dari gambar (Offline/Local).
 
-use oktz_plugin_api::registry::MultipartPart;
-use oktz_plugin_api::{Ctx, HttpCall, Reply, plugin};
+use akzz_plugin_api::registry::MultipartPart;
+use akzz_plugin_api::{Ctx, HttpCall, Reply, plugin};
 use serde_json::Value;
 
 const OCR_SPACE: &str = "https://api.ocr.space/parse/image";
@@ -95,7 +95,7 @@ pub fn ocr(ctx: Ctx) -> Reply {
     let is_image = ctx
         .media
         .as_ref()
-        .is_some_and(|m| m.kind == oktz_plugin_api::IncomingKind::Image)
+        .is_some_and(|m| m.kind == akzz_plugin_api::IncomingKind::Image)
         || ctx.quoted().is_some_and(|q| q.kind.is_image());
 
     if !is_image {
@@ -105,7 +105,7 @@ pub fn ocr(ctx: Ctx) -> Reply {
     let bytes = if ctx
         .media
         .as_ref()
-        .is_some_and(|m| m.kind == oktz_plugin_api::IncomingKind::Image)
+        .is_some_and(|m| m.kind == akzz_plugin_api::IncomingKind::Image)
     {
         ctx.download_media()
     } else {
@@ -146,7 +146,7 @@ pub fn ocr(ctx: Ctx) -> Reply {
     Reply::sequence(vec![
         Reply::text(memproses()),
         Reply::interactive(caption)
-            .with_header(oktz_plugin_api::registry::CardHeader::new().title(JUDUL))
+            .with_header(akzz_plugin_api::registry::CardHeader::new().title(JUDUL))
             .with_footer(format!("{panjang} chars")),
     ])
     .with_reaction("✅")
@@ -155,7 +155,7 @@ pub fn ocr(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{Ctx, QuotedKind, QuotedMessage, Reply as R};
+    use akzz_plugin_api::{Ctx, QuotedKind, QuotedMessage, Reply as R};
 
     const ME: &str = "628111@s.whatsapp.net";
 

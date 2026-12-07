@@ -20,8 +20,8 @@ pub mod kobo_ai;
 pub mod matematika;
 pub mod muslimai;
 pub mod nanobanana;
-pub mod oktzbanana;
-pub mod oktzimagine;
+pub mod fazzbanana;
+pub mod fazzimagine;
 #[path = "prabowo-ai.rs"]
 pub mod prabowo_ai;
 pub mod quillbot;

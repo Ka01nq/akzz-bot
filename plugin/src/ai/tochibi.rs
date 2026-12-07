@@ -1,6 +1,6 @@
-//! Ubah gambar ke style Chibi lewat `oktz_scraper::seaart::live3d`.
+//! Ubah gambar ke style Chibi lewat `akzz_scraper::seaart::live3d`.
 
-use oktz_plugin_api::{Ctx, IncomingKind, MediaError, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, IncomingKind, MediaError, MediaSource, Reply, plugin};
 
 const PROMPT: &str = "Transform into chibi style, big head and small body proportions, cute expression, big sparkling eyes, smooth shading, soft lighting, highly detailed, high quality";
 
@@ -54,7 +54,7 @@ pub fn tochibi(ctx: Ctx) -> Reply {
     let Ok(buffer) = hasil_unduh else {
         return Reply::text(GAGAL_DOWNLOAD).with_reaction("❌");
     };
-    let gambar = oktz_scraper::seaart::live3d(&*ctx.http, &buffer, PROMPT);
+    let gambar = akzz_scraper::seaart::live3d(&*ctx.http, &buffer, PROMPT);
     match gambar {
         Ok(bytes) => Reply::image(MediaSource::bytes(bytes), String::new()).with_reaction("✅"),
         // `catch` memakai template error `te(...)`.
@@ -65,7 +65,7 @@ pub fn tochibi(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{
+    use akzz_plugin_api::{
         HttpBody, HttpGet, HttpResponse, IncomingMedia, MediaFetch, MediaOrigin,
     };
     use std::sync::{Arc, Mutex};
@@ -95,7 +95,7 @@ mod tests {
     impl HttpGet for HttpStub {
         /// `live3d` memakai `HttpCall` (multipart + GET), jadi
         /// `call` diarahkan ke balasan berurutan yang sama seperti `get`.
-        fn call(&self, req: &oktz_plugin_api::HttpCall) -> Result<HttpResponse, HttpError> {
+        fn call(&self, req: &akzz_plugin_api::HttpCall) -> Result<HttpResponse, HttpError> {
             self.get(&req.url)
         }
         fn get(&self, url: &str) -> Result<HttpResponse, HttpError> {
@@ -145,7 +145,7 @@ mod tests {
         }
     }
 
-    use oktz_plugin_api::HttpError;
+    use akzz_plugin_api::HttpError;
     use serde_json::Value;
 
     fn media_ctx(http: Arc<HttpStub>, unduh: Result<Vec<u8>, MediaError>) -> Ctx {

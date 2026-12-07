@@ -4,10 +4,10 @@
 //! `linkme::distributed_slice` saat compile, dan tidak ada `import()` dinamis seperti di
 //! versi awal. Karena itu plugin yang sudah terdaftar tidak bisa dilepas saat runtime.
 //! Balasan_success replaced dengan penjelasan bahwa penghapusan butuh build/restart atau
-//! versi versi awal. Pencarian plugin memakai registry (`oktz_plugin_api::find`) — padanan
+//! versi versi awal. Pencarian plugin memakai registry (`akzz_plugin_api::find`) — padanan
 //! paling dekat dari `findPluginFile` versi awal yang mencocokkan nama/alias plugin.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 /// Teks bantuan — prefiks `.` di sini ditulis keras
 /// versi awal, bukan `m.prefix`.
@@ -58,7 +58,7 @@ pub fn delplugin(ctx: Ctx) -> Reply {
         return Reply::text(bantuan(&push_name(&ctx)));
     }
 
-    let found = oktz_plugin_api::find(&name);
+    let found = akzz_plugin_api::find(&name);
 
     if found.is_none() {
         return Reply::text(format!(
@@ -83,7 +83,7 @@ pub fn delplugin(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::find;
+    use akzz_plugin_api::find;
 
     const ME: &str = "628111@s.whatsapp.net";
 

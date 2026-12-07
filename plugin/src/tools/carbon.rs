@@ -6,7 +6,7 @@
 //! (yang cuma bisa GET/POST biasa). Reaksi 🕕 dan kartu usage — dua hal yang murni teks —
 //! tetap dipertahankan.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 fn help(prefix: &str) -> String {
     format!(
@@ -58,7 +58,7 @@ pub fn carbon(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{Ctx, QuotedKind, QuotedMessage, Reply as R};
+    use akzz_plugin_api::{Ctx, QuotedKind, QuotedMessage, Reply as R};
 
     fn quoted(text: &str) -> QuotedMessage {
         QuotedMessage {
@@ -83,7 +83,7 @@ mod tests {
             quoted,
             ..Default::default()
         };
-        (oktz_plugin_api::find("carbon").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("carbon").unwrap().handler)(ctx)
     }
 
     fn body(r: &R) -> String {
@@ -92,7 +92,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("carbon").unwrap();
+        let p = akzz_plugin_api::find("carbon").unwrap();
         assert_eq!(p.meta.name, "carbon");
         assert_eq!(p.meta.alias, ["carbonify", "carboncode"]);
         assert_eq!(p.meta.category, "tools");
@@ -112,7 +112,7 @@ mod tests {
     fn both_aliases_resolve_back_to_this_plugin() {
         for a in ["carbonify", "carboncode"] {
             assert_eq!(
-                oktz_plugin_api::find(a).map(|p| p.meta.name.as_str()),
+                akzz_plugin_api::find(a).map(|p| p.meta.name.as_str()),
                 Some("carbon")
             );
         }

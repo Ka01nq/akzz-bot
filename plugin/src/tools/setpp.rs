@@ -5,7 +5,7 @@
 //! jadi argumen jid dilewati apa adanya (perilaku tetap: foto bot yang berubah). Upgrade
 //! path: ekspos `bot_id` di `Ctx` untuk validasi jid.
 
-use oktz_plugin_api::{Ctx, IncomingKind, MediaOrigin, Reply, plugin};
+use akzz_plugin_api::{Ctx, IncomingKind, MediaOrigin, Reply, plugin};
 
 fn usage(prefix: &str) -> String {
     let prefix = if prefix.is_empty() { "." } else { prefix };
@@ -45,7 +45,7 @@ pub fn setpp(ctx: Ctx) -> Reply {
     // Sumber: quoted gambar dulu (versi awal `m.quoted.isImage`), lalu gambar
     // caption (versi awal `m.isImage`).
     let origin = match (&ctx.quoted, &ctx.media) {
-        (Some(q), _) if q.kind == oktz_plugin_api::QuotedKind::Image => MediaOrigin::Quoted,
+        (Some(q), _) if q.kind == akzz_plugin_api::QuotedKind::Image => MediaOrigin::Quoted,
         (None, Some(m)) if matches!(m.kind, IncomingKind::Image) => MediaOrigin::Trigger,
         _ => return Reply::text(usage(&ctx.prefix)),
     };
@@ -67,7 +67,7 @@ pub fn setpp(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{
+    use akzz_plugin_api::{
         AdaWhatsapp, AksiPeserta, Ctx, IncomingMedia, MediaError, MediaFetch, QuotedKind,
         QuotedMessage, Sock, SockError,
     };
@@ -222,7 +222,7 @@ mod tests {
             sock,
             ..Default::default()
         };
-        (oktz_plugin_api::find("setpp").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("setpp").unwrap().handler)(ctx)
             .text_body()
             .expect("harus ada teks")
             .to_string()
@@ -236,7 +236,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("setpp").unwrap();
+        let p = akzz_plugin_api::find("setpp").unwrap();
         assert_eq!(p.meta.name, "setpp");
         assert_eq!(p.meta.alias, ["setprofilebot", "setppbot", "setfotobot"]);
         assert_eq!(p.meta.category, "tools");

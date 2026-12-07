@@ -1,6 +1,6 @@
 //! Baca `users[sender].exp`, kotak level + progres.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 use crate::common::int_field;
 use crate::tools::kalkulatormbg::thousands_id;
@@ -107,7 +107,7 @@ mod tests {
             user_data: user,
             ..Default::default()
         };
-        (oktz_plugin_api::find("level").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("level").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -116,7 +116,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("level").unwrap();
+        let p = akzz_plugin_api::find("level").unwrap();
         assert_eq!(p.meta.name, "level");
         assert_eq!(p.meta.alias, ["lvl", "ceklevel"]);
         assert_eq!(p.meta.category, "user");
@@ -130,7 +130,7 @@ mod tests {
     #[test]
     fn aliases_resolve() {
         for a in ["lvl", "ceklevel"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "level");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "level");
         }
     }
 

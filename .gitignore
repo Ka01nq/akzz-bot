@@ -3,11 +3,11 @@
 /database
 *.db
 /qr
-/bin/oktz
+/bin/akzz-bot
 .env
 
 # Referensi lokal, bukan bagian dari repo Rust.
-/oktz-md
+/akzz-md
 
 # Scratch agent.
 /.opencode

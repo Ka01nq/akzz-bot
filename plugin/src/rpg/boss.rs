@@ -1,6 +1,6 @@
 //! Raid boss, 15 ronde, crit 10%.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 use serde_json::Value;
 
 use crate::rpg::heal::{
@@ -309,7 +309,7 @@ mod tests {
             user_data: user,
             ..Default::default()
         };
-        (oktz_plugin_api::find("boss").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("boss").unwrap().handler)(ctx)
     }
 
     /// Teks balasan TERAKHIR — pesan hasil. mengirim tiga pesan
@@ -332,7 +332,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("boss").unwrap();
+        let p = akzz_plugin_api::find("boss").unwrap();
         assert_eq!(p.meta.name, "boss");
         assert_eq!(p.meta.alias, ["raidboss", "bigboss"]);
         assert_eq!(p.meta.category, "rpg");
@@ -347,7 +347,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["raidboss", "bigboss"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "boss");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "boss");
         }
     }
 

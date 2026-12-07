@@ -1,6 +1,6 @@
 //! `groups[chat].chatStats` (jid → {count...}).
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 use serde_json::Value;
 
 use crate::common::jid_number;
@@ -92,7 +92,7 @@ mod tests {
             group_data: group,
             ..Default::default()
         };
-        (oktz_plugin_api::find("topchat").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("topchat").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -108,7 +108,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("topchat").unwrap();
+        let p = akzz_plugin_api::find("topchat").unwrap();
         assert_eq!(p.meta.name, "topchat");
         assert_eq!(p.meta.alias, ["chatstat", "chatstats", "totalchat"]);
         assert_eq!(p.meta.category, "group");
@@ -122,7 +122,7 @@ mod tests {
     #[test]
     fn aliases_resolve() {
         for a in ["chatstat", "chatstats", "totalchat"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "topchat");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "topchat");
         }
     }
 

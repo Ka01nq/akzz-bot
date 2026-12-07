@@ -3,7 +3,7 @@
 //! `Keterbatasan:` `Reply` tidak punya variant video, jadi hasil `sendMessage` hanya
 //! terkirim sebagai caption teks; URL videonya tidak ikut.
 
-use oktz_plugin_api::{Ctx, HttpBody, HttpGet, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, HttpBody, HttpGet, MediaSource, Reply, plugin};
 use serde_json::Value;
 
 use crate::common::js_truthy_value;
@@ -149,7 +149,7 @@ fn url_stream(best: &Value) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpError, HttpResponse};
+    use akzz_plugin_api::{HttpError, HttpResponse};
     use std::sync::{Arc, Mutex};
 
     #[derive(Debug)]
@@ -195,7 +195,7 @@ mod tests {
                     .map(|(k, v)| (*k, String::from_utf8_lossy(v.bytes()).into_owned()))
                     .collect::<Vec<_>>()
             ));
-            let text = self.body.clone().map_err(|()| oktz_plugin_api::HttpError {
+            let text = self.body.clone().map_err(|()| akzz_plugin_api::HttpError {
                 message: "offline".into(),
             })?;
             Ok(HttpResponse {
@@ -220,7 +220,7 @@ mod tests {
             http,
             ..Default::default()
         };
-        (oktz_plugin_api::find("shopeedl").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("shopeedl").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -240,7 +240,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("shopeedl").unwrap();
+        let p = akzz_plugin_api::find("shopeedl").unwrap();
         assert_eq!(p.meta.name, "shopeedl");
         assert_eq!(p.meta.alias, ["shopeevideo", "shopeevid"]);
         assert_eq!(p.meta.category, "download");
@@ -260,7 +260,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["shopeevideo", "shopeevid"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "shopeedl");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "shopeedl");
         }
     }
 
@@ -379,14 +379,14 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "uji jaringan Shopee; set OKTZ_TEST_SHOPEE_URL"]
+    #[ignore = "uji jaringan Shopee; set AKZZ_TEST_SHOPEE_URL"]
     fn live_shopeedl_mengambil_video() {
         // Uji live padanan.
         use crate::download::live_test::{assert_media, env_required, live_ctx};
 
-        let url = env_required("OKTZ_TEST_SHOPEE_URL");
+        let url = env_required("AKZZ_TEST_SHOPEE_URL");
         let (http, ctx) = live_ctx("shopeedl", &url, vec![url.clone()]);
-        let reply = (oktz_plugin_api::find("shopeedl").unwrap().handler)(ctx);
+        let reply = (akzz_plugin_api::find("shopeedl").unwrap().handler)(ctx);
         assert_media(&reply, &["video"], &http);
     }
 }

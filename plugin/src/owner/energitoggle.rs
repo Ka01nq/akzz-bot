@@ -1,6 +1,6 @@
 //! Toggle global `settings.energi`.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 
 pub(crate) const ON_MSG: &str =
     "⚡ *sɪsᴛᴇᴍ ᴇɴᴇʀɢɪ ᴅɪᴀᴋᴛɪꜰᴋᴀɴ*\n\n> Setiap command sekarang memerlukan energi.";
@@ -53,7 +53,7 @@ mod tests {
             chat: "628111@s.whatsapp.net".into(),
             ..Default::default()
         };
-        (oktz_plugin_api::find(command).unwrap().handler)(ctx)
+        (akzz_plugin_api::find(command).unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -80,7 +80,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("disableenergi").unwrap();
+        let p = akzz_plugin_api::find("disableenergi").unwrap();
         assert_eq!(p.meta.name, "disableenergi");
         assert_eq!(
             p.meta.commands,
@@ -101,7 +101,7 @@ mod tests {
     #[test]
     fn every_registered_name_resolves_to_this_plugin() {
         for a in ["enableenergi", "offenergi", "onenergi"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "disableenergi");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "disableenergi");
         }
     }
 

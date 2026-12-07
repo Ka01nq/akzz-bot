@@ -5,7 +5,7 @@
 //! asset, jadi port ini selalu cabang teks. Naik ke `Reply::Image` + `MediaSource::path`
 //! begitu router punya asset store.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 pub(crate) const DEFAULT_GROUP_RULES: &str = "📜 *ATURAN GRUP*\n\nSelamat datang di grup ini! Supaya suasana tetap nyaman dan kondusif untuk semua anggota, harap patuhi aturan-aturan berikut ini ya.\n\n🔹 *ETIKA BERKOMUNIKASI*\n\n- Gunakan *bahasa yang sopan* dan saling menghargai satu sama lain. Tidak ada toleransi untuk kata-kata kasar atau ujaran kebencian.\n- Dilarang melakukan *spam* pesan berulang-ulang, termasuk spam sticker, gambar, dan voice note secara berlebihan.\n- Dilarang menyebarkan *konten SARA, pornografi, dan kekerasan* dalam bentuk apapun.\n- Jangan *menghina, membully, atau mempermalukan* anggota grup lainnya.\n\n🔹 *KONTEN DAN LINK*\n\n- Dilarang *promosi* produk, jasa, atau akun media sosial tanpa izin admin grup.\n- Dilarang *menyebarkan link* apapun tanpa persetujuan admin, termasuk link grup WhatsApp lain.\n- Dilarang menyebarkan *berita hoax* atau informasi yang belum terverifikasi kebenarannya.\n- Dilarang mengirim *dokumen atau file mencurigakan* yang berpotensi mengandung virus.\n\n🔹 *PENGGUNAAN BOT*\n\n- Gunakan command bot *secukupnya*, jangan spam command berulang-ulang.\n- *Patuhi instruksi admin* grup kapan saja. Keputusan admin adalah final.\n- Jika ada masalah, sampaikan dengan baik-baik ke admin, bukan di grup.\n\n🔹 *KONSEKUENSI*\n\n- Pelanggaran ringan mendapat *peringatan (warning)* dari admin\n- Pelanggaran berat atau berulang akan di-*kick* dari grup\n- Admin berhak mengeluarkan member kapan saja tanpa pemberitahuan\n\n_Dengan bergabung di grup ini, kamu dianggap sudah menyetujui semua aturan di atas._";
 
@@ -46,7 +46,7 @@ mod tests {
             group_data: group,
             ..Default::default()
         };
-        (oktz_plugin_api::find("rulesgrup").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("rulesgrup").unwrap().handler)(ctx)
             .text_body()
             .expect("harus ada teks")
             .to_string()
@@ -54,7 +54,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("rulesgrup").unwrap();
+        let p = akzz_plugin_api::find("rulesgrup").unwrap();
         assert_eq!(p.meta.name, "rulesgrup");
         assert_eq!(p.meta.alias, ["grouprules", "aturangrup", "grules"]);
         assert_eq!(p.meta.category, "group");
@@ -71,7 +71,7 @@ mod tests {
     #[test]
     fn aliases_resolve() {
         for a in ["grouprules", "aturangrup", "grules"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "rulesgrup");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "rulesgrup");
         }
     }
 
@@ -123,7 +123,7 @@ mod tests {
             group_data: serde_json::json!({"groupRules": "x"}),
             ..Default::default()
         };
-        match (oktz_plugin_api::find("rulesgrup").unwrap().handler)(ctx) {
+        match (akzz_plugin_api::find("rulesgrup").unwrap().handler)(ctx) {
             Reply::Text { mentions, .. } => assert!(mentions.is_empty()),
             other => panic!("harus Text, dapat {other:?}"),
         }

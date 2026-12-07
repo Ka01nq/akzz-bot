@@ -5,7 +5,7 @@
 //! diam setelah validasi lolos — bukan menulis "✅ Success membuat poll" untuk poll yang
 //! tidak pernah dikirim.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 pub(crate) const MAX_OPTIONS: usize = 12;
 pub(crate) const MAX_QUESTION_CHARS: usize = 255;
@@ -116,7 +116,7 @@ mod tests {
             is_group: true,
             ..Default::default()
         };
-        (oktz_plugin_api::find("poll").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("poll").unwrap().handler)(ctx)
     }
 
     fn body(r: &Reply) -> &str {
@@ -125,7 +125,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("poll").unwrap();
+        let p = akzz_plugin_api::find("poll").unwrap();
         assert_eq!(p.meta.name, "poll");
         assert_eq!(p.meta.alias, ["voting", "vote", "survei"]);
         assert_eq!(p.meta.category, "group");
@@ -149,7 +149,7 @@ mod tests {
     fn every_alias_resolves_back_to_this_plugin() {
         for a in ["voting", "vote", "survei"] {
             assert_eq!(
-                oktz_plugin_api::find(a).map(|p| p.meta.name.as_str()),
+                akzz_plugin_api::find(a).map(|p| p.meta.name.as_str()),
                 Some("poll")
             );
         }

@@ -1,6 +1,6 @@
 //! Unduh video/foto Instagram.
 
-use oktz_plugin_api::{Ctx, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, MediaSource, Reply, plugin};
 use serde_json::Value;
 
 /// `IG_REGEX` tanpa regex crate: `instagram.com/`
@@ -143,7 +143,7 @@ pub fn instagramdl(ctx: Ctx) -> Reply {
         return Reply::text(BAD_URL);
     }
 
-    let download = match oktz_scraper::ig::instagram_download(ctx.http.as_ref(), url) {
+    let download = match akzz_scraper::ig::instagram_download(ctx.http.as_ref(), url) {
         Ok(value) => hasil_dari(&value),
         // `instagramDownloader` melempar `Gagal mengambil media dari Instagram`
         // dua kali — termasuk saat `media` kosong, jadi cabang `NO_MEDIA`
@@ -169,7 +169,7 @@ pub fn instagramdl(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpCall, HttpError, HttpGet, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpCall, HttpError, HttpGet, HttpResponse};
     use std::sync::{Arc, Mutex};
 
     const SENDER: &str = "628111@s.whatsapp.net";
@@ -220,7 +220,7 @@ mod tests {
     }
 
     fn run(text: &str) -> Reply {
-        (oktz_plugin_api::find("instagramdl").unwrap().handler)(ctx_http(stub("[]"), text))
+        (akzz_plugin_api::find("instagramdl").unwrap().handler)(ctx_http(stub("[]"), text))
     }
 
     fn ctx_http(http: Arc<StubHttp>, text: &str) -> Ctx {
@@ -269,7 +269,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("instagramdl").unwrap();
+        let p = akzz_plugin_api::find("instagramdl").unwrap();
         assert_eq!(p.meta.name, "instagramdl");
         assert_eq!(p.meta.alias, ["igdl", "ig", "instagram"]);
         assert_eq!(p.meta.category, "download");
@@ -289,7 +289,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["igdl", "ig", "instagram"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "instagramdl");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "instagramdl");
         }
     }
 
@@ -400,7 +400,7 @@ mod tests {
         let balasan =
             r#"[{"url":"https://cdn.example/a.jpg","thumbnail":"https://cdn.example/t.jpg"}]"#;
         let http = stub(balasan);
-        let r = (oktz_plugin_api::find("instagramdl").unwrap().handler)(ctx_http(
+        let r = (akzz_plugin_api::find("instagramdl").unwrap().handler)(ctx_http(
             http.clone(),
             "https://www.instagram.com/p/abc",
         ));
@@ -413,7 +413,7 @@ mod tests {
                 assert_eq!(caption, "📸 *Instagram Downloader*");
                 assert_eq!(
                     media,
-                    &Some(oktz_plugin_api::MediaSource::Url {
+                    &Some(akzz_plugin_api::MediaSource::Url {
                         url: "https://cdn.example/a.jpg".to_string(),
                         mimetype: None,
                     })
@@ -434,7 +434,7 @@ mod tests {
     #[test]
     fn a_video_post_is_sent_as_a_video_with_the_caption() {
         let balasan = r#"[{"url":"https://cdn.example/a.mp4","thumbnail":""}]"#;
-        let r = (oktz_plugin_api::find("instagramdl").unwrap().handler)(ctx_dengan(
+        let r = (akzz_plugin_api::find("instagramdl").unwrap().handler)(ctx_dengan(
             "https://www.instagram.com/reel/abc",
             balasan,
         ));
@@ -449,7 +449,7 @@ mod tests {
                 assert!(!gif_playback);
                 assert_eq!(
                     media,
-                    &Some(oktz_plugin_api::MediaSource::Url {
+                    &Some(akzz_plugin_api::MediaSource::Url {
                         url: "https://cdn.example/a.mp4".to_string(),
                         mimetype: None,
                     })
@@ -464,7 +464,7 @@ mod tests {
         // `igdl` tidak mengembalikan nama penulis, jadi scraper selalu mengisi
         // `"-"` dan baris `👤 *Author*` tidak pernah ikut.
         let balasan = r#"[{"url":"https://cdn.example/a.jpg"}]"#;
-        let r = (oktz_plugin_api::find("instagramdl").unwrap().handler)(ctx_dengan(
+        let r = (akzz_plugin_api::find("instagramdl").unwrap().handler)(ctx_dengan(
             "https://www.instagram.com/p/abc",
             balasan,
         ));
@@ -474,7 +474,7 @@ mod tests {
     #[test]
     fn the_plugin_only_reads_and_never_mutates() {
         let balasan = r#"[{"url":"https://cdn.example/a.jpg"}]"#;
-        let r = (oktz_plugin_api::find("instagramdl").unwrap().handler)(ctx_dengan(
+        let r = (akzz_plugin_api::find("instagramdl").unwrap().handler)(ctx_dengan(
             "https://www.instagram.com/p/abc",
             balasan,
         ));

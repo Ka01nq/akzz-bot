@@ -6,7 +6,7 @@
 //! })` tidak punya target, jadi plugin berhenti di balasan "tidak tersedia" dan TIDAK
 //! menulis store apa pun. Yang dipindah: parsing aksi dan teks usage.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 pub(crate) fn usage(prefix: &str) -> String {
     format!(
@@ -66,7 +66,7 @@ pub fn goodbyeall(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::find;
+    use akzz_plugin_api::find;
 
     fn run(args: &[&str]) -> Reply {
         run_with(".", args)

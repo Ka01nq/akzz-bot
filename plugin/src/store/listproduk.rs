@@ -1,7 +1,7 @@
 //! `db.setting('storeProducts')` (katalog).
 
 use crate::store::list::js_parse_int;
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 use serde_json::Value;
 
 const EMPTY: &str = "🏪 *Produk Belum Tersedia*\n\nSaat ini belum ada produk yang ditambahkan oleh admin 😔\n\nSilakan cek kembali nanti atau hubungi admin untuk informasi lebih lanjut.\n\n_Terima kasih atas ketertarikan Anda_ 🙏";
@@ -160,7 +160,7 @@ mod tests {
             settings,
             ..Default::default()
         };
-        (oktz_plugin_api::find("listproduk").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("listproduk").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -169,7 +169,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("listproduk").unwrap();
+        let p = akzz_plugin_api::find("listproduk").unwrap();
         assert_eq!(p.meta.name, "listproduk");
         assert_eq!(p.meta.alias, ["produk", "katalog", "catalog"]);
         assert_eq!(p.meta.category, "store");
@@ -183,7 +183,7 @@ mod tests {
     #[test]
     fn aliases_resolve() {
         for a in ["produk", "katalog", "catalog"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "listproduk");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "listproduk");
         }
     }
 

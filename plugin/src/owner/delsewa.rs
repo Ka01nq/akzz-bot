@@ -1,6 +1,6 @@
 //! Hapus grup dari whitelist sewa.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 use serde_json::Value;
 
 /// Key global tempat `db.db.data.sewa` dipetakan.
@@ -181,7 +181,7 @@ mod tests {
 
     #[test]
     fn meta_dan_alias_sama_dengan_js() {
-        let p = oktz_plugin_api::find("delsewa").unwrap();
+        let p = akzz_plugin_api::find("delsewa").unwrap();
         assert_eq!(p.meta.name, "delsewa");
         assert_eq!(p.meta.alias, ["sewadel", "hapussewa", "removesewa"]);
         assert_eq!(p.meta.category, "owner");

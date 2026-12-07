@@ -1,7 +1,7 @@
-//! Tingkatkan video lewat `oktz_scraper::wink::wink_enhance`.
+//! Tingkatkan video lewat `akzz_scraper::wink::wink_enhance`.
 
-use oktz_plugin_api::{Ctx, IncomingKind, MediaError, MediaSource, Reply, plugin};
-use oktz_scraper::wink::{Rencana, plan_poll_budget, wink_enhance};
+use akzz_plugin_api::{Ctx, IncomingKind, MediaError, MediaSource, Reply, plugin};
+use akzz_scraper::wink::{Rencana, plan_poll_budget, wink_enhance};
 
 const MAX_BYTES: u64 = 50 * 1024 * 1024;
 
@@ -81,7 +81,7 @@ pub(crate) fn wink_dengan_rencana(ctx: Ctx, rencana: &Rencana) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{
+    use akzz_plugin_api::{
         HttpBody, HttpCall, HttpGet, HttpResponse, IncomingMedia, MediaFetch, MediaOrigin,
     };
     use std::sync::{Arc, Mutex};
@@ -161,7 +161,7 @@ mod tests {
         }
     }
 
-    use oktz_plugin_api::HttpError;
+    use akzz_plugin_api::HttpError;
     use serde_json::Value;
 
     fn tanpa_jeda() -> Rencana {

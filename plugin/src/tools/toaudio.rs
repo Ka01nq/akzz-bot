@@ -1,6 +1,6 @@
 //! Mengubah video/voice note menjadi audio MP3.
 
-use oktz_plugin_api::{Ctx, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, MediaSource, Reply, plugin};
 
 /// `m.quoted` / `m` sebagai sumber media.
 struct Sumber {
@@ -88,8 +88,8 @@ pub fn toaudio(ctx: Ctx) -> Reply {
         })
     } else {
         ctx.quoted().map(|q| {
-            let video = matches!(q.kind, oktz_plugin_api::QuotedKind::Video);
-            let audio = matches!(q.kind, oktz_plugin_api::QuotedKind::Audio);
+            let video = matches!(q.kind, akzz_plugin_api::QuotedKind::Video);
+            let audio = matches!(q.kind, akzz_plugin_api::QuotedKind::Audio);
             let ptt = !video && audio && ptt_dari_mimetype(q.mimetype.as_deref());
             Sumber {
                 video,
@@ -154,7 +154,7 @@ pub fn toaudio(ctx: Ctx) -> Reply {
         &output_path,
     ];
 
-    if oktz_plugin_api::ffmpeg::jalankan_ke_berkas(&ffmpeg_args).is_err() {
+    if akzz_plugin_api::ffmpeg::jalankan_ke_berkas(&ffmpeg_args).is_err() {
         let _ = ctx.berkas().hapus(&input_path);
         return Reply::sequence(vec![
             Reply::text(memproses()),
@@ -191,7 +191,7 @@ pub fn toaudio(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{Ctx, QuotedKind, QuotedMessage, Reply as R};
+    use akzz_plugin_api::{Ctx, QuotedKind, QuotedMessage, Reply as R};
 
     const ME: &str = "628111@s.whatsapp.net";
 

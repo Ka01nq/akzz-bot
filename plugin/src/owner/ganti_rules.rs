@@ -4,7 +4,7 @@
 //! plugin di registry Rust. Unduhan media tersedia, tetapi unggahan hasilnya tidak dapat
 //! dieksekusi.
 
-use oktz_plugin_api::{Ctx, IncomingKind, QuotedKind, Reply, plugin};
+use akzz_plugin_api::{Ctx, IncomingKind, QuotedKind, Reply, plugin};
 
 /// Kartu pakai saat bukan gambar.
 pub(crate) fn help() -> String {
@@ -90,13 +90,13 @@ mod tests {
             chat: ME.into(),
             prefix: ".".into(),
             command: "ganti-rules.jpg".into(),
-            media: Some(oktz_plugin_api::IncomingMedia {
+            media: Some(akzz_plugin_api::IncomingMedia {
                 kind: IncomingKind::Image,
                 mimetype: None,
                 file_name: None,
                 caption: String::new(),
             }),
-            media_fetch: Arc::new(oktz_plugin_api::NoMediaFetch),
+            media_fetch: Arc::new(akzz_plugin_api::NoMediaFetch),
             ..Ctx::default()
         };
         let r = ganti_rules(ctx);
@@ -113,7 +113,7 @@ mod tests {
             chat: ME.into(),
             prefix: ".".into(),
             command: "ganti-rules.jpg".into(),
-            quoted: Some(oktz_plugin_api::QuotedMessage {
+            quoted: Some(akzz_plugin_api::QuotedMessage {
                 id: "1".into(),
                 sender: ME.into(),
                 chat: ME.into(),
@@ -124,7 +124,7 @@ mod tests {
                 from_me: false,
                 timestamp: 0,
             }),
-            media_fetch: Arc::new(oktz_plugin_api::NoMediaFetch),
+            media_fetch: Arc::new(akzz_plugin_api::NoMediaFetch),
             ..Ctx::default()
         };
         let r = ganti_rules(ctx);

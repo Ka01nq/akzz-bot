@@ -6,7 +6,7 @@
 //! diproses sebagai gambar; upgrade path: ekspos `isAnimated` di `IncomingMedia` untuk
 //! menyarankan `.tovideo` seperti versi awal.
 
-use oktz_plugin_api::{Ctx, IncomingKind, MediaOrigin, Reply, plugin};
+use akzz_plugin_api::{Ctx, IncomingKind, MediaOrigin, Reply, plugin};
 
 fn no_sticker(prefix: &str) -> String {
     // Ctx::default() punya prefix kosong (test); produksi selalu terisi.
@@ -58,7 +58,7 @@ pub fn toimg(ctx: Ctx) -> Reply {
     // Sumber: quoted sticker dulu (versi awal `quotedIsSticker`), lalu sticker
     // caption (`selfIsSticker`).
     let asal = match (&ctx.quoted, &ctx.media) {
-        (Some(q), _) if q.kind == oktz_plugin_api::QuotedKind::Sticker => MediaOrigin::Quoted,
+        (Some(q), _) if q.kind == akzz_plugin_api::QuotedKind::Sticker => MediaOrigin::Quoted,
         (None, Some(m)) if matches!(m.kind, IncomingKind::Sticker) => MediaOrigin::Trigger,
         _ => return Reply::text(no_sticker(&ctx.prefix)),
     };
@@ -76,10 +76,10 @@ pub fn toimg(ctx: Ctx) -> Reply {
 
     // Sticker WA = webp; `sharp` decode + `ke_png` encode — persis
     // `sock.sendMedia(..., { type: 'image' })` di versi awal.
-    match oktz_plugin_api::gambar::sharp(&buffer) {
+    match akzz_plugin_api::gambar::sharp(&buffer) {
         Ok(gambar) => match gambar.ke_png() {
             Ok(png) => Reply::image(
-                oktz_plugin_api::MediaSource::bytes(png).with_mimetype("image/png"),
+                akzz_plugin_api::MediaSource::bytes(png).with_mimetype("image/png"),
                 "",
             ),
             Err(e) => Reply::text(gagal_proses(&e)),
@@ -91,7 +91,7 @@ pub fn toimg(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{
+    use akzz_plugin_api::{
         Ctx, IncomingMedia, MediaError, MediaFetch, QuotedKind, QuotedMessage, Reply as R,
     };
     use std::sync::{Arc, Mutex};
@@ -158,12 +158,12 @@ mod tests {
     }
 
     fn run(ctx: Ctx) -> R {
-        (oktz_plugin_api::find("toimg").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("toimg").unwrap().handler)(ctx)
     }
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("toimg").unwrap();
+        let p = akzz_plugin_api::find("toimg").unwrap();
         assert_eq!(p.meta.name, "toimg");
         assert_eq!(p.meta.alias, ["toimage", "stickertoimage", "stimg"]);
         assert_eq!(p.meta.category, "tools");
@@ -189,7 +189,7 @@ mod tests {
         assert_eq!(*stub.unduhan.lock().unwrap(), vec![MediaOrigin::Quoted]);
         match r.without_mutations() {
             R::Image {
-                media: Some(oktz_plugin_api::MediaSource::Bytes { data, mimetype }),
+                media: Some(akzz_plugin_api::MediaSource::Bytes { data, mimetype }),
                 ..
             } => {
                 assert!(data.len() > 100, "hasil re-encode harus PNG valid");

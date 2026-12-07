@@ -1,6 +1,6 @@
 //! Lihat leaderboard global (koin, exp, energi).
 
-use oktz_plugin_api::{Ctx, Reply, Tombol, plugin};
+use akzz_plugin_api::{Ctx, Reply, Tombol, plugin};
 use serde_json::Value;
 
 #[allow(dead_code)] // padanan `handler.help` JS; dipakai plugin lain di batch ini
@@ -231,19 +231,19 @@ pub fn leaderboard(ctx: Ctx) -> Reply {
         // tombol quick_reply
         let buttons = vec![
             Tombol::baru(
-                oktz_plugin_api::AksiTombol::BalasanCepat,
+                akzz_plugin_api::AksiTombol::BalasanCepat,
                 serde_json::json!({"display_text":"💰 Top Koin","id":format!("{}topkoin", ctx.prefix)}),
             ),
             Tombol::baru(
-                oktz_plugin_api::AksiTombol::BalasanCepat,
+                akzz_plugin_api::AksiTombol::BalasanCepat,
                 serde_json::json!({"display_text":"✨ Top EXP","id":format!("{}topexp", ctx.prefix)}),
             ),
             Tombol::baru(
-                oktz_plugin_api::AksiTombol::BalasanCepat,
+                akzz_plugin_api::AksiTombol::BalasanCepat,
                 serde_json::json!({"display_text":"⚡ Top Energi","id":format!("{}topenergi", ctx.prefix)}),
             ),
         ];
-        let mut kartu = oktz_plugin_api::kartu::Kartu::baru(&text);
+        let mut kartu = akzz_plugin_api::kartu::Kartu::baru(&text);
         for b in buttons {
             kartu.buttons.push(b);
         }
@@ -412,8 +412,8 @@ fn sebutan(
     let sender = ctx.sender.split('@').next().unwrap_or(&ctx.sender);
     let sender_pn = ctx.mention_of(&ctx.sender);
     let is_me = pn.as_deref().is_some_and(|p| {
-        oktz_plugin_api::registry::jid_user(p) == sender
-            || oktz_plugin_api::registry::jid_user(p) == crate::common::jid_number(&sender_pn)
+        akzz_plugin_api::registry::jid_user(p) == sender
+            || akzz_plugin_api::registry::jid_user(p) == crate::common::jid_number(&sender_pn)
     });
 
     let label = peserta
@@ -446,7 +446,7 @@ fn sebutan(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::berkas::Berkas as _;
+    use akzz_plugin_api::berkas::Berkas as _;
     use std::sync::Arc;
 
     fn ctx_of(cmd: &str) -> Ctx {
@@ -476,7 +476,7 @@ mod tests {
 
     #[test]
     fn load_users_gabung_settings_dan_users_json_termasuk_lid() {
-        let b = oktz_plugin_api::berkas::BerkasPalsu::baru();
+        let b = akzz_plugin_api::berkas::BerkasPalsu::baru();
         let dir = db_dir();
         b.tulis_teks(
             &format!("{dir}/settings.json"),
@@ -504,7 +504,7 @@ mod tests {
     }
 
     fn ctx_dari_store(users_json: &str) -> Ctx {
-        let b = oktz_plugin_api::berkas::BerkasPalsu::baru();
+        let b = akzz_plugin_api::berkas::BerkasPalsu::baru();
         b.tulis_teks(
             &format!("{}/settings.json", db_dir()),
             &format!(r#"{{"users":{users_json}}}"#),
@@ -553,7 +553,7 @@ mod tests {
 
     #[test]
     fn lid_dipetakan_dari_file_lid_cache_milik_js() {
-        let b = oktz_plugin_api::berkas::BerkasPalsu::baru();
+        let b = akzz_plugin_api::berkas::BerkasPalsu::baru();
         let dir = db_dir();
         b.tulis_teks(
             &format!("{dir}/settings.json"),

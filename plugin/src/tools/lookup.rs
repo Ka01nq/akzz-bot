@@ -1,6 +1,6 @@
 //! DNS lookup untuk domain.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 /// `^(https?:\/\/)?(www\.)?` dihilangkan, lalu ambil segmen sebelum `/`.
 fn bersihkan_domain(input: &str) -> String {

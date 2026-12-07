@@ -1,6 +1,6 @@
 //! Download video/slide TikTok tanpa watermark.
 
-use oktz_plugin_api::{Ctx, HttpCall, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, HttpCall, MediaSource, Reply, plugin};
 use serde_json::Value;
 
 use super::tiktok::field;
@@ -78,7 +78,7 @@ pub(crate) fn unduhan_video(hasil: &Value) -> Option<&Value> {
 }
 
 /// `result.slides` — pada port scraper, slide foto disimpan sebagai unduhan
-/// bertipe `"photo"` (`oktz-scraper/src/tiktok.rs:532`).
+/// bertipe `"photo"` (`akzz-scraper/src/tiktok.rs:532`).
 pub(crate) fn unduhan_foto(hasil: &Value) -> Vec<&Value> {
     hasil
         .get("downloads")
@@ -141,8 +141,8 @@ pub fn tiktokdl2(ctx: Ctx) -> Reply {
 
     // Keterbatasan: versi awal cuma memakai savett; `ttdown` ditambahkan sebagai cadangan
     // (lihat header). Hapus `or_else` kalau ingin persis seperti versi awal.
-    let hasil = match oktz_scraper::tiktok::ttdown_from_save_tt(&*ctx.http, url)
-        .or_else(|_| oktz_scraper::tiktok::ttdown(&*ctx.http, url))
+    let hasil = match akzz_scraper::tiktok::ttdown_from_save_tt(&*ctx.http, url)
+        .or_else(|_| akzz_scraper::tiktok::ttdown(&*ctx.http, url))
     {
         Ok(hasil) => hasil,
         Err(_) => return gagal(),
@@ -241,7 +241,7 @@ pub fn tiktokdl2(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpGet, HttpMethod, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpGet, HttpMethod, HttpResponse};
     use std::sync::{Arc, Mutex};
 
     const ME: &str = "628111@s.whatsapp.net";
@@ -394,7 +394,7 @@ mod tests {
             http,
             ..Default::default()
         };
-        (oktz_plugin_api::find("tiktok2").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("tiktok2").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -427,7 +427,7 @@ mod tests {
 
     #[test]
     fn terdaftar_dengan_config_js() {
-        let p = oktz_plugin_api::find("tiktok2").unwrap();
+        let p = akzz_plugin_api::find("tiktok2").unwrap();
         assert_eq!(p.meta.name, "tiktok2");
         assert_eq!(p.meta.commands, ["tt2"]);
         assert_eq!(p.meta.alias, ["tiktokdl2", "ttdown2"]);
@@ -448,7 +448,7 @@ mod tests {
     #[test]
     fn semua_alias_menunjuk_plugin_ini() {
         for a in ["tt2", "tiktokdl2", "ttdown2"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "tiktok2");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "tiktok2");
         }
     }
 
@@ -727,14 +727,14 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "uji jaringan TikTok2; set OKTZ_TEST_TIKTOK2_URL"]
+    #[ignore = "uji jaringan TikTok2; set AKZZ_TEST_TIKTOK2_URL"]
     fn live_tiktokdl2_mengambil_video() {
         // Uji live padanan.
         use crate::download::live_test::{assert_media, env_required, live_ctx};
 
-        let url = env_required("OKTZ_TEST_TIKTOK2_URL");
+        let url = env_required("AKZZ_TEST_TIKTOK2_URL");
         let (http, ctx) = live_ctx("tiktokdl2", &url, vec![url.clone()]);
-        let reply = (oktz_plugin_api::find("tiktokdl2").unwrap().handler)(ctx);
+        let reply = (akzz_plugin_api::find("tiktokdl2").unwrap().handler)(ctx);
         assert_media(&reply, &["video"], &http);
     }
 }

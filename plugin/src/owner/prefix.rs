@@ -3,7 +3,7 @@
 //! `Keterbatasan:` `m.command?.toLowerCase()` di versi awal sudah lowercase lewat router,
 //! jadi `ctx.command` dipakai langsung.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 use serde_json::{Map, Value};
 
 const PREF_DB_PATH: &str = "database/prefix.json";
@@ -315,7 +315,7 @@ fn cmd_reset_awalan(ctx: &Ctx, data: &Value) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::berkas::BerkasPalsu;
+    use akzz_plugin_api::berkas::BerkasPalsu;
     use std::sync::Arc;
 
     fn ctx() -> Ctx {
@@ -368,12 +368,12 @@ mod tests {
             "resetprefix",
         ] {
             assert_eq!(
-                oktz_plugin_api::find(kunci).unwrap().meta.name,
+                akzz_plugin_api::find(kunci).unwrap().meta.name,
                 "addprefix",
                 "kunci {kunci} harus resolve ke plugin addprefix"
             );
         }
-        let p = oktz_plugin_api::find("addprefix").unwrap();
+        let p = akzz_plugin_api::find("addprefix").unwrap();
         assert_eq!(p.meta.category, "owner");
         assert_eq!(p.meta.cooldown, 5);
         assert_eq!(p.meta.energi, 0);

@@ -1,7 +1,7 @@
 //! Cek ID dan info lengkap channel dari link.
 
-use oktz_plugin_api::registry::{CardHeader, InteractiveButton, MediaSource};
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::registry::{CardHeader, InteractiveButton, MediaSource};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 use serde_json::json;
 
 const BASE: &str = "https://whatsapp.com/channel/";
@@ -349,7 +349,7 @@ pub fn cekidch(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
     use std::sync::{Arc, Mutex};
 
     const ME: &str = "628111@s.whatsapp.net";
@@ -447,19 +447,19 @@ mod tests {
 
     #[test]
     fn kartu_menampilkan_rincian_channel() {
-        let html = "<html><head><meta property=\"og:title\" content=\"OKTZ\" />\
+        let html = "<html><head><meta property=\"og:title\" content=\"AKZZ\" />\
                     <meta property=\"og:image\" content=\"https://mmg.whatsapp.net/x.jpg\" />\
                     <meta property=\"og:description\" content=\"Channel • 25 followers • halo\" />\
-                    <meta name=\"description\" content=\"Follow OKTZ's WhatsApp Channel. *OKTZ OFFICIAL*\" />\
+                    <meta name=\"description\" content=\"Follow AKZZ's WhatsApp Channel. *AKZZ OFFICIAL*\" />\
                     </head><body></body></html>";
         let r = run(Stub::body(html), "https://whatsapp.com/channel/0029ABC");
         let t = body(&r);
-        assert!(t.contains("• Nama: *OKTZ*"), "{t}");
+        assert!(t.contains("• Nama: *AKZZ*"), "{t}");
         assert!(t.contains("• ID Channel: `0029ABC`"), "{t}");
         assert!(t.contains("• Subscriber: *25*"), "{t}");
         assert!(t.contains("• Status: *Unverified*"), "{t}");
         assert!(t.contains("• Dibuat Pada: *—*"), "{t}");
-        assert!(t.contains("*DESKRIPSI:*\n*OKTZ OFFICIAL*"), "{t}");
+        assert!(t.contains("*DESKRIPSI:*\n*AKZZ OFFICIAL*"), "{t}");
     }
 
     #[test]

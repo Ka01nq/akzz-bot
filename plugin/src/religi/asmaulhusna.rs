@@ -1,5 +1,5 @@
 use crate::common::random_index;
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 /// Satu entri `src/data/asmaulhusna.json` — disalin persis, urutan asli.
 #[derive(Clone, Copy)]

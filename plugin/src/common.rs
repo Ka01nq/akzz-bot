@@ -1,6 +1,6 @@
 //! Helper bersama + definisi makro untuk semua plugin.
 
-use oktz_plugin_api::{Ctx, PluginMeta, Reply, all_plugins};
+use akzz_plugin_api::{Ctx, PluginMeta, Reply, all_plugins};
 
 use rand::Rng as _;
 
@@ -254,7 +254,7 @@ pub(crate) fn mention_target(ctx: &Ctx) -> Vec<String> {
 }
 
 /// Nama/nomor untuk mencetak satu anggota roster.
-pub(crate) fn tampil_peserta(p: &oktz_plugin_api::Participant) -> String {
+pub(crate) fn tampil_peserta(p: &akzz_plugin_api::Participant) -> String {
     if !p.jid.ends_with("@lid") {
         return jid_number(&p.jid).to_string();
     }
@@ -272,12 +272,12 @@ pub(crate) fn tampil_peserta(p: &oktz_plugin_api::Participant) -> String {
 }
 
 /// `@<nama>` untuk satu anggota roster.
-pub(crate) fn tag_peserta(p: &oktz_plugin_api::Participant) -> String {
+pub(crate) fn tag_peserta(p: &akzz_plugin_api::Participant) -> String {
     format!("@{}", tampil_peserta(p))
 }
 
 /// JID yang masuk array `mentions` untuk satu anggota roster.
-pub(crate) fn mention_peserta(p: &oktz_plugin_api::Participant) -> Option<String> {
+pub(crate) fn mention_peserta(p: &akzz_plugin_api::Participant) -> Option<String> {
     if p.jid.ends_with("@lid") {
         return p.phone_number().map(str::to_string);
     }
@@ -349,7 +349,7 @@ pub(crate) fn joined_strings(list: &[serde_json::Value]) -> Vec<String> {
 
 /// Entri status dari `ctx.settings`; kanonik menang, fallback legacy digabung.
 pub(crate) fn akses_entries(ctx: &Ctx, canonical: &str, legacy: &[&str]) -> Vec<serde_json::Value> {
-    let mut out = oktz_wa::bot::status_entries(&ctx.settings, canonical, legacy);
+    let mut out = akzz_wa::bot::status_entries(&ctx.settings, canonical, legacy);
     if ctx
         .settings
         .get(canonical)
@@ -383,11 +383,11 @@ pub(crate) fn akses_entries(ctx: &Ctx, canonical: &str, legacy: &[&str]) -> Vec<
             .or_else(|| root.get("partners").and_then(serde_json::Value::as_array));
         if let Some(arr) = arr {
             for v in arr {
-                let id = oktz_wa::bot::status_id(v);
+                let id = akzz_wa::bot::status_id(v);
                 let dup = out.contains(v)
                     || id.as_ref().is_some_and(|id| {
                         out.iter()
-                            .any(|e| oktz_wa::bot::status_id(e).as_ref() == Some(id))
+                            .any(|e| akzz_wa::bot::status_id(e).as_ref() == Some(id))
                     });
                 if !dup {
                     out.push(v.clone());
@@ -401,17 +401,17 @@ pub(crate) fn akses_entries(ctx: &Ctx, canonical: &str, legacy: &[&str]) -> Vec<
 pub(crate) fn akses_aktif(entries: &[serde_json::Value], now: i64) -> Vec<serde_json::Value> {
     entries
         .iter()
-        .filter(|v| oktz_wa::bot::status_is_active(v, now))
+        .filter(|v| akzz_wa::bot::status_is_active(v, now))
         .cloned()
         .collect()
 }
 
 pub(crate) fn akses_id(v: &serde_json::Value) -> Option<String> {
-    oktz_wa::bot::status_id(v)
+    akzz_wa::bot::status_id(v)
 }
 
 pub(crate) fn id_dari_target(value: &str) -> String {
-    oktz_wa::bot::status_id(&serde_json::Value::String(value.to_string())).unwrap_or_default()
+    akzz_wa::bot::status_id(&serde_json::Value::String(value.to_string())).unwrap_or_default()
 }
 
 /// `Object.entries(map).filter(([, v]) => v.length > 0)` untuk peta roster-ish
@@ -544,7 +544,7 @@ pub(crate) fn pad_start3(n: i64) -> String {
 /// Plugin bergrup memakai `meta.commands` sebagai daftar command nyata;
 /// `meta.name` bisa jadi id grup internal. Kalau `commands` kosong, pakai
 /// `name`.
-pub(crate) fn nama_perintah(meta: &oktz_plugin_api::PluginMeta) -> Vec<&str> {
+pub(crate) fn nama_perintah(meta: &akzz_plugin_api::PluginMeta) -> Vec<&str> {
     if meta.commands.is_empty() {
         if meta.name.is_empty() {
             Vec::new()
@@ -800,7 +800,7 @@ pub(crate) fn render_probe(
     let mut out = String::from(header);
     for cmd in args {
         let key = cmd.to_lowercase();
-        match oktz_plugin_api::find(&key) {
+        match akzz_plugin_api::find(&key) {
             Some(p) => out.push_str(&render(&p.meta.name)),
             None => out.push_str(&format!("❌ *{key}* : Tidak ditemukan!\n\n")),
         }
@@ -933,11 +933,11 @@ pub(crate) fn scrub_nama_berkas(nama: &str) -> String {
 ///
 /// `config.errorTemplate` selalu terisi di produksi, jadi
 /// teks fallback `☢ *ᴇʀʀᴏʀ*` adalah kode mati. Template
-/// runtime dibaca dari [`oktz_core::config::Runtime::error_template`];
+/// runtime dibaca dari [`akzz_core::config::Runtime::error_template`];
 /// kosong berarti template bawaan di bawah.
 /// Keterbatasan: fallback ini tsundere, beda dari template versi awal (lihat catatan
-/// `oktz_core::config::Messages`).
-pub(crate) fn error_template(ctx: &oktz_plugin_api::Ctx) -> String {
+/// `akzz_core::config::Messages`).
+pub(crate) fn error_template(ctx: &akzz_plugin_api::Ctx) -> String {
     let tpl = ctx.config().error_template.as_str();
     let tpl = if tpl.is_empty() {
         "☢ Ehhh~ command `{prefix}{command}` lagi ada kendala, {pushName}\n\
@@ -1157,7 +1157,7 @@ mod tests_cek {
             "cekganteng",
             "cekgila",
         ] {
-            let p = oktz_plugin_api::find(name)
+            let p = akzz_plugin_api::find(name)
                 .unwrap_or_else(|| panic!("plugin {name} tidak terdaftar"));
             assert_eq!(p.meta.name, name);
             assert_eq!(p.meta.category, "cek");
@@ -1168,17 +1168,17 @@ mod tests_cek {
 
     #[test]
     fn aliases_resolve_to_the_right_plugin() {
-        assert_eq!(oktz_plugin_api::find("baik").unwrap().meta.name, "cekbaik");
-        assert_eq!(oktz_plugin_api::find("luck").unwrap().meta.name, "cekgacha");
+        assert_eq!(akzz_plugin_api::find("baik").unwrap().meta.name, "cekbaik");
+        assert_eq!(akzz_plugin_api::find("luck").unwrap().meta.name, "cekgacha");
         assert_eq!(
-            oktz_plugin_api::find("creative").unwrap().meta.name,
+            akzz_plugin_api::find("creative").unwrap().meta.name,
             "cekcreative"
         );
     }
 
     #[test]
     fn a_registered_plugin_returns_a_valid_reply() {
-        let p = oktz_plugin_api::find("cekgacha").unwrap();
+        let p = akzz_plugin_api::find("cekgacha").unwrap();
         let reply = (p.handler)(ctx_with_mention(Some("628999@s.whatsapp.net")));
         assert!(reply.text_body().is_some(), "plugin harus membalas");
     }
@@ -1204,7 +1204,7 @@ mod meta_guard_cek {
             "cekganteng",
             "cekgila",
         ] {
-            let p = oktz_plugin_api::find(name).unwrap_or_else(|| panic!("{name} tidak ada"));
+            let p = akzz_plugin_api::find(name).unwrap_or_else(|| panic!("{name} tidak ada"));
             assert!(!p.meta.usage.is_empty(), "{name}: usage kosong");
             assert!(!p.meta.example.is_empty(), "{name}: example kosong");
             assert!(
@@ -1767,7 +1767,7 @@ mod tests_cek2 {
         ];
 
         for (name, alias, description) in expected {
-            let p = oktz_plugin_api::find(name)
+            let p = akzz_plugin_api::find(name)
                 .unwrap_or_else(|| panic!("plugin {name} tidak terdaftar"));
             assert_eq!(p.meta.name, name);
             assert_eq!(p.meta.category, "cek", "{name} category");
@@ -1794,7 +1794,7 @@ mod tests_cek2 {
             ("ceksisaumur", ".ceksisaumur <nama>", ".ceksisaumur Budi"),
             ("cekpintar", ".cekpintar <nama>", ".cekpintar Budi"),
         ] {
-            let p = oktz_plugin_api::find(name).unwrap();
+            let p = akzz_plugin_api::find(name).unwrap();
             assert_eq!(p.meta.usage, usage, "{name} usage");
             assert_eq!(p.meta.example, example, "{name} example");
         }
@@ -1803,7 +1803,7 @@ mod tests_cek2 {
     #[test]
     fn every_alias_resolves_via_find() {
         for (alias, name) in ALIAS_OWNERS {
-            let found = oktz_plugin_api::find(alias)
+            let found = akzz_plugin_api::find(alias)
                 .unwrap_or_else(|| panic!("alias {alias} tidak resolve"));
             // Alias yang namanya sama dengan command plugin lain kalah di versi awal
             // `pintar` milik `siapa` (`bego`).
@@ -1822,7 +1822,7 @@ mod tests_cek2 {
     fn every_alias_of_this_batch_is_claimed_by_exactly_one_plugin() {
         let collisions = super::tests_roster_state::JS_COLLISIONS;
         for (alias, name) in ALIAS_OWNERS {
-            let owners: Vec<&str> = oktz_plugin_api::all_plugins()
+            let owners: Vec<&str> = akzz_plugin_api::all_plugins()
                 .iter()
                 .filter(|p| p.meta.alias.iter().any(|a| a == alias))
                 .map(|p| p.meta.name.as_str())
@@ -1863,7 +1863,7 @@ mod tests_cek2 {
             "ceksisaumur",
             "cekpintar",
         ] {
-            let p = oktz_plugin_api::find(name).unwrap();
+            let p = akzz_plugin_api::find(name).unwrap();
 
             // Tanpa mention -> target = sender, kalimat self.
             let reply = (p.handler)(ctx_self());
@@ -1899,7 +1899,7 @@ mod tests_cek2 {
             "ceksisaumur",
             "cekpintar",
         ] {
-            let m = &oktz_plugin_api::find(name).unwrap().meta;
+            let m = &akzz_plugin_api::find(name).unwrap().meta;
             assert!(!m.name.is_empty(), "{name} name kosong");
             assert!(!m.description.is_empty(), "{name} description kosong");
             assert!(!m.usage.is_empty(), "{name} usage kosong");
@@ -2422,7 +2422,7 @@ mod tests_batch_g {
                         .copied()
                         .unwrap_or_else(|| panic!("$name tidak ada di tabel META"));
                 assert_eq!(table_name, $name, "baris tabel META salah untuk {}", $name);
-                let p = oktz_plugin_api::find($name)
+                let p = akzz_plugin_api::find($name)
                     .unwrap_or_else(|| panic!("plugin tidak terdaftar: {}", $name));
                 assert_eq!(p.meta.name, $name);
                 assert_eq!(p.meta.alias, alias);
@@ -2477,7 +2477,7 @@ mod tests_batch_g {
         assert_eq!(META.len(), 30);
         for (name, ..) in META {
             assert!(
-                oktz_plugin_api::find(name).is_some(),
+                akzz_plugin_api::find(name).is_some(),
                 "{name} tidak terdaftar"
             );
         }
@@ -2682,7 +2682,7 @@ mod tests_batch_g {
             // amplop/ukuran/audio kartu HTML AIRich (lihat `tools/cekkartu.rs`).
             "cekkartu",
         ];
-        for m in oktz_plugin_api::all_plugins().iter().map(|p| &p.meta) {
+        for m in akzz_plugin_api::all_plugins().iter().map(|p| &p.meta) {
             if m.is_owner && m.is_enabled {
                 assert!(
                     KNOWN.contains(&m.name.as_str()),
@@ -2699,7 +2699,7 @@ mod tests_batch_g {
     fn every_alias_resolves_to_its_own_plugin() {
         for (name, aliases, ..) in META {
             for alias in aliases.iter() {
-                let found = oktz_plugin_api::find(alias)
+                let found = akzz_plugin_api::find(alias)
                     .unwrap_or_else(|| panic!("alias {alias} tidak resolve"));
                 // Alias yang namanya sama dengan command plugin lain kalah
                 // versi awal — `kaya` milik `siapa` (`bego`).
@@ -2840,7 +2840,7 @@ mod tests_batch_g {
     #[test]
     fn every_ported_plugin_answers_through_the_registry() {
         for (name, ..) in META {
-            let p = oktz_plugin_api::find(name).unwrap();
+            let p = akzz_plugin_api::find(name).unwrap();
             let reply = (p.handler)(ctx_text("Budi & Ani"));
             assert!(reply.text_body().is_some(), "{name} tidak membalas teks");
         }
@@ -2974,7 +2974,7 @@ mod tests_batch_g {
     #[test]
     fn every_four_tier_plugin_uses_its_own_label_and_tier_pool() {
         for (name, label, top, bottom) in FOUR_TIER_CASES {
-            let p = oktz_plugin_api::find(name).unwrap();
+            let p = akzz_plugin_api::find(name).unwrap();
             let (mut saw_top, mut saw_bottom) = (false, false);
             for _ in 0..600 {
                 let out = text_of(&(p.handler)(ctx_with(Some("628999@s.whatsapp.net"))));
@@ -3106,7 +3106,7 @@ mod tests_batch_g {
 
     #[test]
     fn every_personality_is_reachable_and_both_branches_render() {
-        let p = oktz_plugin_api::find("cekkepribadian").unwrap();
+        let p = akzz_plugin_api::find("cekkepribadian").unwrap();
         let mut seen = vec![false; PERSONALITIES.len()];
         for _ in 0..3000 {
             let out = text_of(&(p.handler)(ctx_with(None)));
@@ -3138,7 +3138,7 @@ mod tests_batch_g {
         // Output diambil dari menjalankan handler versi awal asli.
         let expected = concat!(
             "🤝 *BENEFIT PARTNER*\n\n",
-            "Keuntungan menjadi partner Oktz Bot:\n\n",
+            "Keuntungan menjadi partner FazzProject Bot:\n\n",
             "🔓 *Akses Fitur*\n",
             "├ Semua fitur premium terbuka\n",
             "├ Energi & koin unlimited\n",
@@ -3154,7 +3154,7 @@ mod tests_batch_g {
             "├ Badge partner di profil\n",
             "└ Akses early feature\n\n",
             "💰 *Cara Jadi Partner*\n",
-            "├ Hubungi owner: Oktz\n",
+            "├ Hubungi owner: FazzProject\n",
             "├ Durasi: 30/60/90 hari\n",
             "└ Command: `.addpartner` (owner only)\n\n",
             "📋 *Command Partner*\n",
@@ -3218,7 +3218,7 @@ mod tests_batch_g {
         for line in &listed {
             let name = line.trim_start_matches("• *.").trim_end_matches('*');
             assert!(
-                oktz_plugin_api::find(name).is_some(),
+                akzz_plugin_api::find(name).is_some(),
                 "benefitowner mencantumkan '{name}' yang tidak terdaftar"
             );
         }
@@ -3233,7 +3233,7 @@ mod tests_batch_g {
             empty.contains("┃ `Total: 0 command`\n┃\n┃ Semua command bisa diakses user biasa\n╰")
         );
         assert!(empty.contains("```Limit harian: 100x (vs 25x user biasa)```"));
-        assert!(empty.ends_with("Mau Upgrade? silahkan hubungi owner bot\n- wa.me/6285608953677"));
+        assert!(empty.ends_with("Mau Upgrade? silahkan hubungi owner bot\n- wa.me/6285196830986"));
         assert!(
             !empty.ends_with(' '),
             "spasi penutup join() bukan bagian output"
@@ -3372,7 +3372,7 @@ mod tests_batch_g {
 
     #[test]
     fn asmaulhusna_empty_query_picks_a_random_entry_from_the_table() {
-        let p = oktz_plugin_api::find("asmaulhusna").unwrap();
+        let p = akzz_plugin_api::find("asmaulhusna").unwrap();
         let mut seen = [false; 99];
         for _ in 0..4000 {
             let out = text_of(&(p.handler)(ctx_text("")));
@@ -3411,7 +3411,7 @@ mod tests_batch_s {
     use super::*;
     use crate::fun::dare::DARE;
     use crate::fun::truth::TRUTH;
-    use oktz_plugin_api::{Ctx, Reply, find};
+    use akzz_plugin_api::{Ctx, Reply, find};
 
     /// Every name + alias already owned by `cek` (10), `cek2` (6),
     /// `umum` (14) dan `batch_g` (33). `batch_s` tidak boleh mengklaim satu pun.
@@ -3631,7 +3631,7 @@ mod tests_batch_s {
     fn both_plugins_are_registered() {
         // Tidak meng-hardcode jumlah total: registry bertambah tiap batch.
         for n in ["dare", "truth"] {
-            assert!(oktz_plugin_api::find(n).is_some(), "{n} harus terdaftar");
+            assert!(akzz_plugin_api::find(n).is_some(), "{n} harus terdaftar");
         }
     }
 
@@ -3688,7 +3688,7 @@ mod tests_batch_s {
     fn every_key_in_the_hardcoded_list_still_resolves() {
         for k in ALREADY_PORTED {
             assert!(
-                oktz_plugin_api::find(k).is_some(),
+                akzz_plugin_api::find(k).is_some(),
                 "kunci '{k}' tidak resolve lagi"
             );
         }
@@ -3923,7 +3923,7 @@ mod tests_umum {
     #[test]
     fn tanya_family_registers_with_correct_meta() {
         for (name, _, _, _) in tanya_family() {
-            let p = oktz_plugin_api::find(name).unwrap_or_else(|| panic!("{name} tidak terdaftar"));
+            let p = akzz_plugin_api::find(name).unwrap_or_else(|| panic!("{name} tidak terdaftar"));
             assert_eq!(p.meta.name, name);
             assert_eq!(p.meta.category, "fun");
             assert_eq!(p.meta.description, meta_description(name));
@@ -3955,7 +3955,7 @@ mod tests_umum {
     fn tanya_family_aliases_resolve_to_the_right_plugin() {
         for (name, aliases, _, _) in tanya_family() {
             for alias in aliases {
-                let found = oktz_plugin_api::find(alias)
+                let found = akzz_plugin_api::find(alias)
                     .unwrap_or_else(|| panic!("alias {alias} tidak resolve"));
                 assert_eq!(found.meta.name, name, "alias {alias} salah resolve");
             }
@@ -3964,7 +3964,7 @@ mod tests_umum {
 
     #[test]
     fn rate_registers_with_correct_meta() {
-        let p = oktz_plugin_api::find("rate").unwrap();
+        let p = akzz_plugin_api::find("rate").unwrap();
         assert_eq!(p.meta.name, "rate");
         assert_eq!(p.meta.category, "fun");
         assert_eq!(p.meta.description, "Minta bot memberi rating sesuatu");
@@ -3977,13 +3977,13 @@ mod tests_umum {
 
     #[test]
     fn rate_aliases_resolve() {
-        assert_eq!(oktz_plugin_api::find("nilai").unwrap().meta.name, "rate");
-        assert_eq!(oktz_plugin_api::find("rating").unwrap().meta.name, "rate");
+        assert_eq!(akzz_plugin_api::find("nilai").unwrap().meta.name, "rate");
+        assert_eq!(akzz_plugin_api::find("rating").unwrap().meta.name, "rate");
     }
 
     #[test]
     fn readmore_registers_with_correct_meta() {
-        let p = oktz_plugin_api::find("readmore").unwrap();
+        let p = akzz_plugin_api::find("readmore").unwrap();
         assert_eq!(p.meta.name, "readmore");
         assert_eq!(p.meta.category, "tools");
         assert_eq!(
@@ -4003,13 +4003,13 @@ mod tests_umum {
     #[test]
     fn readmore_aliases_resolve() {
         for alias in ["selengkapnya", "spoiler"] {
-            assert_eq!(oktz_plugin_api::find(alias).unwrap().meta.name, "readmore");
+            assert_eq!(akzz_plugin_api::find(alias).unwrap().meta.name, "readmore");
         }
     }
 
     #[test]
     fn soulmatch_registers_with_correct_meta() {
-        let p = oktz_plugin_api::find("soulmatch").unwrap();
+        let p = akzz_plugin_api::find("soulmatch").unwrap();
         assert_eq!(p.meta.name, "soulmatch");
         assert_eq!(p.meta.category, "fun");
         assert_eq!(p.meta.description, "Cek kecocokan jiwa dengan seseorang");
@@ -4023,7 +4023,7 @@ mod tests_umum {
 
     #[test]
     fn kalkulatormbg_registers_with_correct_meta() {
-        let p = oktz_plugin_api::find("kalkulatormbg").unwrap();
+        let p = akzz_plugin_api::find("kalkulatormbg").unwrap();
         assert_eq!(p.meta.name, "kalkulatormbg");
         assert_eq!(p.meta.category, "tools");
         assert_eq!(
@@ -4036,7 +4036,7 @@ mod tests_umum {
         assert_eq!(p.meta.energi, 1);
         assert!(!p.meta.is_private);
         assert_eq!(
-            oktz_plugin_api::find("kkmbg").unwrap().meta.name,
+            akzz_plugin_api::find("kkmbg").unwrap().meta.name,
             "kalkulatormbg"
         );
     }
@@ -4059,7 +4059,7 @@ mod tests_umum {
             "soulmatch",
             "kalkulatormbg",
         ] {
-            let p = oktz_plugin_api::find(name).unwrap();
+            let p = akzz_plugin_api::find(name).unwrap();
             let reply = (p.handler)(ctx_of(name, "apa nih"));
             assert!(reply.text_body().is_some(), "{name} harus membalas teks");
         }
@@ -4070,7 +4070,7 @@ mod tests_umum {
     #[test]
     fn empty_text_returns_each_plugins_own_help_verbatim() {
         for (name, _, _, help) in tanya_family() {
-            let reply = (oktz_plugin_api::find(name).unwrap().handler)(ctx_of(name, ""));
+            let reply = (akzz_plugin_api::find(name).unwrap().handler)(ctx_of(name, ""));
             assert_eq!(handler_text(&reply), help, "{name} cabang.help");
         }
     }
@@ -4098,7 +4098,7 @@ mod tests_umum {
     #[test]
     fn answer_is_always_drawn_from_that_plugins_own_pool() {
         for (name, _, answers, _) in tanya_family() {
-            let entry = oktz_plugin_api::find(name).unwrap();
+            let entry = akzz_plugin_api::find(name).unwrap();
             for _ in 0..400 {
                 let ctx = ctx_of(name, "apakah kamu bisa");
                 let out = handler_text(&(entry.handler)(ctx));
@@ -4374,7 +4374,7 @@ mod tests_umum {
 
     #[test]
     fn soulmatch_handler_always_reports_the_same_score_for_a_given_pair() {
-        let entry = oktz_plugin_api::find("soulmatch").unwrap();
+        let entry = akzz_plugin_api::find("soulmatch").unwrap();
         for _ in 0..20 {
             let out = handler_text(&(entry.handler)(ctx_of("soulmatch", "Raiden|Mei")));
             assert!(out.contains("│ ├ 📊 Score: *74%*"), "score berubah: {out}");
@@ -4603,8 +4603,8 @@ mod tests_umum {
 mod tests_roster_state {
     use super::*;
     use crate::common::tests_batch_s::ALREADY_PORTED;
-    use oktz_plugin_api::find;
-    use oktz_plugin_api::registry::{GroupRoster, Participant};
+    use akzz_plugin_api::find;
+    use akzz_plugin_api::registry::{GroupRoster, Participant};
 
     /// Plugin yang ditambahkan batch ini. Satu nama = satu file, jadi daftar
     /// ini sekaligus penanda apa yang harus ada di disk.
@@ -4676,7 +4676,7 @@ mod tests_roster_state {
         // membandingkan dua daftar yang sama panjang — itu rapuh.
         for k in ALREADY_PORTED {
             assert!(
-                oktz_plugin_api::all_plugins()
+                akzz_plugin_api::all_plugins()
                     .iter()
                     .any(|p| p.meta.matches(k)),
                 "plugin '{k}' hilang dari registry"
@@ -4769,7 +4769,7 @@ mod tests_roster_state {
     /// (`bego`) punya command `cantik` — `.cantik` membuka `siapa`.
     ///
     /// Rust meniru ini lewat `PluginMeta::commands` (sisa array `name` versi awal),
-    /// yang dicek sebelum alias di `oktz_plugin_api::find`.
+    /// yang dicek sebelum alias di `akzz_plugin_api::find`.
     pub(crate) const JS_SHADOWED_ALIASES: [(&str, &str); 39] = [
         ("admin", "admin"),
         ("applemusic", "applemusic"),
@@ -4825,7 +4825,7 @@ mod tests_roster_state {
             // bisa dipakai: owner yang belum diimplementasikan (`admin`) masih resolve
             // lewat alias plugin lain.
             Some(owner)
-                if oktz_plugin_api::all_plugins()
+                if akzz_plugin_api::all_plugins()
                     .iter()
                     .any(|p| p.meta.name == owner) =>
             {
@@ -4838,11 +4838,11 @@ mod tests_roster_state {
     #[test]
     fn every_shadowed_alias_resolves_to_the_js_command_owner() {
         for (alias, owner) in JS_SHADOWED_ALIASES {
-            let found = oktz_plugin_api::find(alias)
+            let found = akzz_plugin_api::find(alias)
                 .unwrap_or_else(|| panic!("alias {alias} tidak resolve"));
             // `find(owner)` bisa resolve ke plugin lain lewat alias, jadi
             // yang dicek adalah plugin yang NAMANYA `owner`.
-            let owner_ada = oktz_plugin_api::all_plugins()
+            let owner_ada = akzz_plugin_api::all_plugins()
                 .iter()
                 .any(|p| p.meta.name == owner);
             if owner_ada {
@@ -4854,7 +4854,7 @@ mod tests_roster_state {
             }
             // Plugin owners versi awal belum diimplementasikan (`admin`, `pastebin`, `qrcustom`),
             // jadi alias jatuh ke plugin yang mendeklarasikannya.
-            let pemilik = oktz_plugin_api::all_plugins()
+            let pemilik = akzz_plugin_api::all_plugins()
                 .iter()
                 .find(|p| p.meta.alias.iter().any(|a| a == alias))
                 .map(|p| p.meta.name.as_str())
@@ -4868,7 +4868,7 @@ mod tests_roster_state {
         // Dibaca dari registry langsung, bukan lewat `find()`: `find` ikut
         // memperhitungkan alias, jadi satu plugin bisa terhitung dua kali
         // persis pada tabrakan yang justru sedang diuji.
-        let mut keys: Vec<String> = oktz_plugin_api::all_plugins()
+        let mut keys: Vec<String> = akzz_plugin_api::all_plugins()
             .iter()
             .flat_map(|p| {
                 std::iter::once(p.meta.name.clone())
@@ -4928,7 +4928,7 @@ mod tests_roster_state {
         for name in NEW_PLUGINS {
             // Cocokkan by NAMA, bukan `find`: `find` ikut memperhitungkan
             // alias, dan `exp` jadi alias `expedition` di versi awal.
-            let p = oktz_plugin_api::all_plugins()
+            let p = akzz_plugin_api::all_plugins()
                 .iter()
                 .find(|p| p.meta.name == name)
                 .unwrap();
@@ -5012,7 +5012,7 @@ mod tests_roster_state {
 
     #[test]
     fn akses_entries_file_legacy_digabung() {
-        use oktz_plugin_api::berkas::{Berkas as _, BerkasPalsu};
+        use akzz_plugin_api::berkas::{Berkas as _, BerkasPalsu};
         let berkas = BerkasPalsu::baru();
         berkas
             .tulis_teks("database/premium.json", r#"{"premium":["6285"]}"#)
@@ -5030,7 +5030,7 @@ mod tests_roster_state {
 
     #[test]
     fn akses_entries_file_database_main_digabung() {
-        use oktz_plugin_api::berkas::{Berkas as _, BerkasPalsu};
+        use akzz_plugin_api::berkas::{Berkas as _, BerkasPalsu};
         let berkas = BerkasPalsu::baru();
         berkas
             .tulis_teks("database/main/premium.json", r#"{"premium":["6286"]}"#)
@@ -5204,8 +5204,8 @@ mod tests_roster_state {
 #[cfg(test)]
 mod tests_batch_fun {
     use super::*;
-    use oktz_plugin_api::all_plugins;
-    use oktz_plugin_api::registry::{GroupRoster, Participant};
+    use akzz_plugin_api::all_plugins;
+    use akzz_plugin_api::registry::{GroupRoster, Participant};
 
     /// Satu nama = satu file, jadi daftar ini sekaligus penanda apa
     /// harus ada di disk.
@@ -5215,7 +5215,7 @@ mod tests_batch_fun {
     #[test]
     fn all_four_are_registered_and_the_registry_grew_by_exactly_them() {
         for n in NEW_PLUGINS {
-            assert!(oktz_plugin_api::find(n).is_some(), "{n} tidak terdaftar");
+            assert!(akzz_plugin_api::find(n).is_some(), "{n} tidak terdaftar");
         }
         // Batch ini tidak boleh diam-diam menambah plugin lain.
         let others = all_plugins()
@@ -5223,7 +5223,7 @@ mod tests_batch_fun {
             .filter(|e| !NEW_PLUGINS.contains(&e.meta.name.as_str()))
             .count();
         assert_eq!(
-            oktz_plugin_api::count() - others,
+            akzz_plugin_api::count() - others,
             NEW_PLUGINS.len(),
             "ada plugin di luar NEW_PLUGINS yang ikut bertambah"
         );
@@ -5232,10 +5232,10 @@ mod tests_batch_fun {
     #[test]
     fn every_alias_of_this_batch_resolves_back_to_its_own_plugin() {
         for name in NEW_PLUGINS {
-            let entry = oktz_plugin_api::find(name).unwrap();
+            let entry = akzz_plugin_api::find(name).unwrap();
             for alias in std::iter::once(&entry.meta.name).chain(entry.meta.alias.iter()) {
                 assert_eq!(
-                    oktz_plugin_api::find(alias).map(|e| e.meta.name.as_str()),
+                    akzz_plugin_api::find(alias).map(|e| e.meta.name.as_str()),
                     Some(name),
                     "key {alias} salah resolve"
                 );
@@ -5252,7 +5252,7 @@ mod tests_batch_fun {
         // `mimpi` sebagai alias padahal sudah memakai nama itu.
         let collisions = super::tests_roster_state::JS_COLLISIONS;
         for name in NEW_PLUGINS {
-            let entry = oktz_plugin_api::find(name).unwrap();
+            let entry = akzz_plugin_api::find(name).unwrap();
             for key in std::iter::once(&entry.meta.name).chain(entry.meta.alias.iter()) {
                 let owners: Vec<&str> = all_plugins()
                     .iter()
@@ -5271,7 +5271,7 @@ mod tests_batch_fun {
     #[test]
     fn the_batch_answers_through_the_registry() {
         for name in NEW_PLUGINS {
-            let reply = (oktz_plugin_api::find(name).unwrap().handler)(Ctx {
+            let reply = (akzz_plugin_api::find(name).unwrap().handler)(Ctx {
                 text: "Budi".into(),
                 args: vec!["Budi".into()],
                 sender: "628111@s.whatsapp.net".into(),
@@ -5304,7 +5304,7 @@ mod tests_batch_fun {
 #[cfg(test)]
 mod tests_error_template {
     use super::*;
-    use oktz_plugin_api::Ctx;
+    use akzz_plugin_api::Ctx;
 
     fn ctx(prefix: &str, command: &str, push_name: &str) -> Ctx {
         Ctx {
@@ -5332,7 +5332,7 @@ mod tests_error_template {
     #[test]
     fn config_errortemplate_dipakai_apa_adanya() {
         let mut c = ctx("!", "tes", "Kak");
-        c.config = std::sync::Arc::new(oktz_plugin_api::config::Runtime {
+        c.config = std::sync::Arc::new(akzz_plugin_api::config::Runtime {
             error_template: "ERR {prefix}{command} untuk {pushName}".into(),
             ..Default::default()
         });
@@ -5347,10 +5347,10 @@ mod tests_error_template {
 }
 
 /// Stub jaringan + media untuk test plugin yang memanggil
-/// `oktz_scraper::seaart::live3d` (`ai/toanime`, `ai/tocermin`).
+/// `akzz_scraper::seaart::live3d` (`ai/toanime`, `ai/tocermin`).
 #[cfg(test)]
 pub(crate) mod uji {
-    use oktz_plugin_api::{
+    use akzz_plugin_api::{
         HttpBody, HttpCall, HttpError, HttpGet, HttpResponse, MediaError, MediaFetch, MediaOrigin,
         Reply,
     };

@@ -5,7 +5,7 @@
 //! `HttpCall::call`. Stub bawaan (`NoHttp`) tidak pernah jaringan, jadi jalur gagal diuji
 //! lewat `Err`.
 
-use oktz_plugin_api::{Ctx, HttpCall, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, HttpCall, MediaSource, Reply, plugin};
 use serde_json::Value;
 
 const API: &str = "https://api.obscuraworks.org/api/tools/amdata";
@@ -170,8 +170,8 @@ pub fn am_data(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpResponse};
-    use oktz_plugin_api::{HttpError, HttpGet};
+    use akzz_plugin_api::{HttpBody, HttpResponse};
+    use akzz_plugin_api::{HttpError, HttpGet};
     use std::sync::{Arc, Mutex};
 
     const ME: &str = "628111@s.whatsapp.net";
@@ -209,7 +209,7 @@ mod tests {
                     },
                     headers: Vec::new(),
                 }),
-                None => Err(oktz_plugin_api::HttpError {
+                None => Err(akzz_plugin_api::HttpError {
                     message: "offline".into(),
                 }),
             }
@@ -238,12 +238,12 @@ mod tests {
             chat: ME.into(),
             prefix: ".".into(),
             command: "am-data".into(),
-            config: Arc::new(oktz_plugin_api::config::Runtime {
-                api_keys: oktz_plugin_api::config::ApiKeys {
+            config: Arc::new(akzz_plugin_api::config::Runtime {
+                api_keys: akzz_plugin_api::config::ApiKeys {
                     obscura: "KUNCI-OBSCURA".into(),
-                    ..oktz_plugin_api::config::ApiKeys::default()
+                    ..akzz_plugin_api::config::ApiKeys::default()
                 },
-                ..oktz_plugin_api::config::Runtime::default()
+                ..akzz_plugin_api::config::Runtime::default()
             }),
             ..Ctx::default()
         }

@@ -1,6 +1,6 @@
 //! `groups[chat].antilinkList` hapus satu.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 
 /// `m.args.join(' ')?.trim()?.toLowerCase()` — token digabung dengan spasi
 /// dulu, lalu dipangkas. Berbeda dari `addantilink` yang tidak `trim`.
@@ -92,7 +92,7 @@ mod tests {
             group_data: group,
             ..Default::default()
         };
-        (oktz_plugin_api::find("delantilink").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("delantilink").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -112,7 +112,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("delantilink").unwrap();
+        let p = akzz_plugin_api::find("delantilink").unwrap();
         assert_eq!(p.meta.name, "delantilink");
         assert_eq!(p.meta.alias, ["delalink", "delblocklink", "remantilink"]);
         assert_eq!(p.meta.category, "group");
@@ -128,7 +128,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["delalink", "delblocklink", "remantilink"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "delantilink");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "delantilink");
         }
     }
 
@@ -249,7 +249,7 @@ mod tests {
             ),
         ] {
             for k in keys {
-                let owners: Vec<&str> = oktz_plugin_api::all_plugins()
+                let owners: Vec<&str> = akzz_plugin_api::all_plugins()
                     .iter()
                     .filter(|e| e.meta.matches(k))
                     .map(|e| e.meta.name.as_str())

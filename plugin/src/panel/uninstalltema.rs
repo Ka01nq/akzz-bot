@@ -5,7 +5,7 @@
 //! elemen pertama jadi `name` dan sisanya jadi command tambahan (`PluginMeta::commands`) —
 //! pola yang sama dengan `group/autodl.rs`.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 use crate::panel::installtemabilling::{BAD_FORMAT, parse_input};
 
@@ -61,7 +61,7 @@ pub fn uninstalltema(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::find;
+    use akzz_plugin_api::find;
 
     const SENDER: &str = "628111@s.whatsapp.net";
 

@@ -1,7 +1,7 @@
 //! Gacha husbu (suami virtual) + sub-command.
 
-use oktz_plugin_api::registry::{CardHeader, InteractiveButton};
-use oktz_plugin_api::{Ctx, MediaSource, Mutation, Reply, plugin};
+use akzz_plugin_api::registry::{CardHeader, InteractiveButton};
+use akzz_plugin_api::{Ctx, MediaSource, Mutation, Reply, plugin};
 use serde_json::{Map, Value};
 
 use crate::common::{error_template, js_truthy, now_ms};
@@ -1380,7 +1380,7 @@ fn kartu_husbu(
 /// `getBuffer(url)` — byte gambar dengan Referer
 /// pinterest. `None` = gagal/kosong; pemanggil mengirim kartu tanpa header.
 pub(crate) fn gambar_bytes(ctx: &Ctx, url: &str) -> Option<Vec<u8>> {
-    let call = oktz_plugin_api::HttpCall::get(url)
+    let call = akzz_plugin_api::HttpCall::get(url)
         .header("Referer", "https://www.pinterest.com/")
         .with_timeout(15_000);
     let res = ctx.http.call(&call).ok()?;
@@ -2141,7 +2141,7 @@ pub fn gachahusbu(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod media_tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
     use std::sync::Arc;
 
     const SENDER: &str = "628111@s.whatsapp.net";
@@ -2209,7 +2209,7 @@ mod media_tests {
             http: Arc::new(GambarMati),
             ..Default::default()
         };
-        let r = (oktz_plugin_api::find("husbuku").unwrap().handler)(ctx);
+        let r = (akzz_plugin_api::find("husbuku").unwrap().handler)(ctx);
         assert!(header_media_of(&r).is_none(), "header harus tanpa media");
     }
 }

@@ -1,6 +1,6 @@
 //! Parse dan validasi NIK KTP.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 use serde_json::Value;
 
 const OBSCURA_BASE: &str = "https://api.obscuraworks.org/api/v2/tools/nik";
@@ -346,7 +346,7 @@ fn kabisat(tahun: i64) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
     use std::sync::{Arc, Mutex};
 
     const ME: &str = "628111@s.whatsapp.net";
@@ -384,7 +384,7 @@ mod tests {
                     },
                     headers: Vec::new(),
                 }),
-                None => Err(oktz_plugin_api::HttpError {
+                None => Err(akzz_plugin_api::HttpError {
                     message: "offline".into(),
                 }),
             }
@@ -398,7 +398,7 @@ mod tests {
         fn post_multipart(
             &self,
             _: &str,
-            _: &[(&str, oktz_plugin_api::HttpBody)],
+            _: &[(&str, akzz_plugin_api::HttpBody)],
         ) -> Result<HttpResponse, HttpError> {
             unimplemented!()
         }
@@ -414,12 +414,12 @@ mod tests {
             prefix: ".".into(),
             command: "nikparser".into(),
             http,
-            config: Arc::new(oktz_plugin_api::config::Runtime {
-                api_keys: oktz_plugin_api::config::ApiKeys {
+            config: Arc::new(akzz_plugin_api::config::Runtime {
+                api_keys: akzz_plugin_api::config::ApiKeys {
                     obscura: api_key.to_string(),
-                    ..oktz_plugin_api::config::ApiKeys::default()
+                    ..akzz_plugin_api::config::ApiKeys::default()
                 },
-                ..oktz_plugin_api::config::Runtime::default()
+                ..akzz_plugin_api::config::Runtime::default()
             }),
             ..Ctx::default()
         }

@@ -3,7 +3,7 @@
 //! `Keterbatasan:` kalau media intake dan uploader tersedia di `Ctx` nanti, tambahkan
 //! (reaksi `🕕` → `✅`/`☢`).
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 #[plugin(
     name = "starboy",
@@ -29,7 +29,7 @@ pub fn starboy(_ctx: Ctx) -> Reply {
 mod tests {
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("starboy").unwrap();
+        let p = akzz_plugin_api::find("starboy").unwrap();
         assert_eq!(p.meta.name, "starboy");
         assert_eq!(p.meta.alias, ["canvasstarboy", "efekstarboy"]);
         assert_eq!(p.meta.category, "canvas");

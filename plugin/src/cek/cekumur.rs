@@ -1,7 +1,7 @@
 //! Cek umur mental kamu.
 
 use crate::common::{num_and_self, roll};
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 /// `floor(rand * 80) + 5` -> 5..=84. Offset ditambahkan SETELAH floors.
 pub(crate) fn umur_percent() -> u32 {
@@ -59,7 +59,7 @@ pub fn cekumur(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::find;
+    use akzz_plugin_api::find;
 
     /// Tier — urutan dari ambang tertinggi.
     const TIERS: [&str; 4] = [

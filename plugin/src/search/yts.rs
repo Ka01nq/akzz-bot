@@ -9,8 +9,8 @@
 //!
 //! `Keterbatasan:` `config.bot.name` jadi footer kartu.
 
-use oktz_plugin_api::registry::{CardContext, CardHeader, CardLocation, InteractiveButton};
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::registry::{CardContext, CardHeader, CardLocation, InteractiveButton};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 use super::ytsearch::{self, Video};
 
@@ -49,12 +49,12 @@ pub(crate) fn isi_kartu(text: &str, v: &Video) -> String {
 
 /// Ambil thumbnail 300×170 seperti `sharp(...).resize(300, 170).jpeg()`
 ///
-fn thumbnail(http: &dyn oktz_plugin_api::HttpGet, url: &str) -> Option<Vec<u8>> {
+fn thumbnail(http: &dyn akzz_plugin_api::HttpGet, url: &str) -> Option<Vec<u8>> {
     if url.is_empty() {
         return None;
     }
     let res = http.get(url).ok()?;
-    oktz_plugin_api::gambar::sharp(res.body.bytes())
+    akzz_plugin_api::gambar::sharp(res.body.bytes())
         .ok()?
         .ubah_ukuran(300, 170)
         .ke_jpeg(80)
@@ -128,7 +128,7 @@ pub fn yts(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
     use serde_json::Value;
     use std::sync::{Arc, Mutex};
 
@@ -173,7 +173,7 @@ mod tests {
         ) -> Result<HttpResponse, HttpError> {
             unimplemented!("cuma GET")
         }
-        fn call(&self, req: &oktz_plugin_api::HttpCall) -> Result<HttpResponse, HttpError> {
+        fn call(&self, req: &akzz_plugin_api::HttpCall) -> Result<HttpResponse, HttpError> {
             self.seen.lock().unwrap().push(req.url.clone());
             Ok(HttpResponse {
                 status: 200,
@@ -197,7 +197,7 @@ mod tests {
             http,
             ..Default::default()
         };
-        (oktz_plugin_api::find("yts").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("yts").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> String {
@@ -229,7 +229,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("yts").unwrap();
+        let p = akzz_plugin_api::find("yts").unwrap();
         assert_eq!(p.meta.name, "yts");
         assert_eq!(p.meta.alias, ["ytsearch", "youtubesearch"]);
         assert_eq!(p.meta.category, "search");

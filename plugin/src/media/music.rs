@@ -5,7 +5,7 @@
 //! jadi bentuknya sama — bedanya hanya file_name: versi awal tidak menentukan nama berkas
 //! untuk audio ini, dan `Reply::Audio` juga tidak punya kolom itu.
 
-use oktz_plugin_api::{Ctx, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, MediaSource, Reply, plugin};
 
 /// Kartu saat nomor lagu di luar 1..65.
 pub(crate) const DAFTAR: &str = "🎵 *ᴍᴜsɪᴄ ᴄᴏʟʟᴇᴄᴛɪᴏɴ*\n\n> Tersedia: .music1 - .music65";
@@ -117,7 +117,7 @@ mod tests {
 
     #[test]
     fn meta_sama_dengan_js() {
-        let p = oktz_plugin_api::find("music").unwrap();
+        let p = akzz_plugin_api::find("music").unwrap();
         assert_eq!(p.meta.name, "music");
         assert_eq!(p.meta.category, "media");
         assert_eq!(p.meta.description, "Koleksi musik 1-65");
@@ -136,7 +136,7 @@ mod tests {
         assert_eq!(ALIAS[51], "music52");
         for a in ALIAS {
             assert_eq!(
-                oktz_plugin_api::find(a).unwrap().meta.name,
+                akzz_plugin_api::find(a).unwrap().meta.name,
                 "music",
                 "alias {a}"
             );

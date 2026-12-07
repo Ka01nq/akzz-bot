@@ -2,7 +2,7 @@
 //!
 //! `Keterbatasan:` dua hal tidak bisa dicerminkan persis:
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 use crate::common::{jid_number, random_index};
 
@@ -280,7 +280,7 @@ pub fn jodoh(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::registry::{GroupRoster, Participant};
+    use akzz_plugin_api::registry::{GroupRoster, Participant};
     use serde_json::Value;
 
     fn member(jid: &str, data: Value) -> Participant {
@@ -315,7 +315,7 @@ mod tests {
     }
 
     fn run(ctx: Ctx) -> Reply {
-        (oktz_plugin_api::find("jodoh").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("jodoh").unwrap().handler)(ctx)
     }
 
     /// `Reply::Text` polos untuk cabang guard (versi awal reply tanpa `m.react`),
@@ -333,7 +333,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("jodoh").unwrap();
+        let p = akzz_plugin_api::find("jodoh").unwrap();
         assert_eq!(p.meta.name, "jodoh");
         assert_eq!(p.meta.alias, ["match", "shipcouple", "ship"]);
         assert_eq!(p.meta.category, "fun");
@@ -354,7 +354,7 @@ mod tests {
     fn every_alias_resolves_to_this_plugin() {
         for key in ["jodoh", "match", "shipcouple", "ship"] {
             assert_eq!(
-                oktz_plugin_api::find(key).map(|p| p.meta.name.as_str()),
+                akzz_plugin_api::find(key).map(|p| p.meta.name.as_str()),
                 Some("jodoh"),
                 "key {key} salah resolve"
             );

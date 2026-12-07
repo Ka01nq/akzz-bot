@@ -1,6 +1,6 @@
 //! Command `.s`.
 
-use oktz_plugin_api::{Ctx, IncomingKind, MediaSource, OpsiS, Reply, StickerOpsi, plugin};
+use akzz_plugin_api::{Ctx, IncomingKind, MediaSource, OpsiS, Reply, StickerOpsi, plugin};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Jenis {
@@ -9,7 +9,7 @@ enum Jenis {
 }
 
 #[cfg(test)]
-use oktz_plugin_api::{MediaError, MediaFetch, MediaOrigin};
+use akzz_plugin_api::{MediaError, MediaFetch, MediaOrigin};
 #[cfg(test)]
 use std::sync::Arc;
 
@@ -118,10 +118,10 @@ fn siapkan(
     .with_author(author);
 
     let bytes = match jenis {
-        Jenis::Gambar => oktz_plugin_api::gambar_ke_stiker_webp(data, opsi)?,
-        Jenis::Video => oktz_plugin_api::video_ke_stiker_webp(data, opsi)?,
+        Jenis::Gambar => akzz_plugin_api::gambar_ke_stiker_webp(data, opsi)?,
+        Jenis::Video => akzz_plugin_api::video_ke_stiker_webp(data, opsi)?,
     };
-    let bytes = oktz_plugin_api::tempel_metadata_stiker(
+    let bytes = akzz_plugin_api::tempel_metadata_stiker(
         &bytes,
         packname,
         author,
@@ -155,7 +155,7 @@ pub fn sticker(ctx: Ctx) -> Reply {
         return Reply::text(pakai(&ctx.prefix));
     }
 
-    let (opsi, packname, author) = oktz_plugin_api::opsi_s(&ctx.text);
+    let (opsi, packname, author) = akzz_plugin_api::opsi_s(&ctx.text);
     let jenis = if gambar { Jenis::Gambar } else { Jenis::Video };
 
     if !opsi.iter().any(|o| {
@@ -174,7 +174,7 @@ pub fn sticker(ctx: Ctx) -> Reply {
             .find(|m| ctx.quoted().map(|q| q.id.as_str()) == Some(m.id.as_str()))
             .map(|m| m.timestamp)
             .unwrap_or(0);
-        let (selected, skipped) = oktz_plugin_api::pilih_album_media(
+        let (selected, skipped) = akzz_plugin_api::pilih_album_media(
             ctx.album_media(),
             ctx.quoted().unwrap().id.as_str(),
             anchor_ts,
@@ -183,14 +183,14 @@ pub fn sticker(ctx: Ctx) -> Reply {
             let mut buffers = Vec::new();
             for item in selected {
                 if let Ok(bytes) = ctx.download_album_media(&item.id)
-                    && let Ok(webp) = oktz_plugin_api::gambar_ke_stiker_webp(&bytes, &[])
+                    && let Ok(webp) = akzz_plugin_api::gambar_ke_stiker_webp(&bytes, &[])
                 {
                     let (pn, au) = metadata(&ctx, Some(packname.clone()), Some(author.clone()));
-                    let webp = oktz_plugin_api::tempel_metadata_stiker(
+                    let webp = akzz_plugin_api::tempel_metadata_stiker(
                         &webp,
                         &pn,
                         &au,
-                        &oktz_plugin_api::EXIF_EMOJIS,
+                        &akzz_plugin_api::EXIF_EMOJIS,
                     )
                     .unwrap_or(webp);
                     buffers.push(webp);
@@ -229,7 +229,7 @@ pub fn sticker(ctx: Ctx) -> Reply {
     };
 
     if video
-        && let Some(durasi) = oktz_plugin_api::ffmpeg::durasi_dari_masukan(&data)
+        && let Some(durasi) = akzz_plugin_api::ffmpeg::durasi_dari_masukan(&data)
         && durasi > 10.0
     {
         return Reply::sequence(vec![Reply::text(terlalu_panjang(durasi)), reaksi("☢")]);
@@ -283,8 +283,8 @@ pub fn sticker(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::IncomingMedia;
-    use oktz_plugin_api::config::Runtime;
+    use akzz_plugin_api::IncomingMedia;
+    use akzz_plugin_api::config::Runtime;
     use std::fs;
     use std::os::unix::fs::PermissionsExt;
     use std::sync::Mutex;
@@ -294,7 +294,7 @@ mod tests {
     const ME: &str = "628111@s.whatsapp.net";
 
     fn ffmpeg_palsu(durasi: &str) -> std::path::PathBuf {
-        let path = std::env::temp_dir().join(format!("oktz-ffmpeg-{}.sh", std::process::id()));
+        let path = std::env::temp_dir().join(format!("akzz-ffmpeg-{}.sh", std::process::id()));
         fs::write(
             &path,
             format!("#!/bin/sh\ncat >/dev/null\necho \"Duration: 00:00:{durasi}, start: 0.0\" >&2\nexit 1\n"),
@@ -331,11 +331,11 @@ mod tests {
 
     fn ctx_kutipan(kind: IncomingKind, pemicu: Vec<u8>, kutipan: Vec<u8>) -> Ctx {
         let kind = match kind {
-            IncomingKind::Image => oktz_plugin_api::QuotedKind::Image,
-            IncomingKind::Video => oktz_plugin_api::QuotedKind::Video,
-            _ => oktz_plugin_api::QuotedKind::Other("media".into()),
+            IncomingKind::Image => akzz_plugin_api::QuotedKind::Image,
+            IncomingKind::Video => akzz_plugin_api::QuotedKind::Video,
+            _ => akzz_plugin_api::QuotedKind::Other("media".into()),
         };
-        let q = oktz_plugin_api::QuotedMessage {
+        let q = akzz_plugin_api::QuotedMessage {
             id: "Q1".into(),
             sender: ME.into(),
             chat: ME.into(),
@@ -354,14 +354,14 @@ mod tests {
 
     #[test]
     fn plugin_registers_sticker_with_js_aliases_and_cooldown() {
-        let p = oktz_plugin_api::find("sticker").unwrap();
+        let p = akzz_plugin_api::find("sticker").unwrap();
         assert_eq!(p.meta.name, "sticker");
         assert_eq!(p.meta.alias, ["s", "stiker", "stickergif"]);
         assert_eq!(p.meta.cooldown, 5);
         assert_eq!(p.meta.energi, 1);
         for key in ["s", "stiker", "stickergif"] {
             assert_eq!(
-                oktz_plugin_api::find(key).map(|p| p.meta.name.as_str()),
+                akzz_plugin_api::find(key).map(|p| p.meta.name.as_str()),
                 Some("sticker")
             );
         }
@@ -370,7 +370,7 @@ mod tests {
     #[test]
     fn option_parser_matches_js_first_two_named_tokens() {
         let (opsi, packname, author) =
-            oktz_plugin_api::opsi_s("--resize 256x256 Pack Author ketiga");
+            akzz_plugin_api::opsi_s("--resize 256x256 Pack Author ketiga");
         assert_eq!(opsi, vec![OpsiS::Resize(256, 256)]);
         assert_eq!(packname.as_deref(), Some("Pack"));
         assert_eq!(author.as_deref(), Some("Author"));
@@ -427,9 +427,9 @@ mod tests {
     fn over_ten_second_video_is_rejected_with_js_text() {
         let _guard = STICKER_TEST_LOCK.lock().unwrap();
         let path = ffmpeg_palsu("10.5");
-        unsafe { std::env::set_var("OTKZ_FFMPEG_PATH", &path) };
+        unsafe { std::env::set_var("AKZZ_FFMPEG_PATH", &path) };
         let r = sticker(ctx_media(IncomingKind::Video, Vec::new(), Vec::new()));
-        unsafe { std::env::remove_var("OTKZ_FFMPEG_PATH") };
+        unsafe { std::env::remove_var("AKZZ_FFMPEG_PATH") };
         let _ = fs::remove_file(&path);
         let Reply::Sequence(list) = r else {
             panic!("harus sequence: {r:?}")
@@ -473,14 +473,14 @@ mod tests {
         cfg.sticker.packname.clear();
         cfg.sticker.author.clear();
         cfg.bot.name = "Foto-AI".into();
-        cfg.owner.name = "Oktz".into();
+        cfg.owner.name = "FazzProject".into();
         let ctx = Ctx {
             config: Arc::new(cfg),
             ..Ctx::default()
         };
         assert_eq!(
             metadata(&ctx, None, None),
-            ("Foto-AI".to_string(), "Oktz".to_string())
+            ("Foto-AI".to_string(), "FazzProject".to_string())
         );
     }
 

@@ -1,6 +1,6 @@
 //! `.cekkartu` — diagnostik kartu AIRich primitif HTML.
 
-use oktz_plugin_api::{AiSubMessage, Ctx, Reply, RichAi, plugin};
+use akzz_plugin_api::{AiSubMessage, Ctx, Reply, RichAi, plugin};
 use serde_json::json;
 
 use crate::search::play2::{Baris, base64_encode, player_html};
@@ -421,7 +421,7 @@ mod tests {
 
     #[test]
     fn diagnostik_bisa_dipakai_di_chat_privat_dan_grup() {
-        let meta = oktz_plugin_api::find("cekkartu").unwrap().meta.clone();
+        let meta = akzz_plugin_api::find("cekkartu").unwrap().meta.clone();
         assert!(!meta.is_group && !meta.is_private, "tidak dibatasi chat");
         assert!(meta.is_owner, "hanya owner");
     }

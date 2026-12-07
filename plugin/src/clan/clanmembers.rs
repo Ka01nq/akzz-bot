@@ -6,7 +6,7 @@
 //! (`ctx.roster.participants[].data`). Tiga sumber itu dipakai di sini. Member yang tidak
 //! ada di ketiganya memakai default yang sama dengan versi awal: `level` 1 dan `koin` 0.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 use serde_json::Value;
 
 use crate::clan::clancreate::{MAX_MEMBERS, clans, emblem, field_str, members};
@@ -117,8 +117,8 @@ pub fn clanmembers(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::Participant;
-    use oktz_plugin_api::registry::GroupRoster;
+    use akzz_plugin_api::Participant;
+    use akzz_plugin_api::registry::GroupRoster;
 
     const SENDER: &str = "628111@s.whatsapp.net";
     const LEADER: &str = "628999@s.whatsapp.net";
@@ -140,7 +140,7 @@ mod tests {
             settings: serde_json::json!({ crate::clan::clancreate::CLANS_KEY: clans }),
             ..Default::default()
         };
-        (oktz_plugin_api::find("clanmembers").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("clanmembers").unwrap().handler)(ctx)
     }
 
     fn clan(members: Value) -> Value {
@@ -168,7 +168,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("clanmembers").unwrap();
+        let p = akzz_plugin_api::find("clanmembers").unwrap();
         assert_eq!(p.meta.name, "clanmembers");
         assert_eq!(p.meta.alias, ["clanmember", "guildmembers"]);
         assert_eq!(p.meta.category, "clan");
@@ -183,7 +183,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["clanmember", "guildmembers"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "clanmembers");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "clanmembers");
         }
     }
 

@@ -8,7 +8,7 @@
 //! menandai pesan sebagai forwarded dari surat berita. `Reply::Text` tidak punya slot
 //! `contextInfo`, jadi penandaan itu tidak ikut.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 
 /// Key setting untuk status wajib daftar.
 const KEY: &str = "registrationRequired";
@@ -131,7 +131,7 @@ pub fn sistemdaftar(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::find;
+    use akzz_plugin_api::find;
 
     const ME: &str = "628111@s.whatsapp.net";
 

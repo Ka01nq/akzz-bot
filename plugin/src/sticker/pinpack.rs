@@ -5,11 +5,11 @@
 //! satu lewat `Reply::sequence`; percabangan "Pack gagal, mengirim satu per
 //! satu..." (`:115-119`) tidak pernah tersentuh.
 //! - `sharp(...).resize(512, 512, { fit: "contain", background: transparent })`
-//! tidak punya padanan persis di `oktz_plugin_api::gambar`; gambar
+//! tidak punya padanan persis di `akzz_plugin_api::gambar`; gambar
 //! dikonversi ke WebP apa adanya.
 //! - `addExifToWebp` tidak ada, jadi metadata packname/author tidak ikut.
 
-use oktz_plugin_api::{Ctx, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, MediaSource, Reply, plugin};
 use serde_json::Value;
 
 /// Batas gambar per pack.
@@ -77,7 +77,7 @@ pub(crate) fn url_gambar(body: &Value) -> Vec<String> {
 
 /// Ubah gambar jadi WebP — padanan `.webp({ quality: 80 })`.
 fn ke_webp(media: &[u8]) -> Option<Vec<u8>> {
-    oktz_plugin_api::gambar::sharp(media)
+    akzz_plugin_api::gambar::sharp(media)
         .ok()
         .and_then(|g| g.ke_webp(80).ok())
 }
@@ -152,7 +152,7 @@ pub fn pinpack(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpCall, HttpError, HttpGet, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpCall, HttpError, HttpGet, HttpResponse};
     use std::sync::{Arc, Mutex};
 
     const ME: &str = "628111@s.whatsapp.net";
@@ -246,7 +246,7 @@ mod tests {
 
     #[test]
     fn meta_sama_dengan_js() {
-        let p = oktz_plugin_api::find("pinpack").unwrap();
+        let p = akzz_plugin_api::find("pinpack").unwrap();
         assert_eq!(p.meta.name, "pinpack");
         assert_eq!(p.meta.alias, ["ppack", "pinsticker", "pinsearchpack"]);
         assert_eq!(p.meta.category, "sticker");
@@ -265,7 +265,7 @@ mod tests {
     #[test]
     fn setiap_alias_menunjuk_plugin_ini() {
         for a in ["ppack", "pinsticker", "pinsearchpack"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "pinpack");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "pinpack");
         }
     }
 

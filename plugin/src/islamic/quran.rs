@@ -2,13 +2,13 @@
 //!
 //! `Keterbatasan:` versi awal memakai `cheerio` untuk parse `h1`, `h1 + span`, dan
 //! `div[id]` dengan id numerik, lalu ambil `[dir="rtl"]`, `.text-primary-500`,
-//! `.text-neutral-700`. `oktz-plugins` tidak punya parser HTML, jadi semua dipakai manual
+//! `.text-neutral-700`. `akzz-plugins` tidak punya parser HTML, jadi semua dipakai manual
 //! di bawah.
 //!
 //! `Keterbatasan:` Balasan di-chunk jika lebih dari 60000 karakter (versi awal).
 //! `Reply::sequence` digunakan untuk beberapa pesan berurutan.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 /// Satu ayat dari halaman surah.
 #[derive(Clone, Debug)]
@@ -28,7 +28,7 @@ struct SurahData {
 }
 
 /// Ambil halaman dan parse.
-fn fetch_quran(http: &dyn oktz_plugin_api::HttpGet, slug: &str) -> Result<SurahData, String> {
+fn fetch_quran(http: &dyn akzz_plugin_api::HttpGet, slug: &str) -> Result<SurahData, String> {
     let url = format!("https://quran.nu.or.id/{slug}");
     let res = http
         .get(&url)
@@ -279,7 +279,7 @@ pub fn quran(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
     use serde_json::Value;
     use std::sync::{Arc, Mutex};
 
@@ -318,7 +318,7 @@ mod tests {
                     },
                     headers: Vec::new(),
                 }),
-                None => Err(oktz_plugin_api::HttpError {
+                None => Err(akzz_plugin_api::HttpError {
                     message: "offline".into(),
                 }),
             }

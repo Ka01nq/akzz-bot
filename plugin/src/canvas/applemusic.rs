@@ -6,7 +6,7 @@
 //! mod applemusic;` perlu ditambah ke `src/canvas/mod.rs` secara manual (mod.rs milik
 //! plugin lain).
 
-use oktz_plugin_api::{
+use akzz_plugin_api::{
     Ctx, HttpCall, HttpError, HttpGet, IncomingKind, MediaSource, MultipartPart, Reply, plugin,
 };
 
@@ -125,7 +125,7 @@ pub fn applemusic(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpResponse, MediaError, MediaFetch, MediaOrigin};
+    use akzz_plugin_api::{HttpBody, HttpResponse, MediaError, MediaFetch, MediaOrigin};
     use std::sync::{Arc, Mutex};
 
     const ME: &str = "628111@s.whatsapp.net";
@@ -166,7 +166,7 @@ mod tests {
         fn post_multipart(
             &self,
             url: &str,
-            _: &[(&str, oktz_plugin_api::HttpBody)],
+            _: &[(&str, akzz_plugin_api::HttpBody)],
         ) -> Result<HttpResponse, HttpError> {
             self.respond(url)
         }
@@ -208,8 +208,8 @@ mod tests {
         }
     }
 
-    fn media_image() -> oktz_plugin_api::IncomingMedia {
-        oktz_plugin_api::IncomingMedia {
+    fn media_image() -> akzz_plugin_api::IncomingMedia {
+        akzz_plugin_api::IncomingMedia {
             kind: IncomingKind::Image,
             mimetype: None,
             file_name: None,
@@ -319,9 +319,9 @@ mod tests {
             fn post_multipart(
                 &self,
                 _: &str,
-                _: &[(&str, oktz_plugin_api::HttpBody)],
+                _: &[(&str, akzz_plugin_api::HttpBody)],
             ) -> Result<HttpResponse, HttpError> {
-                Err(oktz_plugin_api::HttpError {
+                Err(akzz_plugin_api::HttpError {
                     message: "offline".into(),
                 })
             }
@@ -355,7 +355,7 @@ mod tests {
         struct UpOk;
         impl HttpGet for UpOk {
             fn get(&self, _: &str) -> Result<HttpResponse, HttpError> {
-                Err(oktz_plugin_api::HttpError {
+                Err(akzz_plugin_api::HttpError {
                     message: "offline".into(),
                 })
             }
@@ -368,7 +368,7 @@ mod tests {
             fn post_multipart(
                 &self,
                 _: &str,
-                _: &[(&str, oktz_plugin_api::HttpBody)],
+                _: &[(&str, akzz_plugin_api::HttpBody)],
             ) -> Result<HttpResponse, HttpError> {
                 Ok(HttpResponse {
                     status: 200,
@@ -404,7 +404,7 @@ mod tests {
 
     #[test]
     fn terdaftar_dengan_meta_js() {
-        let p = oktz_plugin_api::find("applemusic-canvas").unwrap();
+        let p = akzz_plugin_api::find("applemusic-canvas").unwrap();
         assert_eq!(p.meta.name, "applemusic-canvas");
         assert_eq!(p.meta.alias, ["applemusic", "applecanvas"]);
         assert_eq!(p.meta.category, "canvas");
@@ -413,11 +413,11 @@ mod tests {
         // `applemusic` juga nama; nama
         // didahulukan.
         assert_eq!(
-            oktz_plugin_api::find("applemusic").unwrap().meta.name,
+            akzz_plugin_api::find("applemusic").unwrap().meta.name,
             "applemusic"
         );
         assert_eq!(
-            oktz_plugin_api::find("applecanvas").unwrap().meta.name,
+            akzz_plugin_api::find("applecanvas").unwrap().meta.name,
             "applemusic-canvas"
         );
     }

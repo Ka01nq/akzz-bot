@@ -1,7 +1,7 @@
 //! Memperjelas gambar blur menjadi tajam dengan AI
 
-use oktz_plugin_api::registry::MultipartPart;
-use oktz_plugin_api::{Ctx, HttpCall, MediaSource, Reply, plugin};
+use akzz_plugin_api::registry::MultipartPart;
+use akzz_plugin_api::{Ctx, HttpCall, MediaSource, Reply, plugin};
 use serde_json::Value;
 
 const IZUKA: &str = "https://my.izuka-api.xyz/api/tools/unblur";
@@ -24,9 +24,9 @@ fn gagal_proses() -> &'static str {
 /// Backend lokal — `fgsi.dpdns.org`.
 fn lewat_fgsi(ctx: &Ctx, path: &str, bytes: &[u8], api_key: &str) -> Option<String> {
     let task =
-        oktz_scraper::hdvid::create_enhance_task(ctx.http.as_ref(), path, bytes, api_key).ok()?;
+        akzz_scraper::hdvid::create_enhance_task(ctx.http.as_ref(), path, bytes, api_key).ok()?;
     let poll_url = task.get("pollUrl").and_then(Value::as_str)?;
-    let hasil = oktz_scraper::hdvid::poll_enhance_task(
+    let hasil = akzz_scraper::hdvid::poll_enhance_task(
         ctx.http.as_ref(),
         poll_url,
         api_key,
@@ -76,7 +76,7 @@ pub fn hd3(ctx: Ctx) -> Reply {
     let is_image = ctx
         .media
         .as_ref()
-        .is_some_and(|m| m.kind == oktz_plugin_api::IncomingKind::Image)
+        .is_some_and(|m| m.kind == akzz_plugin_api::IncomingKind::Image)
         || ctx.quoted().is_some_and(|q| q.kind.is_image());
 
     if !is_image {
@@ -112,7 +112,7 @@ pub fn hd3(ctx: Ctx) -> Reply {
     };
 
     // Thumbnail 50×50 quality 30 — tidak bisa dikirim lewat `Reply::Document`.
-    let _ = oktz_plugin_api::gambar::sharp(&bytes)
+    let _ = akzz_plugin_api::gambar::sharp(&bytes)
         .map(|g| g.ubah_ukuran(50, 50))
         .and_then(|g| g.ke_jpeg(30));
 
@@ -125,7 +125,7 @@ pub fn hd3(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{Ctx, Reply as R};
+    use akzz_plugin_api::{Ctx, Reply as R};
 
     const ME: &str = "628111@s.whatsapp.net";
 

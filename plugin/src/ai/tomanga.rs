@@ -1,6 +1,6 @@
-//! Ubah foto ke gaya manga Jepang lewat `oktz_scraper::seaart::live3d`.
+//! Ubah foto ke gaya manga Jepang lewat `akzz_scraper::seaart::live3d`.
 
-use oktz_plugin_api::{Ctx, IncomingKind, MediaError, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, IncomingKind, MediaError, MediaSource, Reply, plugin};
 
 const PROMPT: &str = "Transform this image into Japanese manga style illustration. \nApply black and white manga aesthetics with dramatic shading, speed lines, \nexpressive eyes, and detailed screentones. Keep the original composition \nbut convert it to look like a page from a Japanese manga with bold ink lines, \ndynamic poses, and that distinctive manga art style.";
 
@@ -50,7 +50,7 @@ pub fn tomanga(ctx: Ctx) -> Reply {
     let Ok(buffer) = hasil_unduh else {
         return Reply::text(GAGAL_DOWNLOAD).with_reaction("❌");
     };
-    let gambar = oktz_scraper::seaart::live3d(&*ctx.http, &buffer, PROMPT);
+    let gambar = akzz_scraper::seaart::live3d(&*ctx.http, &buffer, PROMPT);
     match gambar {
         Ok(bytes) => Reply::image(MediaSource::bytes(bytes), String::new()).with_reaction("✅"),
         // `catch` memakai template error `te(...)`.
@@ -61,7 +61,7 @@ pub fn tomanga(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{
+    use akzz_plugin_api::{
         HttpBody, HttpGet, HttpResponse, IncomingMedia, MediaFetch, MediaOrigin,
     };
     use std::sync::{Arc, Mutex};
@@ -91,7 +91,7 @@ mod tests {
     impl HttpGet for HttpStub {
         /// `live3d` memakai `HttpCall` (multipart + GET), jadi
         /// `call` diarahkan ke balasan berurutan yang sama seperti `get`.
-        fn call(&self, req: &oktz_plugin_api::HttpCall) -> Result<HttpResponse, HttpError> {
+        fn call(&self, req: &akzz_plugin_api::HttpCall) -> Result<HttpResponse, HttpError> {
             self.get(&req.url)
         }
         fn get(&self, url: &str) -> Result<HttpResponse, HttpError> {
@@ -140,7 +140,7 @@ mod tests {
         }
     }
 
-    use oktz_plugin_api::HttpError;
+    use akzz_plugin_api::HttpError;
     use serde_json::Value;
 
     fn media_ctx(http: Arc<HttpStub>, unduh: Result<Vec<u8>, MediaError>) -> Ctx {

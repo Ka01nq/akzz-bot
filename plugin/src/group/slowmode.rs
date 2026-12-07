@@ -4,7 +4,7 @@
 //! objek lama secara utuh — persis seperti `{...groupData, slowmode}` di versi awal, bukan
 //! patch di dalam objek.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 use serde_json::Value;
 
 use crate::common::{js_truthy, parse_int};
@@ -185,7 +185,7 @@ mod tests {
             group_data: group,
             ..Default::default()
         };
-        (oktz_plugin_api::find("slowmode").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("slowmode").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -205,7 +205,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("slowmode").unwrap();
+        let p = akzz_plugin_api::find("slowmode").unwrap();
         assert_eq!(p.meta.name, "slowmode");
         assert_eq!(p.meta.alias, ["slow", "setslowmode"]);
         assert_eq!(p.meta.category, "group");
@@ -223,7 +223,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["slow", "setslowmode"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "slowmode");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "slowmode");
         }
     }
 

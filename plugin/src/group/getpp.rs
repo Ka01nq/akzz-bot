@@ -5,7 +5,7 @@
 //! gambar yang dikirim — termasuk fallback `https://files.catbox.moe/ejy4ky.jpg` yang di
 //! versi awal hanya dipakai kalau avatar target gagal diambil.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 /// . `num.startsWith('0')` → `62` + sisa digit, persis
 /// konversi awalan `0` ala Indonesia.
@@ -57,9 +57,9 @@ pub fn getpp(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::QuotedKind;
-    use oktz_plugin_api::QuotedMessage;
-    use oktz_plugin_api::find;
+    use akzz_plugin_api::QuotedKind;
+    use akzz_plugin_api::QuotedMessage;
+    use akzz_plugin_api::find;
 
     fn base() -> Ctx {
         Ctx {

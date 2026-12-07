@@ -1,6 +1,6 @@
 //! Detail status premium dari `settings.premiumUsers`.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 use crate::cek::cekowner::{
     energi, is_owner_gate, is_partner_gate, is_premium_gate, koin, level, normalize,
@@ -8,7 +8,7 @@ use crate::cek::cekowner::{
 };
 use crate::cek::cekpartner::{added_at, days_between, format_date, total_days};
 use crate::common::{akses_aktif, akses_entries, akses_id, now_ms};
-use oktz_wa::bot::status_expired;
+use akzz_wa::bot::status_expired;
 
 fn find_premium(ctx: &Ctx, number: &str) -> Option<serde_json::Value> {
     akses_aktif(&akses_entries(ctx, "premiumUsers", &["premium"]), now_ms())
@@ -127,7 +127,7 @@ mod tests {
     const ME: &str = "628111@s.whatsapp.net";
 
     fn run(ctx: Ctx) -> Reply {
-        (oktz_plugin_api::find("cekprem").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("cekprem").unwrap().handler)(ctx)
     }
 
     fn base() -> Ctx {
@@ -157,7 +157,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("cekprem").unwrap();
+        let p = akzz_plugin_api::find("cekprem").unwrap();
         assert_eq!(p.meta.name, "cekprem");
         assert_eq!(p.meta.alias, ["cekpremium", "preminfo"]);
         assert_eq!(p.meta.category, "cek");
@@ -175,7 +175,7 @@ mod tests {
     fn every_alias_resolves_to_this_plugin() {
         for key in ["cekprem", "cekpremium", "preminfo"] {
             assert_eq!(
-                oktz_plugin_api::find(key).map(|p| p.meta.name.as_str()),
+                akzz_plugin_api::find(key).map(|p| p.meta.name.as_str()),
                 Some("cekprem"),
                 "key {key} salah resolve"
             );

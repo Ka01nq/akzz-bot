@@ -1,6 +1,6 @@
 //! Toggle `selfGroups`/`publicGroups`.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 
 /// `db.setting("selfGroups") || []` dan `db.setting("publicGroups") || []`.
 pub(crate) fn self_groups(ctx: &Ctx) -> Vec<String> {
@@ -100,7 +100,7 @@ mod tests {
             settings,
             ..Default::default()
         };
-        (oktz_plugin_api::find("selfthisgc").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("selfthisgc").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -128,7 +128,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("selfthisgc").unwrap();
+        let p = akzz_plugin_api::find("selfthisgc").unwrap();
         assert_eq!(p.meta.name, "selfthisgc");
         assert_eq!(p.meta.alias, ["selfgc", "selfgroup", "selfthisgroup"]);
         assert_eq!(p.meta.category, "group");
@@ -144,7 +144,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["selfgc", "selfgroup", "selfthisgroup"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "selfthisgc");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "selfthisgc");
         }
     }
 
@@ -249,7 +249,7 @@ mod tests {
             ),
         ] {
             for k in keys {
-                let owners: Vec<&str> = oktz_plugin_api::all_plugins()
+                let owners: Vec<&str> = akzz_plugin_api::all_plugins()
                     .iter()
                     .filter(|e| e.meta.matches(k))
                     .map(|e| e.meta.name.as_str())

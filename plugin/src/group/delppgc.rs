@@ -1,6 +1,6 @@
 //! Hapus foto profil grup.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 /// Cabang `catch`.
 fn gagal(pesan: &str) -> String {
@@ -37,8 +37,8 @@ pub fn delppgc(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::registry::GroupRoster;
-    use oktz_plugin_api::{Sock, SockError};
+    use akzz_plugin_api::registry::GroupRoster;
+    use akzz_plugin_api::{Sock, SockError};
     use std::sync::Arc;
 
     const ME: &str = "628111@s.whatsapp.net";
@@ -59,7 +59,7 @@ mod tests {
         fn ada_whatsapp(
             &self,
             _: &[String],
-        ) -> Result<Vec<oktz_plugin_api::AdaWhatsapp>, SockError> {
+        ) -> Result<Vec<akzz_plugin_api::AdaWhatsapp>, SockError> {
             Err(SockError::baru("x"))
         }
         fn foto_profil(&self, _: &str, _: &str) -> Result<Option<String>, SockError> {
@@ -72,7 +72,7 @@ mod tests {
             &self,
             _: &str,
             _: &[String],
-            _: oktz_plugin_api::AksiPeserta,
+            _: akzz_plugin_api::AksiPeserta,
         ) -> Result<(), SockError> {
             Err(SockError::baru("x"))
         }
@@ -149,7 +149,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("delppgc").unwrap();
+        let p = akzz_plugin_api::find("delppgc").unwrap();
         assert_eq!(p.meta.name, "delppgc");
         assert_eq!(p.meta.alias, ["delprofilegc", "delppgroup", "hapusppgc"]);
         assert_eq!(p.meta.category, "group");
@@ -166,7 +166,7 @@ mod tests {
     fn every_alias_resolves_back_to_this_plugin() {
         for a in ["delprofilegc", "delppgroup", "hapusppgc"] {
             assert_eq!(
-                oktz_plugin_api::find(a).map(|p| p.meta.name.as_str()),
+                akzz_plugin_api::find(a).map(|p| p.meta.name.as_str()),
                 Some("delppgc"),
                 "alias {a}"
             );

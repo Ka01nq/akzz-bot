@@ -7,7 +7,7 @@
 //! tersedia, tambahkan `pub mod attp2;` di `src/sticker/mod.rs` secara manual (mod.rs milik
 //! plugin lain — dilarang menyentuh per brief).
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 /// Jumlah frame animasi.
 #[cfg(test)]
@@ -68,7 +68,7 @@ mod tests {
 
     #[test]
     fn meta_dan_alias() {
-        let p = oktz_plugin_api::find("attp2").unwrap();
+        let p = akzz_plugin_api::find("attp2").unwrap();
         assert_eq!(p.meta.name, "attp2");
         assert_eq!(p.meta.alias, ["attp2"]);
         assert_eq!(p.meta.category, "sticker");
@@ -143,12 +143,12 @@ mod tests {
             args: vec![],
             sender: "628111@s.whatsapp.net".into(),
             chat: "628111@s.whatsapp.net".into(),
-            quoted: Some(oktz_plugin_api::QuotedMessage {
+            quoted: Some(akzz_plugin_api::QuotedMessage {
                 id: "MSG1".into(),
                 sender: "628111@s.whatsapp.net".into(),
                 chat: "628111@s.whatsapp.net".into(),
                 text: "Halo dunia".into(),
-                kind: oktz_plugin_api::QuotedKind::Text,
+                kind: akzz_plugin_api::QuotedKind::Text,
                 mimetype: None,
                 file_name: None,
                 from_me: false,

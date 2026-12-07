@@ -1,7 +1,7 @@
 //! Cek tingkat kebucinan 0-100%, lima ambang `>= 90/70/50/30`.
 
 use crate::common::{cek_reply, percent_101};
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 #[plugin(
     name = "cekbucin",
@@ -54,7 +54,7 @@ mod tests {
     const SAMPLES: usize = 2_000;
 
     fn run(ctx: Ctx) -> Reply {
-        (oktz_plugin_api::find("cekbucin").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("cekbucin").unwrap().handler)(ctx)
     }
 
     fn base() -> Ctx {
@@ -91,7 +91,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("cekbucin").unwrap();
+        let p = akzz_plugin_api::find("cekbucin").unwrap();
         assert_eq!(p.meta.name, "cekbucin");
         assert_eq!(p.meta.alias, ["bucin"]);
         assert_eq!(p.meta.category, "cek");
@@ -110,11 +110,11 @@ mod tests {
         // `bucin` juga nama; nama didahulukan
         // , jadi alias `bucin` bukan milik cekbucin.
         assert_eq!(
-            oktz_plugin_api::find("cekbucin").map(|p| p.meta.name.as_str()),
+            akzz_plugin_api::find("cekbucin").map(|p| p.meta.name.as_str()),
             Some("cekbucin")
         );
         assert_eq!(
-            oktz_plugin_api::find("bucin").map(|p| p.meta.name.as_str()),
+            akzz_plugin_api::find("bucin").map(|p| p.meta.name.as_str()),
             Some("bucin")
         );
     }

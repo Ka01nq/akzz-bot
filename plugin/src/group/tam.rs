@@ -1,6 +1,6 @@
 //! Top member paling aktif di grup.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 use serde_json::Value;
 
 /// Batas atas jumlahKANAN yang boleh diminta.
@@ -118,7 +118,7 @@ pub fn tam(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::find;
+    use akzz_plugin_api::find;
 
     fn ctx_dengan(stats: Option<Value>, nama: Option<&str>, text: &str) -> Ctx {
         let mut group = serde_json::Map::new();

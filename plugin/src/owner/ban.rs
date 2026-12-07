@@ -5,7 +5,7 @@
 //! itu. `config.isOwner(target)` juga tidak ikut: `Ctx` hanya membawa satu flag untuk
 //! pengirim, bukan untuk sembarang nomor, sehingga ban owner tidak dicegah di port ini.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 
 fn bad_input(prefix: &str) -> String {
     format!(
@@ -129,7 +129,7 @@ mod tests {
             settings,
             ..Default::default()
         };
-        (oktz_plugin_api::find("ban").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("ban").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -149,7 +149,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("ban").unwrap();
+        let p = akzz_plugin_api::find("ban").unwrap();
         assert_eq!(p.meta.name, "ban");
         assert_eq!(p.meta.alias, ["addban", "block"]);
         assert_eq!(p.meta.category, "owner");
@@ -166,8 +166,8 @@ mod tests {
     fn every_alias_resolves_to_this_plugin() {
         // `block` juga nama; nama didahulukan
         // , jadi alias `block` bukan milik ban.
-        assert_eq!(oktz_plugin_api::find("addban").unwrap().meta.name, "ban");
-        assert_eq!(oktz_plugin_api::find("block").unwrap().meta.name, "block");
+        assert_eq!(akzz_plugin_api::find("addban").unwrap().meta.name, "ban");
+        assert_eq!(akzz_plugin_api::find("block").unwrap().meta.name, "block");
     }
 
     #[test]

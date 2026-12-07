@@ -8,7 +8,7 @@
 //! membuatnya 404). Bentuk field sudah dinormalkan di `normalize`, jadi yang dibaca di sini
 //! bentuk yang sama dengan yang dibaca plugin versi awal.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 use serde_json::Value;
 
 pub(crate) const ENDPOINT: &str = "https://api.nexray.eu.cc/search/applemusic";
@@ -117,7 +117,7 @@ fn encode(raw: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{Ctx, HttpBody, HttpError, HttpGet, HttpResponse};
+    use akzz_plugin_api::{Ctx, HttpBody, HttpError, HttpGet, HttpResponse};
     use std::sync::{Arc, Mutex};
 
     /// HTTP yang dicatat: mengembalikan body yang sudah disiapkan, atau gagal
@@ -155,7 +155,7 @@ mod tests {
             let text = self
                 .result
                 .clone()
-                .map_err(|()| oktz_plugin_api::HttpError {
+                .map_err(|()| akzz_plugin_api::HttpError {
                     message: "offline".into(),
                 })?;
             Ok(HttpResponse {
@@ -246,7 +246,7 @@ mod tests {
         // Key `applemusic` di versi awal bentrok dengan alias
         // (name `applemusic-canvas`); tetap dipertahankan. Biar tidak ambigu,
         // plugin dicari lewat alias uniknya.
-        let p = oktz_plugin_api::find("amusic").unwrap();
+        let p = akzz_plugin_api::find("amusic").unwrap();
         assert_eq!(p.meta.name, "applemusic");
         assert_eq!(p.meta.alias, ["amusic", "am"]);
         assert_eq!(p.meta.category, "search");
@@ -262,7 +262,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["amusic", "am"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "applemusic");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "applemusic");
         }
     }
 

@@ -1,6 +1,6 @@
 //! Ubah nama grup.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 /// `newName.length > 100` (batas bawahnya sudah lewat
 /// `if (!newName)` di baris 22).
@@ -50,7 +50,7 @@ pub fn setnamegc(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::find;
+    use akzz_plugin_api::find;
 
     fn run(text: &str) -> Reply {
         run_with(".", text)

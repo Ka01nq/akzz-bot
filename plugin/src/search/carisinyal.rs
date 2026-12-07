@@ -1,6 +1,6 @@
 //! (`spekhp`) — cari spesifikasi HP
 //!
-//! `Keterbatasan:` versi awal memakai `cheerio` (paket npm). `oktz-plugins` tidak punya
+//! `Keterbatasan:` versi awal memakai `cheerio` (paket npm). `akzz-plugins` tidak punya
 //! parser HTML dan menambah dependency baru dilarang, jadi markup yang dibaca plugin —
 //! `.oxy-post`, `.oxy-post-title`, `.oxy-post-meta`, `table.box-info tr.box-baris`,
 //! `td.kolom-satu`, `td.kolom-dua`, `h1`, dan dua `<meta>` — diparse manual, sama seperti
@@ -16,7 +16,7 @@
 
 #![allow(clippy::needless_lifetimes)]
 
-use oktz_plugin_api::{Ctx, HttpCall, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, HttpCall, MediaSource, Reply, plugin};
 
 use crate::tools::phisingataubukan::encode_uri_component;
 
@@ -447,7 +447,7 @@ pub fn spekhp(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
     use std::sync::{Arc, Mutex};
 
     /// Stub dua halaman: daftar (`carisinyal.com/?s=`) dan detail (host lain).
@@ -483,7 +483,7 @@ mod tests {
             } else {
                 self.detail.clone()
             };
-            let body = body.ok_or_else(|| oktz_plugin_api::HttpError {
+            let body = body.ok_or_else(|| akzz_plugin_api::HttpError {
                 message: "offline".into(),
             })?;
             Ok(HttpResponse {
@@ -521,7 +521,7 @@ mod tests {
             http,
             ..Default::default()
         };
-        (oktz_plugin_api::find("spekhp").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("spekhp").unwrap().handler)(ctx)
     }
 
     fn body_of(r: &Reply) -> String {
@@ -568,7 +568,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("spekhp").unwrap();
+        let p = akzz_plugin_api::find("spekhp").unwrap();
         assert_eq!(p.meta.name, "spekhp");
         assert_eq!(p.meta.alias, ["spek"]);
         assert_eq!(p.meta.category, "search");
@@ -587,7 +587,7 @@ mod tests {
 
     #[test]
     fn the_alias_resolves_to_this_plugin() {
-        assert_eq!(oktz_plugin_api::find("spek").unwrap().meta.name, "spekhp");
+        assert_eq!(akzz_plugin_api::find("spek").unwrap().meta.name, "spekhp");
     }
 
     #[test]

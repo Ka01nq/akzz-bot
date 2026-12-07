@@ -4,7 +4,7 @@
 //! `sock.user?.id`; `Ctx` tidak punya JID bot, jadi gerbang itu dilewati — pola yang sama
 //! dengan `kick.rs`/`delete.rs`.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 use serde_json::Value;
 
 use crate::common::{now_ms, parse_int};
@@ -215,12 +215,12 @@ pub fn warn(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::find;
-    use oktz_plugin_api::registry::GroupRoster;
-    use oktz_plugin_api::{QuotedKind, QuotedMessage};
+    use akzz_plugin_api::find;
+    use akzz_plugin_api::registry::GroupRoster;
+    use akzz_plugin_api::{QuotedKind, QuotedMessage};
 
-    fn participant(jid: &str, admin: bool) -> oktz_plugin_api::Participant {
-        oktz_plugin_api::Participant {
+    fn participant(jid: &str, admin: bool) -> akzz_plugin_api::Participant {
+        akzz_plugin_api::Participant {
             jid: jid.into(),
             is_admin: admin,
             is_owner: false,

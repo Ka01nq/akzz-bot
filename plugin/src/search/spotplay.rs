@@ -9,7 +9,7 @@
 //! false, fileName })` — `Reply::Audio` tidak punya field nama berkas, jadi nama berkas
 //! `Artis - Judul.mp3` tidak ikut (dicatat di laporan).
 
-use oktz_plugin_api::{Ctx, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, MediaSource, Reply, plugin};
 
 use super::spotify::{cari_lagu, tautan_track_spotify};
 
@@ -64,7 +64,7 @@ pub fn spotplay(ctx: Ctx) -> Reply {
         return Reply::text(TIDAK_DITEMUKAN).with_reaction("❌");
     };
 
-    let unduhan = match oktz_scraper::spotify::download_spotify(ctx.http.as_ref(), &first.url) {
+    let unduhan = match akzz_scraper::spotify::download_spotify(ctx.http.as_ref(), &first.url) {
         Ok(v) => v,
         Err(_) => {
             // Catch → ☢ + template error.
@@ -88,7 +88,7 @@ pub fn spotplay(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpCall, HttpError, HttpGet, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpCall, HttpError, HttpGet, HttpResponse};
     use serde_json::Value;
     use std::sync::{Arc, Mutex};
 
@@ -160,7 +160,7 @@ mod tests {
             http,
             ..Default::default()
         };
-        (oktz_plugin_api::find("spotplay").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("spotplay").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> String {
@@ -179,7 +179,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("spotplay").unwrap();
+        let p = akzz_plugin_api::find("spotplay").unwrap();
         assert_eq!(p.meta.name, "spotplay");
         assert_eq!(p.meta.alias, ["splay"]);
         assert_eq!(p.meta.category, "search");

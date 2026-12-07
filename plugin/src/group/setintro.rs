@@ -1,6 +1,6 @@
 //! `groups[chat].intro`.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 
 /// `m.fullArgs?.trim() || m.text?.trim()` — `fullArgs` adalah sisa mentah
 /// termasuk spasi; `trim()` dilakukan di kedua cabang, jadi hasil selalu
@@ -76,7 +76,7 @@ mod tests {
             group_data: group,
             ..Default::default()
         };
-        (oktz_plugin_api::find("setintro").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("setintro").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -96,7 +96,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("setintro").unwrap();
+        let p = akzz_plugin_api::find("setintro").unwrap();
         assert_eq!(p.meta.name, "setintro");
         assert_eq!(p.meta.alias, ["setperkenalan", "introset"]);
         assert_eq!(p.meta.category, "group");
@@ -112,7 +112,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["setperkenalan", "introset"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "setintro");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "setintro");
         }
     }
 
@@ -198,7 +198,7 @@ mod tests {
             ),
         ] {
             for k in keys {
-                let owners: Vec<&str> = oktz_plugin_api::all_plugins()
+                let owners: Vec<&str> = akzz_plugin_api::all_plugins()
                     .iter()
                     .filter(|e| e.meta.matches(k))
                     .map(|e| e.meta.name.as_str())

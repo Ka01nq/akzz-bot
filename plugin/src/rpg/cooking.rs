@@ -1,6 +1,6 @@
 //! Masak resep yang DIMINTA (berbeda dari `cook`
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 use serde_json::{Map, Value};
 
 use crate::rpg::heal::{apply_exp, inventory_map, or_default, rpg_map, user_level};
@@ -260,7 +260,7 @@ mod tests {
             user_data: user,
             ..Default::default()
         };
-        (oktz_plugin_api::find("cooking").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("cooking").unwrap().handler)(ctx)
     }
 
     /// Teks balasan TERAKHIR — pesan hasil. Plugin ini mengirim satu pesan
@@ -283,7 +283,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("cooking").unwrap();
+        let p = akzz_plugin_api::find("cooking").unwrap();
         assert_eq!(p.meta.name, "cooking");
         assert_eq!(p.meta.alias, ["chef"]);
         assert_eq!(p.meta.category, "rpg");
@@ -297,7 +297,7 @@ mod tests {
 
     #[test]
     fn every_alias_resolves_to_this_plugin() {
-        assert_eq!(oktz_plugin_api::find("chef").unwrap().meta.name, "cooking");
+        assert_eq!(akzz_plugin_api::find("chef").unwrap().meta.name, "cooking");
     }
 
     #[test]

@@ -6,7 +6,7 @@
 //! `Keterbatasan:` `trimText` memakai `value.length` dan `value.slice`, yaitu satuan UTF-16
 //! V8. Di sini dipakai `.chars()` — beda hanya untuk emoji dan karakter astral di luar BMP.
 
-use oktz_plugin_api::{Ctx, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, MediaSource, Reply, plugin};
 use serde_json::Value;
 
 use crate::tools::phisingataubukan::encode_uri_component;
@@ -160,7 +160,7 @@ pub fn mangatoon(ctx: Ctx) -> Reply {
     // `axios.get` melempar untuk status >= 400 dan error transport; keduanya
     // ditangkap `catch` yang sama.
     let Ok(res) = ctx.http.call(
-        &oktz_plugin_api::HttpCall::get(api_url(query, &ctx.config().api_keys.cuki))
+        &akzz_plugin_api::HttpCall::get(api_url(query, &ctx.config().api_keys.cuki))
             .header("x-api-key", &ctx.config().api_keys.cuki)
             .header("user-agent", "Mozilla/5.0"),
     ) else {
@@ -198,7 +198,7 @@ pub fn mangatoon(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
     use std::sync::{Arc, Mutex};
 
     const ME: &str = "628111@s.whatsapp.net";
@@ -221,7 +221,7 @@ mod tests {
     impl HttpGet for Stub {
         fn get(&self, url: &str) -> Result<HttpResponse, HttpError> {
             self.seen.lock().unwrap().push(url.to_string());
-            Err(oktz_plugin_api::HttpError {
+            Err(akzz_plugin_api::HttpError {
                 message: "offline".into(),
             })
         }
@@ -251,7 +251,7 @@ mod tests {
             http,
             ..Default::default()
         };
-        (oktz_plugin_api::find("mangatoon").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("mangatoon").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> String {
@@ -274,7 +274,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("mangatoon").unwrap();
+        let p = akzz_plugin_api::find("mangatoon").unwrap();
         assert_eq!(p.meta.name, "mangatoon");
         assert_eq!(
             p.meta.alias,
@@ -295,7 +295,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["mtoon", "mangatoonsearch", "searchmangatoon"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "mangatoon");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "mangatoon");
         }
     }
 

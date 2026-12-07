@@ -4,7 +4,7 @@
 //! ikut diekspor dan dipakai middleware untuk memanggil `sock.groupAcceptInvite` — butuh
 //! `sock`, jadi tidak ada di sini.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 
 use crate::common::js_truthy;
 
@@ -78,7 +78,7 @@ mod tests {
             settings,
             ..Default::default()
         };
-        (oktz_plugin_api::find("autojoingc").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("autojoingc").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -98,7 +98,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("autojoingc").unwrap();
+        let p = akzz_plugin_api::find("autojoingc").unwrap();
         assert_eq!(p.meta.name, "autojoingc");
         assert_eq!(p.meta.alias, ["autojoin", "autojoingroup"]);
         assert_eq!(p.meta.category, "owner");
@@ -117,7 +117,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["autojoin", "autojoingroup"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "autojoingc");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "autojoingc");
         }
     }
 

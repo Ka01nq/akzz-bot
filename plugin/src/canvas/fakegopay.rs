@@ -7,7 +7,7 @@
 //! `Keterbatasan:` `console.error("[FakeGopay Error]", e)` di cabang `catch` tidak punya
 //! padanan — `Reply` tidak membawa log.
 
-use oktz_plugin_api::{Ctx, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, MediaSource, Reply, plugin};
 
 use crate::tools::phisingataubukan::encode_uri_component;
 
@@ -82,7 +82,7 @@ pub fn fakegopay(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
     use serde_json::Value;
     use std::sync::{Arc, Mutex};
 
@@ -135,7 +135,7 @@ mod tests {
             http,
             ..Default::default()
         };
-        (oktz_plugin_api::find("fakegopay").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("fakegopay").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> String {
@@ -158,7 +158,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let meta = oktz_plugin_api::find("fakegopay").unwrap().meta.clone();
+        let meta = akzz_plugin_api::find("fakegopay").unwrap().meta.clone();
         assert_eq!(meta.name, "fakegopay");
         assert_eq!(meta.alias, ["fakegopay"]);
         assert_eq!(meta.category, "canvas");
@@ -275,7 +275,7 @@ mod tests {
             text: "1|2|3|4".into(),
             ..Default::default()
         };
-        let r = (oktz_plugin_api::find("fakegopay").unwrap().handler)(ctx);
+        let r = (akzz_plugin_api::find("fakegopay").unwrap().handler)(ctx);
         assert!(!r.has_media());
         assert_eq!(
             text_of(&r),

@@ -1,6 +1,6 @@
 //! Flag `cmdVn`.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 
 use crate::common::first_keyword;
 
@@ -78,7 +78,7 @@ mod tests {
             settings,
             ..Default::default()
         };
-        (oktz_plugin_api::find("cmdvn").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("cmdvn").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -98,7 +98,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("cmdvn").unwrap();
+        let p = akzz_plugin_api::find("cmdvn").unwrap();
         assert_eq!(p.meta.name, "cmdvn");
         assert_eq!(p.meta.alias, ["voicecommand", "vncmd"]);
         assert_eq!(p.meta.category, "owner");
@@ -114,7 +114,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["voicecommand", "vncmd"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "cmdvn");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "cmdvn");
         }
     }
 
@@ -193,7 +193,7 @@ mod tests {
     fn no_branch_depends_on_the_group_roster() {
         // Plugin ini hanya menyentuh settings; roster kosong, beranggota,
         // atau berisi admin/owner tidak boleh mengubah satu pun cabang.
-        use oktz_plugin_api::registry::{GroupRoster, Participant};
+        use akzz_plugin_api::registry::{GroupRoster, Participant};
         let p = |admin: bool, owner: bool| Participant {
             jid: "628111@s.whatsapp.net".into(),
             is_admin: admin,
@@ -228,7 +228,7 @@ mod tests {
                         roster: roster.clone(),
                         ..Default::default()
                     };
-                    (oktz_plugin_api::find("cmdvn").unwrap().handler)(ctx)
+                    (akzz_plugin_api::find("cmdvn").unwrap().handler)(ctx)
                 };
                 assert_eq!(
                     text_of(&base),

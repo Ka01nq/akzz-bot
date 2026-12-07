@@ -1,6 +1,6 @@
 //! Hapus `groups[chat].intro` kembali ke default.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 
 use crate::common::js_truthy;
 
@@ -60,7 +60,7 @@ mod tests {
             group_data: group,
             ..Default::default()
         };
-        (oktz_plugin_api::find("resetintro").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("resetintro").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -80,7 +80,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("resetintro").unwrap();
+        let p = akzz_plugin_api::find("resetintro").unwrap();
         assert_eq!(p.meta.name, "resetintro");
         assert_eq!(p.meta.alias, ["introdel", "delintro", "deleteintro"]);
         assert_eq!(p.meta.category, "group");
@@ -99,7 +99,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["introdel", "delintro", "deleteintro"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "resetintro");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "resetintro");
         }
     }
 

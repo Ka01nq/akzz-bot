@@ -9,7 +9,7 @@
 //! SSE yang belum lengkap ikut ikut terbaca — hasil yang dipakai tetap sama, hanya waktunya
 //! tidak bisa dipotong.
 
-use oktz_plugin_api::{Ctx, HttpGet, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, HttpGet, MediaSource, Reply, plugin};
 use serde_json::Value;
 
 use crate::common::roll;
@@ -232,7 +232,7 @@ pub fn text2img2(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpResponse};
     use std::sync::{Arc, Mutex};
 
     /// Stub yang memilih respons lewat potongan URL, supaya satu handler bisa
@@ -254,7 +254,7 @@ mod tests {
         fn pick(&self, url: &str) -> Result<HttpResponse, HttpError> {
             let Some((_, Some(body))) = self.routes.iter().find(|(frag, _)| url.contains(*frag))
             else {
-                return Err(oktz_plugin_api::HttpError {
+                return Err(akzz_plugin_api::HttpError {
                     message: "offline".into(),
                 });
             };
@@ -313,7 +313,7 @@ mod tests {
             http,
             ..Default::default()
         };
-        (oktz_plugin_api::find("text2img4").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("text2img4").unwrap().handler)(ctx)
     }
 
     fn body(r: &Reply) -> &str {
@@ -329,7 +329,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("text2img4").unwrap();
+        let p = akzz_plugin_api::find("text2img4").unwrap();
         assert_eq!(p.meta.name, "text2img4");
         assert_eq!(p.meta.alias, ["t2i2", "imggen2", "flux"]);
         assert_eq!(p.meta.category, "ai");
@@ -349,7 +349,7 @@ mod tests {
     fn every_alias_resolves_to_this_plugin() {
         for k in ["text2img4", "t2i2", "imggen2", "flux"] {
             assert_eq!(
-                oktz_plugin_api::find(k).map(|p| p.meta.name.as_str()),
+                akzz_plugin_api::find(k).map(|p| p.meta.name.as_str()),
                 Some("text2img4"),
                 "key {k} salah resolve"
             );

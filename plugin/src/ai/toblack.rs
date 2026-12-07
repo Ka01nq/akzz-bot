@@ -1,6 +1,6 @@
 //! Ubah gambar ke skin tone lebih gelap lewat scraper
 
-use oktz_plugin_api::{Ctx, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, MediaSource, Reply, plugin};
 
 const PROMPT: &str = "Transform skin tone to a darker complexion, maintain facial features, realistic shadows, high detail, natural skin texture, no distortion";
 
@@ -38,10 +38,10 @@ fn ambil_buffer(ctx: &Ctx) -> Option<Vec<u8>> {
     is_bot_admin = false
 )]
 pub fn toblack(ctx: Ctx) -> Reply {
-    let is_image = ctx.is_media_kind(oktz_plugin_api::IncomingKind::Image)
+    let is_image = ctx.is_media_kind(akzz_plugin_api::IncomingKind::Image)
         || ctx
             .quoted()
-            .is_some_and(|q| matches!(q.kind, oktz_plugin_api::QuotedKind::Image));
+            .is_some_and(|q| matches!(q.kind, akzz_plugin_api::QuotedKind::Image));
 
     if !is_image {
         return Reply::text(help(&ctx.prefix));
@@ -52,7 +52,7 @@ pub fn toblack(ctx: Ctx) -> Reply {
         return Reply::text("❌ Gagal mendownload gambar").with_reaction("❌");
     };
 
-    match oktz_scraper::seaart::live3d(ctx.http.as_ref(), &buffer, PROMPT) {
+    match akzz_scraper::seaart::live3d(ctx.http.as_ref(), &buffer, PROMPT) {
         Ok(gambar) => Reply::image(MediaSource::bytes(gambar), String::new()).with_reaction("✅"),
         Err(_) => Reply::text(crate::common::error_template(&ctx)).with_reaction("☢"),
     }
@@ -61,7 +61,7 @@ pub fn toblack(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{
+    use akzz_plugin_api::{
         HttpBody, HttpCall, HttpError, HttpGet, HttpResponse, IncomingKind, IncomingMedia,
         MediaError, MediaFetch, MediaOrigin,
     };

@@ -4,7 +4,7 @@
 //! untuk menghapus pesan dan melempar kicked, dan `Ctx` tidak punya keduanya. Yang dipindah
 //! di sini hanya handler `.antijudol`.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 use serde_json::Value;
 
 pub(crate) const ON: &str = "✅ *AntiJudol diaktifkan*";
@@ -116,7 +116,7 @@ mod tests {
             group_data: group,
             ..Default::default()
         };
-        (oktz_plugin_api::find("antijudol").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("antijudol").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -136,7 +136,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("antijudol").unwrap();
+        let p = akzz_plugin_api::find("antijudol").unwrap();
         assert_eq!(p.meta.name, "antijudol");
         assert_eq!(p.meta.alias, ["antijudi", "nojudi", "antislot"]);
         assert_eq!(p.meta.category, "group");
@@ -152,7 +152,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["antijudi", "nojudi", "antislot"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "antijudol");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "antijudol");
         }
     }
 

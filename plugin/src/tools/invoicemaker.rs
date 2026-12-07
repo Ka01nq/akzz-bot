@@ -4,7 +4,7 @@
 //! di `Reply`, jadi dikirim sebagai gambar biasa dengan caption. Kunci API `neoxr` dibaca
 //! dari `ctx.config().api_keys.neoxr`.
 
-use oktz_plugin_api::{Ctx, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, MediaSource, Reply, plugin};
 use serde_json::Value;
 
 use crate::tools::phisingataubukan::encode_uri_component;
@@ -238,7 +238,7 @@ pub fn invoicemaker(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
     use std::sync::{Arc, Mutex};
 
     #[derive(Debug, Default)]
@@ -270,7 +270,7 @@ mod tests {
                     },
                     headers: Vec::new(),
                 }),
-                None => Err(oktz_plugin_api::HttpError {
+                None => Err(akzz_plugin_api::HttpError {
                     message: "offline".into(),
                 }),
             }
@@ -298,12 +298,12 @@ mod tests {
             prefix: ".".into(),
             command: "invoicemaker".into(),
             http,
-            config: Arc::new(oktz_plugin_api::config::Runtime {
-                api_keys: oktz_plugin_api::config::ApiKeys {
+            config: Arc::new(akzz_plugin_api::config::Runtime {
+                api_keys: akzz_plugin_api::config::ApiKeys {
                     neoxr: "KUNCI_NEOXR".into(),
-                    ..oktz_plugin_api::config::ApiKeys::default()
+                    ..akzz_plugin_api::config::ApiKeys::default()
                 },
-                ..oktz_plugin_api::config::Runtime::default()
+                ..akzz_plugin_api::config::Runtime::default()
             }),
             ..Ctx::default()
         };
@@ -326,7 +326,7 @@ mod tests {
 
     #[test]
     fn meta_sesuai_js() {
-        let p = oktz_plugin_api::find("invoicemaker").unwrap();
+        let p = akzz_plugin_api::find("invoicemaker").unwrap();
         assert_eq!(p.meta.name, "invoicemaker");
         assert_eq!(p.meta.alias, ["invoice", "faktur", "nota"]);
         assert_eq!(p.meta.category, "tools");

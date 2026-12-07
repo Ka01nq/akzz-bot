@@ -7,10 +7,10 @@
 //! 2. `contextInfo.groupMentions: [{ groupJid, groupSubject: cmd }]` di mode
 //! teks tidak punya padanan di `Reply::TextQuoted` — teks tetap `@chat` +
 //! body dan mention per-jid, tapi tag `@everyone`/custom subject hilang.
-//! Upgrade path: tambah field group-mention ke `oktz-plugin-api` kalau
+//! Upgrade path: tambah field group-mention ke `akzz-plugin-api` kalau
 //! klien lokal benar-benar relies pada `groupSubject`.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 use crate::common::roster_jids;
 
@@ -81,8 +81,8 @@ pub fn htpremium(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::registry::GroupRoster;
-    use oktz_plugin_api::{Participant, QuotedKind, QuotedMessage};
+    use akzz_plugin_api::registry::GroupRoster;
+    use akzz_plugin_api::{Participant, QuotedKind, QuotedMessage};
 
     fn quoted(kind: QuotedKind, text: &str) -> QuotedMessage {
         QuotedMessage {
@@ -130,7 +130,7 @@ mod tests {
     }
 
     fn run(text: &str, q: Option<QuotedMessage>) -> Reply {
-        (oktz_plugin_api::find("htpremium").unwrap().handler)(ctx_of(text, q))
+        (akzz_plugin_api::find("htpremium").unwrap().handler)(ctx_of(text, q))
     }
 
     fn body(r: &Reply) -> &str {
@@ -146,7 +146,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("htpremium").unwrap();
+        let p = akzz_plugin_api::find("htpremium").unwrap();
         assert_eq!(p.meta.name, "htpremium");
         assert_eq!(p.meta.alias, ["hidetagpremium", "htprem"]);
         assert_eq!(p.meta.category, "group");
@@ -166,11 +166,11 @@ mod tests {
     #[test]
     fn the_other_js_names_resolve_to_the_same_plugin() {
         assert_eq!(
-            oktz_plugin_api::find("hidetagpremium").unwrap().meta.name,
+            akzz_plugin_api::find("hidetagpremium").unwrap().meta.name,
             "htpremium"
         );
         assert_eq!(
-            oktz_plugin_api::find("htprem").unwrap().meta.name,
+            akzz_plugin_api::find("htprem").unwrap().meta.name,
             "htpremium"
         );
     }

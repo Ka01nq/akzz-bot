@@ -1,0 +1,29 @@
+[lib]
+path = "lib.rs"
+
+[package]
+name = "akzz-plugin-api"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+akzz-core = { path = "../akzz-core" }
+akzz-plugin-macros = { path = "../akzz-plugin-macros" }
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+linkme = "0.3"
+async-trait = "0.1"
+ureq = { version = "3.4", features = ["multipart"] }
+image = { version = "0.24", default-features = false, features = ["jpeg", "png", "webp", "gif", "webp-encoder"] }
+rand = "0.9"
+ab_glyph = "0.2"
+# Demux header audio (ogg/mp4/webm/wav) tanpa spawn ffmpeg.
+symphonia = { version = "0.5", default-features = false, features = ["ogg", "isomp4", "mkv", "wav", "pcm"] }
+
+
+[dev-dependencies]
+tokio = { version = "1.53", features = ["rt", "macros", "time"] }

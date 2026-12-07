@@ -5,7 +5,7 @@
 //! byte dari WhatsApp dikirim apa adanya — gambar WA hampir selalu JPEG. Tambahkan
 //! normalisasi kalau suatu saat butuh webp/png/heic.
 
-use oktz_plugin_api::{Ctx, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, MediaSource, Reply, plugin};
 
 /// Kartu pakai saat bukan gambar.
 pub(crate) fn pakai() -> String {
@@ -13,7 +13,7 @@ pub(crate) fn pakai() -> String {
 }
 
 fn is_image(ctx: &Ctx) -> bool {
-    ctx.is_media_kind(oktz_plugin_api::IncomingKind::Image)
+    ctx.is_media_kind(akzz_plugin_api::IncomingKind::Image)
         || ctx.quoted().is_some_and(|q| q.kind.is_image())
 }
 
@@ -42,7 +42,7 @@ pub fn removebg(ctx: Ctx) -> Reply {
 
     // Gambar pemicu diperiksa DULU, baru yang di-reply
     // (kebalikan urutan `toisland`/`tocermin`).
-    let unduh = if ctx.is_media_kind(oktz_plugin_api::IncomingKind::Image) {
+    let unduh = if ctx.is_media_kind(akzz_plugin_api::IncomingKind::Image) {
         ctx.download_media()
     } else if ctx.quoted().is_some_and(|q| q.kind.is_image()) {
         ctx.download_quoted_media()
@@ -59,8 +59,8 @@ pub fn removebg(ctx: Ctx) -> Reply {
         ]);
     };
 
-    let hasil = oktz_scraper::removebackground::pixelcut_remove(ctx.http.as_ref(), &buffer)
-        .or_else(|_| oktz_scraper::removebackground::bgninja_remove(ctx.http.as_ref(), &buffer));
+    let hasil = akzz_scraper::removebackground::pixelcut_remove(ctx.http.as_ref(), &buffer)
+        .or_else(|_| akzz_scraper::removebackground::bgninja_remove(ctx.http.as_ref(), &buffer));
 
     match hasil {
         // versi awal tidak pernah `m.react('✅')` di plugin ini.
@@ -82,7 +82,7 @@ pub fn removebg(ctx: Ctx) -> Reply {
 mod tests {
     use super::*;
     use crate::common::uji::{HttpRangkaian, MediaStub, reaksi, teks};
-    use oktz_plugin_api::{IncomingKind, IncomingMedia, MediaError};
+    use akzz_plugin_api::{IncomingKind, IncomingMedia, MediaError};
     use std::sync::Arc;
 
     const ME: &str = "628111@s.whatsapp.net";
@@ -111,7 +111,7 @@ mod tests {
 
     #[test]
     fn meta_sama_dengan_js() {
-        let p = oktz_plugin_api::find("removebg").unwrap();
+        let p = akzz_plugin_api::find("removebg").unwrap();
         assert_eq!(p.meta.alias, ["rmbg", "nobg", "hapusbg"]);
         assert_eq!(p.meta.category, "tools");
         assert_eq!(p.meta.cooldown, 10);

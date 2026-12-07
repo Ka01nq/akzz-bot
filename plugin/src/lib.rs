@@ -47,7 +47,7 @@ pub(crate) mod test_jadibot;
 mod registry_test {
     use std::collections::HashSet;
 
-    use oktz_plugin_api::{all_plugins, find};
+    use akzz_plugin_api::{all_plugins, find};
 
     /// Registry penuh: nama unik, dan setiap nama/alias harus menunjuk plugin
     /// yang sama lewat jalur yang dipakai router. Test ini menangkap plugin

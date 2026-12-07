@@ -5,7 +5,7 @@
 //! judul/deskripsi kartu. `Ctx` tidak punya `sock`, jadi teksnya sama persis tapi terkirim
 //! sebagai balasan biasa tanpa kartu preview.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 use serde_json::{Map, Value};
 
 use crate::rpg::heal::{coalesce, or_default, rpg_map};
@@ -130,7 +130,7 @@ mod tests {
             user_data: user,
             ..Default::default()
         };
-        (oktz_plugin_api::find("stamina").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("stamina").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -157,7 +157,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("stamina").unwrap();
+        let p = akzz_plugin_api::find("stamina").unwrap();
         assert_eq!(p.meta.name, "stamina");
         assert_eq!(p.meta.alias, ["cekstamina"]);
         assert_eq!(p.meta.category, "rpg");
@@ -172,7 +172,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         assert_eq!(
-            oktz_plugin_api::find("cekstamina").unwrap().meta.name,
+            akzz_plugin_api::find("cekstamina").unwrap().meta.name,
             "stamina"
         );
     }

@@ -4,7 +4,7 @@
 //! `execSSHInteractive` (yang menulis `AKSES TOKEN`, pilihan tema, lalu link
 //! WA/group/channel) butuh klien SSH yang tidak ada di `Ctx`.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 pub(crate) const USAGE: &str = "╭┈┈⬡「 🎨 *ɪɴsᴛᴀʟʟ ᴛᴇᴍᴀ ᴇɴɪɢᴍᴀ* 」\n\
      ┃ ㊗ ᴜsᴀɢᴇ: `{prefix}installtemaenigma <ip>|<password>|<link_wa>|<link_group>|<link_channel>`\n\
@@ -70,7 +70,7 @@ fn ssh_unavailable(ip: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::find;
+    use akzz_plugin_api::find;
 
     const SENDER: &str = "628111@s.whatsapp.net";
     const FIVE: &str = "10.0.0.1|pw|https://wa.me/628xxx|https://t.me/group|https://t.me/channel";

@@ -1,6 +1,6 @@
 //! Bikin brat versi custom (canvas sticker).
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 pub(crate) fn help(prefix: &str, cmd: &str) -> String {
     format!("⚠️ Harap masukkan teksnya!\nContoh: `{prefix}{cmd} Halo semuanya`")
@@ -34,7 +34,7 @@ pub fn bratextra(ctx: Ctx) -> Reply {
     // butuh:
     // 1. `@napi-rs/canvas` (createCanvas, loadImage, GlobalFonts) — render
     // teks di atas template gambar. Tidak ada crate canvas di dependensi
-    // `oktz-plugins`.
+    // `akzz-plugins`.
     // 2. `fetch(url)` → buffer template + font dari GitHub — bisa via
     // `ctx.http`, tapi rendering ulang pixel-per-pixel harus sama persis
     // dengan versi awal (tokenisasi emoji, line wrap, rotasi, menurunkan fontSize
@@ -42,10 +42,10 @@ pub fn bratextra(ctx: Ctx) -> Reply {
     // 3. `sock.sendImageAsSticker` — kirim sticker, bisa `Reply::Sticker`.
     //
     // `brathd` juga memakai endpoint eksternal `aqul-brat.hf.space` (bukan
-    // scraper yang tersedia di `oktz_scraper`).
+    // scraper yang tersedia di `akzz_scraper`).
     //
     // `Keterbatasan:` tambahkan crate canvas (atau port renderer teks
-    // `oktz_scraper`) dan unggah byte sticker, lalu replikasikan semua 13
+    // `akzz_scraper`) dan unggah byte sticker, lalu replikasikan semua 13
     // template + loop perkecil font.
     Reply::text(help(&ctx.prefix, cmd))
 }

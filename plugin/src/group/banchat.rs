@@ -4,7 +4,7 @@
 //! grup. `Mutation::SetGroup` sudah merge, jadi hanya field yang berubah yang perlu dikirim
 //! — hasil di store sama.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 
 use crate::common::jid_number;
 
@@ -106,7 +106,7 @@ mod tests {
             group_data: group,
             ..Default::default()
         };
-        (oktz_plugin_api::find("banchat").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("banchat").unwrap().handler)(ctx)
     }
 
     fn body(r: &Reply) -> &str {
@@ -140,7 +140,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("banchat").unwrap();
+        let p = akzz_plugin_api::find("banchat").unwrap();
         assert_eq!(p.meta.name, "banchat");
         assert_eq!(
             p.meta.alias,
@@ -168,7 +168,7 @@ mod tests {
     fn every_alias_resolves_back_to_this_plugin() {
         for a in ["bangroup", "bangrup", "unbanchat", "unbangroup"] {
             assert_eq!(
-                oktz_plugin_api::find(a).map(|p| p.meta.name.as_str()),
+                akzz_plugin_api::find(a).map(|p| p.meta.name.as_str()),
                 Some("banchat")
             );
         }

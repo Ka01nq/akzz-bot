@@ -1,6 +1,6 @@
 //! REPL JavaScript milik owner.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 /// `config.isOwner(m.sender)` gagal →.
 pub(crate) const BUKAN_OWNER: &str = "❌ *Owner Only!*";
@@ -89,7 +89,7 @@ mod tests {
 
     #[test]
     fn meta_dan_alias_sama_dengan_js() {
-        let p = oktz_plugin_api::find("eval").unwrap();
+        let p = akzz_plugin_api::find("eval").unwrap();
         assert_eq!(p.meta.name, "eval");
         assert_eq!(p.meta.alias, ["$", "ev", "evaluate", "=>"]);
         assert_eq!(p.meta.category, "owner");

@@ -95,7 +95,7 @@ settings.partnerUsers: [{ "id": "628...", "expired": <ms>, "addedAt": <ms> }]
 ## Keputusan builder
 
 - Format tanggal memakai helper `crate::common::date_long` yang sudah ada.
-- Helper parsing expiry di pipeline ditulis lokal (beberapa baris) karena `oktz-wa` tidak boleh bergantung pada crate `plugin`.
+- Helper parsing expiry di pipeline ditulis lokal (beberapa baris) karena `akzz-wa` tidak boleh bergantung pada crate `plugin`.
 - Interval sweep 60 detik; tidak ada opsi konfigurasi.
 - Flag `isPremium`/`isPartner` ikut dimatikan agar helper ad-hoc (`profile`, `energi`, `koin`, `hourly`, `buyfitur`) tidak menyimpan status basi.
 

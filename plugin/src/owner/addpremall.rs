@@ -1,6 +1,6 @@
 //! Jadikan semua member grup premium.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 
 /// `config.limits?.premium || 100` — `config.limits` tidak ada.
 const PREMIUM_LIMIT: i64 = 100;
@@ -103,7 +103,7 @@ pub fn addpremall(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{Participant, registry::GroupRoster};
+    use akzz_plugin_api::{Participant, registry::GroupRoster};
     use serde_json::Value;
 
     fn member(jid: &str, data: Value) -> Participant {
@@ -126,7 +126,7 @@ mod tests {
             roster,
             ..Default::default()
         };
-        (oktz_plugin_api::find("addpremall").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("addpremall").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -145,7 +145,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("addpremall").unwrap();
+        let p = akzz_plugin_api::find("addpremall").unwrap();
         assert_eq!(p.meta.name, "addpremall");
         assert_eq!(p.meta.alias, ["addpremiumall", "setpremall"]);
         assert_eq!(p.meta.category, "owner");
@@ -164,7 +164,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["addpremiumall", "setpremall"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "addpremall");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "addpremall");
         }
     }
 

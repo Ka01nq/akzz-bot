@@ -1,6 +1,6 @@
 //! Setelan jeda broadcast private chat.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 
 const DEFAULT_DELAY_MS: i64 = 5_000;
 
@@ -122,7 +122,7 @@ mod tests {
             settings,
             ..Default::default()
         };
-        (oktz_plugin_api::find("bcpcjeda").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("bcpcjeda").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -142,7 +142,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("bcpcjeda").unwrap();
+        let p = akzz_plugin_api::find("bcpcjeda").unwrap();
         assert_eq!(p.meta.name, "bcpcjeda");
         assert_eq!(p.meta.alias, ["delaybcpc", "jedabcpc", "setjedabcpc"]);
         assert_eq!(p.meta.category, "owner");
@@ -160,7 +160,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["delaybcpc", "jedabcpc", "setjedabcpc"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "bcpcjeda");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "bcpcjeda");
         }
     }
 

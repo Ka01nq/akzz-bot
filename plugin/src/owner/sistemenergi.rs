@@ -1,6 +1,6 @@
 //! Flag global `energi`.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 
 use crate::common::{first_keyword, js_truthy};
 
@@ -99,7 +99,7 @@ mod tests {
             settings,
             ..Default::default()
         };
-        (oktz_plugin_api::find("sistemenergi").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("sistemenergi").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -119,7 +119,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("sistemenergi").unwrap();
+        let p = akzz_plugin_api::find("sistemenergi").unwrap();
         assert_eq!(p.meta.name, "sistemenergi");
         assert_eq!(p.meta.alias, ["sistemlimit", "energimode", "limitmode"]);
         assert_eq!(p.meta.category, "owner");
@@ -138,7 +138,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["sistemlimit", "energimode", "limitmode"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "sistemenergi");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "sistemenergi");
         }
     }
 

@@ -51,13 +51,13 @@ yang dipisah.
 - Binary statis, jemalloc, hemat RAM/CPU.
 - `cargo fmt`, `cargo clippy --release --all-targets`, `cargo check` sebelum
   commit; build/release penuh di CI GitHub Actions.
-- Identitas commit `OktzO <oktznih@outlook.com>` untuk author & committer.
+- Identitas commit `ka01nq <ka01nq@users.noreply.github.com>` untuk author & committer.
 - Gate permission saat ini membebaskan owner/partner dari cooldown; keputusan:
   **tetap ikut aturan yang ada** (tidak menambah cooldown khusus untuk mereka).
 
 ## Approaches
 
-1. **Satu proses + manager sesi di `oktz-wa` (dipilih).** `JadibotManager`
+1. **Satu proses + manager sesi di `akzz-wa` (dipilih).** `JadibotManager`
    menyimpan `BotHandle`, `Arc<Client>`, path, scope, status, dan aktivitas
    terakhir per nomor. Perubahan yang diperlukan: parameterisasi
    `CREDS_ENV`/`SETTINGS_ENV`, `LAST_STORE`, `bot_id`, dan scope `"main"` yang
@@ -73,7 +73,7 @@ yang dipisah.
 
 ## Anggaran memori (perkiraan, panel 1 GB / 1 core)
 
-Terukur: `target/debug/oktz plugins` (824 plugin, runtime tokio aktif) = 27 MB
+Terukur: `target/debug/akzz-bot plugins` (824 plugin, runtime tokio aktif) = 27 MB
 VmRSS; binary release yang di-strip lebih kecil. Perkiraan:
 
 | Komponen | Perkiraan |
@@ -127,7 +127,7 @@ Status runtime (online/offline/starting/stopping, `Instant` mulai,
 
 ### Manager dan parametrisasi koneksi
 
-- Modul baru `lib/oktz-wa/jadibot.rs`: `JadibotManager` + `OnceLock` global.
+- Modul baru `lib/akzz-wa/jadibot.rs`: `JadibotManager` + `OnceLock` global.
   Method: `start(owner, number)`, `cleanup_session(scope)`, `info(owner)`,
   `cleanup_expired(&[id])`, `reserve()`, `total_aktif()`, `set_limit(n)`.
 - `connect_device` / `prepare_store` menerima `ConnectionParams` berisi
@@ -144,7 +144,7 @@ Status runtime (online/offline/starting/stopping, `Instant` mulai,
 
 - `pair_code_flow` dipecah: fungsi in-process baru menerima `ConnectionParams`
   dan mengembalikan receiver `PairEvent::{Code(String), Paired{..}, Failed(..)}`,
-  tanpa stdout/env. Kode 8 karakter memakai `OKTZZLAH` (atau `OKTZ_PAIRING_CODE`);
+  tanpa stdout/env. Kode 8 karakter memakai `FAZZPROJ` (atau `AKZZ_PAIRING_CODE`);
   keunikan per permintaan tidak diperlukan karena kunci per nomor tujuan mencegah
   bentrok (`CodeAlreadyOutstanding`).
 - Sebelum minta kode: cek limit memakai `aktif + reserved`. Reservation berlaku
@@ -202,11 +202,11 @@ Dipanggil oleh cleanup premium, `.stopjadibot`, `.stopalljadibot`,
 
 ### File yang disentuh
 
-- Baru: `lib/oktz-wa/jadibot.rs`, `plugin/src/main/jadibot.rs` (plugin nyata),
+- Baru: `lib/akzz-wa/jadibot.rs`, `plugin/src/main/jadibot.rs` (plugin nyata),
   `plugin/src/main/infojadibot.rs`, `plugin/src/owner/setjadibotlimit.rs`.
-- Ubah: `plugin/src/main/mod.rs`, `lib/oktz-wa/bot.rs`,
-  `lib/oktz-wa/pairing_run.rs`, `lib/oktz-wa/pipeline.rs`,
-  `lib/oktz-plugin-api/registry.rs`, `lib/oktz-plugin-api/sock.rs`,
+- Ubah: `plugin/src/main/mod.rs`, `lib/akzz-wa/bot.rs`,
+  `lib/akzz-wa/pairing_run.rs`, `lib/akzz-wa/pipeline.rs`,
+  `lib/akzz-plugin-api/registry.rs`, `lib/akzz-plugin-api/sock.rs`,
   `plugin/src/main/stopjadibot.rs`,
   `plugin/src/owner/{listjadibot,listjadibotaktif,stopalljadibot,stopdandeletejadibot}.rs`.
 - Tidak diubah: `launcher.js` (tetap satu child), workflow rilis, skema tabel

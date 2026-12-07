@@ -7,7 +7,7 @@
 //! `src/utility/mod.rs` secara manual (mod.rs milik plugin lain — dilarang menyentuh per
 //! brief).
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 /// `m.react('🔍')` tidak tersedia sebagai reaksi tunggal terpisah dari balasan;
 // dicatat di `Keterbatasan:` di atas.
@@ -112,7 +112,7 @@ mod tests {
         // ini walau `q` juga memakai `inspect` sebagai alias
         // . `find()` Rust mencocokkan nama+alias urut
         // registrasi, jadi lookup di sini harus lewat nama.
-        let p = oktz_plugin_api::all_plugins()
+        let p = akzz_plugin_api::all_plugins()
             .iter()
             .copied()
             .find(|p| p.meta.name == "inspect")

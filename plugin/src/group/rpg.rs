@@ -1,6 +1,6 @@
 //! `groups[chat].rpg` on/off.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 
 use crate::common::{js_truthy, text_keyword};
 
@@ -94,7 +94,7 @@ mod tests {
             group_data: group,
             ..Default::default()
         };
-        (oktz_plugin_api::find("rpg").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("rpg").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -114,7 +114,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("rpg").unwrap();
+        let p = akzz_plugin_api::find("rpg").unwrap();
         assert_eq!(p.meta.name, "rpg");
         assert_eq!(p.meta.alias, ["togglerpg"]);
         assert_eq!(p.meta.category, "group");
@@ -132,7 +132,7 @@ mod tests {
 
     #[test]
     fn the_alias_resolves_back_to_this_plugin() {
-        assert_eq!(oktz_plugin_api::find("togglerpg").unwrap().meta.name, "rpg");
+        assert_eq!(akzz_plugin_api::find("togglerpg").unwrap().meta.name, "rpg");
     }
 
     #[test]
@@ -254,7 +254,7 @@ mod tests {
             ("rpg", ["rpg", "togglerpg"]),
         ] {
             for k in keys {
-                let owners: Vec<&str> = oktz_plugin_api::all_plugins()
+                let owners: Vec<&str> = akzz_plugin_api::all_plugins()
                     .iter()
                     .filter(|e| e.meta.matches(k))
                     .map(|e| e.meta.name.as_str())

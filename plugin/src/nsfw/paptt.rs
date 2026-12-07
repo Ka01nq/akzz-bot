@@ -12,7 +12,7 @@
 //! `Keterbatasan:` `console.error("[PAPTT Error]", e)` di cabang `catch` tidak punya
 //! padanan — `Reply` tidak membawa log.
 
-use oktz_plugin_api::{Ctx, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, MediaSource, Reply, plugin};
 
 /// URL tanpa query, templatenya tidak pernah berubah.
 pub(crate) const API_URL: &str = "https://kyzznekoo.zone.id/api/asupan/paptt";
@@ -51,7 +51,7 @@ pub fn paptt(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
     use serde_json::Value;
     use std::sync::{Arc, Mutex};
 
@@ -97,7 +97,7 @@ mod tests {
     }
 
     fn run(ctx: Ctx) -> Reply {
-        (oktz_plugin_api::find("paptt").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("paptt").unwrap().handler)(ctx)
     }
 
     fn ctx_with(http: Arc<Stub>) -> Ctx {
@@ -131,7 +131,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let meta = oktz_plugin_api::find("paptt").unwrap().meta.clone();
+        let meta = akzz_plugin_api::find("paptt").unwrap().meta.clone();
         assert_eq!(meta.name, "paptt");
         assert_eq!(meta.alias, ["paptt"]);
         assert_eq!(meta.category, "nsfw");
@@ -149,7 +149,7 @@ mod tests {
     #[test]
     fn example_is_empty_because_js_has_no_example_field() {
         // `pluginConfig` versi awal berhenti di `isEnabled` — tidak ada `example`.
-        let meta = oktz_plugin_api::find("paptt").unwrap().meta.clone();
+        let meta = akzz_plugin_api::find("paptt").unwrap().meta.clone();
         assert_eq!(meta.example, "");
     }
 
@@ -157,11 +157,11 @@ mod tests {
     fn the_alias_is_the_name_itself_and_resolves_to_the_same_plugin() {
         // Alias `"paptt"` identik dengan nama di versi awal, jadi lookup-nya satu
         // entri saja — bukan dua plugin.
-        let meta = oktz_plugin_api::find("paptt").unwrap().meta.clone();
+        let meta = akzz_plugin_api::find("paptt").unwrap().meta.clone();
         assert_eq!(meta.alias, ["paptt"]);
-        assert_eq!(oktz_plugin_api::find("paptt").unwrap().meta.name, "paptt");
+        assert_eq!(akzz_plugin_api::find("paptt").unwrap().meta.name, "paptt");
         assert!(
-            oktz_plugin_api::all_plugins()
+            akzz_plugin_api::all_plugins()
                 .iter()
                 .all(|e| e.meta.name != "paptt" || e.meta.category == "nsfw"),
             "paptt tidak boleh terdaftar dua kali"

@@ -1,6 +1,6 @@
 //! Menghapus foto profil bot.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 fn sukses() -> &'static str {
     "✅ *ᴘᴘ ʙᴏᴛ ᴅɪʜᴀᴘᴜs*\n\n> Foto profil bot berhasil dihapus!"
@@ -33,7 +33,7 @@ pub fn delpp(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{AdaWhatsapp, AksiPeserta, Ctx, Sock, SockError};
+    use akzz_plugin_api::{AdaWhatsapp, AksiPeserta, Ctx, Sock, SockError};
     use serde_json::Value;
     use std::sync::{Arc, Mutex};
 
@@ -120,7 +120,7 @@ mod tests {
             sock,
             ..Default::default()
         };
-        (oktz_plugin_api::find("delpp").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("delpp").unwrap().handler)(ctx)
             .text_body()
             .expect("harus ada teks")
             .to_string()
@@ -128,7 +128,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("delpp").unwrap();
+        let p = akzz_plugin_api::find("delpp").unwrap();
         assert_eq!(p.meta.name, "delpp");
         assert_eq!(p.meta.alias, ["delprofilebot", "delppbot", "hapusppbot"]);
         assert_eq!(p.meta.category, "tools");

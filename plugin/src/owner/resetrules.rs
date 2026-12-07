@@ -1,6 +1,6 @@
 //! `botRules` kembali ke default router.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 
 pub(crate) fn confirm(prefix: &str) -> String {
     format!(
@@ -39,7 +39,7 @@ mod tests {
     use serde_json::Value;
 
     fn run(prefix: &str) -> Reply {
-        (oktz_plugin_api::find("resetrules").unwrap().handler)(Ctx {
+        (akzz_plugin_api::find("resetrules").unwrap().handler)(Ctx {
             prefix: prefix.into(),
             command: "resetrules".into(),
             sender: "628111@s.whatsapp.net".into(),
@@ -50,7 +50,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("resetrules").unwrap();
+        let p = akzz_plugin_api::find("resetrules").unwrap();
         assert_eq!(p.meta.name, "resetrules");
         assert_eq!(p.meta.alias, ["resetbotrules"]);
         assert_eq!(p.meta.category, "owner");
@@ -66,7 +66,7 @@ mod tests {
     #[test]
     fn the_alias_resolves_back_to_this_plugin() {
         assert_eq!(
-            oktz_plugin_api::find("resetbotrules").unwrap().meta.name,
+            akzz_plugin_api::find("resetbotrules").unwrap().meta.name,
             "resetrules"
         );
     }

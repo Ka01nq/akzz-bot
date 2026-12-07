@@ -2,9 +2,9 @@
 //!
 //! `Keterbatasan:` versi awal memakai paket npm `yt-search`; padanannya ada di
 //! `search/ytsearch.rs`. Unduhan audio memakai kapabilitas `youtube` format `mp3` →
-//! `oktz_scraper::youtube::get_youtube_direct_url`.
+//! `akzz_scraper::youtube::get_youtube_direct_url`.
 
-use oktz_plugin_api::{Ctx, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, MediaSource, Reply, plugin};
 
 use super::ytsearch::{self, Video};
 
@@ -102,7 +102,7 @@ pub(crate) fn pisah_idch(raw: &str) -> (Option<String>, String) {
 
 /// Konversi ke Ogg/Opus.
 fn ke_opus(masukan: &[u8]) -> Result<Vec<u8>, String> {
-    oktz_plugin_api::ffmpeg::jalankan_dengan_masukan(
+    akzz_plugin_api::ffmpeg::jalankan_dengan_masukan(
         &[
             "-y",
             "-i",
@@ -180,7 +180,7 @@ pub fn playch(ctx: Ctx) -> Reply {
     };
 
     // Unduhan audio mp3.
-    let audio = match oktz_scraper::youtube::get_youtube_direct_url(
+    let audio = match akzz_scraper::youtube::get_youtube_direct_url(
         ctx.http.as_ref(),
         &video.url,
         Some("mp3"),
@@ -238,7 +238,7 @@ pub fn playch(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
     use serde_json::Value;
     use std::sync::{Arc, Mutex};
 
@@ -282,7 +282,7 @@ mod tests {
         ) -> Result<HttpResponse, HttpError> {
             unimplemented!("cuma GET")
         }
-        fn call(&self, req: &oktz_plugin_api::HttpCall) -> Result<HttpResponse, HttpError> {
+        fn call(&self, req: &akzz_plugin_api::HttpCall) -> Result<HttpResponse, HttpError> {
             self.seen.lock().unwrap().push(req.url.clone());
             Ok(HttpResponse {
                 status: 200,
@@ -306,7 +306,7 @@ mod tests {
             http,
             ..Default::default()
         };
-        (oktz_plugin_api::find("playch").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("playch").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> String {
@@ -335,7 +335,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("playch").unwrap();
+        let p = akzz_plugin_api::find("playch").unwrap();
         assert_eq!(p.meta.name, "playch");
         assert_eq!(p.meta.alias, ["pch", "playsaluran"]);
         assert_eq!(p.meta.category, "search");

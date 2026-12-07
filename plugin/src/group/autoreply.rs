@@ -1,6 +1,6 @@
 //! Kelola trigger balasan otomatis per grup,
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 use serde_json::Value;
 
 use crate::common::{body_stripped, js_truthy, now_ms};
@@ -547,7 +547,7 @@ pub fn autoreply(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::find;
+    use akzz_plugin_api::find;
 
     /// Konteks grup dengan sender admin; `command = "ar"` untuk melatih
     /// `body_stripped`.
@@ -560,8 +560,8 @@ mod tests {
             args: args.iter().map(|s| s.to_string()).collect(),
             text: text.into(),
             is_group: true,
-            roster: oktz_plugin_api::registry::GroupRoster {
-                participants: vec![oktz_plugin_api::Participant {
+            roster: akzz_plugin_api::registry::GroupRoster {
+                participants: vec![akzz_plugin_api::Participant {
                     jid: "628111@s.whatsapp.net".into(),
                     is_admin: true,
                     is_owner: false,

@@ -3,7 +3,7 @@
 //! `Keterbatasan:` `config.limits` tidak ada, jadi `config.limits?.default || 25` selalu
 //! `25` — angka itu hasil runtime versi awal, bukan tebakan.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 
 /// `config.limits?.default || 25`.
 pub(crate) const CONFIG_DEFAULT_LIMIT: i64 = 25;
@@ -45,7 +45,7 @@ mod tests {
     use serde_json::Value;
 
     fn run() -> Reply {
-        (oktz_plugin_api::find("resetlimitdefault").unwrap().handler)(Ctx {
+        (akzz_plugin_api::find("resetlimitdefault").unwrap().handler)(Ctx {
             prefix: ".".into(),
             command: "resetlimitdefault".into(),
             sender: "628111@s.whatsapp.net".into(),
@@ -56,7 +56,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("resetlimitdefault").unwrap();
+        let p = akzz_plugin_api::find("resetlimitdefault").unwrap();
         assert_eq!(p.meta.name, "resetlimitdefault");
         assert_eq!(p.meta.alias, ["defaultlimitreset"]);
         assert_eq!(p.meta.category, "owner");
@@ -72,7 +72,7 @@ mod tests {
     #[test]
     fn the_alias_resolves_back_to_this_plugin() {
         assert_eq!(
-            oktz_plugin_api::find("defaultlimitreset")
+            akzz_plugin_api::find("defaultlimitreset")
                 .unwrap()
                 .meta
                 .name,

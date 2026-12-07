@@ -6,7 +6,7 @@
 
 **Architecture:** Path session dimigrasikan sekali, manager memulihkan entri persisten setelah boot, dan `FalseLogoutGuard` yang sudah ada menjadi satu-satunya pemicu cleanup logout. Modul `session_cleanup` dipakai bersama plugin dan task prune tiap 10 menit.
 
-**Tech Stack:** Rust, diesel SQLite, libsql (`oktz-store`), wacore-libsignal, tracing, whatsapp-rust.
+**Tech Stack:** Rust, diesel SQLite, libsql (`akzz-store`), wacore-libsignal, tracing, whatsapp-rust.
 
 **Spec:** `docs/superpowers/specs/2026-12-06-jadibot-persist-cleanup-design.md`
 
@@ -19,7 +19,7 @@
 - 401 sebelum `Connected` pada jadibot tidak boleh purge.
 - Pembersihan berjalan di `spawn_blocking`; jangan blokir worker current-thread.
 - Ikuti gaya UI `.clearsessiondb` yang ada.
-- Commit identity `OktzO <oktznih@outlook.com>`; jalankan `cargo fmt`, `cargo clippy --release --all-targets`, `cargo check`.
+- Commit identity `ka01nq <ka01nq@users.noreply.github.com>`; jalankan `cargo fmt`, `cargo clippy --release --all-targets`, `cargo check`.
 
 ## Review Focus
 
@@ -34,8 +34,8 @@
 ### Task 1: Path baru dan migrasi sekali
 
 **Files:**
-- Modify: `lib/oktz-wa/jadibot.rs`
-- Test: `lib/oktz-wa/jadibot.rs` (module tests)
+- Modify: `lib/akzz-wa/jadibot.rs`
+- Test: `lib/akzz-wa/jadibot.rs` (module tests)
 
 **Interfaces:**
 - Produces: `pub fn path_jadibot(owner: &str, number: &str) -> PathBuf` → `storage/jadibot/<owner>/<number>`
@@ -61,7 +61,7 @@ fn scope_dan_path_jadibot_deterministik() {
 
 #[test]
 fn pindahkan_dir_rename_dan_target_ada_tidak_menimpa() {
-    let root = std::env::temp_dir().join(format!("oktz-migrasi-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("akzz-migrasi-{}", std::process::id()));
     let lama = root.join("lama/x/y");
     let baru = root.join("baru/x/y");
     std::fs::create_dir_all(&lama).unwrap();
@@ -80,7 +80,7 @@ fn pindahkan_dir_rename_dan_target_ada_tidak_menimpa() {
 
 - [ ] **Step 2: Run tests to verify they fail**
 
-Run: `cargo test -p oktz-wa --lib jadibot::tests::scope_dan_path -- --nocapture`
+Run: `cargo test -p akzz-wa --lib jadibot::tests::scope_dan_path -- --nocapture`
 Expected: FAIL karena path lama/`pindahkan_dir` belum ada.
 
 - [ ] **Step 3: Implement path + migrasi**
@@ -94,13 +94,13 @@ Expected: FAIL karena path lama/`pindahkan_dir` belum ada.
 
 - [ ] **Step 4: Run tests**
 
-Run: `cargo test -p oktz-wa --lib jadibot::tests`
+Run: `cargo test -p akzz-wa --lib jadibot::tests`
 Expected: PASS untuk test path/migrasi dan test lama yang tidak bergantung path.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add lib/oktz-wa/jadibot.rs
+git add lib/akzz-wa/jadibot.rs
 git commit -m "feat(jadibot): pindah session ke storage/jadibot dan migrasi sekali"
 ```
 
@@ -109,10 +109,10 @@ git commit -m "feat(jadibot): pindah session ke storage/jadibot dan migrasi seka
 ### Task 2: Batas cache + gate logout sebelum siap
 
 **Files:**
-- Modify: `lib/oktz-wa/bot.rs`
-- Modify: `lib/oktz-wa/pairing_run.rs`
-- Modify: `lib/oktz-wa/jadibot.rs`
-- Test: `lib/oktz-wa/pairing_run.rs`, `lib/oktz-wa/bot.rs`
+- Modify: `lib/akzz-wa/bot.rs`
+- Modify: `lib/akzz-wa/pairing_run.rs`
+- Modify: `lib/akzz-wa/jadibot.rs`
+- Test: `lib/akzz-wa/pairing_run.rs`, `lib/akzz-wa/bot.rs`
 
 **Interfaces:**
 - Consumes: `path_jadibot` Task 1.
@@ -126,7 +126,7 @@ git commit -m "feat(jadibot): pindah session ke storage/jadibot dan migrasi seka
 ```rust
 #[test]
 fn purge_sebelum_siap_tidak_menghapus_dan_tidak_callback() {
-    let d = std::env::temp_dir().join(format!("oktz-gate-{}", std::process::id()));
+    let d = std::env::temp_dir().join(format!("akzz-gate-{}", std::process::id()));
     std::fs::create_dir_all(&d).unwrap();
     let db = d.join("session.db");
     let creds = d.join("creds.json");
@@ -157,7 +157,7 @@ fn purge_sebelum_siap_tidak_menghapus_dan_tidak_callback() {
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `cargo test -p oktz-wa --lib purge_sebelum_siap -- --nocapture`
+Run: `cargo test -p akzz-wa --lib purge_sebelum_siap -- --nocapture`
 Expected: FAIL karena `purge_handler_gated` belum ada.
 
 - [ ] **Step 3: Implement fields and gated connect**
@@ -176,16 +176,16 @@ Expected: FAIL karena `purge_handler_gated` belum ada.
 
 - [ ] **Step 4: Run tests**
 
-Run: `cargo test -p oktz-wa --lib purge_sebelum_siap cleanup_setelah_logout -- --nocapture`
+Run: `cargo test -p akzz-wa --lib purge_sebelum_siap cleanup_setelah_logout -- --nocapture`
 Expected: PASS.
 
-Run: `cargo check -p oktz-wa`
+Run: `cargo check -p akzz-wa`
 Expected: sukses; semua literal `ConnectionParams` sudah diisi.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add lib/oktz-wa/bot.rs lib/oktz-wa/pairing_run.rs lib/oktz-wa/jadibot.rs
+git add lib/akzz-wa/bot.rs lib/akzz-wa/pairing_run.rs lib/akzz-wa/jadibot.rs
 git commit -m "feat(jadibot): batasi cache Signal dan gate logout sebelum siap"
 ```
 
@@ -194,9 +194,9 @@ git commit -m "feat(jadibot): batasi cache Signal dan gate logout sebelum siap"
 ### Task 3: Auto-restore jadibot setelah boot
 
 **Files:**
-- Modify: `lib/oktz-wa/jadibot.rs`
-- Modify: `lib/oktz-wa/bot.rs`
-- Test: `lib/oktz-wa/jadibot.rs`
+- Modify: `lib/akzz-wa/jadibot.rs`
+- Modify: `lib/akzz-wa/bot.rs`
+- Test: `lib/akzz-wa/jadibot.rs`
 
 **Interfaces:**
 - Consumes: `params_jadibot`, `connect_device_with_params`, `simpan_entri`, `hapus_entri`.
@@ -248,7 +248,7 @@ async fn restore_gagal_tidak_menghapus_creds_atau_entry() {
 
 - [ ] **Step 2: Run tests to verify they fail**
 
-Run: `cargo test -p oktz-wa --lib "jadibot::tests::reserve_restore" -- --nocapture`
+Run: `cargo test -p akzz-wa --lib "jadibot::tests::reserve_restore" -- --nocapture`
 Expected: FAIL karena method belum ada.
 
 - [ ] **Step 3: Implement**
@@ -271,13 +271,13 @@ Expected: FAIL karena method belum ada.
 
 - [ ] **Step 4: Run tests**
 
-Run: `cargo test -p oktz-wa --lib "jadibot::tests" -- --nocapture`
+Run: `cargo test -p akzz-wa --lib "jadibot::tests" -- --nocapture`
 Expected: PASS; test lama yang memakai `Sesi` sudah disesuaikan.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add lib/oktz-wa/jadibot.rs lib/oktz-wa/bot.rs
+git add lib/akzz-wa/jadibot.rs lib/akzz-wa/bot.rs
 git commit -m "feat(jadibot): pulihkan session persisten setelah restart"
 ```
 
@@ -286,13 +286,13 @@ git commit -m "feat(jadibot): pulihkan session persisten setelah restart"
 ### Task 4: Modul `session_cleanup`
 
 **Files:**
-- Create: `lib/oktz-wa/session_cleanup.rs`
-- Modify: `lib/oktz-wa/lib.rs`
-- Test: `lib/oktz-wa/session_cleanup.rs`
+- Create: `lib/akzz-wa/session_cleanup.rs`
+- Modify: `lib/akzz-wa/lib.rs`
+- Test: `lib/akzz-wa/session_cleanup.rs`
 
 **Interfaces:**
 - Produces: `pub struct CleanupReport { msg_secrets, sent_messages, pending_inbound, prekey_rusak, identity_rusak, sesi_kosong, sesi_yatim, child_basi, registry_basi, base_basi: u64 }`
-- Produces: `pub async fn bersihkan(db_path: &str, now_secs: i64) -> oktz_core::error::Result<CleanupReport>`
+- Produces: `pub async fn bersihkan(db_path: &str, now_secs: i64) -> akzz_core::error::Result<CleanupReport>`
 - Produces: `impl CleanupReport { pub fn total(&self) -> u64 }`
 
 - [ ] **Step 1: Write failing tests**
@@ -369,12 +369,12 @@ Helper test yang wajib dibuat: `db_uji()`, `buat_tabel()`, `exec()`, `prekey_val
 
 - [ ] **Step 2: Run tests to verify they fail**
 
-Run: `cargo test -p oktz-wa --lib session_cleanup -- --nocapture`
+Run: `cargo test -p akzz-wa --lib session_cleanup -- --nocapture`
 Expected: FAIL karena modul belum ada.
 
 - [ ] **Step 3: Implement**
 
-- `bersihkan` memanggil `oktz_store::session_db::prune_expired`; `None` → report default.
+- `bersihkan` memanggil `akzz_store::session_db::prune_expired`; `None` → report default.
 - Bagian lanjutan dijalankan `tokio::task::spawn_blocking` dengan `diesel::sqlite::SqliteConnection::establish`, `PRAGMA busy_timeout=5000`.
 - `prekeys`: load `(id, key)`, decode `PreKeyRecord::deserialize`; gagal → `DELETE ... WHERE id=?`.
 - `identities`: `DELETE FROM identities WHERE length(key) <> 32`.
@@ -383,17 +383,17 @@ Expected: FAIL karena modul belum ada.
 - `sender_key_devices.updated_at < now - 30*86400` → hapus.
 - `device_registry.updated_at < now - 30*86400` → hapus.
 - `base_keys.created_at < now - 7*86400` → hapus.
-- Tambah `pub mod session_cleanup;` di `lib/oktz-wa/lib.rs`.
+- Tambah `pub mod session_cleanup;` di `lib/akzz-wa/lib.rs`.
 
 - [ ] **Step 4: Run tests**
 
-Run: `cargo test -p oktz-wa --lib session_cleanup -- --nocapture`
+Run: `cargo test -p akzz-wa --lib session_cleanup -- --nocapture`
 Expected: PASS semua.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add lib/oktz-wa/session_cleanup.rs lib/oktz-wa/lib.rs
+git add lib/akzz-wa/session_cleanup.rs lib/akzz-wa/lib.rs
 git commit -m "feat(session): bersihkan prekey rusak, sesi yatim, dan child basi"
 ```
 
@@ -402,8 +402,8 @@ git commit -m "feat(session): bersihkan prekey rusak, sesi yatim, dan child basi
 ### Task 5: Prune runtime tiap 10 menit
 
 **Files:**
-- Modify: `lib/oktz-wa/bot.rs`
-- Test: `lib/oktz-wa/bot.rs`
+- Modify: `lib/akzz-wa/bot.rs`
+- Test: `lib/akzz-wa/bot.rs`
 
 **Interfaces:**
 - Consumes: `session_cleanup::bersihkan`.
@@ -428,7 +428,7 @@ fn format_log_prune_hanya_berisi_kategori_non_nol() {
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `cargo test -p oktz-wa --lib format_log_prune -- --nocapture`
+Run: `cargo test -p akzz-wa --lib format_log_prune -- --nocapture`
 Expected: FAIL karena helper belum ada.
 
 - [ ] **Step 3: Implement**
@@ -441,16 +441,16 @@ Expected: FAIL karena helper belum ada.
 
 - [ ] **Step 4: Run tests**
 
-Run: `cargo test -p oktz-wa --lib format_log_prune -- --nocapture`
+Run: `cargo test -p akzz-wa --lib format_log_prune -- --nocapture`
 Expected: PASS.
 
-Run: `cargo check -p oktz-wa`
+Run: `cargo check -p akzz-wa`
 Expected: sukses.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add lib/oktz-wa/bot.rs
+git add lib/akzz-wa/bot.rs
 git commit -m "feat(session): prune session otomatis tiap 10 menit"
 ```
 
@@ -463,7 +463,7 @@ git commit -m "feat(session): prune session otomatis tiap 10 menit"
 - Test: `plugin/src/owner/clearsessiondb.rs`
 
 **Interfaces:**
-- Consumes: `oktz_wa::session_cleanup::{bersihkan, CleanupReport}`.
+- Consumes: `akzz_wa::session_cleanup::{bersihkan, CleanupReport}`.
 - Produces: `const ROOT_JADIBOT: &str = "storage/jadibot";`
 - Produces: `fn bersih_jadibot(root: &str, now: i64) -> (usize, usize, CleanupReport)` → `(db_diproses, folder_yatim, total_report)`
 - Produces: `fn buang_folder_yatim(jalur: &Path, now: i64) -> bool`
@@ -503,10 +503,10 @@ fn creds_only_dan_pairing_inflight_tidak_dihapus() {
 fn balasan_memuat_kategori_baru() {
     let _g = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let d = scratch("ui");
-    std::fs::write(d.join("oktz-run.db"), b"").unwrap();
-    unsafe { std::env::set_var("OKTZ_DB_DIR", &d) };
+    std::fs::write(d.join("akzz-bot-run.db"), b"").unwrap();
+    unsafe { std::env::set_var("AKZZ_DB_DIR", &d) };
     let r = clearsessiondb(ctx_of());
-    unsafe { std::env::remove_var("OKTZ_DB_DIR") };
+    unsafe { std::env::remove_var("AKZZ_DB_DIR") };
     let t = r.text_body().unwrap();
     assert!(t.contains("prekey rusak"), "{t}");
     assert!(t.contains("sesi yatim"), "{t}");
@@ -525,12 +525,12 @@ fn filetime_set(p: &std::path::Path, t: std::time::SystemTime) {
 
 - [ ] **Step 2: Run tests to verify they fail**
 
-Run: `cargo test -p oktz-plugins --lib clearsessiondb -- --nocapture`
+Run: `cargo test -p akzz-plugins --lib clearsessiondb -- --nocapture`
 Expected: FAIL karena helper baru belum ada.
 
 - [ ] **Step 3: Implement**
 
-- Ganti `prune_lokal` menjadi `bersih_db(db_path) -> Result<CleanupReport,String>` yang menjalankan `oktz_wa::session_cleanup::bersihkan` di runtime thread seperti pola lama.
+- Ganti `prune_lokal` menjadi `bersih_db(db_path) -> Result<CleanupReport,String>` yang menjalankan `akzz_wa::session_cleanup::bersihkan` di runtime thread seperti pola lama.
 - `bersih_lokal` mengembalikan `CleanupReport`.
 - `bersih_jadibot` scan 2 level `storage/jadibot/<owner>/<number>`:
   - `buang_folder_yatim` bila tidak ada `creds.json` dan `session.db` dan mtime > 1 jam;
@@ -541,7 +541,7 @@ Expected: FAIL karena helper baru belum ada.
 
 - [ ] **Step 4: Run tests**
 
-Run: `cargo test -p oktz-plugins --lib clearsessiondb -- --nocapture`
+Run: `cargo test -p akzz-plugins --lib clearsessiondb -- --nocapture`
 Expected: PASS.
 
 - [ ] **Step 5: Commit**
@@ -573,10 +573,10 @@ Expected: sukses.
 
 - [ ] **Step 3: Test terfokus + unit terkait**
 
-Run: `cargo test -p oktz-wa --lib jadibot::tests session_cleanup purge_sebelum_siap`
+Run: `cargo test -p akzz-wa --lib jadibot::tests session_cleanup purge_sebelum_siap`
 Expected: PASS.
 
-Run: `cargo test -p oktz-plugins --lib clearsessiondb`
+Run: `cargo test -p akzz-plugins --lib clearsessiondb`
 Expected: PASS.
 
 - [ ] **Step 4: Audit manual**
@@ -604,4 +604,4 @@ git tag v2026.12.06
 git push origin v2026.12.06
 ```
 
-Verifikasi workflow release sukses dan asset `oktz-linux-x64-static` terbaru ada.
+Verifikasi workflow release sukses dan asset `akzz-bot-linux-x64-static` terbaru ada.

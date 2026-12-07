@@ -5,11 +5,11 @@
 //!
 //! `Keterbatasan:` unduhan video memakai kapabilitas `youtube` format `mp4`, yang di versi
 //! awal memakai `getYoutubeDirectUrl(url, "360")` (SaveTube). Padanannya
-//! `oktz_scraper::youtube::get_youtube_direct_url`.
+//! `akzz_scraper::youtube::get_youtube_direct_url`.
 //!
 //! `Keterbatasan:` `sock.sendPreview` (pratinjau tautan) menjadi `Reply::Preview`.
 
-use oktz_plugin_api::{Ctx, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, MediaSource, Reply, plugin};
 
 use super::ytsearch::{self, format_views};
 
@@ -93,7 +93,7 @@ pub fn playvid(ctx: Ctx) -> Reply {
     let info = info_video(&push, video);
 
     // Link unduhan video.
-    let direct = match oktz_scraper::youtube::get_youtube_direct_url(
+    let direct = match akzz_scraper::youtube::get_youtube_direct_url(
         ctx.http.as_ref(),
         &video.url,
         Some("360"),
@@ -118,7 +118,7 @@ pub fn playvid(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
     use serde_json::Value;
     use std::sync::{Arc, Mutex};
 
@@ -162,7 +162,7 @@ mod tests {
         ) -> Result<HttpResponse, HttpError> {
             unimplemented!("cuma GET")
         }
-        fn call(&self, req: &oktz_plugin_api::HttpCall) -> Result<HttpResponse, HttpError> {
+        fn call(&self, req: &akzz_plugin_api::HttpCall) -> Result<HttpResponse, HttpError> {
             self.seen.lock().unwrap().push(req.url.clone());
             Ok(HttpResponse {
                 status: 200,
@@ -186,7 +186,7 @@ mod tests {
             http,
             ..Default::default()
         };
-        (oktz_plugin_api::find("playvid").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("playvid").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> String {
@@ -205,7 +205,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("playvid").unwrap();
+        let p = akzz_plugin_api::find("playvid").unwrap();
         assert_eq!(p.meta.name, "playvid");
         assert_eq!(p.meta.alias, ["playmp4"]);
         assert_eq!(p.meta.category, "search");

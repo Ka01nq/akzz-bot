@@ -1,6 +1,6 @@
 //! Tambah energi (bisa `--unlimited`).
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 
 /// `config.energi.default` — nilai yang dipakai `setUser`
 /// untuk user yang belum pernah ada.
@@ -191,7 +191,7 @@ pub fn addenergi(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::QuotedMessage;
+    use akzz_plugin_api::QuotedMessage;
     use serde_json::Value;
 
     const SENDER: &str = "628111@s.whatsapp.net";
@@ -208,7 +208,7 @@ mod tests {
             user_data: user,
             ..Default::default()
         };
-        (oktz_plugin_api::find("addenergi").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("addenergi").unwrap().handler)(ctx)
     }
 
     fn run_to(text: &str, user: Value, mentioned: &str) -> Reply {
@@ -225,7 +225,7 @@ mod tests {
         };
         // `run_quoted` menambahkan quoted; di sini context-nya sudah punya
         // mention, jadi quoted cukup lewat helper terpisah di bawah.
-        (oktz_plugin_api::find("addenergi").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("addenergi").unwrap().handler)(ctx)
     }
 
     fn run_quoted(text: &str, user: Value, mentioned: &str) -> Reply {
@@ -245,13 +245,13 @@ mod tests {
             sender: OTHER.into(),
             chat: SENDER.into(),
             text: String::new(),
-            kind: oktz_plugin_api::QuotedKind::Text,
+            kind: akzz_plugin_api::QuotedKind::Text,
             mimetype: None,
             file_name: None,
             from_me: false,
             timestamp: 0,
         });
-        (oktz_plugin_api::find("addenergi").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("addenergi").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -271,7 +271,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("addenergi").unwrap();
+        let p = akzz_plugin_api::find("addenergi").unwrap();
         assert_eq!(p.meta.name, "addenergi");
         assert_eq!(p.meta.alias, ["tambahenergi", "giveenergi", "addenergy"]);
         assert_eq!(p.meta.category, "owner");
@@ -287,7 +287,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["tambahenergi", "giveenergi", "addenergy"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "addenergi");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "addenergi");
         }
     }
 
@@ -416,8 +416,8 @@ mod tests {
         let ctx = Ctx {
             sender: SENDER.into(),
             mentioned: vec![OTHER.into()],
-            roster: oktz_plugin_api::registry::GroupRoster {
-                participants: vec![oktz_plugin_api::Participant {
+            roster: akzz_plugin_api::registry::GroupRoster {
+                participants: vec![akzz_plugin_api::Participant {
                     jid: OTHER.into(),
                     is_admin: false,
                     is_owner: false,
@@ -430,7 +430,7 @@ mod tests {
             ..Default::default()
         };
         assert_eq!(stored_energi(&ctx, OTHER), UNLIMITED);
-        let r = (oktz_plugin_api::find("addenergi").unwrap().handler)(ctx);
+        let r = (akzz_plugin_api::find("addenergi").unwrap().handler)(ctx);
         assert!(text_of(&r).starts_with("⚡ *INFORMASI*"), "{}", text_of(&r));
         assert!(r.mutations().is_empty());
         match r.without_mutations() {

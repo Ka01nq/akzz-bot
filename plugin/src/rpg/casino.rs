@@ -1,6 +1,6 @@
 //! Jeu dua angka 0..99, seri berarti balik modal.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 use serde_json::Value;
 
 use crate::rpg::heal::or_default;
@@ -138,7 +138,7 @@ mod tests {
             user_data: user,
             ..Default::default()
         };
-        (oktz_plugin_api::find("casino").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("casino").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -147,7 +147,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("casino").unwrap();
+        let p = akzz_plugin_api::find("casino").unwrap();
         assert_eq!(p.meta.name, "casino");
         assert_eq!(p.meta.alias, ["judi", "gamble"]);
         assert_eq!(p.meta.category, "rpg");
@@ -162,7 +162,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["judi", "gamble"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "casino");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "casino");
         }
     }
 

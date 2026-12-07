@@ -1,6 +1,6 @@
 //! Ganti detail satu item stok digital.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 
 use crate::common::parse_int;
 use crate::store::liststok::is_fisik;
@@ -205,7 +205,7 @@ mod tests {
             settings,
             ..Default::default()
         };
-        (oktz_plugin_api::find("editstok").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("editstok").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -233,7 +233,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("editstok").unwrap();
+        let p = akzz_plugin_api::find("editstok").unwrap();
         assert_eq!(p.meta.name, "editstok");
         assert_eq!(p.meta.alias, ["editstock"]);
         assert_eq!(p.meta.category, "store");
@@ -258,7 +258,7 @@ mod tests {
     #[test]
     fn the_alias_resolves_back_to_this_plugin() {
         assert_eq!(
-            oktz_plugin_api::find("editstock").unwrap().meta.name,
+            akzz_plugin_api::find("editstock").unwrap().meta.name,
             "editstok"
         );
     }

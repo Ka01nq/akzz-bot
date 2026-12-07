@@ -1,7 +1,7 @@
 //! Cari lagu di SoundCloud lewat m.soundcloud.com.
 //!
 //! `Keterbatasan:` versi awal memakai `cheerio` untuk ambil teks `#__NEXT_DATA__` lalu
-//! `JSON.parse`. `oktz-plugins` tidak punya parser HTML, jadi elemen `#__NEXT_DATA__`
+//! `JSON.parse`. `akzz-plugins` tidak punya parser HTML, jadi elemen `#__NEXT_DATA__`
 //! dicari manual dan isi teksnya di-parse sebagai JSON.
 //!
 //! `Keterbatasan:` `new URL(image, url).href` untuk resolve gambar — di sini URL relatif
@@ -12,7 +12,7 @@
 //!
 //! `Keterbatasan:` `m.react` dua kali (`🕕` lalu `✅`) — hanya reaksi akhir.
 
-use oktz_plugin_api::{Ctx, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, MediaSource, Reply, plugin};
 use serde_json::Value;
 
 /// Satu hasil track dari SoundCloud.
@@ -28,7 +28,7 @@ struct Track {
 }
 
 /// Cari lagu: ambil HTML, ekstraksi #__NEXT_DATA__, parse JSON, map tracks.
-fn sc_search(http: &dyn oktz_plugin_api::HttpGet, query: &str) -> Result<Vec<Track>, String> {
+fn sc_search(http: &dyn akzz_plugin_api::HttpGet, query: &str) -> Result<Vec<Track>, String> {
     let url = format!("https://m.soundcloud.com/search?q={}", encode_query(query));
     let res = http
         .get(&url)
@@ -266,7 +266,7 @@ pub fn soundcloud(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
     use std::sync::{Arc, Mutex};
 
     const SENDER: &str = "628111@s.whatsapp.net";
@@ -304,7 +304,7 @@ mod tests {
                     },
                     headers: Vec::new(),
                 }),
-                None => Err(oktz_plugin_api::HttpError {
+                None => Err(akzz_plugin_api::HttpError {
                     message: "offline".into(),
                 }),
             }

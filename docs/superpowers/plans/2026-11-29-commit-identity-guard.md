@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Mencegah commit dengan identitas selain `OktzO <oktznih@outlook.com>`, baik sebelum commit maupun setelah push.
+**Goal:** Mencegah commit dengan identitas selain `ka01nq <ka01nq@users.noreply.github.com>`, baik sebelum commit maupun setelah push.
 
 **Architecture:** Job `identity` di `ci.yml` memeriksa seluruh commit yang reachable dari `HEAD` memakai format `%an|%ae|%cn|%ce`. Hook `.githooks/pre-commit` memeriksa identitas author dan committer yang efektif sebelum commit dibuat. `/data/home/AGENTS.md` memberi instruksi aktivasi hook dan aturan identitas untuk agent berikutnya.
 
@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- Identitas tunggal: `OktzO|oktznih@outlook.com|OktzO|oktznih@outlook.com` untuk pasangan author dan committer.
+- Identitas tunggal: `ka01nq|ka01nq@users.noreply.github.com|ka01nq|ka01nq@users.noreply.github.com` untuk pasangan author dan committer.
 - Nama dan email keduanya wajib dicek; email saja tidak cukup karena kasus lama memakai email yang sama.
 - Tidak mengubah riwayat commit, tag, rilis, kode plugin, launcher, atau workflow lain.
 - Tidak menambah dependency; tidak menyimpan secret.
@@ -21,7 +21,7 @@
 
 ## Review Focus
 
-- Nama salah, email benar (`Oktz <oktznih@outlook.com>`) → task 1 dan 2 membandingkan `%an`/`%cn`, bukan hanya email.
+- Nama salah, email benar (`FazzProject <ka01nq@users.noreply.github.com>`) → task 1 dan 2 membandingkan `%an`/`%cn`, bukan hanya email.
 - Email salah, nama benar → task 1 dan 2 membandingkan `%ae`/`%ce`.
 - `git -c user.name=... commit` yang hanya mengubah committer → task 1 memeriksa `%cn|%ce`; task 2 memeriksa `GIT_COMMITTER_IDENT`.
 - Hook tidak aktif setelah clone/workspace baru → task 2 memverifikasi `core.hooksPath` dan task 3 menuliskan perintah aktivasi di AGENTS.md.
@@ -43,29 +43,29 @@
 
 ```bash
 rm -rf /data/tmp/opencode/identity-red
-git clone -q /data/home/oktz-rs /data/tmp/opencode/identity-red
-git -C /data/tmp/opencode/identity-red -c user.name=Oktz \
-  -c user.email=oktznih@outlook.com commit --allow-empty -m 'probe identitas salah'
+git clone -q /data/home/akzz-bot /data/tmp/opencode/identity-red
+git -C /data/tmp/opencode/identity-red -c user.name=FazzProject \
+  -c user.email=ka01nq@users.noreply.github.com commit --allow-empty -m 'probe identitas salah'
 git -C /data/tmp/opencode/identity-red log -1 --format='%an|%ae|%cn|%ce'
 ```
 
-Expected: commit berhasil dibuat dan baris terakhir `Oktz|oktznih@outlook.com|Oktz|oktznih@outlook.com`.
+Expected: commit berhasil dibuat dan baris terakhir `FazzProject|ka01nq@users.noreply.github.com|FazzProject|ka01nq@users.noreply.github.com`.
 
 - [ ] **Step 2: Jalankan ekspresi pengecek terhadap clone yang salah (RED)**
 
 ```bash
-expected='OktzO|oktznih@outlook.com|OktzO|oktznih@outlook.com'
+expected='ka01nq|ka01nq@users.noreply.github.com|ka01nq|ka01nq@users.noreply.github.com'
 git -C /data/tmp/opencode/identity-red log --format='%an|%ae|%cn|%ce' HEAD \
   | sort -u | grep -v -F -x "$expected" || true
 ```
 
-Expected: baris `Oktz|oktznih@outlook.com|Oktz|oktznih@outlook.com` muncul.
+Expected: baris `FazzProject|ka01nq@users.noreply.github.com|FazzProject|ka01nq@users.noreply.github.com` muncul.
 
 - [ ] **Step 3: Jalankan ekspresi yang sama terhadap repo bersih (GREEN)**
 
 ```bash
-cd /data/home/oktz-rs
-expected='OktzO|oktznih@outlook.com|OktzO|oktznih@outlook.com'
+cd /data/home/akzz-bot
+expected='ka01nq|ka01nq@users.noreply.github.com|ka01nq|ka01nq@users.noreply.github.com'
 git log --format='%an|%ae|%cn|%ce' HEAD | sort -u | grep -v -F -x "$expected" || true
 ```
 
@@ -85,7 +85,7 @@ Tambahkan job berikut sebelum job `build-test`:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - name: Periksa identitas commit
         run: |
-          expected='OktzO|oktznih@outlook.com|OktzO|oktznih@outlook.com'
+          expected='ka01nq|ka01nq@users.noreply.github.com|ka01nq|ka01nq@users.noreply.github.com'
           bad=$(git log --format='%an|%ae|%cn|%ce' HEAD | sort -u | grep -v -F -x "$expected" || true)
           if [ -n "$bad" ]; then
             echo "Identitas commit tidak diizinkan: $bad"
@@ -99,7 +99,7 @@ Baris `ref` memastikan PR memeriksa commit head, bukan merge commit virtual GitH
 
 ```bash
 grep -c '^  identity:$' .github/workflows/ci.yml
-grep -F "OktzO|oktznih@outlook.com|OktzO|oktznih@outlook.com" .github/workflows/ci.yml
+grep -F "ka01nq|ka01nq@users.noreply.github.com|ka01nq|ka01nq@users.noreply.github.com" .github/workflows/ci.yml
 git diff --check
 ```
 
@@ -111,7 +111,7 @@ Expected: `1`, baris expected muncul, tidak ada whitespace error.
 git add .github/workflows/ci.yml \
   docs/superpowers/specs/2026-11-29-commit-identity-guard-design.md \
   docs/superpowers/plans/2026-11-29-commit-identity-guard.md
-git commit -m "ci: tolak commit dengan identitas selain OktzO"
+git commit -m "ci: tolak commit dengan identitas selain ka01nq"
 ```
 
 ### Task 2: Hook pre-commit lokal
@@ -121,7 +121,7 @@ git commit -m "ci: tolak commit dengan identitas selain OktzO"
 - Modify: konfigurasi git lokal `core.hooksPath` (bukan file ter-commit)
 
 **Interfaces:**
-- Consumes: string expected dari Task 1, `OktzO|oktznih@outlook.com|OktzO|oktznih@outlook.com`.
+- Consumes: string expected dari Task 1, `ka01nq|ka01nq@users.noreply.github.com|ka01nq|ka01nq@users.noreply.github.com`.
 - Produces: `.githooks/pre-commit` yang keluar 0 hanya bila `GIT_AUTHOR_IDENT` dan `GIT_COMMITTER_IDENT` sesuai expected.
 
 - [ ] **Step 1: Konfirmasi hook belum ada (RED)**
@@ -140,7 +140,7 @@ Buat `.githooks/pre-commit` dengan isi:
 #!/usr/bin/env bash
 set -euo pipefail
 
-expected='OktzO|oktznih@outlook.com|OktzO|oktznih@outlook.com'
+expected='ka01nq|ka01nq@users.noreply.github.com|ka01nq|ka01nq@users.noreply.github.com'
 identity() {
   git var "$1" | sed -E 's/^(.*) <(.*)> [0-9]+ [+-][0-9]+$/\1|\2/'
 }
@@ -165,15 +165,15 @@ Expected: `.githooks`.
 - [ ] **Step 4: Verifikasi hook menolak identitas salah (GREEN)**
 
 ```bash
-cd /data/home/oktz-rs
-if GIT_AUTHOR_NAME=Oktz GIT_AUTHOR_EMAIL=oktznih@outlook.com \
-   GIT_COMMITTER_NAME=Oktz GIT_COMMITTER_EMAIL=oktznih@outlook.com \
+cd /data/home/akzz-bot
+if GIT_AUTHOR_NAME=FazzProject GIT_AUTHOR_EMAIL=ka01nq@users.noreply.github.com \
+   GIT_COMMITTER_NAME=FazzProject GIT_COMMITTER_EMAIL=ka01nq@users.noreply.github.com \
    .githooks/pre-commit; then
   echo 'GAGAL: hook menerima identitas salah'
   exit 1
 fi
-GIT_AUTHOR_NAME=OktzO GIT_AUTHOR_EMAIL=oktznih@outlook.com \
-GIT_COMMITTER_NAME=OktzO GIT_COMMITTER_EMAIL=oktznih@outlook.com \
+GIT_AUTHOR_NAME=ka01nq GIT_AUTHOR_EMAIL=ka01nq@users.noreply.github.com \
+GIT_COMMITTER_NAME=ka01nq GIT_COMMITTER_EMAIL=ka01nq@users.noreply.github.com \
   .githooks/pre-commit
 ```
 
@@ -182,9 +182,9 @@ Expected: tidak ada `GAGAL`, dan pemanggilan kedua keluar 0.
 - [ ] **Step 5: Verifikasi commit nyata ditolak di clone uji**
 
 ```bash
-git -C /data/tmp/opencode/identity-red config core.hooksPath /data/home/oktz-rs/.githooks
-if git -C /data/tmp/opencode/identity-red -c user.name=Oktz \
-   -c user.email=oktznih@outlook.com commit --allow-empty -m 'harus ditolak' 2>/dev/null; then
+git -C /data/tmp/opencode/identity-red config core.hooksPath /data/home/akzz-bot/.githooks
+if git -C /data/tmp/opencode/identity-red -c user.name=FazzProject \
+   -c user.email=ka01nq@users.noreply.github.com commit --allow-empty -m 'harus ditolak' 2>/dev/null; then
   echo 'GAGAL: commit identitas salah diterima'
   exit 1
 fi
@@ -212,8 +212,8 @@ Sisipkan bagian berikut tepat sebelum heading `## Build dan test`:
 
 ```markdown
 ## Identitas commit
-Identitas git wajib `OktzO <oktznih@outlook.com>` untuk author DAN committer.
-Jangan pernah memakai nama `Oktz`, walaupun emailnya sama. Aktifkan hook sekali
+Identitas git wajib `ka01nq <ka01nq@users.noreply.github.com>` untuk author DAN committer.
+Jangan pernah memakai nama `FazzProject`, walaupun emailnya sama. Aktifkan hook sekali
 per workspace dengan `git config core.hooksPath .githooks`. Hook menolak identitas
 salah sebelum commit; job `identity` di CI menolaknya setelah push.
 ```
@@ -222,7 +222,7 @@ salah sebelum commit; job `identity` di CI menolaknya setelah push.
 
 ```bash
 grep -n 'core.hooksPath' /data/home/AGENTS.md
-grep -n 'OktzO <oktznih@outlook.com>' /data/home/AGENTS.md
+grep -n 'ka01nq <ka01nq@users.noreply.github.com>' /data/home/AGENTS.md
 ```
 
 Expected: kedua pola ditemukan.

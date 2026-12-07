@@ -5,7 +5,7 @@
 //! kalau URL hasilnya tidak bisa diunduh — keduanya jatuh ke template error yang sama, jadi
 //! di sini keduanya `Err`.
 
-use oktz_plugin_api::{
+use akzz_plugin_api::{
     Ctx, HttpCall, HttpGet, HttpResponse, MediaSource, MultipartPart, Reply, plugin,
 };
 use serde_json::Value;
@@ -581,7 +581,7 @@ pub fn glitchtext(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpMethod, NoHttp};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpMethod, NoHttp};
     use std::sync::{Arc, Mutex};
 
     fn run_with(http: Arc<dyn HttpGet>, command: &str, text: &str) -> Reply {
@@ -599,7 +599,7 @@ mod tests {
             http,
             ..Default::default()
         };
-        (oktz_plugin_api::find("glitchtext").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("glitchtext").unwrap().handler)(ctx)
     }
 
     fn run(command: &str, text: &str) -> Reply {
@@ -768,7 +768,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("glitchtext").unwrap();
+        let p = akzz_plugin_api::find("glitchtext").unwrap();
         assert_eq!(p.meta.name, "glitchtext");
         assert_eq!(p.meta.commands.len(), 31);
         assert_eq!(
@@ -798,7 +798,7 @@ mod tests {
     fn every_effect_name_resolves_to_this_plugin() {
         for key in COMMANDS {
             assert_eq!(
-                oktz_plugin_api::find(key).map(|p| p.meta.name.clone()),
+                akzz_plugin_api::find(key).map(|p| p.meta.name.clone()),
                 Some("glitchtext".to_string()),
                 "key {key} tidak ditemukan"
             );

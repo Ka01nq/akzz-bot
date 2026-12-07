@@ -1,6 +1,6 @@
 //! Cek member yang online di grup.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 /// Roster kosong = metadata/anggota grup tidak terbaca.
 const TANPA_MEMBER: &str = "❌ *ɢᴀɢᴀʟ*\n\n> Tidak bisa mendapatkan data member grup";
@@ -127,7 +127,7 @@ pub fn cekonline(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{Participant, Sock, SockError};
+    use akzz_plugin_api::{Participant, Sock, SockError};
     use std::sync::Arc;
 
     const ME: &str = "628111@s.whatsapp.net";
@@ -147,7 +147,7 @@ mod tests {
         fn ada_whatsapp(
             &self,
             _: &[String],
-        ) -> Result<Vec<oktz_plugin_api::AdaWhatsapp>, SockError> {
+        ) -> Result<Vec<akzz_plugin_api::AdaWhatsapp>, SockError> {
             Err(SockError::baru("x"))
         }
         fn foto_profil(&self, _: &str, _: &str) -> Result<Option<String>, SockError> {
@@ -160,7 +160,7 @@ mod tests {
             &self,
             _: &str,
             _: &[String],
-            _: oktz_plugin_api::AksiPeserta,
+            _: akzz_plugin_api::AksiPeserta,
         ) -> Result<(), SockError> {
             Err(SockError::baru("x"))
         }
@@ -221,7 +221,7 @@ mod tests {
             push_name: push_name.into(),
             is_group: true,
             sock,
-            roster: oktz_plugin_api::registry::GroupRoster {
+            roster: akzz_plugin_api::registry::GroupRoster {
                 participants: (0..jumlah_member)
                     .map(|i| Participant {
                         jid: format!("62800{i}@s.whatsapp.net"),
@@ -271,7 +271,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("cekonline").unwrap();
+        let p = akzz_plugin_api::find("cekonline").unwrap();
         assert_eq!(p.meta.name, "cekonline");
         assert_eq!(
             p.meta.alias,
@@ -291,7 +291,7 @@ mod tests {
     fn every_alias_resolves_back_to_this_plugin() {
         for a in ["checkonline", "online", "siapayangonline", "whosonline"] {
             assert_eq!(
-                oktz_plugin_api::find(a).map(|p| p.meta.name.as_str()),
+                akzz_plugin_api::find(a).map(|p| p.meta.name.as_str()),
                 Some("cekonline"),
                 "alias {a}"
             );

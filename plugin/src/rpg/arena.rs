@@ -5,7 +5,7 @@
 //! terdaftar" untuk row yang memang belum ada (`db.getUser` juga `null` di sana). Di
 //! private chat (`isGroup: false`) roster selalu kosong, jadi duel hanya jalan di grup.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 use serde_json::{Map, Value};
 
 use crate::rpg::heal::{apply_exp, or_default, other_user, rpg_map, user_level};
@@ -224,7 +224,7 @@ pub fn arena(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::registry::{GroupRoster, Participant};
+    use akzz_plugin_api::registry::{GroupRoster, Participant};
 
     fn ctx_with(mentioned: &[&str], roster: GroupRoster, user: Value) -> Ctx {
         Ctx {
@@ -243,7 +243,7 @@ mod tests {
     }
 
     fn run(ctx: Ctx) -> Reply {
-        (oktz_plugin_api::find("arena").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("arena").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -264,7 +264,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("arena").unwrap();
+        let p = akzz_plugin_api::find("arena").unwrap();
         assert_eq!(p.meta.name, "arena");
         assert_eq!(p.meta.alias, ["battle"]);
         assert_eq!(p.meta.category, "rpg");
@@ -278,7 +278,7 @@ mod tests {
 
     #[test]
     fn every_alias_resolves_to_this_plugin() {
-        assert_eq!(oktz_plugin_api::find("battle").unwrap().meta.name, "arena");
+        assert_eq!(akzz_plugin_api::find("battle").unwrap().meta.name, "arena");
     }
 
     #[test]

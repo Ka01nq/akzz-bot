@@ -4,7 +4,7 @@
 //! (guard `stopbcgc`/`jedabcgc`/`on`/ `off`, deteksi media quoted, loop grup dengan jeda,
 //! dan reaksi `📢`/`❌`/`✅`/`☢`).
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 /// `5s`/`2m`/`1h`/`1d` ke milidetik (case-insensitive,
 /// mirip `/^(\d+)(s|m|h|d)$/i`); satuan gabung seperti `15ms` → `None`.
@@ -84,7 +84,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("bcgc").unwrap();
+        let p = akzz_plugin_api::find("bcgc").unwrap();
         assert_eq!(p.meta.name, "bcgc");
         assert_eq!(
             p.meta.alias,

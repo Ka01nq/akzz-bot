@@ -1,9 +1,9 @@
 use std::path::PathBuf;
 
-use oktz_core::config::Config;
-use oktz_store::json_store::JsonStore;
-use oktz_wa::MessageBuilderExt;
-use oktz_wa::ui;
+use akzz_core::config::Config;
+use akzz_store::json_store::JsonStore;
+use akzz_wa::MessageBuilderExt;
+use akzz_wa::ui;
 
 /// Alokator jemalloc — halaman bebas kembali ke OS via decay, bukan ditahan
 /// glibc (akar RSS naik merangkak; spec optimasi ronde 1-B).
@@ -51,8 +51,8 @@ fn atur_jemalloc() {
 fn use_plugin_crates() {
     // PENTANGI: tambah crate plugin baru di sini juga.
     // Rujuk handler (fn), bukan modul: tiap plugin kini punya modul sendiri,
-    // jadi `oktz_plugins::cek::cekbaik` tidak lagi punya nilai.
-    let _ = oktz_plugins::cek::cekbaik::cekbaik;
+    // jadi `akzz_plugins::cek::cekbaik` tidak lagi punya nilai.
+    let _ = akzz_plugins::cek::cekbaik::cekbaik;
 }
 
 /// Env yang mengarahkan SEMUA default db runtime (pairing, smoke, send).
@@ -61,7 +61,7 @@ fn use_plugin_crates() {
 /// scratch yang bisa dihapus kapan saja: bot produksi yang kehilangan db
 /// berarti kehilangan device row dan sesi ratchet. Env ini jadi tempat
 /// memindai lokasi data untuk CI atau install yang tidak memakai default.
-const DB_DIR_ENV: &str = "OKTZ_DB_DIR";
+const DB_DIR_ENV: &str = "AKZZ_DB_DIR";
 /// Root db yang harus bertahan antar-restart (pairing).
 ///
 /// Default-nya ada di `database/`, folder data proyek yang juga dipakai
@@ -90,7 +90,7 @@ fn dev_dir(env: Option<&str>) -> PathBuf {
 /// File db dev. `pid` masuk nama supaya dua proses smoke/send bersamaan
 /// tidak berebut file yang sama.
 fn dev_db(dir: &std::path::Path, kind: &str, pid: u32) -> PathBuf {
-    dir.join(format!("oktz-{kind}-{pid}.db"))
+    dir.join(format!("akzz-{kind}-{pid}.db"))
 }
 
 /// Path final satu db: argumen eksplisit di CLI selalu menang atas default.
@@ -152,19 +152,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 
 async fn async_main() -> Result<(), Box<dyn std::error::Error>> {
-    oktz_core::env::Env::load_dotenv();
-    oktz_core::logging::init("info");
+    akzz_core::env::Env::load_dotenv();
+    akzz_core::logging::init("info");
     atur_jemalloc();
 
     let args: Vec<String> = std::env::args().collect();
     let mode = args.get(1).map(|s| s.as_str()).unwrap_or("boot");
 
-    // `oktz plugins` — inventaris registry tanpa membuka store/sesi. Dipakai
+    // `akzz-bot plugins` — inventaris registry tanpa membuka store/sesi. Dipakai
     // launcher sebagai preflight: kalau crate plugin tidak ter-link, count 0
     // dan bot akan diam untuk semua command.
     if mode == "plugins" {
         use_plugin_crates();
-        let plugins = oktz_plugin_api::all_plugins();
+        let plugins = akzz_plugin_api::all_plugins();
         let daftar: Vec<serde_json::Value> = plugins
             .iter()
             .map(|p| {
@@ -184,7 +184,7 @@ async fn async_main() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     let cfg = Config::load()?;
-    let db_dir_env = oktz_core::env::Env::get(DB_DIR_ENV);
+    let db_dir_env = akzz_core::env::Env::get(DB_DIR_ENV);
 
     if mode == "verify-db" {
         let dir = args
@@ -206,8 +206,8 @@ async fn async_main() -> Result<(), Box<dyn std::error::Error>> {
         // dikenal server. dev db baru per-proses menghapus semuanya — pesan
         // "SENT" ke WS tapi server membuangnya (tidak pernah sampai).
         let db = db_arg(
-            if std::path::Path::new("database/wa/oktz-run.db").exists() {
-                std::path::PathBuf::from("database/wa/oktz-run.db")
+            if std::path::Path::new("database/wa/akzz-bot-run.db").exists() {
+                std::path::PathBuf::from("database/wa/akzz-bot-run.db")
             } else {
                 dev_db(&dev_dir(db_dir_env.as_deref()), "send", std::process::id())
             },
@@ -229,7 +229,7 @@ async fn async_main() -> Result<(), Box<dyn std::error::Error>> {
         return smoke(&creds, hold, &db).await;
     }
 
-    // `oktz run [creds] [settings.json] [hold_secs]` — jalur produksi: connect
+    // `akzz-bot run [creds] [settings.json] [hold_secs]` — jalur produksi: connect
     // dengan pipeline router terpasang, jadi command masuk benar-benar mencapai
     // plugin. `hold_secs` 0 (default) = daemon sampai SIGINT/SIGTERM. smoke/send
     // sengaja lewat pairing_run langsung dan tidak memakai pipeline.
@@ -245,9 +245,9 @@ async fn async_main() -> Result<(), Box<dyn std::error::Error>> {
         return run(&creds, settings.as_deref(), hold).await;
     }
 
-    // `oktz pair [db] [hold]` — pilih pairing code/QR dari `PAIRING_NUMBER` di .env
-    // (`session.usePairingCode`). `oktz pair-code [nomor] [db] [hold]` /
-    // `oktz pair-qr [db] [hold]` tetap ada untuk memaksa salah satu.
+    // `akzz-bot pair [db] [hold]` — pilih pairing code/QR dari `PAIRING_NUMBER` di .env
+    // (`session.usePairingCode`). `akzz-bot pair-code [nomor] [db] [hold]` /
+    // `akzz-bot pair-qr [db] [hold]` tetap ada untuk memaksa salah satu.
     if mode == "pair" || mode == "pair-code" || mode == "pair-qr" {
         // Device row di db pairing selalu dibuat baru, jadi path default-nya
         // tidak boleh menimpa db bot yang sedang dipakai — makanya nama file
@@ -259,7 +259,7 @@ async fn async_main() -> Result<(), Box<dyn std::error::Error>> {
         };
         let db = db_arg(resolve_db(
             args.get(if pakai_kode { 3 } else { 2 }).map(|s| s.as_str()),
-            data_dir(db_dir_env.as_deref()).join("oktz-pair.db"),
+            data_dir(db_dir_env.as_deref()).join("akzz-bot-pair.db"),
         ))?;
         let hold: u64 = args
             .get(if pakai_kode { 4 } else { 3 })
@@ -276,13 +276,13 @@ async fn async_main() -> Result<(), Box<dyn std::error::Error>> {
                 .map(str::to_string)
                 .unwrap_or_else(|| cfg.session.pairing_number.clone());
             if nomor.is_empty() {
-                eprintln!("pemakaian: oktz pair-code <nomor> [db] [hold_secs]");
+                eprintln!("pemakaian: akzz-bot pair-code <nomor> [db] [hold_secs]");
                 eprintln!("nomor belum diisi: lewat argumen atau PAIRING_NUMBER di .env");
                 std::process::exit(2);
             }
-            oktz_wa::pairing_run::pair_code_flow(&db, &nomor, hold).await
+            akzz_wa::pairing_run::pair_code_flow(&db, &nomor, hold).await
         } else {
-            oktz_wa::pairing_run::pair_qr_flow(&db, hold).await
+            akzz_wa::pairing_run::pair_qr_flow(&db, hold).await
         };
 
         // Hasil akhir dicetak sebagai satu baris JSON; kegagalan tidak pernah
@@ -332,7 +332,7 @@ async fn async_main() -> Result<(), Box<dyn std::error::Error>> {
     // Setiap crate plugin baru wajib ditambah ke daftar ini.
     use_plugin_crates();
 
-    let plugins = oktz_plugin_api::all_plugins();
+    let plugins = akzz_plugin_api::all_plugins();
     // ponytail: hitungan plugin tampil gaya UI baru (ui.rs), bukan tracing
     let kategori = plugins
         .iter()
@@ -391,7 +391,7 @@ fn verify_db(dir: &str) -> Result<(), Box<dyn std::error::Error>> {
             let Ok(raw) = std::fs::read_to_string(&p) else {
                 continue;
             };
-            let (identical, detail) = match oktz_store::lowdb::roundtrip_bytes(&raw) {
+            let (identical, detail) = match akzz_store::lowdb::roundtrip_bytes(&raw) {
                 Ok(s) if s == raw => (true, String::new()),
                 Ok(s) => {
                     let at = raw
@@ -439,7 +439,7 @@ fn verify_db(dir: &str) -> Result<(), Box<dyn std::error::Error>> {
 /// `load_guard_creds` sudah aman dipanggil dengan path eksplisit: file yang
 /// tidak terbaca menghasilkan `Value::Null`, bukan error.
 fn creds_for_guard(path: &str) -> serde_json::Value {
-    oktz_wa::bot::load_guard_creds(Some(path))
+    akzz_wa::bot::load_guard_creds(Some(path))
 }
 
 /// Tunggu sinyal berhenti: Ctrl-C atau SIGTERM (panel mengirim yang terakhir).
@@ -473,7 +473,7 @@ async fn tunggu_sinyal() {
 /// `settings.json` dibaca pipeline sebagai store. Kalau tidak ada, pipeline
 /// jalan dengan default (semua mode public, semua group `all`) — bot tetap
 /// merespons, hanya gating per-grup yang tidak berlaku. Lokasi db mengikuti
-/// `OKTZ_DB_DIR` supaya run lokal tidak butuh `/var/lib/oktz`.
+/// `AKZZ_DB_DIR` supaya run lokal tidak butuh `/var/lib/akzz-bot`.
 ///
 /// `hold_secs` = 0 berarti jalan sampai sinyal berhenti (daemon).
 /// Pasang env runtime yang dibaca lapisan bawah saat connect: lokasi creds
@@ -483,9 +483,9 @@ async fn tunggu_sinyal() {
 ///
 /// Aman: dipanggil sebelum task/thread apa pun dibuat (startup single-thread).
 fn pasang_env_runtime(creds: &str, settings: Option<&str>) {
-    unsafe { std::env::set_var(oktz_wa::bot::CREDS_ENV, creds) };
+    unsafe { std::env::set_var(akzz_wa::bot::CREDS_ENV, creds) };
     if let Some(p) = settings {
-        unsafe { std::env::set_var(oktz_wa::bot::SETTINGS_ENV, p) };
+        unsafe { std::env::set_var(akzz_wa::bot::SETTINGS_ENV, p) };
     }
 }
 
@@ -504,16 +504,16 @@ async fn run(
 ) -> Result<(), Box<dyn std::error::Error>> {
     let db = db_arg(resolve_db(
         None,
-        data_dir(oktz_core::env::Env::get(DB_DIR_ENV).as_deref()).join("oktz-run.db"),
+        data_dir(akzz_core::env::Env::get(DB_DIR_ENV).as_deref()).join("akzz-bot-run.db"),
     ))?;
-    let store = oktz_wa::prepare_store(creds, &db).await?;
+    let store = akzz_wa::prepare_store(creds, &db).await?;
 
     pasang_env_runtime(creds, settings);
     if let Some(p) = settings {
         tracing::info!(path = %p, "settings dari argumen");
     }
 
-    let awal_rss = oktz_wa::rss::current_kb();
+    let awal_rss = akzz_wa::rss::current_kb();
     let metrik = tokio::spawn(async move {
         let mut ticker = tokio::time::interval(std::time::Duration::from_secs(60));
         loop {
@@ -521,12 +521,12 @@ async fn run(
             let allocated = tikv_jemalloc_ctl::stats::allocated::read().unwrap_or(0);
             tracing::info!(
                 "{}",
-                format_metrik(awal_rss, oktz_wa::rss::current_kb(), allocated)
+                format_metrik(awal_rss, akzz_wa::rss::current_kb(), allocated)
             );
         }
     });
 
-    let handle = oktz_wa::connect_device(store, |client| async move {
+    let handle = akzz_wa::connect_device(store, |client| async move {
         // ponytail: fase JSON diganti gaya UI baru; launcher tidak mem-parse
         // stdout (pairing selesai dideteksi dari creds.json, exit code saja)
         ui::sistem(
@@ -534,7 +534,7 @@ async fn run(
             ui::CYAN_TERANG,
             &format!(
                 "device tersambung · rss {}",
-                ui::f("", &format!("{} kB", oktz_wa::rss::current_kb()))
+                ui::f("", &format!("{} kB", akzz_wa::rss::current_kb()))
             ),
         );
         // Baris POLOS tanpa warna/escape: deteksi "Running" panel Pterodactyl
@@ -561,7 +561,7 @@ async fn run(
             "selesai · {}",
             ui::f(
                 "",
-                &format_metrik(awal_rss, oktz_wa::rss::current_kb(), allocated)
+                &format_metrik(awal_rss, akzz_wa::rss::current_kb(), allocated)
             )
         ),
     );
@@ -572,15 +572,15 @@ async fn run(
 
 /// Smoke produksi: import device, connect, print pesan masuk.
 async fn smoke(creds: &str, hold_secs: u64, db: &str) -> Result<(), Box<dyn std::error::Error>> {
-    let store = oktz_wa::prepare_store(creds, db).await?;
+    let store = akzz_wa::prepare_store(creds, db).await?;
 
-    let (handle, _guard) = oktz_wa::pairing_run::connect_device_guarded(
+    let (handle, _guard) = akzz_wa::pairing_run::connect_device_guarded(
         store,
         creds_for_guard(creds),
         move |_client| async move {
             println!(
                 "{}",
-                serde_json::json!({"phase":"CONNECTED","rss_kb":oktz_wa::rss::current_kb()})
+                serde_json::json!({"phase":"CONNECTED","rss_kb":akzz_wa::rss::current_kb()})
             );
         },
     )
@@ -592,7 +592,7 @@ async fn smoke(creds: &str, hold_secs: u64, db: &str) -> Result<(), Box<dyn std:
     }
     println!(
         "{}",
-        serde_json::json!({"phase":"done","rss_kb":oktz_wa::rss::current_kb()})
+        serde_json::json!({"phase":"done","rss_kb":akzz_wa::rss::current_kb()})
     );
     let _ = handle.shutdown().await;
     Ok(())
@@ -606,18 +606,18 @@ async fn send(
     kind: &str,
     db: &str,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    let store = oktz_wa::prepare_store(creds, db).await?;
+    let store = akzz_wa::prepare_store(creds, db).await?;
     let to = to.to_string();
     let kind = kind.to_string();
 
-    let (handle, _guard) = oktz_wa::pairing_run::connect_device_guarded(
+    let (handle, _guard) = akzz_wa::pairing_run::connect_device_guarded(
         store,
         creds_for_guard(creds),
         move |client| {
             let to = to.clone();
             let kind = kind.clone();
             async move {
-                let jid: oktz_wa::Jid = match to.parse() {
+                let jid: akzz_wa::Jid = match to.parse() {
                     Ok(j) => j,
                     Err(e) => {
                         println!(
@@ -630,25 +630,25 @@ async fn send(
                 // Tabel/rich TIDAK pakai node biz (JS relayMessage pola);
                 // biz node hanya untuk kartu native-flow.
                 let biz_untuk = matches!(kind.as_str(), "card" | "list");
-                let opts = oktz_wa::SendOptions::default().with_extra_stanza_nodes(if biz_untuk {
-                    vec![oktz_wa::biz_node()]
+                let opts = akzz_wa::SendOptions::default().with_extra_stanza_nodes(if biz_untuk {
+                    vec![akzz_wa::biz_node()]
                 } else {
                     Vec::new()
                 });
 
                 let msg = match kind.as_str() {
                     "card" => {
-                        oktz_wa::build_card("Kartu dari produksi Rust", Some("footer produksi"))
+                        akzz_wa::build_card("Kartu dari produksi Rust", Some("footer produksi"))
                     }
-                    "list" => oktz_wa::build_list(),
+                    "list" => akzz_wa::build_list(),
                     // replyVariant 9 — bentuk balasan yang aktif di produksi.
                     // Tanpa pemicu, jadi tidak ada kutipan/mention; yang
                     // diuji di sini adalah bubble orderMessage-nya.
                     "order9" => {
-                        oktz_wa::reply_variant::render_variant_9(
+                        akzz_wa::reply_variant::render_variant_9(
                             "Balasan produksi Rust (replyVariant 9)",
-                            &oktz_wa::ReplyTarget::default(),
-                            oktz_wa::reply_variant::thumbnail_bytes(
+                            &akzz_wa::ReplyTarget::default(),
+                            akzz_wa::reply_variant::thumbnail_bytes(
                                 &std::env::current_dir().unwrap_or_default(),
                             )
                             .as_deref(),
@@ -656,8 +656,8 @@ async fn send(
                         .message
                     }
                     // Tabel V2 (sendTableV2) — wire terbukti dirender WA.
-                    "tabel2" => oktz_wa::rich::rich_v2_to_message(
-                        &oktz_plugin_api::RichV2::baru("⚡ Test Tabel V2")
+                    "tabel2" => akzz_wa::rich::rich_v2_to_message(
+                        &akzz_plugin_api::RichV2::baru("⚡ Test Tabel V2")
                             .header(["Metric", "Value"])
                             .baris(["Status", "Online"])
                             .baris(["Source", "Rust produksi"])
@@ -666,13 +666,13 @@ async fn send(
                         None,
                     ),
                     // AIRich — submessage teks + tabel + unifiedResponse.
-                    "richai" => oktz_wa::rich::rich_ai_to_message(
-                        &oktz_plugin_api::RichAi {
+                    "richai" => akzz_wa::rich::rich_ai_to_message(
+                        &akzz_plugin_api::RichAi {
                             submessages: vec![
-                                oktz_plugin_api::AiSubMessage::Teks {
+                                akzz_plugin_api::AiSubMessage::Teks {
                                     teks: "🤖 *Test AIRich dari Rust*".into(),
                                 },
-                                oktz_plugin_api::AiSubMessage::Tabel {
+                                akzz_plugin_api::AiSubMessage::Tabel {
                                     judul: "Tabel Uji".into(),
                                     baris: vec![
                                         vec!["A".into(), "B".into()],
@@ -685,17 +685,17 @@ async fn send(
                         },
                         None,
                     ),
-                    _ => oktz_wa::Message::text("Halo dari produksi Rust"),
+                    _ => akzz_wa::Message::text("Halo dari produksi Rust"),
                 };
 
                 let res = if kind == "text" {
                     client
-                        .send(oktz_wa::SendRequest::new(&jid, msg))
+                        .send(akzz_wa::SendRequest::new(&jid, msg))
                         .await
                         .map(|r| r.message_id)
                 } else {
                     client
-                        .send(oktz_wa::SendRequest::new(&jid, msg).with_options(opts))
+                        .send(akzz_wa::SendRequest::new(&jid, msg).with_options(opts))
                         .await
                         .map(|r| r.message_id)
                 };
@@ -708,7 +708,7 @@ async fn send(
                         "to": jid.to_string(),
                         "message_id": res.as_ref().ok().map(|s| s.to_string()),
                         "error": res.as_ref().err().map(|e| e.to_string()),
-                        "rss_kb": oktz_wa::rss::current_kb(),
+                        "rss_kb": akzz_wa::rss::current_kb(),
                     })
                 );
             }
@@ -734,8 +734,8 @@ mod tests {
     /// dan restore selalu menemukan `session_state` kosong.
     #[test]
     fn play2_ditolak_untuk_user_biasa() {
-        use oktz_router::permission::{Caller, DenyReason, PermissionInput, UserState, check};
-        let p = oktz_plugin_api::find("play2").unwrap();
+        use akzz_router::permission::{Caller, DenyReason, PermissionInput, UserState, check};
+        let p = akzz_plugin_api::find("play2").unwrap();
         let input = PermissionInput {
             meta: &p.meta,
             now_ms: 0,
@@ -773,27 +773,27 @@ mod tests {
 
     #[test]
     fn pasang_env_runtime_meneruskan_creds_dan_settings() {
-        let kunci = [oktz_wa::bot::CREDS_ENV, oktz_wa::bot::SETTINGS_ENV];
+        let kunci = [akzz_wa::bot::CREDS_ENV, akzz_wa::bot::SETTINGS_ENV];
         let lama: Vec<Option<String>> = kunci.iter().map(|k| std::env::var(k).ok()).collect();
 
         pasang_env_runtime("/x/creds.json", Some("/y/settings.json"));
         assert_eq!(
-            oktz_core::env::Env::get(oktz_wa::bot::CREDS_ENV).as_deref(),
+            akzz_core::env::Env::get(akzz_wa::bot::CREDS_ENV).as_deref(),
             Some("/x/creds.json")
         );
         assert_eq!(
-            oktz_core::env::Env::get(oktz_wa::bot::SETTINGS_ENV).as_deref(),
+            akzz_core::env::Env::get(akzz_wa::bot::SETTINGS_ENV).as_deref(),
             Some("/y/settings.json")
         );
 
         // Tanpa settings: creds tetap dipasang, settings tidak diutak-atik.
-        unsafe { std::env::remove_var(oktz_wa::bot::SETTINGS_ENV) };
+        unsafe { std::env::remove_var(akzz_wa::bot::SETTINGS_ENV) };
         pasang_env_runtime("/z/creds.json", None);
         assert_eq!(
-            oktz_core::env::Env::get(oktz_wa::bot::CREDS_ENV).as_deref(),
+            akzz_core::env::Env::get(akzz_wa::bot::CREDS_ENV).as_deref(),
             Some("/z/creds.json")
         );
-        assert!(oktz_core::env::Env::get(oktz_wa::bot::SETTINGS_ENV).is_none());
+        assert!(akzz_core::env::Env::get(akzz_wa::bot::SETTINGS_ENV).is_none());
 
         for (k, v) in kunci.iter().zip(lama) {
             unsafe {
@@ -852,11 +852,11 @@ mod tests {
 
     #[test]
     fn pairing_db_default_is_a_persistent_dir_not_scratch() {
-        // Regresi M7: default lama menunjuk `/tmp/opencode/oktz-pair.db`.
+        // Regresi M7: default lama menunjuk `/tmp/opencode/akzz-bot-pair.db`.
         // Path itu hilang begitu scratch dir di-reset, dan bot yang kehilangan
         // db kehilangan device row + sesi ratchet.
-        let db = resolve_db(None, data_dir(None).join("oktz-pair.db"));
-        assert_eq!(db, PathBuf::from("./database/wa/oktz-pair.db"));
+        let db = resolve_db(None, data_dir(None).join("akzz-bot-pair.db"));
+        assert_eq!(db, PathBuf::from("./database/wa/akzz-bot-pair.db"));
         assert!(
             !db.to_string_lossy().contains("/tmp/opencode"),
             "default pairing db tidak boleh menunjuk scratch dir: {}",
@@ -867,14 +867,14 @@ mod tests {
     #[test]
     fn db_dir_env_moves_the_persistent_default() {
         assert_eq!(
-            resolve_db(None, data_dir(Some("/var/lib/oktz")).join("oktz-pair.db")),
-            PathBuf::from("/var/lib/oktz/oktz-pair.db")
+            resolve_db(None, data_dir(Some("/var/lib/akzz-bot")).join("akzz-bot-pair.db")),
+            PathBuf::from("/var/lib/akzz-bot/akzz-bot-pair.db")
         );
     }
 
     #[test]
     fn blank_env_falls_back_to_the_built_in_default() {
-        // `OKTZ_DB_DIR=""` harus berarti "tidak di-override", bukan path ""
+        // `AKZZ_DB_DIR=""` harus berarti "tidak di-override", bukan path ""
         // yang jadi db relatif bernama kosong.
         assert_eq!(data_dir(Some("")), PathBuf::from("./database/wa"));
         assert_eq!(data_dir(Some("   ")), PathBuf::from("./database/wa"));
@@ -883,22 +883,22 @@ mod tests {
 
     #[test]
     fn explicit_positional_path_still_wins() {
-        // Kontrak CLI lama: `oktz pair-code <nomor> [db] [hold]` — argumen
+        // Kontrak CLI lama: `akzz-bot pair-code <nomor> [db] [hold]` — argumen
         // posisi kalau ada harus menang atas default, apa pun isi env.
         assert_eq!(
-            resolve_db(Some("/tmp/one-off.db"), data_dir(None).join("oktz-pair.db")),
+            resolve_db(Some("/tmp/one-off.db"), data_dir(None).join("akzz-bot-pair.db")),
             PathBuf::from("/tmp/one-off.db")
         );
         assert_eq!(
             resolve_db(
                 Some("/tmp/one-off.db"),
-                data_dir(Some("/var/lib/oktz")).join("oktz-pair.db")
+                data_dir(Some("/var/lib/akzz-bot")).join("akzz-bot-pair.db")
             ),
             PathBuf::from("/tmp/one-off.db")
         );
         assert_eq!(
-            resolve_db(Some("  "), data_dir(None).join("oktz-pair.db")),
-            PathBuf::from("./database/wa/oktz-pair.db"),
+            resolve_db(Some("  "), data_dir(None).join("akzz-bot-pair.db")),
+            PathBuf::from("./database/wa/akzz-bot-pair.db"),
             "argumen kosong harus jatuh ke default, bukan jadi path kosong"
         );
     }
@@ -915,16 +915,16 @@ mod tests {
         );
         assert_eq!(
             dev_db(&dev_dir(None), "send", 111).file_name().unwrap(),
-            "oktz-send-111.db"
+            "akzz-send-111.db"
         );
-        assert_eq!(a.file_name().unwrap(), "oktz-smoke-111.db");
+        assert_eq!(a.file_name().unwrap(), "akzz-smoke-111.db");
     }
 
     #[test]
     fn dev_db_follows_db_dir_env_out_of_temp() {
         // smoke/send memang alat dev dan boleh temp, tapi CI atau lokal yang
         // ingin datanya bertahan bisa memindahkannya lewat env yang sama.
-        let db = dev_db(&dev_dir(Some("/tmp/oktz-ci")), "smoke", 7);
-        assert_eq!(db, PathBuf::from("/tmp/oktz-ci/oktz-smoke-7.db"));
+        let db = dev_db(&dev_dir(Some("/tmp/akzz-ci")), "smoke", 7);
+        assert_eq!(db, PathBuf::from("/tmp/akzz-ci/akzz-smoke-7.db"));
     }
 }

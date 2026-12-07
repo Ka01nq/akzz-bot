@@ -1,6 +1,6 @@
 //! Ambil & pakai foto profil target sebagai PP bot.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 /// PP cadangan kalau target tidak punya foto profil.
 const FALLBACK_PP: &str = "https://telegra.ph/file/1ecdb5a0aee62ef17d7fc.jpg";
@@ -33,7 +33,7 @@ pub(crate) const SUMBER_DEFAULT: &str = "default (target tidak punya PP)";
 
 /// Resize ke 640x640 JPEG — `resizeForPP`.
 fn resize_untuk_pp(buffer: &[u8]) -> Result<Vec<u8>, String> {
-    oktz_plugin_api::gambar::sharp(buffer)?
+    akzz_plugin_api::gambar::sharp(buffer)?
         .ubah_ukuran(PP_SIZE, PP_SIZE)
         .ke_jpeg(100)
 }
@@ -115,7 +115,7 @@ pub fn colongpp(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::QuotedMessage;
+    use akzz_plugin_api::QuotedMessage;
 
     fn run(quoted: Option<&str>, mentioned: Option<&str>) -> Reply {
         let ctx = Ctx {
@@ -131,7 +131,7 @@ mod tests {
                 sender: "628999@s.whatsapp.net".into(),
                 chat: "628111@s.whatsapp.net".into(),
                 text: String::new(),
-                kind: oktz_plugin_api::QuotedKind::Text,
+                kind: akzz_plugin_api::QuotedKind::Text,
                 mimetype: None,
                 file_name: None,
                 from_me: false,
@@ -151,7 +151,7 @@ mod tests {
 
     #[test]
     fn meta_dan_alias_sama_dengan_js() {
-        let p = oktz_plugin_api::find("colongpp").unwrap();
+        let p = akzz_plugin_api::find("colongpp").unwrap();
         assert_eq!(p.meta.name, "colongpp");
         assert_eq!(p.meta.alias, ["stealpp", "malingpp", "ambilpp"]);
         assert_eq!(p.meta.category, "owner");

@@ -1,6 +1,6 @@
 //! Kirim source code plugin sebagai dokumen.
 
-use oktz_plugin_api::{Ctx, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, MediaSource, Reply, plugin};
 
 use super::addplugin::push_name;
 
@@ -254,7 +254,7 @@ fn kirim_dokumen(ctx: &Ctx, kategori: &str, berkas: &str, jalur: &str) -> Reply 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::berkas::{Berkas, BerkasPalsu};
+    use akzz_plugin_api::berkas::{Berkas, BerkasPalsu};
     use std::sync::Arc;
 
     fn ctx_dengan_berkas(berkas: &[(&str, &str)]) -> Ctx {
@@ -289,7 +289,7 @@ mod tests {
 
     #[test]
     fn meta_dan_alias_sama_dengan_js() {
-        let p = oktz_plugin_api::find("getplugin").unwrap();
+        let p = akzz_plugin_api::find("getplugin").unwrap();
         assert_eq!(p.meta.name, "getplugin");
         assert_eq!(p.meta.alias, ["gp", "getcode", "plugincode", "sourcecode"]);
         assert_eq!(p.meta.category, "owner");

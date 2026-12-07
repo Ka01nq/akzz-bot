@@ -3,10 +3,10 @@
 use std::process::{Command, Stdio};
 use std::time::Duration;
 
-use oktz_plugin_api::{Ctx, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, MediaSource, Reply, plugin};
 
 fn render_raw(teks: &str, width: u32, height: u32) -> Vec<u8> {
-    oktz_plugin_api::render_frame_raw(teks, width, height)
+    akzz_plugin_api::render_frame_raw(teks, width, height)
 }
 
 fn encode_mp4(raw: &[u8], width: u32, height: u32, fps: u32) -> Result<Vec<u8>, String> {
@@ -24,9 +24,9 @@ fn encode_mp4_dengan<F>(width: u32, height: u32, fps: u32, mut isi: F) -> Result
 where
     F: FnMut(&mut std::process::ChildStdin) -> std::io::Result<()>,
 {
-    let ffmpeg = oktz_plugin_api::ffmpeg::jalur_ffmpeg()
+    let ffmpeg = akzz_plugin_api::ffmpeg::jalur_ffmpeg()
         .unwrap_or_else(|| std::path::PathBuf::from("ffmpeg"));
-    let keluar = oktz_plugin_api::nama_unik("oktz-bratvid", "mp4");
+    let keluar = akzz_plugin_api::nama_unik("akzz-bratvid", "mp4");
     let keluar_arg = keluar.to_string_lossy().to_string();
     let mut child = Command::new(ffmpeg)
         .args([
@@ -136,12 +136,12 @@ fn jadi_stiker_video(ctx: &Ctx, mp4: Vec<u8>) -> Reply {
             cfg.sticker.author.clone()
         },
     );
-    let webp = match oktz_plugin_api::video_ke_stiker_webp(&mp4, &[]) {
-        Ok(webp) => oktz_plugin_api::tempel_metadata_stiker(
+    let webp = match akzz_plugin_api::video_ke_stiker_webp(&mp4, &[]) {
+        Ok(webp) => akzz_plugin_api::tempel_metadata_stiker(
             &webp,
             &packname,
             &author,
-            &oktz_plugin_api::EXIF_EMOJIS,
+            &akzz_plugin_api::EXIF_EMOJIS,
         )
         .unwrap_or(webp),
         Err(_) => return gagal(ctx),
@@ -150,7 +150,7 @@ fn jadi_stiker_video(ctx: &Ctx, mp4: Vec<u8>) -> Reply {
         Reply::reaction("🕐"),
         Reply::sticker_opsi(
             MediaSource::bytes(webp).with_mimetype("image/webp"),
-            oktz_plugin_api::StickerOpsi::video()
+            akzz_plugin_api::StickerOpsi::video()
                 .with_packname(packname)
                 .with_author(author),
         ),
@@ -185,10 +185,10 @@ fn run_animasi(ctx: Ctx) -> Reply {
             prefix = ctx.prefix
         ));
     }
-    let Ok(animasi) = oktz_plugin_api::BratAnimasi::baru(text) else {
+    let Ok(animasi) = akzz_plugin_api::BratAnimasi::baru(text) else {
         return gagal(&ctx);
     };
-    let Ok(mp4) = encode_mp4_dengan(1000, 1000, oktz_plugin_api::BRAT_ANIM_FPS, |stdin| {
+    let Ok(mp4) = encode_mp4_dengan(1000, 1000, akzz_plugin_api::BRAT_ANIM_FPS, |stdin| {
         use std::io::Write;
         for i in 0..animasi.total_frame() {
             stdin.write_all(&animasi.frame_rgba(i))?;
@@ -205,20 +205,20 @@ fn run_progresif(ctx: Ctx) -> Reply {
     if text.is_empty() {
         return kartu_pakai(&ctx, "bratvid");
     }
-    let Ok(progresif) = oktz_plugin_api::BratProgresif::baru(&text) else {
+    let Ok(progresif) = akzz_plugin_api::BratProgresif::baru(&text) else {
         return gagal(&ctx);
     };
     let total_kata = progresif.jumlah_kata();
-    let Ok(mp4) = encode_mp4_dengan(1000, 1000, oktz_plugin_api::BRAT_PROGRESIF_FPS, |stdin| {
+    let Ok(mp4) = encode_mp4_dengan(1000, 1000, akzz_plugin_api::BRAT_PROGRESIF_FPS, |stdin| {
         use std::io::Write;
         for kata_ke in 1..=total_kata {
             let raw = progresif
                 .frame_rgba(kata_ke)
                 .map_err(std::io::Error::other)?;
             let ulang = if kata_ke == total_kata {
-                oktz_plugin_api::BRAT_PROGRESIF_DURASI_AKHIR
+                akzz_plugin_api::BRAT_PROGRESIF_DURASI_AKHIR
             } else {
-                oktz_plugin_api::BRAT_PROGRESIF_DURASI
+                akzz_plugin_api::BRAT_PROGRESIF_DURASI
             };
             for _ in 0..ulang {
                 stdin.write_all(&raw)?;

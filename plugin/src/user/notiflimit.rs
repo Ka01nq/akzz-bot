@@ -1,6 +1,6 @@
 //! Toggle global notifikasi potong limit.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 use serde_json::Value;
 
 pub(crate) const SETTING_KEY: &str = "notiflimit";
@@ -66,7 +66,7 @@ mod tests {
             settings,
             ..Default::default()
         };
-        (oktz_plugin_api::find("notiflimit").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("notiflimit").unwrap().handler)(ctx)
     }
 
     fn stored(r: &Reply) -> Value {
@@ -82,7 +82,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("notiflimit").unwrap();
+        let p = akzz_plugin_api::find("notiflimit").unwrap();
         assert_eq!(p.meta.name, "notiflimit");
         assert_eq!(p.meta.alias, ["notifenergi"]);
         assert_eq!(
@@ -104,7 +104,7 @@ mod tests {
     #[test]
     fn the_alias_resolves_back_to_this_plugin() {
         assert_eq!(
-            oktz_plugin_api::find("notifenergi").unwrap().meta.name,
+            akzz_plugin_api::find("notifenergi").unwrap().meta.name,
             "notiflimit"
         );
     }

@@ -1,6 +1,6 @@
 //! Kelola pet / hewan peliharaan.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 use serde_json::{Map, Value};
 
 use crate::rpg::jualan::{inventory_map, roll_incl, rpg_map};
@@ -339,7 +339,7 @@ mod tests {
             user_data: user,
             ..Default::default()
         };
-        (oktz_plugin_api::find("pet").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("pet").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -377,7 +377,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("pet").unwrap();
+        let p = akzz_plugin_api::find("pet").unwrap();
         assert_eq!(p.meta.name, "pet");
         assert_eq!(p.meta.alias, ["mypet", "hewanku", "peliharaan"]);
         assert_eq!(p.meta.category, "rpg");
@@ -393,7 +393,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["mypet", "hewanku", "peliharaan"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "pet");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "pet");
         }
     }
 

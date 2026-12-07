@@ -7,13 +7,13 @@
 //! `Keterbatasan:` `ctx.http` tidak bisa mengikuti `sendWithRetry`/delay dari plugin lain,
 //! dan memang tidak punya retry — satu `GET` lalu selesai.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 use serde_json::Value;
 
 use crate::common::js_truthy_value;
 
 /// `config.APIkey.neoxr` dibaca dari `ctx.config()` — nilainya sudah
-/// `process.env.APIKEY_NEOXR || ""` di `oktz_core::config::ApiKeys`, jadi
+/// `process.env.APIKEY_NEOXR || ""` di `akzz_core::config::ApiKeys`, jadi
 /// string kosong di produksi sama dengan `"|| ""` di versi awal.
 pub(crate) fn url(api_key: &str) -> String {
     format!("https://api.neoxr.eu/api/bola?apikey={api_key}")
@@ -204,7 +204,7 @@ mod tests {
             chat: "628111@s.whatsapp.net".into(),
             ..Default::default()
         };
-        (oktz_plugin_api::find("jadwalbola").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("jadwalbola").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -228,7 +228,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("jadwalbola").unwrap();
+        let p = akzz_plugin_api::find("jadwalbola").unwrap();
         assert_eq!(p.meta.name, "jadwalbola");
         assert_eq!(
             p.meta.alias,
@@ -246,7 +246,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_here() {
         for a in ["bola", "football", "soccer", "jadwalsepakbola"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "jadwalbola");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "jadwalbola");
         }
     }
 

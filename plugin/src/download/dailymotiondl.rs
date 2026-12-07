@@ -1,6 +1,6 @@
 //! Unduh video Dailymotion.
 
-use oktz_plugin_api::{Ctx, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, MediaSource, Reply, plugin};
 use serde_json::Value;
 
 use crate::common::scrub_nama_berkas;
@@ -103,7 +103,7 @@ pub fn dailymotiondl(ctx: Ctx) -> Reply {
         return Reply::text(help(&ctx.prefix)).with_reaction("❌");
     }
 
-    let hasil = match oktz_scraper::dailymotion::dailymotion_dl(ctx.http.as_ref(), text) {
+    let hasil = match akzz_scraper::dailymotion::dailymotion_dl(ctx.http.as_ref(), text) {
         Ok(data) => hasil_dari(&data),
         //
         Err(_) => return Reply::text(GAGAL).with_reaction("☢"),
@@ -132,7 +132,7 @@ mod tests {
     use super::*;
     use std::sync::{Arc, Mutex};
 
-    use oktz_plugin_api::{HttpBody, HttpCall, HttpError, HttpGet, HttpResponse, find};
+    use akzz_plugin_api::{HttpBody, HttpCall, HttpError, HttpGet, HttpResponse, find};
 
     const SENDER: &str = "628111@s.whatsapp.net";
 
@@ -211,7 +211,7 @@ mod tests {
     }
 
     /// Balasan apa pun yang bukan teks — media punya `media` terisi.
-    fn media(r: &Reply) -> Option<&oktz_plugin_api::MediaSource> {
+    fn media(r: &Reply) -> Option<&akzz_plugin_api::MediaSource> {
         match isi(r) {
             Reply::Document { media, .. }
             | Reply::Video { media, .. }

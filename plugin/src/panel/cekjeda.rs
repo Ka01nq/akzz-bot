@@ -4,7 +4,7 @@
 //! fungsi dengan nama sama dan bentuk berbeda: yang menyertakan detik pada level jam dan
 //! menulis `"0 detik"` untuk nilai non-positif.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 use crate::common::{jakarta_parts, now_ms, pad2};
 use crate::panel::jedacreate::{DEFAULT_JEDA, JEDA_KEY, LAST_USED_KEY};
@@ -142,7 +142,7 @@ pub fn cekjeda(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::find;
+    use akzz_plugin_api::find;
     use serde_json::Value;
 
     const SENDER: &str = "628111@s.whatsapp.net";

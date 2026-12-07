@@ -6,7 +6,7 @@
 //! (polos), sedangkan mode teks murni memakai `{ quoted: m }` — perbedaan itu dipertahankan
 //! lewat `Reply::Text` vs `Reply::TextQuoted`.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 use crate::common::roster_jids;
 
@@ -69,8 +69,8 @@ pub fn ht(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::registry::GroupRoster;
-    use oktz_plugin_api::{Participant, QuotedKind, QuotedMessage};
+    use akzz_plugin_api::registry::GroupRoster;
+    use akzz_plugin_api::{Participant, QuotedKind, QuotedMessage};
 
     fn quoted(kind: QuotedKind, text: &str) -> QuotedMessage {
         QuotedMessage {
@@ -118,7 +118,7 @@ mod tests {
     }
 
     fn run(text: &str, q: Option<QuotedMessage>) -> Reply {
-        (oktz_plugin_api::find("ht").unwrap().handler)(ctx_of(text, q))
+        (akzz_plugin_api::find("ht").unwrap().handler)(ctx_of(text, q))
     }
 
     fn body(r: &Reply) -> &str {
@@ -134,7 +134,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("ht").unwrap();
+        let p = akzz_plugin_api::find("ht").unwrap();
         assert_eq!(p.meta.name, "ht");
         assert_eq!(p.meta.alias, ["hidetag"], "elemen kedua name JS jadi alias");
         assert_eq!(p.meta.category, "group");
@@ -168,16 +168,16 @@ mod tests {
             },
             ..ctx_of("halo", None)
         };
-        let r = (oktz_plugin_api::find("ht").unwrap().handler)(c);
+        let r = (akzz_plugin_api::find("ht").unwrap().handler)(c);
         assert_eq!(mentions(&r).len(), MAX_MENTION);
     }
 
     #[test]
     fn the_second_js_name_resolves_to_the_same_plugin() {
-        assert_eq!(oktz_plugin_api::find("hidetag").unwrap().meta.name, "ht");
+        assert_eq!(akzz_plugin_api::find("hidetag").unwrap().meta.name, "ht");
         // `htprem` milik plugin `htpremium`, bukan milik `ht`.
         assert_eq!(
-            oktz_plugin_api::find("htprem").unwrap().meta.name,
+            akzz_plugin_api::find("htprem").unwrap().meta.name,
             "htpremium"
         );
     }

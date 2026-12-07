@@ -1,6 +1,6 @@
 //! Ubah background gambar ke Mekah.
 
-use oktz_plugin_api::{
+use akzz_plugin_api::{
     Ctx, HttpCall, HttpGet, HttpResponse, IncomingKind, MediaSource, MultipartPart, Reply, plugin,
 };
 use serde_json::Value;
@@ -424,7 +424,7 @@ fn looks_like_image(buf: &[u8]) -> bool {
 }
 
 /// `applyImageEffect(effect, imageUrl)` — daftar provider
-/// `config.effectApi.providers` tidak ada di `oktz_core::config::Runtime`, jadi
+/// `config.effectApi.providers` tidak ada di `akzz_core::config::Runtime`, jadi
 /// hanya host fallback `faa` yang dipakai.
 ///
 /// `Keterbatasan:` `withTimeout(..., 45000)` dan loop provider
@@ -521,7 +521,7 @@ pub fn tomekah(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{
+    use akzz_plugin_api::{
         HttpBody, HttpError, IncomingMedia, MediaError, MediaFetch, MediaOrigin, QuotedKind,
         QuotedMessage,
     };
@@ -675,7 +675,7 @@ mod tests {
 
     #[test]
     fn terdaftar_dengan_meta_js() {
-        let p = oktz_plugin_api::find("tomekah").unwrap();
+        let p = akzz_plugin_api::find("tomekah").unwrap();
         assert_eq!(p.meta.name, "tomekah");
         assert_eq!(p.meta.alias, ["mekah", "mecca", "tomecca"]);
         assert_eq!(p.meta.category, "ai");
@@ -683,7 +683,7 @@ mod tests {
         assert_eq!(p.meta.energi, 2);
         assert!(!p.meta.is_owner && !p.meta.is_group && !p.meta.is_private);
         for a in ["mekah", "mecca", "tomecca"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "tomekah");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "tomekah");
         }
     }
 

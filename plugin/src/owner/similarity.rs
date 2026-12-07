@@ -1,6 +1,6 @@
 //! Flag `similarity`.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 
 use crate::common::first_keyword;
 
@@ -63,7 +63,7 @@ mod tests {
             args,
             ..Default::default()
         };
-        (oktz_plugin_api::find("similarity").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("similarity").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -83,7 +83,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("similarity").unwrap();
+        let p = akzz_plugin_api::find("similarity").unwrap();
         assert_eq!(p.meta.name, "similarity");
         assert_eq!(p.meta.alias, ["setsimilarity", "sim"]);
         assert_eq!(p.meta.category, "owner");
@@ -102,7 +102,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["setsimilarity", "sim"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "similarity");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "similarity");
         }
     }
 
@@ -157,7 +157,7 @@ mod tests {
             settings: serde_json::json!({"similarity": true}),
             ..Default::default()
         };
-        let r = (oktz_plugin_api::find("similarity").unwrap().handler)(ctx);
+        let r = (akzz_plugin_api::find("similarity").unwrap().handler)(ctx);
         assert_eq!(text_of(&r), HELP);
     }
 }

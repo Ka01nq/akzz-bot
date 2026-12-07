@@ -6,12 +6,12 @@
 //! ke `Ctx` kalau router mau keduanya; sisanya (`@user`, `@count`, `@date`, `@time`,
 //! `@botname`) sudah tercermin.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 use crate::common::{date_long, jid_number, time_hm};
 
 /// `config.bot.name`.
-pub(crate) const BOT_NAME: &str = "Oktz Bot";
+pub(crate) const BOT_NAME: &str = "FazzProject Bot";
 
 /// Nilai cadangan untuk `groupMeta?.subject` dan `groupMeta?.desc`.
 pub(crate) const UNKNOWN_GROUP: &str = "Grup";
@@ -102,7 +102,7 @@ pub fn intro(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::registry::{GroupRoster, Participant};
+    use akzz_plugin_api::registry::{GroupRoster, Participant};
 
     fn roster(n: usize) -> GroupRoster {
         GroupRoster {
@@ -129,7 +129,7 @@ mod tests {
             group_data: group,
             ..Default::default()
         };
-        (oktz_plugin_api::find("intro").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("intro").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -145,7 +145,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("intro").unwrap();
+        let p = akzz_plugin_api::find("intro").unwrap();
         assert_eq!(p.meta.name, "intro");
         assert_eq!(p.meta.alias, ["perkenalan", "selamatdatang"]);
         assert_eq!(p.meta.category, "group");
@@ -159,7 +159,7 @@ mod tests {
     #[test]
     fn aliases_resolve() {
         for a in ["perkenalan", "selamatdatang"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "intro");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "intro");
         }
     }
 
@@ -206,7 +206,7 @@ mod tests {
         );
         assert_eq!(
             out,
-            "@628111|Grup|42|1 Januari 2026|07:00|Tidak ada deskripsi|Oktz Bot"
+            "@628111|Grup|42|1 Januari 2026|07:00|Tidak ada deskripsi|FazzProject Bot"
         );
     }
 

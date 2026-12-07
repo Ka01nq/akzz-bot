@@ -1,6 +1,6 @@
 //! Unduh video CocoFun.
 
-use oktz_plugin_api::{Ctx, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, MediaSource, Reply, plugin};
 use serde_json::Value;
 
 /// `/cocofun\.com/i`, tidak dikunci ke host.
@@ -73,7 +73,7 @@ pub fn cocofundl(ctx: Ctx) -> Reply {
 
     // memakai SDK Node yang menangkap error transport
     // mengembalikan envelope `status: false`.
-    let data = oktz_scraper::btch::cocofun(ctx.http.as_ref(), url);
+    let data = akzz_scraper::btch::cocofun(ctx.http.as_ref(), url);
 
     if !accepted(&data) {
         return Reply::text(NO_RESULT).with_reaction("🕕");
@@ -92,7 +92,7 @@ pub fn cocofundl(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
     use std::sync::{Arc, Mutex};
 
     #[derive(Debug)]
@@ -165,7 +165,7 @@ mod tests {
             http,
             ..Default::default()
         };
-        (oktz_plugin_api::find("cocofundl").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("cocofundl").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -181,7 +181,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("cocofundl").unwrap();
+        let p = akzz_plugin_api::find("cocofundl").unwrap();
         assert_eq!(p.meta.name, "cocofundl");
         assert_eq!(p.meta.alias, ["cfdl", "cocofun"]);
         assert_eq!(p.meta.category, "download");
@@ -201,7 +201,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["cfdl", "cocofun"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "cocofundl");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "cocofundl");
         }
     }
 
@@ -306,14 +306,14 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "uji jaringan CocoFun; set OKTZ_TEST_COCOFUN_URL"]
+    #[ignore = "uji jaringan CocoFun; set AKZZ_TEST_COCOFUN_URL"]
     fn live_cocofundl_mengambil_video() {
         // Uji live padanan.
         use crate::download::live_test::{assert_media, env_required, live_ctx};
 
-        let url = env_required("OKTZ_TEST_COCOFUN_URL");
+        let url = env_required("AKZZ_TEST_COCOFUN_URL");
         let (http, ctx) = live_ctx("cocofundl", &url, vec![url.clone()]);
-        let reply = (oktz_plugin_api::find("cocofundl").unwrap().handler)(ctx);
+        let reply = (akzz_plugin_api::find("cocofundl").unwrap().handler)(ctx);
         assert_media(&reply, &["video"], &http);
     }
 }

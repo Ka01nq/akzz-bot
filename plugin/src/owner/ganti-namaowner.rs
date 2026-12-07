@@ -7,7 +7,7 @@
 //! sendiri (`te(m.prefix, m.command, m.pushName)`,). Saat `ctx.berkas` jadi `BerkasNyata`
 //! dan ada mutasi config, cabang regex `owner: {...name: '...'}` bisa diisi penuh.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 use serde_json::Value;
 
 /// `config.owner?.name || "Owner"`.
@@ -182,25 +182,25 @@ pub fn ganti_namaowner(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::find;
+    use akzz_plugin_api::find;
     use std::sync::Arc;
 
     const ME: &str = "628111@s.whatsapp.net";
 
-    fn runtime(nama: &str, nomor: &[&str]) -> Arc<oktz_plugin_api::config::Runtime> {
-        Arc::new(oktz_plugin_api::config::Runtime {
-            owner: oktz_plugin_api::config::Owner {
+    fn runtime(nama: &str, nomor: &[&str]) -> Arc<akzz_plugin_api::config::Runtime> {
+        Arc::new(akzz_plugin_api::config::Runtime {
+            owner: akzz_plugin_api::config::Owner {
                 name: nama.into(),
                 number: nomor.iter().map(|s| s.to_string()).collect(),
             },
-            ..oktz_plugin_api::config::Runtime::default()
+            ..akzz_plugin_api::config::Runtime::default()
         })
     }
 
     fn run_dengan(
         args: &[&str],
         settings: Value,
-        config: Arc<oktz_plugin_api::config::Runtime>,
+        config: Arc<akzz_plugin_api::config::Runtime>,
     ) -> Reply {
         ganti_namaowner(Ctx {
             text: args.join(" "),
@@ -216,7 +216,7 @@ mod tests {
     }
 
     fn run(args: &[&str], settings: Value) -> Reply {
-        run_dengan(args, settings, runtime("Oktz", &["6285608953677"]))
+        run_dengan(args, settings, runtime("FazzProject", &["6285196830986"]))
     }
 
     fn text_of(r: &Reply) -> String {
@@ -235,7 +235,7 @@ mod tests {
 
     #[test]
     fn terdaftar_dengan_meta_js() {
-        let p = oktz_plugin_api::find("ganti-namaowner").unwrap();
+        let p = akzz_plugin_api::find("ganti-namaowner").unwrap();
         assert_eq!(p.meta.name, "ganti-namaowner");
         assert_eq!(
             p.meta.alias,
@@ -270,7 +270,7 @@ mod tests {
         assert_eq!(
             text_of(&r),
             "👤 *ᴏᴡɴᴇʀ ɴᴀᴍᴇ ʟɪsᴛ*\n\n\
-             👑 Main: *Oktz* (6285608953677)\n\n\
+             👑 Main: *FazzProject* (6285196830986)\n\n\
              > Belum ada nama custom untuk owner tambahan\n\n\
              *Penggunaan:*\n\
              `.ganti-namaowner <nomor> <nama>`\n\
@@ -292,9 +292,9 @@ mod tests {
 
     #[test]
     fn nama_utama_kosong_di_config_pakai_fallback_owner() {
-        let r = run_dengan(&[], Value::Null, runtime("", &["6285608953677"]));
+        let r = run_dengan(&[], Value::Null, runtime("", &["6285196830986"]));
         assert!(
-            text_of(&r).contains("👑 Main: *Owner* (6285608953677)"),
+            text_of(&r).contains("👑 Main: *Owner* (6285196830986)"),
             "{}",
             text_of(&r)
         );
@@ -302,9 +302,9 @@ mod tests {
 
     #[test]
     fn nomor_utama_kosong_ditulis_kurung_kosong() {
-        let r = run_dengan(&[], Value::Null, runtime("Oktz", &[]));
+        let r = run_dengan(&[], Value::Null, runtime("FazzProject", &[]));
         assert!(
-            text_of(&r).contains("👑 Main: *Oktz* ()\n"),
+            text_of(&r).contains("👑 Main: *FazzProject* ()\n"),
             "{}",
             text_of(&r)
         );
@@ -316,7 +316,7 @@ mod tests {
         assert_eq!(
             text_of(&r),
             "👤 *ɢᴀɴᴛɪ ɴᴀᴍᴀ ᴏᴡɴᴇʀ ᴜᴛᴀᴍᴀ*\n\n\
-             > Nama saat ini: *Oktz*\n\n\
+             > Nama saat ini: *FazzProject*\n\n\
              `.ganti-namaowner main <nama baru>`"
         );
         assert!(r.mutations().is_empty());
@@ -397,9 +397,9 @@ mod tests {
             text_of(&r)
         );
 
-        let r = run(&["6285608953677"], Value::Null);
+        let r = run(&["6285196830986"], Value::Null);
         assert!(
-            text_of(&r).contains("6285608953677: *Oktz*"),
+            text_of(&r).contains("6285196830986: *FazzProject*"),
             "{}",
             text_of(&r)
         );

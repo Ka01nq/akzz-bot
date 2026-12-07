@@ -1,6 +1,6 @@
 //! Turunkan admin menjadi member biasa.
 
-use oktz_plugin_api::{AksiPeserta, Ctx, Reply, plugin};
+use akzz_plugin_api::{AksiPeserta, Ctx, Reply, plugin};
 
 use crate::group::kick::find_participant;
 
@@ -80,9 +80,9 @@ pub fn demote(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::Participant;
-    use oktz_plugin_api::find;
-    use oktz_plugin_api::registry::GroupRoster;
+    use akzz_plugin_api::Participant;
+    use akzz_plugin_api::find;
+    use akzz_plugin_api::registry::GroupRoster;
     use serde_json::Value;
     use std::sync::Arc;
 
@@ -223,12 +223,12 @@ mod tests {
     #[test]
     fn the_target_follows_quote_first_then_mention() {
         let mut ctx = ctx_with(Some("628111@s.whatsapp.net"));
-        ctx.quoted = Some(oktz_plugin_api::QuotedMessage {
+        ctx.quoted = Some(akzz_plugin_api::QuotedMessage {
             id: "M1".into(),
             sender: "628999@s.whatsapp.net".into(),
             chat: "120363@g.us".into(),
             text: "hai".into(),
-            kind: oktz_plugin_api::QuotedKind::Text,
+            kind: akzz_plugin_api::QuotedKind::Text,
             mimetype: None,
             file_name: None,
             from_me: false,

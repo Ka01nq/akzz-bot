@@ -5,7 +5,7 @@
 //! diurai dengan fungsi lokal di bawah (bentuknya tetap `Date#toISOString`, persis seperti
 //! yang ditulis versi awal).
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 use serde_json::Value;
 
 use crate::common::{
@@ -155,7 +155,7 @@ pub fn mulaiabsen(ctx: Ctx) -> Reply {
 mod tests {
     use super::*;
 
-    use oktz_plugin_api::{SessionStore, new_session_store};
+    use akzz_plugin_api::{SessionStore, new_session_store};
 
     const CHAT: &str = "120363@g.us";
 
@@ -170,7 +170,7 @@ mod tests {
             sessions,
             ..Default::default()
         };
-        (oktz_plugin_api::find("mulaiabsen").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("mulaiabsen").unwrap().handler)(ctx)
     }
 
     fn fresh() -> SessionStore {
@@ -190,7 +190,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("mulaiabsen").unwrap();
+        let p = akzz_plugin_api::find("mulaiabsen").unwrap();
         assert_eq!(p.meta.name, "mulaiabsen");
         assert_eq!(p.meta.alias, ["startabsen", "bukaabsen", "openabsen"]);
         assert_eq!(p.meta.category, "group");
@@ -206,7 +206,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["startabsen", "bukaabsen", "openabsen"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "mulaiabsen");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "mulaiabsen");
         }
     }
 
@@ -291,7 +291,7 @@ mod tests {
             sessions: s.clone(),
             ..Default::default()
         };
-        let r = (oktz_plugin_api::find("mulaiabsen").unwrap().handler)(ctx);
+        let r = (akzz_plugin_api::find("mulaiabsen").unwrap().handler)(ctx);
         assert!(!text_of(&r).contains("MASIH ADA"), "{}", text_of(&r));
         assert!(session_of(&s, "120364@g.us").is_some());
     }

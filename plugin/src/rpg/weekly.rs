@@ -1,6 +1,6 @@
 //! Klaim hadiah mingguan.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 use serde_json::{Map, Value};
 
 use crate::common::{int_field, now_ms};
@@ -104,7 +104,7 @@ mod tests {
             user_data: user,
             ..Default::default()
         };
-        (oktz_plugin_api::find("weekly").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("weekly").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -124,7 +124,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("weekly").unwrap();
+        let p = akzz_plugin_api::find("weekly").unwrap();
         assert_eq!(p.meta.name, "weekly");
         assert_eq!(p.meta.alias, ["mingguan"]);
         assert_eq!(p.meta.category, "rpg");
@@ -143,7 +143,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         assert_eq!(
-            oktz_plugin_api::find("mingguan").unwrap().meta.name,
+            akzz_plugin_api::find("mingguan").unwrap().meta.name,
             "weekly"
         );
     }

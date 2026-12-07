@@ -9,8 +9,8 @@
 //! `try {} catch {}` — hasilnya TIDAK dipakai apa pun, cuma memaksa thumbnail terunduh.
 //! Request itu tetap dilakukan di sini supaya urutan dan jumlahnya sama.
 
-use oktz_plugin_api::registry::InteractiveButton;
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::registry::InteractiveButton;
+use akzz_plugin_api::{Ctx, Reply, plugin};
 use serde_json::Value;
 
 use crate::common::js_truthy;
@@ -188,7 +188,7 @@ pub fn filmget(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
     use std::sync::{Arc, Mutex};
 
     /// Stub dengan pencocokanAwalan: endpoint film-get, lalu thumbnail.
@@ -224,7 +224,7 @@ mod tests {
                 .iter()
                 .find(|(prefix, _)| url.starts_with(prefix.as_str()))
                 .and_then(|(_, b)| b.clone())
-                .ok_or_else(|| oktz_plugin_api::HttpError {
+                .ok_or_else(|| akzz_plugin_api::HttpError {
                     message: "offline".into(),
                 })?;
             Ok(HttpResponse {
@@ -265,7 +265,7 @@ mod tests {
             http,
             ..Default::default()
         };
-        (oktz_plugin_api::find("filmget").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("filmget").unwrap().handler)(ctx)
     }
 
     fn body_of(r: &Reply) -> String {
@@ -341,7 +341,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("filmget").unwrap();
+        let p = akzz_plugin_api::find("filmget").unwrap();
         assert_eq!(p.meta.name, "filmget");
         assert_eq!(p.meta.alias, ["getfilm", "filmdetail", "filminfo"]);
         assert_eq!(p.meta.category, "search");
@@ -363,7 +363,7 @@ mod tests {
     fn every_alias_resolves_to_this_plugin() {
         for a in ["getfilm", "filmdetail", "filminfo"] {
             assert_eq!(
-                oktz_plugin_api::find(a).unwrap().meta.name,
+                akzz_plugin_api::find(a).unwrap().meta.name,
                 "filmget",
                 "alias {a}"
             );

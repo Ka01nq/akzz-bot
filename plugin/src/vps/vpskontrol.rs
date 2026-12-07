@@ -1,6 +1,6 @@
 //! Kontrol VPS (on/off/restart).
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 use crate::common::error_template;
 use crate::vps::{has_access, js_str, token};
@@ -151,7 +151,7 @@ fn kontrol(ctx: Ctx, command: &str) -> Reply {
     ));
 
     let url = format!("https://api.digitalocean.com/v2/droplets/{droplet_id}/actions");
-    let call = oktz_plugin_api::HttpCall::post(url)
+    let call = akzz_plugin_api::HttpCall::post(url)
         .header("Content-Type", "application/json")
         .header("Authorization", format!("Bearer {token}"))
         .json(&serde_json::json!({ "type": aksi.tipe }));
@@ -181,7 +181,7 @@ fn kontrol(ctx: Ctx, command: &str) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
     use serde_json::Value;
     use std::sync::Arc;
 
@@ -200,13 +200,13 @@ mod tests {
 
     impl HttpGet for Stub {
         fn get(&self, _url: &str) -> Result<HttpResponse, HttpError> {
-            Err(oktz_plugin_api::HttpError {
+            Err(akzz_plugin_api::HttpError {
                 message: "offline".into(),
             })
         }
         fn post_json(&self, _url: &str, _body: &Value) -> Result<HttpResponse, HttpError> {
             let Some(text) = &self.body else {
-                return Err(oktz_plugin_api::HttpError {
+                return Err(akzz_plugin_api::HttpError {
                     message: "offline".into(),
                 });
             };
@@ -242,7 +242,7 @@ mod tests {
             is_owner: true,
             ..Default::default()
         };
-        (oktz_plugin_api::find(command).unwrap().handler)(ctx)
+        (akzz_plugin_api::find(command).unwrap().handler)(ctx)
     }
 
     fn semua_teks(r: &Reply) -> Vec<String> {
@@ -263,7 +263,7 @@ mod tests {
             ("restartvps", ".restartvps <id>"),
             ("rebootvps", ".rebootvps <id>"),
         ] {
-            let p = oktz_plugin_api::find(nama).unwrap();
+            let p = akzz_plugin_api::find(nama).unwrap();
             assert_eq!(p.meta.name, nama);
             assert_eq!(p.meta.category, "vps");
             assert_eq!(p.meta.description, "Kontrol VPS (on/off/restart)");

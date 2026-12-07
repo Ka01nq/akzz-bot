@@ -4,8 +4,8 @@
 //! satu reaksi, jadi yang dikirim `✅`/`❌`. API `ihancer.com` mati, alurnya pindah ke
 //! `rinn::hd` yang menerima URL — jadi gambar diunggah dulu lewat `unggah::gambar`.
 
-use oktz_plugin_api::{Ctx, IncomingKind, MediaSource, Reply, plugin};
-use oktz_scraper::{rinn, unggah};
+use akzz_plugin_api::{Ctx, IncomingKind, MediaSource, Reply, plugin};
+use akzz_scraper::{rinn, unggah};
 
 const ERR_UNDUH: &str = "❌ *ɢᴀɢᴀʟ*\n\n> Gagal mengunduh gambar";
 const ERR_API: &str =
@@ -67,7 +67,7 @@ pub fn hd(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{
+    use akzz_plugin_api::{
         HttpBody, HttpCall, HttpError, HttpGet, HttpResponse, MediaError, MediaFetch, MediaOrigin,
         QuotedKind, QuotedMessage,
     };
@@ -152,8 +152,8 @@ mod tests {
         }
     }
 
-    fn media_gambar() -> Option<oktz_plugin_api::IncomingMedia> {
-        Some(oktz_plugin_api::IncomingMedia {
+    fn media_gambar() -> Option<akzz_plugin_api::IncomingMedia> {
+        Some(akzz_plugin_api::IncomingMedia {
             kind: IncomingKind::Image,
             mimetype: Some("image/jpeg".into()),
             file_name: None,
@@ -163,7 +163,7 @@ mod tests {
 
     fn ctx_stub(
         http: Arc<Stub>,
-        media: Option<oktz_plugin_api::IncomingMedia>,
+        media: Option<akzz_plugin_api::IncomingMedia>,
         quoted: Option<QuotedKind>,
         prefix: &str,
     ) -> Ctx {

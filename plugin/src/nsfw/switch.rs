@@ -1,6 +1,6 @@
 //! Sakelar NSFW per grup: `.nsfw on/off`.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 use serde_json::Value;
 
 const PETUNJUK: &str = "🔞 *NSFW*\n\n> `.nsfw on/off`";
@@ -64,8 +64,8 @@ pub fn nsfw(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::Participant;
-    use oktz_plugin_api::registry::GroupRoster;
+    use akzz_plugin_api::Participant;
+    use akzz_plugin_api::registry::GroupRoster;
 
     fn run(is_owner: bool, is_admin: bool, premium: bool, text: &str) -> Reply {
         run_as("628111@s.whatsapp.net", is_owner, is_admin, premium, text)
@@ -98,7 +98,7 @@ mod tests {
             }),
             ..Default::default()
         };
-        (oktz_plugin_api::find("nsfw").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("nsfw").unwrap().handler)(ctx)
     }
 
     fn written(r: &Reply) -> Value {

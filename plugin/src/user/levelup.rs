@@ -1,6 +1,6 @@
 //! `users[sender].settings.levelupNotif`.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 
 use crate::common::first_keyword;
 use crate::common::js_truthy_value;
@@ -100,7 +100,7 @@ mod tests {
             user_data: user,
             ..Default::default()
         };
-        (oktz_plugin_api::find("levelup").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("levelup").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -120,7 +120,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("levelup").unwrap();
+        let p = akzz_plugin_api::find("levelup").unwrap();
         assert_eq!(p.meta.name, "levelup");
         assert_eq!(p.meta.alias, ["lvlup", "levelnotif"]);
         assert_eq!(p.meta.category, "user");
@@ -136,7 +136,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["lvlup", "levelnotif"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "levelup");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "levelup");
         }
     }
 

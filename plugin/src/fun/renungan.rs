@@ -1,6 +1,6 @@
 //! Kirim satu gambar renungan/motivasi acak.
 
-use oktz_plugin_api::{Ctx, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, MediaSource, Reply, plugin};
 
 use crate::common::random_item;
 
@@ -147,7 +147,7 @@ mod tests {
     use super::*;
 
     fn run() -> Reply {
-        (oktz_plugin_api::find("renungan").unwrap().handler)(Ctx {
+        (akzz_plugin_api::find("renungan").unwrap().handler)(Ctx {
             prefix: ".".into(),
             command: "renungan".into(),
             sender: "628111@s.whatsapp.net".into(),
@@ -158,7 +158,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("renungan").unwrap();
+        let p = akzz_plugin_api::find("renungan").unwrap();
         assert_eq!(p.meta.name, "renungan");
         assert_eq!(p.meta.alias, ["motivasi", "mutiara"]);
         assert_eq!(p.meta.category, "fun");
@@ -176,7 +176,7 @@ mod tests {
     fn every_alias_resolves_to_this_plugin() {
         for key in ["renungan", "motivasi", "mutiara"] {
             assert_eq!(
-                oktz_plugin_api::find(key).map(|p| p.meta.name.as_str()),
+                akzz_plugin_api::find(key).map(|p| p.meta.name.as_str()),
                 Some("renungan"),
                 "key {key} salah resolve"
             );

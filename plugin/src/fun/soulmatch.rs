@@ -1,4 +1,4 @@
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 use rand::Rng as _;
 
 pub(crate) const ELEMENTS: [&str; 8] = [

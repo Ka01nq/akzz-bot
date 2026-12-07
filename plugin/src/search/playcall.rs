@@ -7,7 +7,7 @@
 
 #![allow(dead_code)] // jalur panggilan tidak terjangkau tanpa voipClient
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 /// Kartu pakai.
 pub(crate) fn help(prefix: &str) -> String {
@@ -127,7 +127,7 @@ mod tests {
             args: text.split_whitespace().map(str::to_string).collect(),
             ..Default::default()
         };
-        (oktz_plugin_api::find("playcall").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("playcall").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> String {
@@ -194,7 +194,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("playcall").unwrap();
+        let p = akzz_plugin_api::find("playcall").unwrap();
         assert_eq!(p.meta.name, "playcall");
         assert_eq!(p.meta.alias, ["telepon", "call", "playvn"]);
         assert_eq!(p.meta.category, "search");
@@ -214,7 +214,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["telepon", "call", "playvn"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "playcall");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "playcall");
         }
     }
 

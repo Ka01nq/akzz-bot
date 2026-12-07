@@ -5,7 +5,7 @@
 //! karena itu bawaan `Reply::Text`. Satu `Reply` juga hanya membawa satu reaksi; reaksi
 //! penutup `✅`/`❌` yang dipertahankan, reaksi pembuka `🕕` dilewatkan.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 const CONTOH: &str = "Zann";
 const GAYA_EKSTRA: [&str; 3] = ["Strike Through", "Underline", "Slash Through"];
@@ -940,7 +940,7 @@ pub fn styleteks(ctx: Ctx) -> Reply {
     // `sock.sendMessage(m.chat, { text: hasil, interactiveButtons: [{cta_copy}] })`
     // Teks masuk body kartu, tombol salin ikut.
     Reply::interactive(hasil.clone())
-        .with_button_card(oktz_plugin_api::registry::InteractiveButton::copy(
+        .with_button_card(akzz_plugin_api::registry::InteractiveButton::copy(
             "📋 Copy Hasil Teks",
             "copy",
             hasil,
@@ -951,7 +951,7 @@ pub fn styleteks(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::find;
+    use akzz_plugin_api::find;
 
     fn jalankan(teks: &str) -> Reply {
         styleteks(Ctx {

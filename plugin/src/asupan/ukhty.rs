@@ -1,6 +1,6 @@
 //! Video ukhty.
 
-use oktz_plugin_api::{Ctx, HttpGet, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, HttpGet, MediaSource, Reply, plugin};
 use serde_json::Value;
 
 const PATH: &str = "src/tiktok/ukhty.json";
@@ -12,7 +12,7 @@ const ERR_KOSONG: &str = "❌ Data tidak tersedia";
 const ERR_VIDEO: &str = "❌ *ᴇʀʀᴏʀ*\n\n> Video tidak ditemukan";
 
 /// `loadJsonData('ukhty.json')` —.
-fn muat_data(berkas: &dyn oktz_plugin_api::berkas::Berkas) -> Vec<String> {
+fn muat_data(berkas: &dyn akzz_plugin_api::berkas::Berkas) -> Vec<String> {
     let Ok(teks) = berkas.baca_teks(PATH) else {
         return Vec::new();
     };
@@ -91,7 +91,7 @@ fn ambil_video(http: &dyn HttpGet, urls: &[String]) -> Option<Vec<u8>> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{
+    use akzz_plugin_api::{
         HttpBody, HttpError, HttpResponse,
         berkas::{Berkas, BerkasPalsu},
     };
@@ -206,7 +206,7 @@ mod tests {
 
     #[test]
     fn meta_sesuai_js() {
-        let p = oktz_plugin_api::find("ukhty").unwrap();
+        let p = akzz_plugin_api::find("ukhty").unwrap();
         assert_eq!(p.meta.name, "ukhty");
         assert_eq!(p.meta.alias, ["ukht"]);
         assert_eq!(p.meta.category, "asupan");

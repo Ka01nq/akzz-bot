@@ -1,6 +1,6 @@
 //! Pengingat tidur
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 use serde_json::Value;
 
 use crate::common::{joined_strings, js_truthy};
@@ -15,7 +15,7 @@ fn set_notif_tidur(
     ctx: &Ctx,
     jadwal: &[String],
     store: serde_json::Map<String, Value>,
-) -> oktz_plugin_api::Mutation {
+) -> akzz_plugin_api::Mutation {
     let key = entry_key(ctx);
     let prev = store.get(&key).cloned();
     let last_sent = prev
@@ -207,7 +207,7 @@ pub fn notiftidur(ctx: Ctx) -> Reply {
 mod tests {
     use super::*;
 
-    use oktz_plugin_api::Mutation;
+    use akzz_plugin_api::Mutation;
 
     const SENDER: &str = "628111@s.whatsapp.net";
     const CHAT: &str = "120363@g.us";
@@ -224,7 +224,7 @@ mod tests {
             settings,
             ..Default::default()
         };
-        (oktz_plugin_api::find("notiftidur").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("notiftidur").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -251,7 +251,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("notiftidur").unwrap();
+        let p = akzz_plugin_api::find("notiftidur").unwrap();
         assert_eq!(p.meta.name, "notiftidur");
         assert_eq!(
             p.meta.alias,
@@ -275,7 +275,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["jadwaltidur", "tidurreminder", "sleepreminder"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "notiftidur");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "notiftidur");
         }
     }
 

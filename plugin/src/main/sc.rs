@@ -1,20 +1,20 @@
 //! Link script bot (kartu tombol `cta_url`).
 
-use oktz_plugin_api::registry::{CardContext, InteractiveButton};
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::registry::{CardContext, InteractiveButton};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 /// Satu-satunya URL.
-pub(crate) const REPO_URL: &str = "https://github.com/OktzO/oktz-rs";
+pub(crate) const REPO_URL: &str = "https://github.com/ka01nq/akzz-bot";
 
 /// Body kartu.
-pub(crate) fn body(nama_pengirim: &str, bot: &oktz_plugin_api::config::BotInfo) -> String {
+pub(crate) fn body(nama_pengirim: &str, bot: &akzz_plugin_api::config::BotInfo) -> String {
     format!(
         "🌾 Halo kak *{nama_pengirim}*\n\n\
-         Script bot ini open source, kamu bisa dapatkan langsung di repo *Oktz-MD*\n\n\
+         Script bot ini open source, kamu bisa dapatkan langsung di repo *FazzProject-MD*\n\n\
          > 🤖 *Name*: {}\n\
          > ⚙️ *Version*: {}\n\
          > 👨‍💻 *Developer*: {}\n\
-         > 🧩 *Repo*: OktzO/oktz-rs\n\n\
+         > 🧩 *Repo*: ka01nq/akzz-bot\n\n\
          Klik tombol di bawah untuk mendapatkan scriptnya ya!",
         bot.name, bot.version, bot.developer
     )
@@ -40,11 +40,11 @@ pub(crate) fn body(nama_pengirim: &str, bot: &oktz_plugin_api::config::BotInfo) 
 pub fn sc(ctx: Ctx) -> Reply {
     let bot = &ctx.config().bot;
     Reply::interactive(body(&ctx.push_name, bot))
-        .with_footer(format!("{} — Oktz-MD", bot.name))
+        .with_footer(format!("{} — FazzProject-MD", bot.name))
         .with_button_card(InteractiveButton::new(
             "cta_url",
             serde_json::json!({
-                "display_text": "🥐 Kunjungi GitHub OktzO",
+                "display_text": "🥐 Kunjungi GitHub ka01nq",
                 "url": REPO_URL,
                 "merchant_url": REPO_URL,
             }),
@@ -57,12 +57,12 @@ pub fn sc(ctx: Ctx) -> Reply {
 mod tests {
     use super::*;
 
-    fn bot() -> oktz_plugin_api::config::BotInfo {
-        oktz_plugin_api::config::BotInfo {
-            name: "Oktz Bot".into(),
+    fn bot() -> akzz_plugin_api::config::BotInfo {
+        akzz_plugin_api::config::BotInfo {
+            name: "FazzProject Bot".into(),
             version: "3.3.1".into(),
             developer: "Zann".into(),
-            website: "https://oktzz.xyz".into(),
+            website: "https://github.com/ka01nq/akzz-bot".into(),
         }
     }
 
@@ -71,11 +71,11 @@ mod tests {
         assert_eq!(
             body("Zann", &bot()),
             "🌾 Halo kak *Zann*\n\n\
-             Script bot ini open source, kamu bisa dapatkan langsung di repo *Oktz-MD*\n\n\
-             > 🤖 *Name*: Oktz Bot\n\
+             Script bot ini open source, kamu bisa dapatkan langsung di repo *FazzProject-MD*\n\n\
+             > 🤖 *Name*: FazzProject Bot\n\
              > ⚙️ *Version*: 3.3.1\n\
              > 👨‍💻 *Developer*: Zann\n\
-             > 🧩 *Repo*: OktzO/oktz-rs\n\n\
+             > 🧩 *Repo*: ka01nq/akzz-bot\n\n\
              Klik tombol di bawah untuk mendapatkan scriptnya ya!"
         );
     }
@@ -84,7 +84,7 @@ mod tests {
     fn kartu_membawa_footer_dan_tombol_cta_url() {
         let ctx = Ctx {
             push_name: "Zann".into(),
-            config: std::sync::Arc::new(oktz_plugin_api::config::Runtime {
+            config: std::sync::Arc::new(akzz_plugin_api::config::Runtime {
                 bot: bot(),
                 ..Default::default()
             }),
@@ -99,11 +99,11 @@ mod tests {
         let footer = &kartu.footer;
         let buttons = &kartu.buttons;
         assert!(isi.starts_with("🌾 Halo kak *Zann*"));
-        assert_eq!(footer.as_deref(), Some("Oktz Bot — Oktz-MD"));
+        assert_eq!(footer.as_deref(), Some("FazzProject Bot — FazzProject-MD"));
         assert_eq!(buttons[0].name, "cta_url");
         assert_eq!(
             buttons[0].params["display_text"],
-            "🥐 Kunjungi GitHub OktzO"
+            "🥐 Kunjungi GitHub ka01nq"
         );
         assert_eq!(buttons[0].params["url"], REPO_URL);
         assert_eq!(buttons[0].params["merchant_url"], REPO_URL);
@@ -111,7 +111,7 @@ mod tests {
 
     #[test]
     fn meta_sama_dengan_js() {
-        let p = oktz_plugin_api::find("sc").unwrap();
+        let p = akzz_plugin_api::find("sc").unwrap();
         assert_eq!(p.meta.name, "sc");
         assert_eq!(p.meta.alias, ["script"]);
         assert_eq!(p.meta.category, "main");

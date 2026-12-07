@@ -1,6 +1,6 @@
 //! Menebang pohon untuk mendapatkan kayu.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 use serde_json::Value;
 
 use crate::rpg::jualan::{
@@ -97,7 +97,7 @@ mod tests {
             user_data: user,
             ..Default::default()
         };
-        (oktz_plugin_api::find("woodcut").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("woodcut").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -117,7 +117,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("woodcut").unwrap();
+        let p = akzz_plugin_api::find("woodcut").unwrap();
         assert_eq!(p.meta.name, "woodcut");
         assert_eq!(p.meta.alias, ["chop", "nebang", "kayu"]);
         assert_eq!(p.meta.category, "rpg");
@@ -133,7 +133,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["chop", "nebang", "kayu"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "woodcut");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "woodcut");
         }
     }
 

@@ -1,6 +1,6 @@
 //! Kurangi koin user.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 
 use crate::common::{jid_number, parse_int};
 
@@ -161,7 +161,7 @@ mod tests {
             user_data: user,
             ..Default::default()
         };
-        (oktz_plugin_api::find("delkoin").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("delkoin").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -180,7 +180,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("delkoin").unwrap();
+        let p = akzz_plugin_api::find("delkoin").unwrap();
         assert_eq!(p.meta.name, "delkoin");
         assert_eq!(
             p.meta.alias,
@@ -199,7 +199,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["kurangkoin", "removekoin", "delcoin", "delmoney"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "delkoin");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "delkoin");
         }
     }
 
@@ -277,12 +277,12 @@ mod tests {
             text: "50000".into(),
             args: vec!["50000".into()],
             user_data: serde_json::json!({ "koin": 1000 }),
-            quoted: Some(oktz_plugin_api::QuotedMessage {
+            quoted: Some(akzz_plugin_api::QuotedMessage {
                 id: "q".into(),
                 sender: OTHER.into(),
                 chat: SENDER.into(),
                 text: String::new(),
-                kind: oktz_plugin_api::QuotedKind::Text,
+                kind: akzz_plugin_api::QuotedKind::Text,
                 mimetype: None,
                 file_name: None,
                 from_me: false,
@@ -290,7 +290,7 @@ mod tests {
             }),
             ..Default::default()
         };
-        let r = (oktz_plugin_api::find("delkoin").unwrap().handler)(ctx);
+        let r = (akzz_plugin_api::find("delkoin").unwrap().handler)(ctx);
         assert!(
             text_of(&r).contains("User tidak ditemukan di database"),
             "{}",

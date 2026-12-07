@@ -5,7 +5,7 @@
 //! jadi di sini guild disimpan sebagai setting `guilds` (`ctx.setting("guilds")` untuk
 //! baca). Perilaku plugin tetap sama karena hanya satu writer.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 use serde_json::{Map, Value};
 
 use crate::common::jid_number;
@@ -441,7 +441,7 @@ mod tests {
             settings,
             ..Default::default()
         };
-        (oktz_plugin_api::find("guild").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("guild").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -481,7 +481,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("guild").unwrap();
+        let p = akzz_plugin_api::find("guild").unwrap();
         assert_eq!(p.meta.name, "guild");
         assert_eq!(p.meta.alias, ["clan", "team", "kelompok"]);
         assert_eq!(p.meta.category, "rpg");
@@ -496,7 +496,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["clan", "team", "kelompok"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "guild");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "guild");
         }
     }
 

@@ -7,7 +7,7 @@
 //! `Keterbatasan:` `te()` memakai `m.pushName`, yang tidak ada di `Ctx` — teks balasan
 //! memakai fallback `'User'`, sama seperti saat `pushName` kosong.
 
-use oktz_plugin_api::{Ctx, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, MediaSource, Reply, plugin};
 
 use crate::tools::kalkulatormbg::thousands_id;
 
@@ -105,7 +105,7 @@ pub fn fakedana(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
     use serde_json::Value;
     use std::sync::{Arc, Mutex};
 
@@ -160,7 +160,7 @@ mod tests {
             http,
             ..Default::default()
         };
-        (oktz_plugin_api::find("fakedana").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("fakedana").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> String {
@@ -183,7 +183,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let meta = oktz_plugin_api::find("fakedana").unwrap().meta.clone();
+        let meta = akzz_plugin_api::find("fakedana").unwrap().meta.clone();
         assert_eq!(meta.name, "fakedana");
         assert_eq!(meta.alias, ["danafake", "fakedana"]);
         assert_eq!(meta.category, "canvas");
@@ -204,11 +204,11 @@ mod tests {
     #[test]
     fn both_aliases_resolve_to_fakedana() {
         assert_eq!(
-            oktz_plugin_api::find("danafake").unwrap().meta.name,
+            akzz_plugin_api::find("danafake").unwrap().meta.name,
             "fakedana"
         );
         assert_eq!(
-            oktz_plugin_api::find("fakedana").unwrap().meta.name,
+            akzz_plugin_api::find("fakedana").unwrap().meta.name,
             "fakedana"
         );
     }
@@ -289,7 +289,7 @@ mod tests {
             text: "500000".into(),
             ..Default::default()
         };
-        let r = (oktz_plugin_api::find("fakedana").unwrap().handler)(ctx);
+        let r = (akzz_plugin_api::find("fakedana").unwrap().handler)(ctx);
         assert!(!r.has_media());
         assert_eq!(text_of(&r), error_template(".", "fakedana"));
         assert_eq!(reaction_of(&r), Some("☢"));

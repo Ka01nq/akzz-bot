@@ -3,7 +3,7 @@
 //! `Keterbatasan:` saat state sesi global, resolusi LID, dan interactive buttons tersedia,
 //! implementasikan ulang. `mod.rs` sudah memuat modul ini.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 #[plugin(
     name = "pushkontak",

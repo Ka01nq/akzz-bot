@@ -1,23 +1,25 @@
 [package]
-name = "oktz"
+name = "akzz-bot"
 version.workspace = true
+authors.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 
 [[bin]]
-name = "oktz"
+name = "akzz-bot"
 path = "src/main.rs"
 
 [workspace]
 resolver = "3"
 members = ["lib/*", "plugin", "vendor/whatsapp-rust"]
 # Tanpa ini `cargo test` di root package hanya menguji binary, bukan crate
-# oktz-* dan plugin — test ribuan plugin jadi tidak jalan diam-diam.
+# akzz-* dan plugin — test ribuan plugin jadi tidak jalan diam-diam.
 default-members = [".", "lib/*", "plugin"]
 
 [workspace.package]
 version = "0.1.0"
+authors = ["FazzProject"]
 edition = "2024"
 rust-version = "1.95"
 license = "ISC"
@@ -32,14 +34,14 @@ anyhow = "1"
 thiserror = "2"
 
 [dependencies]
-oktz-core = { path = "lib/oktz-core" }
-oktz-store = { path = "lib/oktz-store" }
-oktz-wa = { path = "lib/oktz-wa" }
-oktz-plugin-api = { path = "lib/oktz-plugin-api" }
-oktz-router = { path = "lib/oktz-router" }
+akzz-core = { path = "lib/akzz-core" }
+akzz-store = { path = "lib/akzz-store" }
+akzz-wa = { path = "lib/akzz-wa" }
+akzz-plugin-api = { path = "lib/akzz-plugin-api" }
+akzz-router = { path = "lib/akzz-router" }
 # Crate plugin harus ikut ter-link ke binary; tanpa ini `linkme` mendaftarkan
 # nol plugin dan `all_plugins()` melaporkan angka yang menipu.
-oktz-plugins = { path = "plugin" }
+akzz-plugins = { path = "plugin" }
 serde_json.workspace = true
 tracing.workspace = true
 tokio = { version = "1.53", features = ["rt-multi-thread", "macros", "time", "signal"] }
@@ -63,7 +65,7 @@ panic = "unwind"
 
 # Vendor wacore 0.8.0 dengan dua divergensi: `PairCodeUtils::validate_code`
 # menerima A-Z0-9 penuh (bukan hanya alfabet Crockford) supaya kode pairing
-# custom `OKTZZLAH` dari bot JS diterima; `MediaType::LinkThumbnail.upload_path()`
+# custom `FAZZPROJ` dari bot JS diterima; `MediaType::LinkThumbnail.upload_path()`
 # = "/mms/image" (paritas Baileys `MEDIA_PATH_MAP`). Detail di
 # vendor/wacore/src/pair_code.rs dan vendor/wacore/src/download.rs.
 [patch.crates-io]
@@ -77,7 +79,7 @@ whatsapp-rust = { path = "vendor/whatsapp-rust" }
 waproto = { path = "vendor/waproto" }
 # `bundled-sqlite` default-nya compile sqlite3.c kedua kali → duplicate symbol
 # dengan `libsql-ffi` (mirror Turso). Diesel resolve simbol sqlite3 dari
-# libsql-ffi; lihat komentar `lib/oktz-wa/Cargo.toml`.
+# libsql-ffi; lihat komentar `lib/akzz-wa/Cargo.toml`.
 whatsapp-rust-sqlite-storage = { path = "vendor/wa-sqlite-storage" }
 # vendored: satu assert threading dilonggarkan — sqlite bisa sudah ter-init
 # oleh copy libsqlite3-sys (diesel) di proses yang sama; lihat

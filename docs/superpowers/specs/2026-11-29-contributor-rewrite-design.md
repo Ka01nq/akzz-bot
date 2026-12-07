@@ -1,13 +1,13 @@
-# Desain: Samakan identitas kontributor oktz-rs
+# Desain: Samakan identitas kontributor akzz-bot
 
 ## Masalah
-Riwayat repo punya tiga identitas: `OktzO <oktznih@outlook.com>` (303 commit),
-`Oktz <oktznih@outlook.com>` (41 commit), `Oktz <oktz@users.noreply.github.com>`
-(2 commit), dan `oktz-bot <bot@oktz.local>` (3 commit). Username GitHub yang benar
-adalah `OktzO`. Owner mau halaman Contributors hanya menampilkan identitasnya.
+Riwayat repo punya tiga identitas: `ka01nq <ka01nq@users.noreply.github.com>` (303 commit),
+`FazzProject <ka01nq@users.noreply.github.com>` (41 commit), `FazzProject <akzz-bot@users.noreply.github.com>`
+(2 commit), dan `akzz-bot <bot@akzz-bot.local>` (3 commit). Username GitHub yang benar
+adalah `ka01nq`. Owner mau halaman Contributors hanya menampilkan identitasnya.
 
 ## Tujuan
-- Seluruh commit (author dan committer) memakai `OktzO <oktznih@outlook.com>`.
+- Seluruh commit (author dan committer) memakai `ka01nq <ka01nq@users.noreply.github.com>`.
 - `main`, `audit-fixes`, dan 144 tag ikut tersamar, termasuk 41 tag annotated.
 - Isi file, pesan commit, dan timestamp tidak berubah.
 
@@ -26,22 +26,22 @@ adalah `OktzO`. Owner mau halaman Contributors hanya menampilkan identitasnya.
   Support. Tidak bisa dilakukan dari repo ini.
 
 ## Cara
-1. Backup dulu: `git bundle create /data/tmp/opencode/oktz-rs-backup.bundle --all`
+1. Backup dulu: `git bundle create /data/tmp/opencode/akzz-bot-backup.bundle --all`
    dan simpan daftar ref + hash lama untuk verifikasi.
-2. Kerja di clone sementara `/data/tmp/opencode/oktz-rs-rewrite` supaya workspace
+2. Kerja di clone sementara `/data/tmp/opencode/akzz-bot-rewrite` supaya workspace
    utama tidak rusak sebelum verifikasi selesai.
 3. Commit dokumen desain ini di workspace utama dengan identitas yang benar.
 4. Jalankan `git filter-branch --env-filter` pada `-- --all` dengan
    `--tag-name-filter cat`, menimpa `GIT_AUTHOR_NAME`, `GIT_AUTHOR_EMAIL`,
    `GIT_COMMITTER_NAME`, `GIT_COMMITTER_EMAIL`. Tanggal tidak disentuh.
 5. Verifikasi: jumlah commit dan tag sama, `git shortlog -sne --all` hanya
-   menampilkan `OktzO <oktznih@outlook.com>`, serta diff pohon terhadap tip lama
+   menampilkan `ka01nq <ka01nq@users.noreply.github.com>`, serta diff pohon terhadap tip lama
    hanya berisi file desain ini.
 6. Force-push `main` dan `audit-fixes`, lalu paksa push ulang seluruh tag.
 7. Di workspace utama: `git fetch --force --tags origin` lalu
    `git reset --hard origin/main` (working tree sudah bersih).
 8. Cek status workflow dan Release `v0.2.134` masih memiliki aset
-   `oktz-linux-x64` / `oktz-linux-x64-static`.
+   `akzz-bot-linux-x64` / `akzz-bot-linux-x64-static`.
 
 ## Risiko dan batas
 - Branch protection bisa menolak force-push; jika terjadi, berhenti dan lapor,

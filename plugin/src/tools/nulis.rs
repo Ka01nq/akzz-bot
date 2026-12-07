@@ -3,7 +3,7 @@
 //! `Keterbatasan:` kalau API canvas dan aset tersedia di `Ctx` nanti, tambahkan (wrap teks
 //! lewat `measureText`, tanggal + hari di kanan atas kertas, buffer JPEG).
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 #[plugin(
     name = "nulis",
@@ -29,7 +29,7 @@ pub fn nulis(_ctx: Ctx) -> Reply {
 mod tests {
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("nulis").unwrap();
+        let p = akzz_plugin_api::find("nulis").unwrap();
         assert_eq!(p.meta.name, "nulis");
         assert_eq!(p.meta.alias, ["tulis", "write"]);
         assert_eq!(p.meta.category, "tools");

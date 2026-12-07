@@ -4,7 +4,7 @@
 //! buffer...)` tidak ada di `Ctx` API, jadi unduh + upload tidak dapat dijalankan. Yang
 //! dipindah: deteksi gambar (trigger atau quoted) dan teks balasan.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 #[plugin(
     name = "ganti-goodbye.jpg",
@@ -23,7 +23,7 @@ use oktz_plugin_api::{Ctx, Reply, plugin};
     is_bot_admin = false
 )]
 pub fn ganti_goodbye(ctx: Ctx) -> Reply {
-    let is_image = ctx.is_media_kind(oktz_plugin_api::IncomingKind::Image)
+    let is_image = ctx.is_media_kind(akzz_plugin_api::IncomingKind::Image)
         || ctx.quoted().is_some_and(|q| q.kind.is_image());
 
     if !is_image {
@@ -44,7 +44,7 @@ pub fn ganti_goodbye(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{IncomingMedia, QuotedKind, QuotedMessage};
+    use akzz_plugin_api::{IncomingMedia, QuotedKind, QuotedMessage};
 
     fn run(media: Option<IncomingMedia>, quoted: Option<QuotedKind>) -> Reply {
         let ctx = Ctx {
@@ -72,7 +72,7 @@ mod tests {
 
     #[test]
     fn registers_with_js_plugin_config() {
-        let p = oktz_plugin_api::find("ganti-goodbye.jpg").unwrap();
+        let p = akzz_plugin_api::find("ganti-goodbye.jpg").unwrap();
         assert_eq!(p.meta.name, "ganti-goodbye.jpg");
         assert_eq!(p.meta.alias, ["gantigoodbye", "setfotogoodbye"]);
         assert_eq!(p.meta.category, "owner");
@@ -89,7 +89,7 @@ mod tests {
     fn gambar_dari_trigger_terdeteksi() {
         let r = run(
             Some(IncomingMedia {
-                kind: oktz_plugin_api::IncomingKind::Image,
+                kind: akzz_plugin_api::IncomingKind::Image,
                 mimetype: Some("image/jpeg".into()),
                 file_name: None,
                 caption: String::new(),

@@ -1,6 +1,6 @@
 //! Kirim ulang sticker sebagai premium (AI).
 
-use oktz_plugin_api::{Ctx, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, MediaSource, Reply, plugin};
 
 /// Teks bantuan.
 pub(crate) fn tanpa_sticker(prefix: &str) -> String {
@@ -52,7 +52,7 @@ pub fn sprem(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{MediaFetch, MediaOrigin, QuotedKind, QuotedMessage};
+    use akzz_plugin_api::{MediaFetch, MediaOrigin, QuotedKind, QuotedMessage};
     use std::sync::Arc;
 
     #[derive(Debug, Default)]
@@ -61,11 +61,11 @@ mod tests {
     }
 
     impl MediaFetch for Unduh {
-        fn download(&self, _: MediaOrigin) -> Result<Vec<u8>, oktz_plugin_api::MediaError> {
+        fn download(&self, _: MediaOrigin) -> Result<Vec<u8>, akzz_plugin_api::MediaError> {
             if self.ok {
                 Ok(b"STICKER".to_vec())
             } else {
-                Err(oktz_plugin_api::MediaError {
+                Err(akzz_plugin_api::MediaError {
                     message: "gagal".into(),
                 })
             }
@@ -106,7 +106,7 @@ mod tests {
 
     #[test]
     fn meta_dan_alias_sama_dengan_js() {
-        let p = oktz_plugin_api::find("sprem").unwrap();
+        let p = akzz_plugin_api::find("sprem").unwrap();
         assert_eq!(p.meta.name, "sprem");
         assert_eq!(p.meta.commands, ["stickerpremium", "premiumsticker"]);
         assert!(p.meta.alias.is_empty(), "alias JS: []");

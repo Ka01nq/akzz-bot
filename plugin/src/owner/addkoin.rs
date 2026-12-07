@@ -1,6 +1,6 @@
 //! Tambah koin user (plafon 9 triliun).
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 
 use crate::common::{jid_number, parse_int};
 
@@ -46,7 +46,7 @@ fn help(prefix: &str) -> String {
     )
 }
 
-/// `Keterbatasan:` `Ctx` hanya membawa row pengirim (lihat `oktz-wa` pipeline);
+/// `Keterbatasan:` `Ctx` hanya membawa row pengirim (lihat `akzz-wa` pipeline);
 /// koin user lain tidak terbaca, jadi `db.updateKoin` di sini dijumlahkan
 /// `0` — sama seperti user yang belum punya koin. Tambahkan
 /// `user_entry(jid)` ke `Ctx` kalau router mau membaca row sembarang.
@@ -135,7 +135,7 @@ mod tests {
             user_data: user,
             ..Default::default()
         };
-        (oktz_plugin_api::find("addkoin").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("addkoin").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -154,7 +154,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("addkoin").unwrap();
+        let p = akzz_plugin_api::find("addkoin").unwrap();
         assert_eq!(p.meta.name, "addkoin");
         assert_eq!(
             p.meta.alias,
@@ -173,7 +173,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["tambahkoin", "givekoin", "addcoin", "adddcoin"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "addkoin");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "addkoin");
         }
     }
 

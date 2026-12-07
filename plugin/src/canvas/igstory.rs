@@ -4,7 +4,7 @@
 //! `generateIgStory` (latar storyig.png, foto utama blur 28px cover+blur, avatar bundar,
 //! ikon recolor `source-in`, crop 1400px bawah).
 
-use oktz_plugin_api::{Ctx, IncomingKind, Reply, plugin};
+use akzz_plugin_api::{Ctx, IncomingKind, Reply, plugin};
 
 /// `BG_URL` / `FONT_URL`.
 #[cfg(test)]
@@ -120,8 +120,8 @@ mod tests {
         igstory(ctx)
     }
 
-    fn jika(ada: bool) -> Option<oktz_plugin_api::IncomingMedia> {
-        ada.then(|| oktz_plugin_api::IncomingMedia {
+    fn jika(ada: bool) -> Option<akzz_plugin_api::IncomingMedia> {
+        ada.then(|| akzz_plugin_api::IncomingMedia {
             kind: IncomingKind::Image,
             mimetype: None,
             file_name: None,
@@ -131,7 +131,7 @@ mod tests {
 
     #[test]
     fn meta_dan_alias() {
-        let p = oktz_plugin_api::find("igstory").unwrap();
+        let p = akzz_plugin_api::find("igstory").unwrap();
         assert_eq!(p.meta.name, "igstory");
         assert_eq!(p.meta.alias, ["igstorypost"]);
         assert_eq!(p.meta.category, "canvas");
@@ -143,7 +143,7 @@ mod tests {
         assert_eq!(p.meta.cooldown, 5);
         assert_eq!(p.meta.energi, 2);
         assert_eq!(
-            oktz_plugin_api::find("igstorypost").unwrap().meta.name,
+            akzz_plugin_api::find("igstorypost").unwrap().meta.name,
             "igstory"
         );
     }

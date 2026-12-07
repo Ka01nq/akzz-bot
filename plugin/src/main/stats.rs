@@ -11,7 +11,7 @@
 
 use std::fs;
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 /// Platform dan arsitektur dari Rust.
 fn platform() -> String {
@@ -243,7 +243,7 @@ mod tests {
 
     /// Ambil tabel V2 dari balasan — `stats` tidak pakai reaksi, jadi cukup
     /// menembus `Mutate` kalau ada.
-    fn tabel_dari(reply: &Reply) -> &oktz_plugin_api::RichV2 {
+    fn tabel_dari(reply: &Reply) -> &akzz_plugin_api::RichV2 {
         match reply.without_mutations().tanpa_reaksi() {
             Reply::TabelV2(v2) => v2,
             other => panic!("harus TabelV2, dapat {other:?}"),
@@ -304,7 +304,7 @@ mod tests {
         assert_eq!(tabel_dari(&r).footer, None);
 
         // Nama bot terisi -> footer = nama bot.
-        let mut cfg = oktz_plugin_api::config::Runtime::default();
+        let mut cfg = akzz_plugin_api::config::Runtime::default();
         cfg.bot.name = "Foto-AI".to_string();
         let ctx = Ctx {
             config: std::sync::Arc::new(cfg),

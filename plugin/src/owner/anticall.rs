@@ -5,7 +5,7 @@
 //! seperti `panel/cpanel.rs` melakukan untuk `config.pterodactyl.*`. Begitu diisi, baris
 //! ini ikut stale sampai router menyediakannya lewat `Ctx`.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 use serde_json::Value;
 
 use crate::common::{js_truthy, text_keyword};
@@ -99,7 +99,7 @@ mod tests {
             settings,
             ..Default::default()
         };
-        (oktz_plugin_api::find("anticall").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("anticall").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -119,7 +119,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("anticall").unwrap();
+        let p = akzz_plugin_api::find("anticall").unwrap();
         assert_eq!(p.meta.name, "anticall");
         assert_eq!(p.meta.alias, ["antitelpon", "antitelp", "rejectcall"]);
         assert_eq!(p.meta.category, "owner");
@@ -135,7 +135,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_here() {
         for a in ["antitelpon", "antitelp", "rejectcall"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "anticall");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "anticall");
         }
     }
 

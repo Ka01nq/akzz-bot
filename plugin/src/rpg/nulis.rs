@@ -1,6 +1,6 @@
 //! Nulis cerpen buat royalti. Command-nya `cerpen`,
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 use serde_json::Value;
 
 use crate::common::int_field;
@@ -108,7 +108,7 @@ mod tests {
             user_data: user,
             ..Default::default()
         };
-        (oktz_plugin_api::find("cerpen").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("cerpen").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -128,7 +128,7 @@ mod tests {
 
     #[test]
     fn the_plugin_is_named_after_the_config_not_after_the_file() {
-        let p = oktz_plugin_api::find("cerpen").unwrap();
+        let p = akzz_plugin_api::find("cerpen").unwrap();
         assert_eq!(p.meta.name, "cerpen");
         assert_eq!(p.meta.alias, ["author", "wattpad"]);
         assert_eq!(p.meta.category, "rpg");
@@ -145,7 +145,7 @@ mod tests {
         // `nulis` adalah plugin tools, bukan
         // plugin ini; plugin ini bernama `cerpen`.
         assert_ne!(
-            oktz_plugin_api::find("nulis").map(|e| e.meta.name.as_str()),
+            akzz_plugin_api::find("nulis").map(|e| e.meta.name.as_str()),
             Some("cerpen"),
             "`nulis` bukan command plugin rpg ini"
         );
@@ -154,7 +154,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["author", "wattpad"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "cerpen");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "cerpen");
         }
     }
 

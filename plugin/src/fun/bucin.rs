@@ -1,6 +1,6 @@
 //! Kutipan bucin/romantis acak dari `bucin.json`.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 use crate::common::random_item;
 
@@ -400,7 +400,7 @@ pub fn bucin(_ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::find;
+    use akzz_plugin_api::find;
 
     const SENDER: &str = "628111@s.whatsapp.net";
 
@@ -408,8 +408,8 @@ mod tests {
     /// cek itu, dan tabrakan nama ini memang ada di versi awal. Test plugin fun
     /// harus mencari lewat `name` + `category`, bukan lewat alias
     /// dipakai plugin lain.
-    fn fun_bucin() -> &'static oktz_plugin_api::PluginEntry {
-        oktz_plugin_api::all_plugins()
+    fn fun_bucin() -> &'static akzz_plugin_api::PluginEntry {
+        akzz_plugin_api::all_plugins()
             .iter()
             .copied()
             .find(|e| e.meta.name == "bucin" && e.meta.category == "fun")

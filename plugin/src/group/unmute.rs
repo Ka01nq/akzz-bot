@@ -3,7 +3,7 @@
 //! Simetris dengan [`crate::group::mute`]: nama grup diambil dari `groups[chat].name`,
 //! lihat catatan `Keterbatasan:` di sana.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 
 use crate::common::{jid_number, js_truthy};
 use crate::group::mute::group_name;
@@ -55,7 +55,7 @@ mod tests {
             group_data: group,
             ..Default::default()
         };
-        (oktz_plugin_api::find("unmute").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("unmute").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -75,7 +75,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("unmute").unwrap();
+        let p = akzz_plugin_api::find("unmute").unwrap();
         assert_eq!(p.meta.name, "unmute");
         assert_eq!(p.meta.alias, ["unbisukan"]);
         assert_eq!(p.meta.category, "group");
@@ -91,7 +91,7 @@ mod tests {
     #[test]
     fn alias_resolves() {
         assert_eq!(
-            oktz_plugin_api::find("unbisukan").unwrap().meta.name,
+            akzz_plugin_api::find("unbisukan").unwrap().meta.name,
             "unmute"
         );
     }

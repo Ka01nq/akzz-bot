@@ -4,7 +4,7 @@
 
 **Goal:** Hilangkan banner layanan aman Meta dari kartu menu tanpa membuang tombol, dan batasi pemakaian NSFW: private premium, grup hanya saat `.nsfw on` (non-premium), dengan aktifasi owner atau admin+premium.
 
-**Architecture:** Patch `whatsapp-rust` 0.8 secara lokal supaya `<biz>` kembali ke bentuk minimal 0.7. Gate NSFW dipusatkan di `oktz-router::permission::check` lewat `GroupState.nsfw` yang diparse dari `groups[chat]`; command `.nsfw on/off` di plugin menulis flag per-grup lewat `Mutation::SetGroup`.
+**Architecture:** Patch `whatsapp-rust` 0.8 secara lokal supaya `<biz>` kembali ke bentuk minimal 0.7. Gate NSFW dipusatkan di `akzz-router::permission::check` lewat `GroupState.nsfw` yang diparse dari `groups[chat]`; command `.nsfw on/off` di plugin menulis flag per-grup lewat `Mutation::SetGroup`.
 
 **Tech Stack:** Rust 2024, Tokio, Cargo workspace, plugin registry `linkme`, komentar bahasa Indonesia, binary statis untuk Pterodactyl.
 
@@ -15,10 +15,10 @@
 - `rust-version = "1.95"` di workspace; jangan turunkan.
 - `whatsapp-rust` tetap 0.8; izin patch hanya di `vendor/whatsapp-rust`.
 - Dilarang menambah dependency baru; `libsql-ffi` tetap menyediakan simbol sqlite3 (jangan aktifkan `bundled-sqlite`).
-- Identitas commit wajib `OktzO <oktznih@outlook.com>` (author + committer).
+- Identitas commit wajib `ka01nq <ka01nq@users.noreply.github.com>` (author + committer).
 - Komentar hanya untuk alasan non-obvious; ikuti gaya bahasa Indonesia yang ada.
 - Verifikasi lokal: `cargo check`, `cargo fmt --all --check`, `cargo clippy --workspace --all-targets`, `cargo test --workspace`. Build release/test penuh di CI, jangan di panel produksi.
-- Setiap push ke `main`/`master` + tag `v*` harus diikuti Release berisi `oktz-linux-x64-static`, `oktz-linux-x64`, ffmpeg, yt-dlp.
+- Setiap push ke `main`/`master` + tag `v*` harus diikuti Release berisi `akzz-bot-linux-x64-static`, `akzz-bot-linux-x64`, ffmpeg, yt-dlp.
 
 ## Review Focus
 
@@ -97,7 +97,7 @@ Biarkan `infer_biz_node` dan validasi duplikat apa adanya. Tambah komentar satu 
 
 - [ ] **Step 4: Verifikasi test lolos & menu tetap kartu**
 
-Run: `cargo test -p whatsapp-rust --lib nested_biz_tanpa_attrs_dan_quality_control && cargo test -p oktz --test menu_card`
+Run: `cargo test -p whatsapp-rust --lib nested_biz_tanpa_attrs_dan_quality_control && cargo test -p akzz-bot --test menu_card`
 Expected: PASS; `tests/menu_card.rs` tetap melihat `interactiveMessage`, 3 tombol, `extra_nodes` kosong.
 
 - [ ] **Step 5: Commit**
@@ -112,10 +112,10 @@ git commit -m "fix(wa): biz node minimal tanpa banner layanan aman Meta"
 ### Task 2: Gate NSFW per-grup di router
 
 **Files:**
-- Modify: `lib/oktz-router/permission.rs` (`GroupState`, `DenyReason`, `check`)
-- Modify: `lib/oktz-core/config.rs` (`Messages.nsfw_disabled` + default)
-- Modify: `lib/oktz-wa/pipeline.rs` (`group_state_from`)
-- Test: `lib/oktz-router/permission.rs`, `lib/oktz-wa/pipeline.rs`
+- Modify: `lib/akzz-router/permission.rs` (`GroupState`, `DenyReason`, `check`)
+- Modify: `lib/akzz-core/config.rs` (`Messages.nsfw_disabled` + default)
+- Modify: `lib/akzz-wa/pipeline.rs` (`group_state_from`)
+- Test: `lib/akzz-router/permission.rs`, `lib/akzz-wa/pipeline.rs`
 
 **Interfaces:**
 - Consumes: `Caller.is_group/is_premium/is_owner/is_partner/is_admin`, `UserState.access`, `PluginMeta.category/name`.
@@ -178,7 +178,7 @@ fn switch_command_sendiri_tidak_kena_flag_off() {
 
 - [ ] **Step 2: Verifikasi test gagal**
 
-Run: `cargo test -p oktz-router --lib nsfw_`
+Run: `cargo test -p akzz-router --lib nsfw_`
 Expected: FAIL — `GroupState`/`DenyReason::NsfwDisabled` belum ada.
 
 - [ ] **Step 3: Implementasi gate**
@@ -211,7 +211,7 @@ Di `pipeline.rs::group_state_from`: tambah `nsfw: g.get("nsfw").and_then(Value::
 
 - [ ] **Step 4: Test parser grup**
 
-Tambah test di `lib/oktz-wa/pipeline.rs`:
+Tambah test di `lib/akzz-wa/pipeline.rs`:
 
 ```rust
 #[test]
@@ -222,13 +222,13 @@ fn group_state_from_membaca_nsfw() {
 }
 ```
 
-Run: `cargo test -p oktz-router --lib && cargo test -p oktz-wa --lib group_state_from_membaca_nsfw`
+Run: `cargo test -p akzz-router --lib && cargo test -p akzz-wa --lib group_state_from_membaca_nsfw`
 Expected: PASS.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add lib/oktz-router/permission.rs lib/oktz-core/config.rs lib/oktz-wa/pipeline.rs
+git add lib/akzz-router/permission.rs lib/akzz-core/config.rs lib/akzz-wa/pipeline.rs
 git commit -m "feat(nsfw): gate per-grup untuk kategori nsfw"
 ```
 
@@ -273,7 +273,7 @@ fn run(is_owner: bool, is_admin: bool, premium: bool, text: &str) -> Reply {
         }),
         ..Default::default()
     };
-    (oktz_plugin_api::find("nsfw").unwrap().handler)(ctx)
+    (akzz_plugin_api::find("nsfw").unwrap().handler)(ctx)
 }
 ```
 
@@ -309,7 +309,7 @@ fn argumen_salah_kasih_petunjuk() {
 
 - [ ] **Step 2: Verifikasi test gagal**
 
-Run: `cargo test -p oktz-plugins --lib nsfw::switch`
+Run: `cargo test -p akzz-plugins --lib nsfw::switch`
 Expected: FAIL — modul belum ada.
 
 - [ ] **Step 3: Implementasi plugin**
@@ -341,7 +341,7 @@ Daftarkan `pub mod switch;` di `plugin/src/nsfw/mod.rs`.
 
 - [ ] **Step 4: Verifikasi test lolos**
 
-Run: `cargo test -p oktz-plugins --lib nsfw::switch`
+Run: `cargo test -p akzz-plugins --lib nsfw::switch`
 Expected: PASS keempat test.
 
 - [ ] **Step 5: Commit**
@@ -369,7 +369,7 @@ Di `plugin/src/main/menucat.rs`, tambahkan `".nsfw"` ke array assertion pada tes
 
 - [ ] **Step 2: Verifikasi test gagal**
 
-Run: `cargo test -p oktz-plugins --lib kategori_nsfw_menampilkan_command_individual_grup`
+Run: `cargo test -p akzz-plugins --lib kategori_nsfw_menampilkan_command_individual_grup`
 Expected: FAIL — `.nsfw` belum tampil.
 
 - [ ] **Step 3: Pastikan deskripsi menyebut aturan**
@@ -378,7 +378,7 @@ Ubah `description` plugin `.nsfw` menjadi singkat berbahasa Indonesia yang menye
 
 - [ ] **Step 4: Verifikasi test lolos**
 
-Run: `cargo test -p oktz-plugins --lib kategori_nsfw_menampilkan_command_individual_grup && cargo test -p oktz --test menu_card`
+Run: `cargo test -p akzz-plugins --lib kategori_nsfw_menampilkan_command_individual_grup && cargo test -p akzz-bot --test menu_card`
 Expected: PASS.
 
 - [ ] **Step 5: Verifikasi penuh & commit**

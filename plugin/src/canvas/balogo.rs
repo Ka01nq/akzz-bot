@@ -4,7 +4,7 @@
 //! operasi yang bisa melempar. Di sini media cuma URL dan upload-nya dikerjakan pipeline,
 //! jadi cabang `☢` + tidak punya sumber kegagalan dan tidak ditulis.
 
-use oktz_plugin_api::{Ctx, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, MediaSource, Reply, plugin};
 
 use crate::tools::phisingataubukan::encode_uri_component;
 
@@ -74,7 +74,7 @@ mod tests {
             text: text.into(),
             ..Default::default()
         };
-        (oktz_plugin_api::find("balogo").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("balogo").unwrap().handler)(ctx)
     }
 
     fn body(r: &Reply) -> &str {
@@ -83,7 +83,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("balogo").unwrap();
+        let p = akzz_plugin_api::find("balogo").unwrap();
         assert_eq!(p.meta.name, "balogo");
         assert_eq!(p.meta.alias, ["bluearchivelogo"]);
         assert_eq!(p.meta.category, "canvas");
@@ -100,7 +100,7 @@ mod tests {
     fn every_alias_resolves_to_this_plugin() {
         for k in ["balogo", "bluearchivelogo"] {
             assert_eq!(
-                oktz_plugin_api::find(k).map(|p| p.meta.name.as_str()),
+                akzz_plugin_api::find(k).map(|p| p.meta.name.as_str()),
                 Some("balogo"),
                 "key {k} salah resolve"
             );

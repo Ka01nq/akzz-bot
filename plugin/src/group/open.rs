@@ -1,6 +1,6 @@
 //! Buka grup (semua member bisa chat).
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 use serde_json::Value;
 
 /// Grup sudah terbuka.
@@ -64,8 +64,8 @@ pub fn open(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::registry::GroupRoster;
-    use oktz_plugin_api::{Participant, Sock, SockError};
+    use akzz_plugin_api::registry::GroupRoster;
+    use akzz_plugin_api::{Participant, Sock, SockError};
     use std::sync::Arc;
 
     const ME: &str = "628111@s.whatsapp.net";
@@ -89,7 +89,7 @@ mod tests {
         fn ada_whatsapp(
             &self,
             _: &[String],
-        ) -> Result<Vec<oktz_plugin_api::AdaWhatsapp>, SockError> {
+        ) -> Result<Vec<akzz_plugin_api::AdaWhatsapp>, SockError> {
             Err(SockError::baru("x"))
         }
         fn foto_profil(&self, _: &str, _: &str) -> Result<Option<String>, SockError> {
@@ -102,7 +102,7 @@ mod tests {
             &self,
             _: &str,
             _: &[String],
-            _: oktz_plugin_api::AksiPeserta,
+            _: akzz_plugin_api::AksiPeserta,
         ) -> Result<(), SockError> {
             Err(SockError::baru("x"))
         }
@@ -191,7 +191,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("open").unwrap();
+        let p = akzz_plugin_api::find("open").unwrap();
         assert_eq!(p.meta.name, "open");
         assert_eq!(p.meta.alias, ["buka", "opengroup", "bukagrup"]);
         assert_eq!(p.meta.category, "group");
@@ -211,7 +211,7 @@ mod tests {
     fn every_alias_resolves_back_to_this_plugin() {
         for a in ["buka", "opengroup", "bukagrup"] {
             assert_eq!(
-                oktz_plugin_api::find(a).map(|p| p.meta.name.as_str()),
+                akzz_plugin_api::find(a).map(|p| p.meta.name.as_str()),
                 Some("open"),
                 "alias {a}"
             );

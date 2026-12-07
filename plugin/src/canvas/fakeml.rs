@@ -3,7 +3,7 @@
 //! `Keterbatasan:` blok SALINAN sama persis dengan `ai/tofigurev2.rs`; angkat ke
 //! `crate::common` kalau plugin di luar ai/canvas turut memakainya.
 
-use oktz_plugin_api::{
+use akzz_plugin_api::{
     Ctx, HttpCall, HttpGet, HttpResponse, IncomingKind, MediaSource, MultipartPart, Reply, plugin,
 };
 use serde_json::Value;
@@ -522,10 +522,10 @@ pub fn fakeml(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::berkas::{Berkas as _, BerkasPalsu};
-    use oktz_plugin_api::config::{Assets, Runtime};
-    use oktz_plugin_api::sock::{AdaWhatsapp, AksiPeserta, Sock, SockError};
-    use oktz_plugin_api::{
+    use akzz_plugin_api::berkas::{Berkas as _, BerkasPalsu};
+    use akzz_plugin_api::config::{Assets, Runtime};
+    use akzz_plugin_api::sock::{AdaWhatsapp, AksiPeserta, Sock, SockError};
+    use akzz_plugin_api::{
         HttpBody, HttpError, IncomingMedia, MediaError, MediaFetch, MediaOrigin, QuotedKind,
         QuotedMessage,
     };
@@ -794,7 +794,7 @@ mod tests {
 
     #[test]
     fn meta_sesuai_config_js() {
-        let p = oktz_plugin_api::find("fakeml").unwrap();
+        let p = akzz_plugin_api::find("fakeml").unwrap();
         assert_eq!(p.meta.name, "fakeml");
         assert_eq!(p.meta.alias, ["mlbbfake", "mlcard", "mlfake"]);
         assert_eq!(p.meta.category, "canvas");
@@ -806,7 +806,7 @@ mod tests {
         assert!(!p.meta.is_group && !p.meta.is_private);
         assert!(!p.meta.is_owner && !p.meta.is_premium);
         for a in ["mlbbfake", "mlcard", "mlfake"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "fakeml");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "fakeml");
         }
     }
 
@@ -965,7 +965,7 @@ mod tests {
         assert_eq!(reaksi(&r), Some("✅".into()));
         let panggilan = http.panggilan.lock().unwrap();
         assert_eq!(panggilan[0].url, "https://pp.example/a.jpg");
-        assert_eq!(panggilan[0].method, oktz_plugin_api::HttpMethod::Get);
+        assert_eq!(panggilan[0].method, akzz_plugin_api::HttpMethod::Get);
         assert_eq!(
             panggilan[1].url,
             "https://litterbox.catbox.moe/resources/internals/api.php"

@@ -3,7 +3,7 @@
 //! `Keterbatasan:` hanya handler `.antilinkall` yang dipindah. Deteksi per-pesan ada di
 //! middleware dan butuh `sock.sendMessage` untuk menghapus pesan — `Ctx` tidak punya itu.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 use serde_json::Value;
 
 pub(crate) const ON: &str = "✅ *Antilink All Aktif*\n\n> Semua link akan dideteksi otomatis\n> Mendeteksi domain extension, bukan hanya http/https";
@@ -120,7 +120,7 @@ mod tests {
             group_data: group,
             ..Default::default()
         };
-        (oktz_plugin_api::find("antilinkall").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("antilinkall").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -140,7 +140,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("antilinkall").unwrap();
+        let p = akzz_plugin_api::find("antilinkall").unwrap();
         assert_eq!(p.meta.name, "antilinkall");
         assert_eq!(p.meta.alias, ["alall", "antialllink"]);
         assert_eq!(p.meta.category, "group");
@@ -159,7 +159,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["alall", "antialllink"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "antilinkall");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "antilinkall");
         }
     }
 

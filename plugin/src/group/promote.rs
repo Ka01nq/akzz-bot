@@ -1,6 +1,6 @@
 //! Jadikan member sebagai admin.
 
-use oktz_plugin_api::{AksiPeserta, Ctx, Reply, plugin};
+use akzz_plugin_api::{AksiPeserta, Ctx, Reply, plugin};
 
 use crate::group::kick::find_participant;
 
@@ -72,11 +72,11 @@ pub fn promote(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::Participant;
-    use oktz_plugin_api::QuotedKind;
-    use oktz_plugin_api::QuotedMessage;
-    use oktz_plugin_api::find;
-    use oktz_plugin_api::registry::GroupRoster;
+    use akzz_plugin_api::Participant;
+    use akzz_plugin_api::QuotedKind;
+    use akzz_plugin_api::QuotedMessage;
+    use akzz_plugin_api::find;
+    use akzz_plugin_api::registry::GroupRoster;
     use serde_json::Value;
     use std::sync::Arc;
 

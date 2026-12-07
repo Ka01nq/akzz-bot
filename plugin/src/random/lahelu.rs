@@ -1,6 +1,6 @@
 //! Random gambar lahelu.
 
-use oktz_plugin_api::{Ctx, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, MediaSource, Reply, plugin};
 use serde_json::Value;
 
 use crate::tools::phisingataubukan::encode_uri_component;
@@ -70,7 +70,7 @@ pub fn lahelu(ctx: Ctx) -> Reply {
 mod tests {
     use super::*;
 
-    use oktz_plugin_api::{HttpBody, HttpError, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpResponse};
     use std::sync::Arc;
 
     #[derive(Debug)]
@@ -89,7 +89,7 @@ mod tests {
         }
     }
 
-    impl oktz_plugin_api::HttpGet for Stub {
+    impl akzz_plugin_api::HttpGet for Stub {
         fn get(&self, _url: &str) -> Result<HttpResponse, HttpError> {
             match &self.body {
                 Some(b) => Ok(HttpResponse {
@@ -100,7 +100,7 @@ mod tests {
                     },
                     headers: Vec::new(),
                 }),
-                None => Err(oktz_plugin_api::HttpError {
+                None => Err(akzz_plugin_api::HttpError {
                     message: "offline".into(),
                 }),
             }
@@ -126,12 +126,12 @@ mod tests {
             chat: "628111@s.whatsapp.net".into(),
             prefix: ".".into(),
             command: "lahelu".into(),
-            config: Arc::new(oktz_plugin_api::config::Runtime {
-                api_keys: oktz_plugin_api::config::ApiKeys {
+            config: Arc::new(akzz_plugin_api::config::Runtime {
+                api_keys: akzz_plugin_api::config::ApiKeys {
                     cuki: "KUNCI".into(),
-                    ..oktz_plugin_api::config::ApiKeys::default()
+                    ..akzz_plugin_api::config::ApiKeys::default()
                 },
-                ..oktz_plugin_api::config::Runtime::default()
+                ..akzz_plugin_api::config::Runtime::default()
             }),
             ..Ctx::default()
         }
@@ -143,7 +143,7 @@ mod tests {
 
     #[test]
     fn meta_sama_dengan_js() {
-        let p = oktz_plugin_api::find("lahelu").unwrap();
+        let p = akzz_plugin_api::find("lahelu").unwrap();
         assert_eq!(p.meta.name, "lahelu");
         assert_eq!(p.meta.alias, [] as [&str; 0]);
         assert_eq!(p.meta.category, "random");
@@ -155,7 +155,7 @@ mod tests {
     #[test]
     fn api_key_kosong_mengembalikan_error() {
         let mut c = ctx();
-        c.config = Arc::new(oktz_plugin_api::config::Runtime::default());
+        c.config = Arc::new(akzz_plugin_api::config::Runtime::default());
         let r = lahelu(c);
         assert!(text_of(&r).contains("API Key belum diset"));
         assert!(r.mutations().is_empty());

@@ -5,7 +5,7 @@
 //! terundi) dan cabang `catch` yang memanggil `te(m.prefix, m.command, m.pushName)` —
 //! handler Rust tidak bisa melempar, jadi tidak ada error yang perlu ditangkap.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 use crate::common::{jid_number, random_index};
 
@@ -78,7 +78,7 @@ pub fn siapa(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::Participant;
+    use akzz_plugin_api::Participant;
 
     fn ctx_of(command: &str, jids: &[&str]) -> Ctx {
         Ctx {
@@ -87,7 +87,7 @@ mod tests {
             sender: "628111@s.whatsapp.net".into(),
             chat: "120363@g.us".into(),
             is_group: true,
-            roster: oktz_plugin_api::registry::GroupRoster {
+            roster: akzz_plugin_api::registry::GroupRoster {
                 participants: jids
                     .iter()
                     .map(|j| Participant {
@@ -105,8 +105,8 @@ mod tests {
     /// `cantik`, `cupu`, `kaya`, `noob`, `pro` juga alias plugin `cek*`, tapi
     /// di versi awal command menang atas alias — persis
     /// di sini. Test tetap memanggil handler lewat `name` + `category`.
-    fn entry() -> &'static oktz_plugin_api::PluginEntry {
-        oktz_plugin_api::all_plugins()
+    fn entry() -> &'static akzz_plugin_api::PluginEntry {
+        akzz_plugin_api::all_plugins()
             .iter()
             .copied()
             .find(|e| e.meta.name == "bego" && e.meta.category == "fun")
@@ -179,7 +179,7 @@ mod tests {
         // `bego` tidak bentrok dengan plugin lain, jadi registry bisa
         // membuktikan registrasinya lewat `find`.
         assert_eq!(
-            oktz_plugin_api::find("bego").map(|p| p.meta.name.as_str()),
+            akzz_plugin_api::find("bego").map(|p| p.meta.name.as_str()),
             Some("bego")
         );
     }

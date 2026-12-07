@@ -21,10 +21,10 @@
 //! surat berita dari `getContextInfo` tidak ikut pada balasan cadangan
 //! gambar; mention pemicunya tetap dibawa.
 
-use oktz_plugin_api::registry::{
+use akzz_plugin_api::registry::{
     CardContext, CardHeader, CardLocation, CardQuote, InteractiveButton, MediaSource,
 };
-use oktz_plugin_api::{Ctx, PluginMeta, Reply, all_plugins, plugin};
+use akzz_plugin_api::{Ctx, PluginMeta, Reply, all_plugins, plugin};
 
 // --------------------------------------------------------------------------
 // Konstanta dari versi awal
@@ -477,7 +477,7 @@ fn konteks_varian_2(ctx: &Ctx) -> CardContext {
 fn thumbnail(ctx: &Ctx) -> Option<Vec<u8>> {
     let aset = ctx.config().assets.get("foto")?;
     let byte = ctx.berkas().baca(aset).ok()?;
-    oktz_plugin_api::gambar::sharp(&byte)
+    akzz_plugin_api::gambar::sharp(&byte)
         .ok()?
         .ubah_ukuran(300, 300)
         .ke_jpeg(80)
@@ -760,8 +760,8 @@ pub fn allmenu(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::berkas::{Berkas, BerkasPalsu};
-    use oktz_plugin_api::config::{Assets, BotInfo, Runtime, Saluran};
+    use akzz_plugin_api::berkas::{Berkas, BerkasPalsu};
+    use akzz_plugin_api::config::{Assets, BotInfo, Runtime, Saluran};
     use std::collections::BTreeMap;
     use std::sync::Arc;
 
@@ -779,7 +779,7 @@ mod tests {
     fn runtime() -> Runtime {
         Runtime {
             bot: BotInfo {
-                name: "Oktz Bot".into(),
+                name: "FazzProject Bot".into(),
                 version: "3.3.1".into(),
                 developer: "Zann".into(),
                 website: String::new(),
@@ -787,7 +787,7 @@ mod tests {
             assets: assets(),
             saluran: Saluran {
                 id: "120363411617217441@newsletter".into(),
-                name: "Join saluran resmi Oktz".into(),
+                name: "Join saluran resmi FazzProject".into(),
                 link: String::new(),
             },
             ..Runtime::default()
@@ -810,7 +810,7 @@ mod tests {
             command: "allmenu".into(),
             sender: SENDER.into(),
             chat: SENDER.into(),
-            push_name: "Oktz".into(),
+            push_name: "FazzProject".into(),
             is_owner: true,
             settings: serde_json::json!({ "allmenuVariant": variant }),
             config: Arc::new(runtime()),
@@ -834,7 +834,7 @@ mod tests {
             .to_string()
     }
 
-    fn kartu(r: &Reply) -> (&str, Option<&str>, &[oktz_plugin_api::kartu::Tombol]) {
+    fn kartu(r: &Reply) -> (&str, Option<&str>, &[akzz_plugin_api::kartu::Tombol]) {
         match r.without_mutations() {
             Reply::Interactive { kartu } => (
                 kartu.body.as_str(),
@@ -849,7 +849,7 @@ mod tests {
 
     #[test]
     fn meta_sama_dengan_js() {
-        let p = oktz_plugin_api::find("allmenu").unwrap();
+        let p = akzz_plugin_api::find("allmenu").unwrap();
         assert_eq!(p.meta.name, "allmenu");
         assert_eq!(
             p.meta.alias.iter().map(String::as_str).collect::<Vec<_>>(),
@@ -872,7 +872,7 @@ mod tests {
     fn setiap_alias_menunjuk_ke_allmenu() {
         for alias in ["fullmenu", "allcommand", "semua"] {
             let found =
-                oktz_plugin_api::find(alias).unwrap_or_else(|| panic!("alias {alias} hilang"));
+                akzz_plugin_api::find(alias).unwrap_or_else(|| panic!("alias {alias} hilang"));
             assert_eq!(found.meta.name, "allmenu", "alias {alias} salah resolve");
         }
     }
@@ -933,11 +933,11 @@ mod tests {
     fn teks_menu_memuat_blok_informasi_dan_kotak_kategori() {
         let t = teks(&allmenu(ctx(1)));
         assert!(t.contains("✦ *Informasi User*"), "{t}");
-        assert!(t.contains("• Nama   : Oktz"), "{t}");
+        assert!(t.contains("• Nama   : FazzProject"), "{t}");
         assert!(t.contains("• Status : Owner"), "{t}");
         assert!(t.contains("• Limit  : ∞ Unlimited"), "{t}");
         assert!(t.contains("✦ *Informasi Bot*"), "{t}");
-        assert!(t.contains("• Nama   : Oktz Bot"), "{t}");
+        assert!(t.contains("• Nama   : FazzProject Bot"), "{t}");
         assert!(t.contains(" fitur"), "{t}");
         assert!(t.contains("• Versi  : 3.3.1"), "{t}");
         assert!(t.contains(" WIB"), "{t}");
@@ -999,7 +999,7 @@ mod tests {
     fn varian_dua_membawa_header_gambar_footer_dan_tombol() {
         let r = allmenu(ctx(2));
         let (body, footer, buttons) = kartu(&r);
-        assert!(body.starts_with("> Halo *Oktz* 👋"), "{body}");
+        assert!(body.starts_with("> Halo *FazzProject* 👋"), "{body}");
         let footer = footer.expect("footer wajib ada");
         assert!(footer.contains("✦ *Informasi User*"), "{footer}");
         assert!(footer.contains("╭➤--「MAIN MENU 」"), "{footer}");
@@ -1013,7 +1013,7 @@ mod tests {
         };
         let header = kartu.header_card.as_ref().expect("header wajib ada");
         match header.media.as_ref().expect("media wajib ada") {
-            oktz_plugin_api::registry::CardMedia::Image { source } => {
+            akzz_plugin_api::registry::CardMedia::Image { source } => {
                 assert_eq!(source.label(), "path");
             }
             other => panic!("harus gambar, dapat {other:?}"),
@@ -1030,8 +1030,8 @@ mod tests {
         assert_eq!(context.mentioned, vec![SENDER.to_string()]);
         assert_eq!(context.participant.as_deref(), Some("0@s.whatsapp.net"));
         match context.quote.as_deref() {
-            Some(oktz_plugin_api::registry::CardQuote::Text(teks)) => {
-                assert_eq!(teks, "Oktz Bot");
+            Some(akzz_plugin_api::registry::CardQuote::Text(teks)) => {
+                assert_eq!(teks, "FazzProject Bot");
             }
             other => panic!("harus quote teks, dapat {other:?}"),
         }
@@ -1059,7 +1059,7 @@ mod tests {
         let header = kartu.header_card.as_ref().expect("header wajib ada");
         assert!(matches!(
             header.media.as_ref(),
-            Some(oktz_plugin_api::registry::CardMedia::Video { .. })
+            Some(akzz_plugin_api::registry::CardMedia::Video { .. })
         ));
         let params = kartu.params.as_ref().expect("params wajib ada");
         assert_eq!(
@@ -1083,7 +1083,7 @@ mod tests {
         assert_eq!(newsletter.jid, "120363411617217441@newsletter");
         assert_eq!(newsletter.server_message_id, 127);
         match context.quote.as_deref() {
-            Some(oktz_plugin_api::registry::CardQuote::Location { name, .. }) => {
+            Some(akzz_plugin_api::registry::CardQuote::Location { name, .. }) => {
                 // Jaringan gagal di test → teks cadangan open-meteo.
                 assert_eq!(name, "Cuaca tidak tersedia");
             }
@@ -1104,8 +1104,8 @@ mod tests {
         };
         let header = kartu.header_card.as_ref().expect("header wajib ada");
         match header.media.as_ref().expect("media wajib ada") {
-            oktz_plugin_api::registry::CardMedia::Location(loc) => {
-                assert_eq!(loc.name, "Oktz Bot");
+            akzz_plugin_api::registry::CardMedia::Location(loc) => {
+                assert_eq!(loc.name, "FazzProject Bot");
                 assert_eq!(loc.latitude, 0.0);
                 assert_eq!(loc.longitude, 0.0);
                 assert_eq!(loc.address.as_deref(), Some("Cuaca tidak tersedia"));
@@ -1196,7 +1196,7 @@ mod tests {
             .as_ref()
             .expect("surat berita wajib ada");
         assert_eq!(newsletter.jid, "120363411617217441@newsletter");
-        assert_eq!(newsletter.name, "Join saluran resmi Oktz");
+        assert_eq!(newsletter.name, "Join saluran resmi FazzProject");
         assert_eq!(newsletter.server_message_id, 127);
     }
 }

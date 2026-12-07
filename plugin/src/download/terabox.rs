@@ -1,6 +1,6 @@
 //! Unduh video/file dari TeraBox.
 
-use oktz_plugin_api::{Ctx, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, MediaSource, Reply, plugin};
 use serde_json::Value;
 
 use crate::common::scrub_nama_berkas;
@@ -134,7 +134,7 @@ pub fn terabox(ctx: Ctx) -> Reply {
         return Reply::text(help(&ctx.prefix)).with_reaction("❌");
     }
 
-    let hasil = match oktz_scraper::terabox::tera_box_dl(ctx.http.as_ref(), text) {
+    let hasil = match akzz_scraper::terabox::tera_box_dl(ctx.http.as_ref(), text) {
         Ok(data) => hasil_dari(&data),
         // Scraper tidak pernah melempar; cabang ini hanya jaga-jaga kalau suatu saat
         // badannya keluar dari `try` seperti di versi awal.
@@ -184,7 +184,7 @@ pub fn terabox(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpCall, HttpError, HttpGet, HttpMethod, HttpResponse, find};
+    use akzz_plugin_api::{HttpBody, HttpCall, HttpError, HttpGet, HttpMethod, HttpResponse, find};
     use std::sync::{Arc, Mutex};
 
     const SENDER: &str = "628111@s.whatsapp.net";

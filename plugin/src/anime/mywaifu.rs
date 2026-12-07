@@ -7,7 +7,7 @@
 //! `m.react('🕕')`/`'✅'`/`'❌'` → satu reaksi terakhir. `te(...)` →
 //! `crate::common::error_template(&ctx)`.
 
-use oktz_plugin_api::{Ctx, HttpCall, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, HttpCall, MediaSource, Reply, plugin};
 
 /// `https://api.nekosapi.com/v4/images/random` ( memakai
 /// `api.waifu.im` yang DNS-nya sudah mati sejak 2026-11-15).
@@ -124,7 +124,7 @@ pub fn mywaifu(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
     use std::sync::{Arc, Mutex};
 
     const ME: &str = "628111@s.whatsapp.net";
@@ -154,7 +154,7 @@ mod tests {
     impl HttpGet for Stub {
         fn get(&self, url: &str) -> Result<HttpResponse, HttpError> {
             if self.gagal {
-                return Err(oktz_plugin_api::HttpError {
+                return Err(akzz_plugin_api::HttpError {
                     message: "offline".into(),
                 });
             }
@@ -279,7 +279,7 @@ mod tests {
                 );
                 for (i, b) in balasan.iter().enumerate().skip(1) {
                     match b.media_source() {
-                        Some(oktz_plugin_api::MediaSource::Url { url, .. }) => {
+                        Some(akzz_plugin_api::MediaSource::Url { url, .. }) => {
                             assert_eq!(url, &format!("https://cdn/waifu-{}.jpg", i - 1));
                         }
                         other => panic!("elemen {i} harus image url, dapat {other:?}"),

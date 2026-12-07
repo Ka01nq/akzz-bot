@@ -1,6 +1,6 @@
 //! Lobi dungeon interaktif.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, answer_handler, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, answer_handler, plugin};
 use serde_json::{Value, json};
 
 /// `SESSION_TIMEOUT` — 5 menit.
@@ -519,7 +519,7 @@ mod tests {
             user_data: user,
             ..Default::default()
         };
-        (oktz_plugin_api::find("dungeon").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("dungeon").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -544,7 +544,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("dungeon").unwrap();
+        let p = akzz_plugin_api::find("dungeon").unwrap();
         assert_eq!(p.meta.name, "dungeon");
         assert_eq!(p.meta.alias, ["dg", "labirin"]);
         assert_eq!(p.meta.category, "game");
@@ -563,7 +563,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["dg", "labirin"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "dungeon");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "dungeon");
         }
     }
 

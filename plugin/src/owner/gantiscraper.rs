@@ -9,7 +9,7 @@
 //! `process.cwd()` di versi awal, jadi `./src/scraper` dan `./backup/scraper` punya padanan
 //! persis.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 /// Folder scraper.
 const SCRAPER_DIR: &str = "src/scraper";
@@ -258,8 +258,8 @@ pub fn gantiscraper(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::berkas::{Berkas, BerkasPalsu};
-    use oktz_plugin_api::find;
+    use akzz_plugin_api::berkas::{Berkas, BerkasPalsu};
+    use akzz_plugin_api::find;
     use std::sync::Arc;
 
     const ME: &str = "628111@s.whatsapp.net";
@@ -273,12 +273,12 @@ mod tests {
             prefix: ".".into(),
             command: "gantiscraper".into(),
             berkas,
-            quoted: quoted_text.map(|t| oktz_plugin_api::QuotedMessage {
+            quoted: quoted_text.map(|t| akzz_plugin_api::QuotedMessage {
                 id: "Q1".into(),
                 sender: ME.into(),
                 chat: ME.into(),
                 text: t.into(),
-                kind: oktz_plugin_api::QuotedKind::Text,
+                kind: akzz_plugin_api::QuotedKind::Text,
                 mimetype: None,
                 file_name: None,
                 from_me: false,

@@ -1,6 +1,6 @@
 //! Simpan `botRules` dari teks atau reply.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 
 /// `m.text?.trim() || m.quoted?.body || m.quoted?.text || ''` — `QuotedMessage`
 /// tidak punya `body` (itu sisa key Baileys lama), jadi yang dipakai `text`.
@@ -59,8 +59,8 @@ pub fn setrules(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::QuotedKind;
-    use oktz_plugin_api::QuotedMessage;
+    use akzz_plugin_api::QuotedKind;
+    use akzz_plugin_api::QuotedMessage;
     use serde_json::Value;
 
     fn quoted_with(text: &str) -> QuotedMessage {
@@ -88,7 +88,7 @@ mod tests {
             quoted: quoted.map(quoted_with),
             ..Default::default()
         };
-        (oktz_plugin_api::find("setrules").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("setrules").unwrap().handler)(ctx)
     }
 
     fn written(r: &Reply) -> Option<Value> {
@@ -100,7 +100,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("setrules").unwrap();
+        let p = akzz_plugin_api::find("setrules").unwrap();
         assert_eq!(p.meta.name, "setrules");
         assert_eq!(p.meta.alias, ["setbotrules", "setaturanbot"]);
         assert_eq!(p.meta.category, "owner");
@@ -119,7 +119,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["setbotrules", "setaturanbot"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "setrules");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "setrules");
         }
     }
 

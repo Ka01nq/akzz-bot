@@ -5,7 +5,7 @@
 //! pemeriksaan `user.isPremium` yang tersisa — user premium yang secondhand diabaikan, dan
 //! angka koinnya tidak terpakai.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 
 const PRICE: i64 = 3000;
 
@@ -163,7 +163,7 @@ mod tests {
             user_data: user,
             ..Default::default()
         };
-        (oktz_plugin_api::find("buyfitur").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("buyfitur").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> String {
@@ -186,7 +186,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("buyfitur").unwrap();
+        let p = akzz_plugin_api::find("buyfitur").unwrap();
         assert_eq!(p.meta.name, "buyfitur");
         assert_eq!(p.meta.alias, ["belifitur", "purchasefeature", "buyfeature"]);
         assert_eq!(p.meta.category, "user");
@@ -206,7 +206,7 @@ mod tests {
     fn all_three_aliases_resolve_back_to_this_plugin() {
         for a in ["belifitur", "purchasefeature", "buyfeature"] {
             assert_eq!(
-                oktz_plugin_api::find(a).map(|p| p.meta.name.as_str()),
+                akzz_plugin_api::find(a).map(|p| p.meta.name.as_str()),
                 Some("buyfitur")
             );
         }

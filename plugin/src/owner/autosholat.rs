@@ -2,7 +2,7 @@
 //!
 //! `Keterbatasan:`
 
-use oktz_plugin_api::{Ctx, HttpError, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, HttpError, Mutation, Reply, plugin};
 use serde_json::Value;
 
 use crate::common::{jakarta_parts, js_truthy, js_truthy_value, now_ms, pad2, parse_int};
@@ -354,20 +354,20 @@ mod tests {
     }
 
     fn run(args: &[&str]) -> Reply {
-        (oktz_plugin_api::find("autosholat").unwrap().handler)(ctx_for(args, false))
+        (akzz_plugin_api::find("autosholat").unwrap().handler)(ctx_for(args, false))
     }
 
     fn run_group(args: &[&str], group_data: Value, settings: Value) -> Reply {
         let mut ctx = ctx_for(args, true);
         ctx.group_data = group_data;
         ctx.settings = settings;
-        (oktz_plugin_api::find("autosholat").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("autosholat").unwrap().handler)(ctx)
     }
 
     fn run_with(args: &[&str], settings: Value) -> Reply {
         let mut ctx = ctx_for(args, false);
         ctx.settings = settings;
-        (oktz_plugin_api::find("autosholat").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("autosholat").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -402,7 +402,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("autosholat").unwrap();
+        let p = akzz_plugin_api::find("autosholat").unwrap();
         assert_eq!(p.meta.name, "autosholat");
         assert_eq!(p.meta.alias, ["autoadzan"]);
         assert_eq!(p.meta.category, "owner");
@@ -422,7 +422,7 @@ mod tests {
     #[test]
     fn the_alias_resolves_to_this_plugin() {
         assert_eq!(
-            oktz_plugin_api::find("autoadzan").unwrap().meta.name,
+            akzz_plugin_api::find("autoadzan").unwrap().meta.name,
             "autosholat"
         );
     }

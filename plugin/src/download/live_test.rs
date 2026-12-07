@@ -1,6 +1,6 @@
 //! Klien HTTP dan(assert) kecil khusus uji jaringan downloader.
 
-use oktz_plugin_api::{
+use akzz_plugin_api::{
     Ctx, HttpBody, HttpCall, HttpError, HttpGet, HttpMethod, HttpResponse, MultipartPart, Reply,
 };
 use serde_json::Value;
@@ -244,7 +244,7 @@ fn parse_headers(path: &Path) -> Vec<(String, String)> {
 fn temp_path(label: &str, extension: &str) -> PathBuf {
     let id = TEMP_ID.fetch_add(1, Ordering::Relaxed);
     std::env::temp_dir().join(format!(
-        "oktz-downloader-{label}-{}-{id}.{extension}",
+        "akzz-downloader-{label}-{}-{id}.{extension}",
         std::process::id()
     ))
 }

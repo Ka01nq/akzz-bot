@@ -1,5 +1,5 @@
 use crate::common::{tanya_plugin, tanya_reply};
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 pub(crate) const HARUSKAH: [&str; 20] = [
     "Ya, harus!",
@@ -41,7 +41,7 @@ tanya_plugin!(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::find;
+    use akzz_plugin_api::find;
 
     const SENDER: &str = "628111@s.whatsapp.net";
 

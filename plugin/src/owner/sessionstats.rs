@@ -2,10 +2,10 @@
 //!
 //! `Keterbatasan:` `sessionKeyStats()` membaca tabel `session_keys` Turso — tabel auth
 //! state Baileys. `Ctx` hanya membawa `sessions` (peta in-memory untuk state antarm
-//! plugin), bukan auth state, dan tidak ada API Turso di `oktz-plugin-api`. Jadi cabang
+//! plugin), bukan auth state, dan tidak ada API Turso di `akzz-plugin-api`. Jadi cabang
 //! "ada key" tidak punya padanan dan yang bisa ditampilkan adalah cabang "tidak ada key".
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 /// `fmtSize(bytes)`.
 #[allow(dead_code)] // padanan JS `fmtSize`; dipakai dari test saja
@@ -50,7 +50,7 @@ pub fn sessionstats(_ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::find;
+    use akzz_plugin_api::find;
 
     #[test]
     fn terdaftar_dengan_meta_js() {

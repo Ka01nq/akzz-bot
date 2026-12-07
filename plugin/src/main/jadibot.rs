@@ -1,9 +1,9 @@
-use oktz_plugin_api::registry::InteractiveButton;
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::registry::InteractiveButton;
+use akzz_plugin_api::{Ctx, Reply, plugin};
 use std::sync::Arc;
 
 fn kode_pairing() -> String {
-    if let Ok(c) = std::env::var("OKTZ_PAIRING_CODE")
+    if let Ok(c) = std::env::var("AKZZ_PAIRING_CODE")
         && c.len() == 8
         && c.chars().all(|ch| ch.is_ascii_alphanumeric())
     {
@@ -155,7 +155,7 @@ mod tests {
 
     #[test]
     fn meta_premium_dan_cooldown_panjang() {
-        let p = oktz_plugin_api::find("jadibot").unwrap();
+        let p = akzz_plugin_api::find("jadibot").unwrap();
         assert_eq!(p.meta.name, "jadibot");
         assert_eq!(p.meta.category, "main");
         assert_eq!(p.meta.cooldown, 600);
@@ -176,7 +176,7 @@ mod tests {
         assert_eq!(calls[0].1, "628111");
         assert_eq!(calls[0].2.len(), 8);
 
-        assert!(teks(&r).contains("OKTZZLAH"));
+        assert!(teks(&r).contains("FAZZPROJ"));
         assert!(sock.terkirim.lock().unwrap().is_empty());
     }
 
@@ -194,10 +194,10 @@ mod tests {
         let terkirim = sock.terkirim.lock().unwrap();
         assert_eq!(terkirim.len(), 1);
         assert_eq!(terkirim[0].0, "6282@s.whatsapp.net");
-        assert!(terkirim[0].1.contains("OKTZZLAH"));
+        assert!(terkirim[0].1.contains("FAZZPROJ"));
 
         assert!(teks(&r).contains("6282"));
-        assert!(!teks(&r).contains("OKTZZLAH"));
+        assert!(!teks(&r).contains("FAZZPROJ"));
     }
 
     fn tombol_batal(r: &Reply) -> (String, String) {
@@ -239,7 +239,7 @@ mod tests {
     fn target_reply_tanpa_kode_dan_ada_tombol() {
         let api = Arc::new(StubJadibot::default());
         let r = jadibot(ctx(&["6282"], api, Arc::new(StubSock::default())));
-        assert!(!teks(&r).contains("OKTZZLAH"));
+        assert!(!teks(&r).contains("FAZZPROJ"));
         assert_eq!(
             tombol_batal(&r),
             ("Batalkan".into(), ".bataljadibot 6282".into())
@@ -254,7 +254,7 @@ mod tests {
             ..Default::default()
         });
         let r = jadibot(ctx(&["6282"], api, sock));
-        assert!(!teks(&r).contains("OKTZZLAH"));
+        assert!(!teks(&r).contains("FAZZPROJ"));
         assert_eq!(
             tombol_batal(&r),
             ("Batalkan".into(), ".bataljadibot 6282".into())

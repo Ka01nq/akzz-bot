@@ -1,7 +1,7 @@
 //! Hapus server (+ user) Pterodactyl.
 //!
 //! `Keterbatasan:` `config.pterodactyl.server1..3` TIDAK ada di
-//! `oktz_plugin_api::config::Runtime`, dan `Ctx::config()` read-only. Mengikuti pola
+//! `akzz_plugin_api::config::Runtime`, dan `Ctx::config()` read-only. Mengikuti pola
 //! `cpanel.rs`, nilai `domain`/`apikey` di-hardcode yang memang kosong untuk ketiga server
 //! — jadi cabang `validateServerConfig` selalu menemukan `['domain', 'apikey (PTLA)']` dan
 //! handler berakhir di kartu "sᴇʀᴠᴇʀ sX ʙᴇʟᴜᴍ ᴋᴏɴꜰɪɢ", persis perilaku produksi versi awal.
@@ -10,7 +10,7 @@
 //! konfigurasi kosong jalur itu tidak terjangkau, dan test menjangkau lewat
 //! `run_dengan_konfigurasi` dengan config palsu.
 
-use oktz_plugin_api::{Ctx, HttpCall, Reply, plugin};
+use akzz_plugin_api::{Ctx, HttpCall, Reply, plugin};
 
 use crate::common::error_template;
 
@@ -222,7 +222,7 @@ fn alur_hapus(
 
     let req = headers(
         HttpCall::new(
-            oktz_plugin_api::HttpMethod::Delete,
+            akzz_plugin_api::HttpMethod::Delete,
             format!("{domain}/api/application/servers/{server_id}"),
         ),
         apikey,
@@ -238,7 +238,7 @@ fn alur_hapus(
         if let Some(username) = username.filter(|_| !is_user_admin) {
             let req = headers(
                 HttpCall::new(
-                    oktz_plugin_api::HttpMethod::Delete,
+                    akzz_plugin_api::HttpMethod::Delete,
                     format!("{domain}/api/application/users/{user_id}"),
                 ),
                 apikey,
@@ -265,7 +265,7 @@ fn alur_hapus(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::find;
+    use akzz_plugin_api::find;
 
     fn ctx(command: &str, args: &[&str]) -> Ctx {
         Ctx {

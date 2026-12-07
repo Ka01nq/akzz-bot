@@ -3,7 +3,7 @@
 //! `Keterbatasan:` reaksi hilang sebagian. versi awal bereaksi `🕕`, lalu `✅` atau `❌`;
 //! `Reply::Reaction` hanya bisa membawa satu emoji, jadi hanya reaksi terakhir yang ikut.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 use serde_json::Value;
 
 use crate::common::js_truthy_value;
@@ -231,7 +231,7 @@ mod tests {
             chat: "628111@s.whatsapp.net".into(),
             ..Default::default()
         };
-        (oktz_plugin_api::find("livescore").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("livescore").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -251,7 +251,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("livescore").unwrap();
+        let p = akzz_plugin_api::find("livescore").unwrap();
         assert_eq!(p.meta.name, "livescore");
         assert_eq!(p.meta.alias, ["skorbola", "livebola", "skor"]);
         assert_eq!(p.meta.category, "info");
@@ -269,7 +269,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_here() {
         for a in ["skorbola", "livebola", "skor"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "livescore");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "livescore");
         }
     }
 

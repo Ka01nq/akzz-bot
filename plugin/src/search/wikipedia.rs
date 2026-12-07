@@ -2,7 +2,7 @@
 //!
 //! `Keterbatasan:` versi awal memakai `cheerio` untuk parse halaman artikel Wikipedia
 //! (`#firstHeading`, `.tagline`, `.mw-parser-output > section`, `.infobox tr`,
-//! `.mw-parser-output img`). `oktz-plugins` tidak punya parser HTML, jadi semua dipakai
+//! `.mw-parser-output img`). `akzz-plugins` tidak punya parser HTML, jadi semua dipakai
 //! manual di bawah. Elemen yang di-remove di versi awal (`script`, `style`, `.infobox` dll)
 //! dilewati saat ekstraksi teks.
 //!
@@ -12,7 +12,7 @@
 //! `Keterbatasan:` `sock.sendMessage({ image, caption })` menjadi
 //! `Reply::image(MediaSource::Url)` dengan caption.
 
-use oktz_plugin_api::{Ctx, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, MediaSource, Reply, plugin};
 use serde_json::Value;
 
 const LIMIT: usize = 5;
@@ -36,7 +36,7 @@ struct Article {
 
 /// `searchWikipedia` — panggil Wikipedia API.
 fn search_wikipedia(
-    http: &dyn oktz_plugin_api::HttpGet,
+    http: &dyn akzz_plugin_api::HttpGet,
     query: &str,
 ) -> Result<SearchResult, String> {
     let url = format!(
@@ -58,7 +58,7 @@ fn search_wikipedia(
 }
 
 /// `getFullArticle` — ambil halaman artikel dan parse.
-fn get_full_article(http: &dyn oktz_plugin_api::HttpGet, title: &str) -> Result<Article, String> {
+fn get_full_article(http: &dyn akzz_plugin_api::HttpGet, title: &str) -> Result<Article, String> {
     let page_path = format!("/wiki/{}", encode_uri_component(&title.replace(' ', "_")));
     let page_url = format!("{BASE}{page_path}");
     let res = http
@@ -545,7 +545,7 @@ pub fn wikipedia(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
     use std::sync::{Arc, Mutex};
 
     const SENDER: &str = "628111@s.whatsapp.net";
@@ -583,7 +583,7 @@ mod tests {
                     },
                     headers: Vec::new(),
                 }),
-                None => Err(oktz_plugin_api::HttpError {
+                None => Err(akzz_plugin_api::HttpError {
                     message: "offline".into(),
                 }),
             }

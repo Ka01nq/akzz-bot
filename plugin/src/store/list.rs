@@ -1,7 +1,7 @@
 //! `db.setting('storeLists')` (daftar info toko).
 
-use oktz_plugin_api::registry::MediaSource;
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::registry::MediaSource;
+use akzz_plugin_api::{Ctx, Reply, plugin};
 use serde_json::Value;
 
 const EMPTY: &str = "📋 *Belum Ada Informasi Toko*\n\nSaat ini belum ada informasi yang ditambahkan oleh admin 😔\n\nSilakan cek kembali nanti atau hubungi admin untuk informasi lebih lanjut.\n\n_Terima kasih atas ketertarikan Anda_ 🙏";
@@ -129,7 +129,7 @@ mod tests {
             settings,
             ..Default::default()
         };
-        (oktz_plugin_api::find("list").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("list").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -138,7 +138,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("list").unwrap();
+        let p = akzz_plugin_api::find("list").unwrap();
         assert_eq!(p.meta.name, "list");
         assert_eq!(p.meta.alias, ["liststore", "daftar", "info"]);
         assert_eq!(p.meta.category, "store");
@@ -154,12 +154,12 @@ mod tests {
     #[test]
     fn aliases_resolve() {
         for a in ["liststore", "info"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "list");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "list");
         }
         // `daftar` bentrok di versi awal: alias di sini, tapi memakai
         // kunci yang sama sebagai command. `getPlugin` versi awal mengutamakan
         // `commands` atas `aliases`, jadi `daftar` memang milik plugin itu.
-        assert_eq!(oktz_plugin_api::find("daftar").unwrap().meta.name, "daftar");
+        assert_eq!(akzz_plugin_api::find("daftar").unwrap().meta.name, "daftar");
     }
 
     #[test]

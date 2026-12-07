@@ -1,6 +1,6 @@
 //! `goodbyeMsg` + `goodbye: true` + `leave: true`.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 
 pub(crate) fn usage(prefix: &str) -> String {
     format!(
@@ -77,7 +77,7 @@ mod tests {
             group_data: group,
             ..Default::default()
         };
-        (oktz_plugin_api::find("setgoodbye").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("setgoodbye").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -97,7 +97,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("setgoodbye").unwrap();
+        let p = akzz_plugin_api::find("setgoodbye").unwrap();
         assert_eq!(p.meta.name, "setgoodbye");
         assert_eq!(p.meta.alias, ["customgoodbye"]);
         assert_eq!(p.meta.category, "group");
@@ -113,7 +113,7 @@ mod tests {
     #[test]
     fn the_alias_resolves_back_to_this_plugin() {
         assert_eq!(
-            oktz_plugin_api::find("customgoodbye").unwrap().meta.name,
+            akzz_plugin_api::find("customgoodbye").unwrap().meta.name,
             "setgoodbye"
         );
     }
@@ -172,7 +172,7 @@ mod tests {
         // Nama pasangannya ada di modul sendiri; alias plugin ini tidak boleh
         // ikut mengarah ke sini.
         assert!(
-            !oktz_plugin_api::find("setgoodbye")
+            !akzz_plugin_api::find("setgoodbye")
                 .unwrap()
                 .meta
                 .matches("delgoodbye")

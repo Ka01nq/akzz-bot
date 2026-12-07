@@ -1,6 +1,6 @@
 //! Ubah foto menjadi suasana pulau tropis lewat
 
-use oktz_plugin_api::{Ctx, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, MediaSource, Reply, plugin};
 
 const PROMPT: &str = "Transform this image into a tropical island scene. \n\
 Place the subject in a beautiful island environment with clear blue ocean, palm trees, and warm sunlight. \n\
@@ -41,10 +41,10 @@ fn ambil_buffer(ctx: &Ctx) -> Option<Vec<u8>> {
     is_bot_admin = false
 )]
 pub fn toisland(ctx: Ctx) -> Reply {
-    let is_image = ctx.is_media_kind(oktz_plugin_api::IncomingKind::Image)
+    let is_image = ctx.is_media_kind(akzz_plugin_api::IncomingKind::Image)
         || ctx
             .quoted()
-            .is_some_and(|q| matches!(q.kind, oktz_plugin_api::QuotedKind::Image));
+            .is_some_and(|q| matches!(q.kind, akzz_plugin_api::QuotedKind::Image));
 
     if !is_image {
         return Reply::text(help(&ctx.prefix));
@@ -63,7 +63,7 @@ pub fn toisland(ctx: Ctx) -> Reply {
         ]);
     };
 
-    match oktz_scraper::seaart::live3d(ctx.http.as_ref(), &buffer, PROMPT) {
+    match akzz_scraper::seaart::live3d(ctx.http.as_ref(), &buffer, PROMPT) {
         Ok(gambar) => Reply::sequence(vec![
             jam(),
             Reply::None.with_reaction("✅"),
@@ -80,7 +80,7 @@ pub fn toisland(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{
+    use akzz_plugin_api::{
         HttpBody, HttpCall, HttpError, HttpGet, HttpResponse, IncomingKind, IncomingMedia,
         MediaError, MediaFetch, MediaOrigin, QuotedKind, QuotedMessage,
     };

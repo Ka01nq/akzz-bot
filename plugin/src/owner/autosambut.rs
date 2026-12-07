@@ -6,7 +6,7 @@
 //! berlaku untuk grup ini saja. Tambahkan `all_group_jids: Vec<String>` ke `Ctx` kalau
 //! router mau keduanya.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 use serde_json::Value;
 
 use crate::common::{js_truthy, js_truthy_value, parse_int, string_list};
@@ -335,7 +335,7 @@ mod tests {
             group_data: group,
             ..Default::default()
         };
-        (oktz_plugin_api::find("autosambut").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("autosambut").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -368,7 +368,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("autosambut").unwrap();
+        let p = akzz_plugin_api::find("autosambut").unwrap();
         assert_eq!(p.meta.name, "autosambut");
         assert_eq!(p.meta.alias, ["sambutowner"]);
         assert_eq!(p.meta.category, "group");
@@ -387,7 +387,7 @@ mod tests {
     #[test]
     fn alias_resolves() {
         assert_eq!(
-            oktz_plugin_api::find("sambutowner").unwrap().meta.name,
+            akzz_plugin_api::find("sambutowner").unwrap().meta.name,
             "autosambut"
         );
     }

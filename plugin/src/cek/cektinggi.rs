@@ -1,7 +1,7 @@
 //! Cek tinggi badan random.
 
 use crate::common::{num_and_self, roll};
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 /// `floor(rand * 50) + 150` -> 150..=199, yaitu rentang Rust `150..200`.
 pub(crate) fn tinggi_cm() -> u32 {
@@ -64,7 +64,7 @@ pub fn cektinggi(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::find;
+    use akzz_plugin_api::find;
 
     /// Tier — urutan dari ambang tertinggi.
     const TIERS: [&str; 5] = [

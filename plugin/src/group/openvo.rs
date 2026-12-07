@@ -5,7 +5,7 @@
 //! (`:78`) tidak ada di API plugin. Jadi media yang dikenali (image/video/audio) berakhir
 //! tanpa balasan apa pun — bukan video yang dikirim.
 
-use oktz_plugin_api::{Ctx, QuotedKind, Reply, plugin};
+use akzz_plugin_api::{Ctx, QuotedKind, Reply, plugin};
 
 /// `type.includes('image'|'video'|'audio')` pada kunci
 /// pesan, bukan pada nama enum. `wire_type()` mengembalikan nama itu.
@@ -66,8 +66,8 @@ pub fn openvo(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::QuotedMessage;
-    use oktz_plugin_api::find;
+    use akzz_plugin_api::QuotedMessage;
+    use akzz_plugin_api::find;
 
     fn ctx_with(kind: Option<QuotedKind>) -> Ctx {
         Ctx {

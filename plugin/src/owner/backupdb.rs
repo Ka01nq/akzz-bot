@@ -7,7 +7,7 @@
 //! murni string. Balasan kedua (size/files/schema) butuh hasil `sendStoreBackup` yang tidak
 //! ada.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 /// Isi backup yang-git, urutan persis seperti.
 pub(crate) const BACKUP_CONTENTS: [&str; 6] = [
@@ -57,7 +57,7 @@ pub fn backupdb(_ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::find;
+    use akzz_plugin_api::find;
 
     fn run() -> String {
         (find("backupdb").unwrap().handler)(Ctx {

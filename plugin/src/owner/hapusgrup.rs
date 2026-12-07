@@ -1,6 +1,6 @@
 //! Keluar dari grup / hapus grup.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 /// Kartu pakai saat tidak ada argumen dan bukan di grup, atau JID tidak valid.
 fn help() -> String {
@@ -153,7 +153,7 @@ mod tests {
     fn terdaftar_dengan_semua_kunci_js() {
         // versi awal `name: ['hapusgrup', 'deletegrup', 'delgrup']` — entri kedua
         // ketiga masuk `commands`, `alias` versi awal kosong.
-        let p = oktz_plugin_api::find("hapusgrup").expect("hapusgrup terdaftar");
+        let p = akzz_plugin_api::find("hapusgrup").expect("hapusgrup terdaftar");
         assert_eq!(p.meta.name, "hapusgrup");
         assert_eq!(p.meta.commands, ["deletegrup", "delgrup"]);
         assert!(p.meta.alias.is_empty());
@@ -163,7 +163,7 @@ mod tests {
         assert!(p.meta.is_owner);
         for kunci in ["hapusgrup", "deletegrup", "delgrup"] {
             assert_eq!(
-                oktz_plugin_api::find(kunci).unwrap().meta.name,
+                akzz_plugin_api::find(kunci).unwrap().meta.name,
                 "hapusgrup",
                 "kunci {kunci} harus resolve ke hapusgrup"
             );

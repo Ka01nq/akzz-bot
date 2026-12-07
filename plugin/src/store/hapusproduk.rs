@@ -1,6 +1,6 @@
 //! Hapus satu produk dari `storeProducts`.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 
 use crate::store::liststok::{is_fisik, stock_display};
 use crate::tools::kalkulatormbg::thousands_id;
@@ -118,7 +118,7 @@ mod tests {
             settings,
             ..Default::default()
         };
-        (oktz_plugin_api::find("hapusproduk").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("hapusproduk").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -146,7 +146,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("hapusproduk").unwrap();
+        let p = akzz_plugin_api::find("hapusproduk").unwrap();
         assert_eq!(p.meta.name, "hapusproduk");
         assert_eq!(p.meta.alias, ["delproduk", "delproduct", "deleteproduk"]);
         assert_eq!(p.meta.category, "store");
@@ -162,7 +162,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["delproduk", "delproduct", "deleteproduk"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "hapusproduk");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "hapusproduk");
         }
     }
 

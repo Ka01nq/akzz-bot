@@ -5,7 +5,7 @@
 //! visual sama seperti versi awal yang juga memakai `gifPlayback: true`). Upgrade path:
 //! tambah flag `ptv` di `Reply::Video` + wire `videoNote`.
 
-use oktz_plugin_api::{Ctx, IncomingKind, MediaOrigin, Reply, plugin};
+use akzz_plugin_api::{Ctx, IncomingKind, MediaOrigin, Reply, plugin};
 
 fn usage(prefix: &str) -> String {
     let prefix = if prefix.is_empty() { "." } else { prefix };
@@ -36,7 +36,7 @@ pub fn ptv(ctx: Ctx) -> Reply {
     // Sumber: quoted video dulu (versi awal `m.quoted.isVideo`), lalu video pada pesan
     // pemicu (versi awal `m.isVideo`).
     let (asal, label) = match (&ctx.quoted, &ctx.media) {
-        (Some(q), _) if q.kind == oktz_plugin_api::QuotedKind::Video => {
+        (Some(q), _) if q.kind == akzz_plugin_api::QuotedKind::Video => {
             (MediaOrigin::Quoted, "quoted")
         }
         (None, Some(m)) if matches!(m.kind, IncomingKind::Video) => (MediaOrigin::Trigger, "pesan"),
@@ -53,7 +53,7 @@ pub fn ptv(ctx: Ctx) -> Reply {
     }
 
     Reply::video_gif(
-        oktz_plugin_api::MediaSource::bytes(buffer).with_mimetype("video/mp4"),
+        akzz_plugin_api::MediaSource::bytes(buffer).with_mimetype("video/mp4"),
         "",
     )
     .with_reaction("✅")
@@ -62,7 +62,7 @@ pub fn ptv(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{
+    use akzz_plugin_api::{
         IncomingMedia, MediaError, MediaFetch, QuotedKind, QuotedMessage, Reply as R,
     };
     use std::sync::{Arc, Mutex};
@@ -133,12 +133,12 @@ mod tests {
     }
 
     fn run(ctx: Ctx) -> R {
-        (oktz_plugin_api::find("ptv").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("ptv").unwrap().handler)(ctx)
     }
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("ptv").unwrap();
+        let p = akzz_plugin_api::find("ptv").unwrap();
         assert_eq!(p.meta.name, "ptv");
         assert_eq!(p.meta.alias, ["pvideo", "circlevideo"]);
         assert_eq!(p.meta.category, "tools");
@@ -163,7 +163,7 @@ mod tests {
         assert_eq!(*stub.unduhan.lock().unwrap(), vec![MediaOrigin::Quoted]);
         match payload(&r) {
             R::Video {
-                media: Some(oktz_plugin_api::MediaSource::Bytes { data, mimetype }),
+                media: Some(akzz_plugin_api::MediaSource::Bytes { data, mimetype }),
                 caption,
                 gif_playback: true,
                 ..

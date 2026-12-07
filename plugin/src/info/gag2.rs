@@ -1,6 +1,6 @@
 //! Cek stock Grow a Garden dengan fitur watch.
 
-use oktz_plugin_api::{Ctx, HttpCall, Reply, plugin};
+use akzz_plugin_api::{Ctx, HttpCall, Reply, plugin};
 use serde_json::Value;
 
 const API: &str = "https://api.rifkyshre.biz.id";
@@ -109,7 +109,7 @@ fn format_stock(d: &Value) -> String {
     lines.join("\n")
 }
 
-fn gag2_fetch(http: &dyn oktz_plugin_api::HttpGet) -> Result<Value, String> {
+fn gag2_fetch(http: &dyn akzz_plugin_api::HttpGet) -> Result<Value, String> {
     let url = format!("{API}{ROUTE}");
     let res = http
         .call(
@@ -177,7 +177,7 @@ pub fn gag2(ctx: Ctx) -> Reply {
 mod tests {
     use super::*;
 
-    use oktz_plugin_api::{HttpBody, HttpError, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpResponse};
     use std::sync::Arc;
 
     #[derive(Debug)]
@@ -212,7 +212,7 @@ mod tests {
         }
     }
 
-    impl oktz_plugin_api::HttpGet for Stub {
+    impl akzz_plugin_api::HttpGet for Stub {
         fn get(&self, _url: &str) -> Result<HttpResponse, HttpError> {
             Ok(HttpResponse {
                 status: 200,
@@ -260,7 +260,7 @@ mod tests {
 
     #[test]
     fn meta_sama_dengan_js() {
-        let p = oktz_plugin_api::find("gag2").unwrap();
+        let p = akzz_plugin_api::find("gag2").unwrap();
         assert_eq!(p.meta.name, "gag2");
         assert_eq!(p.meta.alias, ["growagarden2"]);
         assert_eq!(p.meta.category, "info");
@@ -272,7 +272,7 @@ mod tests {
     #[test]
     fn alias_growagarden2_menunjuk_ke_gag2() {
         assert_eq!(
-            oktz_plugin_api::find("growagarden2").unwrap().meta.name,
+            akzz_plugin_api::find("growagarden2").unwrap().meta.name,
             "gag2"
         );
     }

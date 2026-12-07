@@ -1,6 +1,6 @@
 //! Hapus saluran/newsletter.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 /// Teks bantuan, sama persis dengan versi awal.
 fn bantuan() -> String {
@@ -68,7 +68,7 @@ mod tests {
 
     #[test]
     fn meta_sama_dengan_js() {
-        let p = oktz_plugin_api::find("hapussaluran").unwrap();
+        let p = akzz_plugin_api::find("hapussaluran").unwrap();
         assert_eq!(p.meta.name, "hapussaluran");
         assert_eq!(p.meta.commands, ["deletesaluran", "deletenewsletter"]);
         assert!(p.meta.alias.is_empty(), "alias JS: []");

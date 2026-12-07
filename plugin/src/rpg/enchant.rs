@@ -1,6 +1,6 @@
 //! Naikkan level enchant sebuah barang.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 use serde_json::{Map, Value};
 
 use crate::rpg::heal::{apply_exp, inventory_map, math_random, or_default, rpg_map};
@@ -180,7 +180,7 @@ mod tests {
             user_data: user,
             ..Default::default()
         };
-        (oktz_plugin_api::find("enchant").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("enchant").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -200,7 +200,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("enchant").unwrap();
+        let p = akzz_plugin_api::find("enchant").unwrap();
         assert_eq!(p.meta.name, "enchant");
         assert_eq!(p.meta.alias, ["upgrade", "tingkatkan"]);
         assert_eq!(p.meta.category, "rpg");
@@ -215,7 +215,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["upgrade", "tingkatkan"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "enchant");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "enchant");
         }
     }
 

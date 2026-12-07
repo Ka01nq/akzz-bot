@@ -5,7 +5,7 @@
 //! `phisingataubukan` (`with_reaction` hanya satu emoji). Saat `contextInfo` tersedia di
 //! `Reply`, pasang ulang.
 
-use oktz_plugin_api::{Ctx, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, MediaSource, Reply, plugin};
 use serde_json::Value;
 
 use crate::tools::phisingataubukan::encode_uri_component;
@@ -88,7 +88,7 @@ pub fn emojitoanimasi(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
     use std::sync::{Arc, Mutex};
 
     /// Stub dengan antrean respons: panggilan pertama JSON, berikutnya byte.
@@ -137,7 +137,7 @@ mod tests {
                     },
                     headers: vec![],
                 }),
-                Err(()) => Err(oktz_plugin_api::HttpError {
+                Err(()) => Err(akzz_plugin_api::HttpError {
                     message: "offline".into(),
                 }),
             }
@@ -188,7 +188,7 @@ mod tests {
 
     #[test]
     fn meta_dan_alias() {
-        let p = oktz_plugin_api::find("emojitoanimasi").unwrap();
+        let p = akzz_plugin_api::find("emojitoanimasi").unwrap();
         assert_eq!(p.meta.name, "emojitoanimasi");
         assert_eq!(p.meta.alias, ["emoji2sticker", "emojisticker", "e2s"]);
         assert_eq!(p.meta.category, "tools");

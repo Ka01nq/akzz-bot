@@ -1,6 +1,6 @@
 //! Kelola permintaan masuk grup (accept/reject).
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 /// Teks bantuan.
 fn help_text(prefix: &str) -> String {
@@ -45,7 +45,7 @@ pub fn acc(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::find;
+    use akzz_plugin_api::find;
 
     fn run(args: &[&str], prefix: &str) -> Reply {
         let ctx = Ctx {

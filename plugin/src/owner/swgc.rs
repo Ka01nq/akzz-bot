@@ -9,8 +9,8 @@
 //! `swgc:pending:<sender>`; media disimpan ke `temp/swgc_<ts>.<ext>` — padanan persis dari
 //! `tempFile` versi awal.
 
-use oktz_plugin_api::registry::{CardContext, CardList, CardRow, CardSection, InteractiveButton};
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::registry::{CardContext, CardList, CardRow, CardSection, InteractiveButton};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 use serde_json::Value;
 
 /// Prefix key session pending (`pendingSwgc`).
@@ -218,11 +218,11 @@ fn jenis_dari_quoted(ctx: &Ctx) -> String {
 
 /// `m.isImage / m.isVideo / m.isAudio`.
 fn jenis_dari_trigger(ctx: &Ctx) -> String {
-    if ctx.is_media_kind(oktz_plugin_api::IncomingKind::Image) {
+    if ctx.is_media_kind(akzz_plugin_api::IncomingKind::Image) {
         "image".into()
-    } else if ctx.is_media_kind(oktz_plugin_api::IncomingKind::Video) {
+    } else if ctx.is_media_kind(akzz_plugin_api::IncomingKind::Video) {
         "video".into()
-    } else if ctx.is_media_kind(oktz_plugin_api::IncomingKind::Audio) {
+    } else if ctx.is_media_kind(akzz_plugin_api::IncomingKind::Audio) {
         "audio".into()
     } else {
         "text".into()
@@ -232,8 +232,8 @@ fn jenis_dari_trigger(ctx: &Ctx) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::find;
-    use oktz_plugin_api::sock::{AdaWhatsapp, Sock, SockError};
+    use akzz_plugin_api::find;
+    use akzz_plugin_api::sock::{AdaWhatsapp, Sock, SockError};
     use std::sync::Arc;
 
     const ME: &str = "628111@s.whatsapp.net";
@@ -264,7 +264,7 @@ mod tests {
             &self,
             _: &str,
             _: &[String],
-            _: oktz_plugin_api::sock::AksiPeserta,
+            _: akzz_plugin_api::sock::AksiPeserta,
         ) -> Result<(), SockError> {
             Err(SockError::baru("tidak dipakai"))
         }
@@ -317,8 +317,8 @@ mod tests {
     }
 
     fn run(args: &[&str], teks: &str, grup: Value) -> Reply {
-        let mut config = oktz_plugin_api::config::Runtime::default();
-        config.bot.name = "Oktz Bot".into();
+        let mut config = akzz_plugin_api::config::Runtime::default();
+        config.bot.name = "FazzProject Bot".into();
         swgc(Ctx {
             text: teks.into(),
             args: args.iter().map(|s| (*s).to_string()).collect(),
@@ -327,7 +327,7 @@ mod tests {
             prefix: ".".into(),
             command: "swgc".into(),
             sock: Arc::new(StubSock { grup }),
-            sessions: oktz_plugin_api::new_session_store(),
+            sessions: akzz_plugin_api::new_session_store(),
             config: Arc::new(config),
             ..Ctx::default()
         })
@@ -403,7 +403,7 @@ mod tests {
         match r.without_mutations() {
             Reply::Interactive { kartu } => {
                 assert_eq!(kartu.buttons.len(), 2);
-                assert_eq!(kartu.footer.as_deref(), Some("Oktz Bot"));
+                assert_eq!(kartu.footer.as_deref(), Some("FazzProject Bot"));
             }
             other => panic!("harus Interactive, dapat {other:?}"),
         }
@@ -418,7 +418,7 @@ mod tests {
     #[test]
     fn confirm_dengan_pending_berakhir_di_error_grup_status() {
         let grup = serde_json::json!({ "120363@g.us": { "subject": "Grup Satu" } });
-        let s = oktz_plugin_api::new_session_store();
+        let s = akzz_plugin_api::new_session_store();
         let ctx = Ctx {
             text: "Halo semua".into(),
             args: Vec::new(),

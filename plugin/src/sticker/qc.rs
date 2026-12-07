@@ -6,7 +6,7 @@
 //! diubah, jadi jalur setelah guard berakhir di cabang `catch` versi awal: `error_template`
 //! + `☢`.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 /// Nama warna → hex. Urutan = urutan penyisipan di versi awal.
 pub(crate) const WARNA: [(&str, &str); 46] = [
@@ -161,7 +161,7 @@ pub fn qc(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::QuotedKind;
+    use akzz_plugin_api::QuotedKind;
 
     fn ctx_of(args: &[&str], quoted_text: Option<&str>) -> Ctx {
         Ctx {
@@ -171,7 +171,7 @@ mod tests {
             chat: "628111@s.whatsapp.net".into(),
             prefix: ".".into(),
             command: "qc".into(),
-            quoted: quoted_text.map(|t| oktz_plugin_api::QuotedMessage {
+            quoted: quoted_text.map(|t| akzz_plugin_api::QuotedMessage {
                 id: "MSG1".into(),
                 sender: "628111@s.whatsapp.net".into(),
                 chat: "628111@s.whatsapp.net".into(),
@@ -215,7 +215,7 @@ mod tests {
 
     #[test]
     fn meta_sama_dengan_js() {
-        let p = oktz_plugin_api::find("qc").unwrap();
+        let p = akzz_plugin_api::find("qc").unwrap();
         assert_eq!(p.meta.name, "qc");
         assert_eq!(
             p.meta.alias,
@@ -237,7 +237,7 @@ mod tests {
     #[test]
     fn setiap_alias_menunjuk_plugin_ini() {
         for a in ["qcstc", "stcqc", "qcstic", "qcstick", "quotesticker"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "qc");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "qc");
         }
     }
 

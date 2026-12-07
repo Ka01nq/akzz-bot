@@ -2,10 +2,10 @@
 
 ## Intent
 
-Port plugin NSFW dari `oktz-md/` dan `Rubby-MD/` ke crate Rust `oktz-plugins`
+Port plugin NSFW dari `akzz-md/` dan `Rubby-MD/` ke crate Rust `akzz-plugins`
 tanpa ketergantungan `APIKEY_KYZZ`. kyzz punya kuota harian tetap (Starter 100
 request/hari), rule34.xxx butuh dua credential dan ToS-nya melarang paywall,
-JSON lokal `oktz-md/src/data/nsfw/` berisiko basi. Sumber yang dipilih:
+JSON lokal `akzz-md/src/data/nsfw/` berisiko basi. Sumber yang dipilih:
 NekoBot + waifu.best untuk gambar, yt-dlp + ffmpeg statis untuk video.
 
 Konten yang melibatkan anak/anak-anakan (loli/shota) tidak masuk scope.
@@ -38,7 +38,7 @@ Konten yang melibatkan anak/anak-anakan (loli/shota) tidak masuk scope.
 
 - Panel: Linux x86_64, 4 vCPU / 8192 MiB; binary Rust statis.
 - Handler plugin sudah dijalankan di `tokio::task::spawn_blocking` (64 thread)
-  dengan `catch_unwind` (`lib/oktz-router/lib.rs`), jadi `std::process::Command`
+  dengan `catch_unwind` (`lib/akzz-router/lib.rs`), jadi `std::process::Command`
   yang blocking boleh dipakai.
 - Pipeline membatasi media 100 MiB (`BATAS_UNDUHAN_MEDIA`); yt-dlp harus
   memakai format kecil dan `--max-filesize 25M`.
@@ -102,7 +102,7 @@ Keduanya memakai `MediaSource::url` — tidak ada byte gambar di RAM Rust.
 GIF: URL NekoBot berakhir `.gif` atau `isAnimated = true` → `Reply::video_gif`;
 selain itu `Reply::image`. Caption tetap `"huuuu cabulllll"` dari JS.
 
-Indeks acak dengan `rand` yang **sudah** jadi dependency `oktz-plugins`
+Indeks acak dengan `rand` yang **sudah** jadi dependency `akzz-plugins`
 (`rand::rng().random_range(0..len)`), bukan `SystemTime`; tidak ada dependency
 baru dan tidak perlu request kedua.
 
@@ -128,7 +128,7 @@ Tiga command unduh (`pornhub`, `xnxx`, `eporner`) memakai runner bersama
 `unduh(url)` di `ytdlp.rs`. `r34vid` memakai resolver sendiri di `rule34.rs`
 dan **tidak** mengunduh file.
 
-Resolusi biner: `OTKZ_YTDLP_PATH` → `bin/yt-dlp` → `PATH`. Tidak ada biner =
+Resolusi biner: `AKZZ_YTDLP_PATH` → `bin/yt-dlp` → `PATH`. Tidak ada biner =
 balasan error yang jelas; bot tetap hidup.
 
 #### 2a. `unduh(url)` — pornhub/xnxx/eporner
@@ -140,7 +140,7 @@ balasan error yang jelas; bot tetap hidup.
 3. Unduh: `-f best[height<=360][ext=mp4]/best[height<=360]/worst`,
    `--max-filesize 25M`, `--socket-timeout 20`, `--retries 1`,
    `--ignore-config --no-playlist --no-part --no-mtime --no-cache-dir`,
-   `-o <tmp>/oktz-<pid>-<nanos>.mp4`. Nama unik supaya dua request bersamaan
+   `-o <tmp>/akzz-<pid>-<nanos>.mp4`. Nama unik supaya dua request bersamaan
    tidak saling timpa; ekstensi tetap supaya pipeline dapat mimetype.
    Kalau hasil > batas, yt-dlp keluar non-zero → balas error, file parsial
    dihapus.
@@ -228,7 +228,7 @@ hasil, kirim URL langsung".
 - ffmpeg sudah dipasang launcher; tidak ada perubahan. yt-dlp memakai
   `bin/ffmpeg` lewat `PATH`/`--ffmpeg-location` bila perlu.
 - `native/README.md` diperbarui: yt-dlp butuh ffmpeg yang sudah ada.
-- `.env.example`: tambah `OTKZ_YTDLP_PATH=` sebagai override opsional.
+- `.env.example`: tambah `AKZZ_YTDLP_PATH=` sebagai override opsional.
 
 ### 4. Test
 
@@ -246,7 +246,7 @@ hasil, kirim URL langsung".
 ### 5. Rilis
 
 Commit, push, push tag `v*`, pastikan workflow sukses dan aset hadir di
-Release: `oktz-linux-x64`, `oktz-linux-x64-static`, `yt-dlp-linux-x64` +
+Release: `akzz-bot-linux-x64`, `akzz-bot-linux-x64-static`, `yt-dlp-linux-x64` +
 `yt-dlp-linux-x64.sha256` (di samping aset ffmpeg yang sudah ada).
 
 ## Risiko yang diterima
@@ -254,7 +254,7 @@ Release: `oktz-linux-x64`, `oktz-linux-x64-static`, `yt-dlp-linux-x64` +
 - Filter kata bisa salah tolak (false positive) dan pasti bisa lolos
   (false negative). Tidak ada moderator manusia; ini pengurang risiko.
 - Extractor yt-dlp bisa rusak kapan saja. Perbaikan = naikkan tag versi di
-  `release.yml`, bukan ubah Rust. `OTKZ_YTDLP_PATH` memungkinkan biner baru
+  `release.yml`, bukan ubah Rust. `AKZZ_YTDLP_PATH` memungkinkan biner baru
   tanpa rilis ulang.
 - Unduhan 25 MB bisa makan 2 menit; satu request video pada satu waktu.
 - Konten NSFW di grup WhatsApp berisiko banned. Gate premium/owner tidak

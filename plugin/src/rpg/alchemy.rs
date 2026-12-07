@@ -4,7 +4,7 @@
 //! bahan habis HILANG dari tas — bukan disimpan sebagai 0 seperti `sellall`. Itu yang bikin
 //! `sellall` dan `alchemy` tidak bisa saling menimpa.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 use serde_json::{Map, Value};
 
 use crate::rpg::heal::{apply_exp, inventory_map, or_default, rpg_map};
@@ -230,7 +230,7 @@ mod tests {
             user_data: user,
             ..Default::default()
         };
-        (oktz_plugin_api::find("alchemy").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("alchemy").unwrap().handler)(ctx)
     }
 
     /// Teks balasan TERAKHIR — pesan hasil. mengirim satu
@@ -254,7 +254,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("alchemy").unwrap();
+        let p = akzz_plugin_api::find("alchemy").unwrap();
         assert_eq!(p.meta.name, "alchemy");
         assert_eq!(p.meta.alias, ["potion", "brew", "ramuan"]);
         assert_eq!(p.meta.category, "rpg");
@@ -269,7 +269,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["potion", "brew", "ramuan"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "alchemy");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "alchemy");
         }
     }
 

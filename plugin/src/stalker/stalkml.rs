@@ -1,6 +1,6 @@
 //! Stalk nickname Mobile Legends.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 use serde_json::Value;
 
 const REGION: &[(&str, &str)] = &[
@@ -197,7 +197,7 @@ pub fn stalkml(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpGet, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpGet, HttpResponse};
     use std::sync::{Arc, Mutex};
 
     #[derive(Debug, Default)]
@@ -256,7 +256,7 @@ mod tests {
         }
     }
 
-    use oktz_plugin_api::HttpError;
+    use akzz_plugin_api::HttpError;
 
     fn run(http: Arc<Stub>, text: &str) -> Reply {
         let mut args = text.split_whitespace();

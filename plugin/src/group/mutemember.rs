@@ -4,7 +4,7 @@
 //! (pemetaan LID → nomor) yang tidak ada di `Ctx`. Yang dipakai di sini cukup penggantian
 //! sufiks `@lid` dan pencocokan `jid` roster, yang selalu berisi nomor telepon asli.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 use serde_json::Value;
 
 use crate::common::{jid_number, string_list};
@@ -158,8 +158,8 @@ pub fn mutemember(ctx: Ctx) -> Reply {
 mod tests {
     use super::*;
 
-    use oktz_plugin_api::registry::GroupRoster;
-    use oktz_plugin_api::{Participant, QuotedMessage};
+    use akzz_plugin_api::registry::GroupRoster;
+    use akzz_plugin_api::{Participant, QuotedMessage};
 
     const ADMIN: &str = "628111@s.whatsapp.net";
 
@@ -195,7 +195,7 @@ mod tests {
                 sender: sender.into(),
                 chat: "120363@g.us".into(),
                 text: String::new(),
-                kind: oktz_plugin_api::QuotedKind::Text,
+                kind: akzz_plugin_api::QuotedKind::Text,
                 mimetype: None,
                 file_name: None,
                 from_me: false,
@@ -205,7 +205,7 @@ mod tests {
             roster: r,
             ..Default::default()
         };
-        (oktz_plugin_api::find("mutemember").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("mutemember").unwrap().handler)(ctx)
     }
 
     fn plain(group: Value, args: &[&str], mentioned: &[&str]) -> Reply {
@@ -241,7 +241,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("mutemember").unwrap();
+        let p = akzz_plugin_api::find("mutemember").unwrap();
         assert_eq!(p.meta.name, "mutemember");
         assert_eq!(p.meta.alias, ["mutmember", "silentmember", "bisukanmember"]);
         assert_eq!(p.meta.category, "group");
@@ -259,7 +259,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["mutmember", "silentmember", "bisukanmember"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "mutemember");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "mutemember");
         }
     }
 

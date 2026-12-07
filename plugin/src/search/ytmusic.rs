@@ -13,7 +13,7 @@
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, SystemTime};
 
-use oktz_plugin_api::{HttpCall, HttpError, HttpGet};
+use akzz_plugin_api::{HttpCall, HttpError, HttpGet};
 use serde_json::{Value, json};
 
 use super::ytsearch::Video;
@@ -440,7 +440,7 @@ fn parse_durasi(timestamp: &str) -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpMethod, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpMethod, HttpResponse};
     use std::sync::{Arc, Mutex};
 
     #[derive(Debug)]

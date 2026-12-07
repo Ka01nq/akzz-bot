@@ -1,8 +1,8 @@
 //! Static brat variants.
 
-use oktz_plugin_api::{Ctx, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, MediaSource, Reply, plugin};
 
-fn run(ctx: Ctx, tema: oktz_plugin_api::BratTema, judul: &str, contoh: &str) -> Reply {
+fn run(ctx: Ctx, tema: akzz_plugin_api::BratTema, judul: &str, contoh: &str) -> Reply {
     if ctx.text.is_empty() {
         return Reply::text(format!(
             "🖼️ *{judul}*\n\n> Masukkan teks\n\n`Contoh: {}{contoh} Hai semua`",
@@ -10,7 +10,7 @@ fn run(ctx: Ctx, tema: oktz_plugin_api::BratTema, judul: &str, contoh: &str) -> 
         ));
     }
     let (parsed, blur) = super::brat::parse_brat_args(&ctx.text);
-    let png = oktz_plugin_api::render_brat(&parsed, tema, blur).unwrap_or_default();
+    let png = akzz_plugin_api::render_brat(&parsed, tema, blur).unwrap_or_default();
     let cfg = ctx.config();
     let (pn, au) = (
         if cfg.sticker.packname.is_empty() {
@@ -24,13 +24,13 @@ fn run(ctx: Ctx, tema: oktz_plugin_api::BratTema, judul: &str, contoh: &str) -> 
             cfg.sticker.author.clone()
         },
     );
-    let webp = oktz_plugin_api::gambar_ke_stiker_webp(&png, &[]).unwrap_or(png.clone());
+    let webp = akzz_plugin_api::gambar_ke_stiker_webp(&png, &[]).unwrap_or(png.clone());
     let bytes =
-        oktz_plugin_api::tempel_metadata_stiker(&webp, &pn, &au, &oktz_plugin_api::EXIF_EMOJIS)
+        akzz_plugin_api::tempel_metadata_stiker(&webp, &pn, &au, &akzz_plugin_api::EXIF_EMOJIS)
             .unwrap_or(webp);
     Reply::sticker_opsi(
         MediaSource::bytes(bytes).with_mimetype("image/webp"),
-        oktz_plugin_api::StickerOpsi::gambar()
+        akzz_plugin_api::StickerOpsi::gambar()
             .with_packname(pn)
             .with_author(au),
     )
@@ -52,7 +52,7 @@ fn run(ctx: Ctx, tema: oktz_plugin_api::BratTema, judul: &str, contoh: &str) -> 
 pub fn bratgreen(ctx: Ctx) -> Reply {
     run(
         ctx,
-        oktz_plugin_api::BratTema::Hijau,
+        akzz_plugin_api::BratTema::Hijau,
         "BRAT GREEN",
         "bratgreen",
     )
@@ -73,7 +73,7 @@ pub fn bratgreen(ctx: Ctx) -> Reply {
 pub fn bratanime(ctx: Ctx) -> Reply {
     run(
         ctx,
-        oktz_plugin_api::BratTema::Anime,
+        akzz_plugin_api::BratTema::Anime,
         "ʙʀᴀᴛ ᴀɴɪᴍᴇ sᴛɪᴄᴋᴇʀ",
         "animebrat",
     )
@@ -94,7 +94,7 @@ pub fn bratanime(ctx: Ctx) -> Reply {
 pub fn bratcewek(ctx: Ctx) -> Reply {
     run(
         ctx,
-        oktz_plugin_api::BratTema::Cewek,
+        akzz_plugin_api::BratTema::Cewek,
         "ʙʀᴀᴛ cᴇᴡᴇᴋ sᴛɪᴄᴋᴇʀ",
         "bratcewek",
     )

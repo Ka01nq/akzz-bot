@@ -1,4 +1,4 @@
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 #[plugin(
     name = "stopjadibot",
@@ -77,7 +77,7 @@ mod tests {
 
     #[test]
     fn meta_tidak_premium_supaya_bisa_dihapus_saat_premium_habis() {
-        let p = oktz_plugin_api::find("stopjadibot").unwrap();
+        let p = akzz_plugin_api::find("stopjadibot").unwrap();
         assert_eq!(p.meta.category, "main");
         assert!(!p.meta.is_premium);
         assert!(!p.meta.is_owner);

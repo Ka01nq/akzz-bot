@@ -6,7 +6,7 @@
 //! TEKS dengan benar; yang hilang hanya thumbnail. Reply yang menyebut media pun tidak
 //! muncul karena keduanya `null`.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 
 const DENIED: &str = "🚫 *Akses Ditolak*\n\nUntuk menjaga keamanan data 🛡️, penambahan informasi hanya dapat dilakukan di *private chat*.\n\nSilakan chat bot secara langsung 📱, lalu ketik:\n`{PREFIX}addlist <nama>|<isi>`";
 
@@ -112,7 +112,7 @@ mod tests {
             settings,
             ..Default::default()
         };
-        (oktz_plugin_api::find("addlist").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("addlist").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -132,7 +132,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("addlist").unwrap();
+        let p = akzz_plugin_api::find("addlist").unwrap();
         assert_eq!(p.meta.name, "addlist");
         assert_eq!(p.meta.alias, ["addinfo"]);
         assert_eq!(p.meta.category, "store");
@@ -154,7 +154,7 @@ mod tests {
     #[test]
     fn aliases_resolve() {
         assert_eq!(
-            oktz_plugin_api::find("addinfo").unwrap().meta.name,
+            akzz_plugin_api::find("addinfo").unwrap().meta.name,
             "addlist"
         );
     }

@@ -1,6 +1,6 @@
 //! Tambah plugin baru dari code yang di-reply.
 
-use oktz_plugin_api::{Ctx, QuotedKind, Reply, plugin};
+use akzz_plugin_api::{Ctx, QuotedKind, Reply, plugin};
 
 /// Batas panjang kode versi awal.
 const MIN_KODE: usize = 50;
@@ -221,7 +221,7 @@ pub(crate) fn success_text(file: &str, folder: &str, ukuran: usize) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::QuotedMessage;
+    use akzz_plugin_api::QuotedMessage;
 
     fn ctx_dengan_quoted(text: &str, quoted_text: Option<&str>) -> Ctx {
         Ctx {
@@ -256,7 +256,7 @@ mod tests {
 
     #[test]
     fn meta_dan_alias_sama_dengan_js() {
-        let p = oktz_plugin_api::find("addplugin").unwrap();
+        let p = akzz_plugin_api::find("addplugin").unwrap();
         assert_eq!(p.meta.name, "addplugin");
         assert_eq!(p.meta.alias, ["addpl", "tambahplugin"]);
         assert_eq!(p.meta.category, "owner");

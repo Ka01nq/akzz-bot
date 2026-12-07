@@ -8,7 +8,7 @@
 
 use std::cmp::Ordering;
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 use serde_json::Value;
 
 /// Key global tempat `db.db.data.sewa` dipetakan.
@@ -258,7 +258,7 @@ pub fn listsewa(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::find;
+    use akzz_plugin_api::find;
 
     const CHAT: &str = "120363@g.us";
     /// 2023-11-15 05:13 WIB — sama dengan contoh di `checksewa.rs`.

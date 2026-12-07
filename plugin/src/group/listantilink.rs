@@ -1,6 +1,6 @@
 //! `groups[chat].antilinkList` + tabel default.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 use crate::common::joined_strings;
 
@@ -81,7 +81,7 @@ mod tests {
 
     fn run(group: serde_json::Value) -> String {
         let ctx = ctx_with(group);
-        (oktz_plugin_api::find("listantilink").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("listantilink").unwrap().handler)(ctx)
             .text_body()
             .expect("harus ada teks")
             .to_string()
@@ -89,7 +89,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("listantilink").unwrap();
+        let p = akzz_plugin_api::find("listantilink").unwrap();
         assert_eq!(p.meta.name, "listantilink");
         assert_eq!(p.meta.alias, ["antilinklist", "cekantilink"]);
         assert_eq!(p.meta.category, "group");
@@ -105,7 +105,7 @@ mod tests {
     #[test]
     fn aliases_resolve() {
         for a in ["antilinklist", "cekantilink"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "listantilink");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "listantilink");
         }
     }
 

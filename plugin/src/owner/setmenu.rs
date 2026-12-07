@@ -1,7 +1,7 @@
 //! Mengatur variant tampilan menu.
 
-use oktz_plugin_api::registry::{CardHeader, CardList, CardRow, CardSection, InteractiveButton};
-use oktz_plugin_api::{Ctx, MediaSource, Mutation, Reply, plugin};
+use akzz_plugin_api::registry::{CardHeader, CardList, CardRow, CardSection, InteractiveButton};
+use akzz_plugin_api::{Ctx, MediaSource, Mutation, Reply, plugin};
 
 /// `VARIANTS` — `(key, id, name, desc, emoji)`.
 ///
@@ -156,7 +156,7 @@ pub fn setmenu(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::Mutation;
+    use akzz_plugin_api::Mutation;
 
     fn run(args: &[&str], settings: serde_json::Value) -> Reply {
         let ctx = Ctx {
@@ -194,7 +194,7 @@ mod tests {
 
     #[test]
     fn meta_dan_alias_sama_dengan_js() {
-        let p = oktz_plugin_api::find("setmenu").unwrap();
+        let p = akzz_plugin_api::find("setmenu").unwrap();
         assert_eq!(p.meta.name, "setmenu");
         assert_eq!(p.meta.alias, ["menuvariant", "menustyle"]);
         assert_eq!(p.meta.category, "owner");

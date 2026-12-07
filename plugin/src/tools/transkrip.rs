@@ -1,7 +1,7 @@
 //! Konversi voice note / audio ke teks
 
-use oktz_plugin_api::registry::MultipartPart;
-use oktz_plugin_api::{Ctx, HttpCall, Reply, plugin};
+use akzz_plugin_api::registry::MultipartPart;
+use akzz_plugin_api::{Ctx, HttpCall, Reply, plugin};
 
 const ENDPOINT: &str = "https://api.groq.com/openai/v1/audio/transcriptions";
 
@@ -114,7 +114,7 @@ pub fn transkrip(ctx: Ctx) -> Reply {
     // `const quoted = m.quoted || m`.
     let (is_audio, dari_pemicu, mimetype) = match ctx.quoted() {
         Some(q) => {
-            let audio = matches!(q.kind, oktz_plugin_api::QuotedKind::Audio)
+            let audio = matches!(q.kind, akzz_plugin_api::QuotedKind::Audio)
                 || q.mimetype.as_deref().is_some_and(|m| m.contains("audio"));
             (audio, false, q.mimetype.as_deref())
         }
@@ -180,7 +180,7 @@ pub fn transkrip(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{
+    use akzz_plugin_api::{
         Ctx, MediaError, MediaFetch, MediaOrigin, QuotedKind, QuotedMessage, Reply as R,
     };
     use std::sync::{Arc, Mutex};
@@ -228,13 +228,13 @@ mod tests {
         }
     }
 
-    impl oktz_plugin_api::HttpGet for Stub {
+    impl akzz_plugin_api::HttpGet for Stub {
         fn get(
             &self,
             url: &str,
-        ) -> Result<oktz_plugin_api::HttpResponse, oktz_plugin_api::HttpError> {
+        ) -> Result<akzz_plugin_api::HttpResponse, akzz_plugin_api::HttpError> {
             self.seen.lock().unwrap().push(url.to_string());
-            Err(oktz_plugin_api::HttpError {
+            Err(akzz_plugin_api::HttpError {
                 message: "offline".into(),
             })
         }
@@ -242,9 +242,9 @@ mod tests {
             &self,
             url: &str,
             _: &serde_json::Value,
-        ) -> Result<oktz_plugin_api::HttpResponse, oktz_plugin_api::HttpError> {
+        ) -> Result<akzz_plugin_api::HttpResponse, akzz_plugin_api::HttpError> {
             self.seen.lock().unwrap().push(url.to_string());
-            Err(oktz_plugin_api::HttpError {
+            Err(akzz_plugin_api::HttpError {
                 message: "offline".into(),
             })
         }
@@ -252,29 +252,29 @@ mod tests {
             &self,
             url: &str,
             _: &str,
-        ) -> Result<oktz_plugin_api::HttpResponse, oktz_plugin_api::HttpError> {
+        ) -> Result<akzz_plugin_api::HttpResponse, akzz_plugin_api::HttpError> {
             self.seen.lock().unwrap().push(url.to_string());
-            Err(oktz_plugin_api::HttpError {
+            Err(akzz_plugin_api::HttpError {
                 message: "offline".into(),
             })
         }
         fn post_multipart(
             &self,
             url: &str,
-            _: &[(&str, oktz_plugin_api::HttpBody)],
-        ) -> Result<oktz_plugin_api::HttpResponse, oktz_plugin_api::HttpError> {
+            _: &[(&str, akzz_plugin_api::HttpBody)],
+        ) -> Result<akzz_plugin_api::HttpResponse, akzz_plugin_api::HttpError> {
             self.seen.lock().unwrap().push(url.to_string());
-            Err(oktz_plugin_api::HttpError {
+            Err(akzz_plugin_api::HttpError {
                 message: "offline".into(),
             })
         }
         fn call(
             &self,
-            req: &oktz_plugin_api::HttpCall,
-        ) -> Result<oktz_plugin_api::HttpResponse, oktz_plugin_api::HttpError> {
+            req: &akzz_plugin_api::HttpCall,
+        ) -> Result<akzz_plugin_api::HttpResponse, akzz_plugin_api::HttpError> {
             self.seen.lock().unwrap().push(req.url.clone());
             if req.url == ENDPOINT
-                && let Some(oktz_plugin_api::HttpBody::Multipart(parts)) = &req.body
+                && let Some(akzz_plugin_api::HttpBody::Multipart(parts)) = &req.body
             {
                 self.parts
                     .lock()
@@ -287,15 +287,15 @@ mod tests {
             }
             let guard = self.balasan.lock().unwrap();
             match guard.as_ref() {
-                Some((kode, body)) => Ok(oktz_plugin_api::HttpResponse {
+                Some((kode, body)) => Ok(akzz_plugin_api::HttpResponse {
                     status: *kode,
-                    body: oktz_plugin_api::HttpBody::Bytes {
+                    body: akzz_plugin_api::HttpBody::Bytes {
                         data: Arc::from(body.clone().into_bytes()),
                         mimetype: None,
                     },
                     headers: Vec::new(),
                 }),
-                None => Err(oktz_plugin_api::HttpError {
+                None => Err(akzz_plugin_api::HttpError {
                     message: "offline".into(),
                 }),
             }
@@ -310,12 +310,12 @@ mod tests {
             command: "transkrip".into(),
             quoted,
             http,
-            config: Arc::new(oktz_plugin_api::config::Runtime {
-                api_keys: oktz_plugin_api::config::ApiKeys {
+            config: Arc::new(akzz_plugin_api::config::Runtime {
+                api_keys: akzz_plugin_api::config::ApiKeys {
                     groq: kunci.to_string(),
-                    ..oktz_plugin_api::config::ApiKeys::default()
+                    ..akzz_plugin_api::config::ApiKeys::default()
                 },
-                ..oktz_plugin_api::config::Runtime::default()
+                ..akzz_plugin_api::config::Runtime::default()
             }),
             ..Ctx::default()
         }

@@ -1,6 +1,6 @@
 //! Istirahat gratis untuk memulihkan HP + stamina.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 use serde_json::{Map, Value};
 
 /// `MAX_EXP`.
@@ -246,7 +246,7 @@ mod tests {
             user_data: user,
             ..Default::default()
         };
-        (oktz_plugin_api::find("heal").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("heal").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -266,7 +266,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("heal").unwrap();
+        let p = akzz_plugin_api::find("heal").unwrap();
         assert_eq!(p.meta.name, "heal");
         assert_eq!(p.meta.alias, ["sembuh", "recover"]);
         assert_eq!(p.meta.category, "rpg");
@@ -285,7 +285,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["sembuh", "recover"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "heal");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "heal");
         }
     }
 
@@ -394,8 +394,8 @@ mod tests {
     fn another_user_is_only_readable_through_the_roster() {
         let ctx = Ctx {
             sender: "628111@s.whatsapp.net".into(),
-            roster: oktz_plugin_api::registry::GroupRoster {
-                participants: vec![oktz_plugin_api::registry::Participant {
+            roster: akzz_plugin_api::registry::GroupRoster {
+                participants: vec![akzz_plugin_api::registry::Participant {
                     jid: "628222@s.whatsapp.net".into(),
                     is_admin: false,
                     is_owner: false,

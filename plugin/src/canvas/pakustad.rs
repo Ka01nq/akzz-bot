@@ -5,7 +5,7 @@
 //! Key belum diset" selalu benar dan jalur HTTP setelahnya tidak terjangkau sampai router
 //! menyediakan config.
 
-use oktz_plugin_api::{Ctx, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, MediaSource, Reply, plugin};
 use serde_json::Value;
 
 use crate::tools::phisingataubukan::encode_uri_component;
@@ -109,7 +109,7 @@ pub fn pakustad(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{QuotedKind, QuotedMessage};
+    use akzz_plugin_api::{QuotedKind, QuotedMessage};
 
     const ME: &str = "628111@s.whatsapp.net";
 
@@ -137,7 +137,7 @@ mod tests {
     }
 
     fn run(ctx: Ctx) -> Reply {
-        (oktz_plugin_api::find("pakustad").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("pakustad").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> String {
@@ -160,7 +160,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let meta = oktz_plugin_api::find("pakustad").unwrap().meta.clone();
+        let meta = akzz_plugin_api::find("pakustad").unwrap().meta.clone();
         assert_eq!(meta.name, "pakustad");
         assert_eq!(meta.alias, ["pak-ustad", "tanyaustad"]);
         assert_eq!(meta.category, "fun");
@@ -183,7 +183,7 @@ mod tests {
         // `name: ['pakustad', 'pak-ustad', 'tanyaustad']` di versi awal.
         for a in ["pakustad", "pak-ustad", "tanyaustad"] {
             assert_eq!(
-                oktz_plugin_api::find(a).unwrap().meta.name,
+                akzz_plugin_api::find(a).unwrap().meta.name,
                 "pakustad",
                 "nama {a}"
             );

@@ -1,6 +1,6 @@
 //! Nama command di versi awal adalah `gaycheck`, bukan `gay`
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 use crate::common::{jid_number, random_index, roster_jids};
 
@@ -49,8 +49,8 @@ pub fn gaycheck(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::all_plugins;
-    use oktz_plugin_api::registry::{GroupRoster, Participant};
+    use akzz_plugin_api::all_plugins;
+    use akzz_plugin_api::registry::{GroupRoster, Participant};
 
     fn ctx_of(jids: &[&str]) -> Ctx {
         Ctx {
@@ -75,8 +75,8 @@ mod tests {
         }
     }
 
-    fn meta() -> &'static oktz_plugin_api::PluginMeta {
-        &oktz_plugin_api::find("gaycheck").unwrap().meta
+    fn meta() -> &'static akzz_plugin_api::PluginMeta {
+        &akzz_plugin_api::find("gaycheck").unwrap().meta
     }
 
     #[test]
@@ -100,7 +100,7 @@ mod tests {
     #[test]
     fn the_alias_resolves_to_this_plugin() {
         assert_eq!(
-            oktz_plugin_api::find("howgay").unwrap().meta.name,
+            akzz_plugin_api::find("howgay").unwrap().meta.name,
             "gaycheck"
         );
     }

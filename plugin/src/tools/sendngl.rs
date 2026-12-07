@@ -5,7 +5,7 @@
 //! Semua jaringan lewat `ctx.http`; tidak menyalin logika ke sini, melainkan meniru alurnya
 //! (cuki dulu, nexray cadangan) lewat dua permintaan HTTP.
 
-use oktz_plugin_api::{Ctx, HttpError, HttpGet, Reply, plugin};
+use akzz_plugin_api::{Ctx, HttpError, HttpGet, Reply, plugin};
 use serde_json::Value;
 
 /// Pesan saat `link` hilang.
@@ -75,7 +75,7 @@ fn send_ngl(http: &dyn HttpGet, cuki_key: &str, link: &str, kata: &str) -> Resul
     {
         Ok(())
     } else {
-        Err(oktz_plugin_api::HttpError {
+        Err(akzz_plugin_api::HttpError {
             message: "semua provider gagal".into(),
         })
     }
@@ -117,7 +117,7 @@ pub fn sendngl(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
     use std::sync::{Arc, Mutex};
 
     const ME: &str = "628111@s.whatsapp.net";
@@ -159,7 +159,7 @@ mod tests {
                     },
                     headers: Vec::new(),
                 }),
-                None => Err(oktz_plugin_api::HttpError {
+                None => Err(akzz_plugin_api::HttpError {
                     message: "offline".into(),
                 }),
             }
@@ -178,7 +178,7 @@ mod tests {
                     },
                     headers: Vec::new(),
                 }),
-                None => Err(oktz_plugin_api::HttpError {
+                None => Err(akzz_plugin_api::HttpError {
                     message: "offline".into(),
                 }),
             }
@@ -220,8 +220,8 @@ mod tests {
             prefix: ".".into(),
             command: "sendngl".into(),
             http,
-            config: Arc::new(oktz_plugin_api::config::Runtime {
-                api_keys: oktz_plugin_api::config::ApiKeys {
+            config: Arc::new(akzz_plugin_api::config::Runtime {
+                api_keys: akzz_plugin_api::config::ApiKeys {
                     cuki: "KUNCI".into(),
                     ..Default::default()
                 },
@@ -248,7 +248,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("sendngl").unwrap();
+        let p = akzz_plugin_api::find("sendngl").unwrap();
         assert_eq!(p.meta.name, "sendngl");
         assert!(p.meta.alias.is_empty());
         assert_eq!(p.meta.category, "tools");

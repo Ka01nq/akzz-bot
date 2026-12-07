@@ -1,6 +1,6 @@
 //! `groups[chat].welcomeMsg` + `welcome: true`.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 
 /// `m.text || m.args.join(" ")` — teks setelah command. `m.text` sudah
 /// mencakup sisa argumen, jadi cabang `||` di versi awal tidak pernah fallen-back
@@ -81,7 +81,7 @@ mod tests {
             group_data: group,
             ..Default::default()
         };
-        (oktz_plugin_api::find("setwelcome").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("setwelcome").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -101,7 +101,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("setwelcome").unwrap();
+        let p = akzz_plugin_api::find("setwelcome").unwrap();
         assert_eq!(p.meta.name, "setwelcome");
         assert_eq!(p.meta.alias, ["customwelcome"]);
         assert_eq!(p.meta.category, "group");
@@ -122,7 +122,7 @@ mod tests {
     #[test]
     fn the_alias_resolves_back_to_this_plugin() {
         assert_eq!(
-            oktz_plugin_api::find("customwelcome").unwrap().meta.name,
+            akzz_plugin_api::find("customwelcome").unwrap().meta.name,
             "setwelcome"
         );
     }

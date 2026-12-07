@@ -1,7 +1,7 @@
 //! Game quiz dari engine (`FotoGames`).
 
 use crate::game::quiz::{QuizGame, answer, handler};
-use oktz_plugin_api::{Ctx, Reply, answer_handler, plugin};
+use akzz_plugin_api::{Ctx, Reply, answer_handler, plugin};
 
 const CFG: QuizGame = QuizGame {
     name: "tebakmakanan",
@@ -40,7 +40,7 @@ pub fn tebakmakanan_answer(ctx: &Ctx) -> Option<Reply> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::find;
+    use akzz_plugin_api::find;
 
     #[test]
     fn meta_dan_alias_terdaftar() {

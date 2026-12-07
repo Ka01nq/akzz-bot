@@ -6,7 +6,7 @@
 //! HTTP ditutup dengan satu fungsi murni [`chord_text`] yang bisa diuji tanpa jaringan dan
 //! tanpa key.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 use serde_json::Value;
 
 use crate::common::js_truthy;
@@ -126,7 +126,7 @@ pub fn chords(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
     use std::sync::{Arc, Mutex};
 
     #[derive(Debug)]
@@ -145,7 +145,7 @@ mod tests {
     impl HttpGet for Stub {
         fn get(&self, url: &str) -> Result<HttpResponse, HttpError> {
             self.seen.lock().unwrap().push(url.to_string());
-            Err(oktz_plugin_api::HttpError {
+            Err(akzz_plugin_api::HttpError {
                 message: "offline".into(),
             })
         }
@@ -175,7 +175,7 @@ mod tests {
             http,
             ..Default::default()
         };
-        (oktz_plugin_api::find("chords").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("chords").unwrap().handler)(ctx)
     }
 
     fn body_of(r: &Reply) -> String {
@@ -194,7 +194,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("chords").unwrap();
+        let p = akzz_plugin_api::find("chords").unwrap();
         assert_eq!(p.meta.name, "chords");
         assert_eq!(p.meta.alias, ["chord", "kunci", "kuncigitar"]);
         assert_eq!(p.meta.category, "search");
@@ -212,7 +212,7 @@ mod tests {
     fn every_alias_resolves_to_this_plugin() {
         for a in ["chord", "kunci", "kuncigitar"] {
             assert_eq!(
-                oktz_plugin_api::find(a).unwrap().meta.name,
+                akzz_plugin_api::find(a).unwrap().meta.name,
                 "chords",
                 "alias {a}"
             );

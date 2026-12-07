@@ -7,7 +7,7 @@
 //! kosong. Upgrade path: tambah `Reply::Forward` + `QuotedMessage::raw` kalau forward pesan
 //! jadi kebutuhan nyata.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 pub(crate) fn help(prefix: &str) -> String {
     format!(
@@ -49,8 +49,8 @@ pub fn totag(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::registry::GroupRoster;
-    use oktz_plugin_api::{Participant, QuotedKind, QuotedMessage};
+    use akzz_plugin_api::registry::GroupRoster;
+    use akzz_plugin_api::{Participant, QuotedKind, QuotedMessage};
 
     fn quoted() -> QuotedMessage {
         QuotedMessage {
@@ -96,7 +96,7 @@ mod tests {
     }
 
     fn run(roster: GroupRoster, q: Option<QuotedMessage>) -> Reply {
-        (oktz_plugin_api::find("totag").unwrap().handler)(ctx_of(roster, q))
+        (akzz_plugin_api::find("totag").unwrap().handler)(ctx_of(roster, q))
     }
 
     fn body(r: &Reply) -> &str {
@@ -112,7 +112,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("totag").unwrap();
+        let p = akzz_plugin_api::find("totag").unwrap();
         assert_eq!(p.meta.name, "totag");
         assert_eq!(p.meta.alias, ["tagall2", "mentionall"]);
         assert_eq!(p.meta.category, "group");
@@ -127,9 +127,9 @@ mod tests {
 
     #[test]
     fn both_aliases_resolve_to_the_same_plugin() {
-        assert_eq!(oktz_plugin_api::find("tagall2").unwrap().meta.name, "totag");
+        assert_eq!(akzz_plugin_api::find("tagall2").unwrap().meta.name, "totag");
         assert_eq!(
-            oktz_plugin_api::find("mentionall").unwrap().meta.name,
+            akzz_plugin_api::find("mentionall").unwrap().meta.name,
             "totag"
         );
     }

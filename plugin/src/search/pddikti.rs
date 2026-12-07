@@ -1,6 +1,6 @@
 //! Cari data mahasiswa/dosen/PT/prodi dari PDDIKTI.
 
-use oktz_plugin_api::{Ctx, HttpCall, Reply, plugin};
+use akzz_plugin_api::{Ctx, HttpCall, Reply, plugin};
 use serde_json::Value;
 
 use crate::tools::phisingataubukan::encode_uri_component;
@@ -420,7 +420,7 @@ pub fn pddikti(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
     use std::sync::{Arc, Mutex};
 
     const ME: &str = "628111@s.whatsapp.net";
@@ -453,7 +453,7 @@ mod tests {
     impl HttpGet for Stub {
         fn get(&self, url: &str) -> Result<HttpResponse, HttpError> {
             self.seen.lock().unwrap().push(url.to_string());
-            Err(oktz_plugin_api::HttpError {
+            Err(akzz_plugin_api::HttpError {
                 message: "cuma dipakai lewat call()".into(),
             })
         }
@@ -472,14 +472,14 @@ mod tests {
         }
 
         // `HttpCall` bypassing `get()`: pddikti memakai header + status apa pun.
-        fn call(&self, req: &oktz_plugin_api::HttpCall) -> Result<HttpResponse, HttpError> {
+        fn call(&self, req: &akzz_plugin_api::HttpCall) -> Result<HttpResponse, HttpError> {
             self.seen.lock().unwrap().push(req.url.clone());
             let hit = self
                 .pages
                 .iter()
                 .find(|(u, _, _)| req.url.starts_with(u.as_str()));
             let Some((_, status, body)) = hit else {
-                return Err(oktz_plugin_api::HttpError {
+                return Err(akzz_plugin_api::HttpError {
                     message: "tidak ada stub untuk URL ini".into(),
                 });
             };
@@ -505,7 +505,7 @@ mod tests {
             http,
             ..Default::default()
         };
-        (oktz_plugin_api::find("pddikti").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("pddikti").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> String {
@@ -528,7 +528,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("pddikti").unwrap();
+        let p = akzz_plugin_api::find("pddikti").unwrap();
         assert_eq!(p.meta.name, "pddikti");
         assert_eq!(p.meta.alias, ["dikti", "carimahasiswa"]);
         assert_eq!(p.meta.category, "search");
@@ -551,7 +551,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["dikti", "carimahasiswa"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "pddikti");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "pddikti");
         }
     }
 
@@ -628,7 +628,7 @@ mod tests {
     #[test]
     fn the_request_goes_through_the_cors_proxy_with_both_headers() {
         let call = request(&path_for("mhs", "Gibran Khalil").unwrap());
-        assert_eq!(call.method, oktz_plugin_api::HttpMethod::Get);
+        assert_eq!(call.method, akzz_plugin_api::HttpMethod::Get);
         assert_eq!(
             call.url,
             "https://cors.rifkyshre.biz.id/https://api-pddikti.kemdiktisaintek.go.id/pencarian/mhs/Gibran%20Khalil"

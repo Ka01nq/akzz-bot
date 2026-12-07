@@ -1,6 +1,6 @@
 //! Atur variant tampilan owner message.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 use serde_json::json;
 
 /// `VARIANTS`.
@@ -111,7 +111,7 @@ mod tests {
 
     #[test]
     fn meta_dan_alias() {
-        let p = oktz_plugin_api::find("setownertype").unwrap();
+        let p = akzz_plugin_api::find("setownertype").unwrap();
         assert_eq!(p.meta.name, "setownertype");
         assert_eq!(p.meta.alias, ["ownertype", "ownervariant", "ownerstyle"]);
         assert_eq!(p.meta.category, "owner");
@@ -181,8 +181,8 @@ mod tests {
 
     #[test]
     fn teks_pilihan_bawah_dari_varian() {
-        assert!(teks_pilihan(1, "Oktz").contains("Type saat ini: *V1*"));
-        assert!(teks_pilihan(1, "Oktz").contains("Current Design"));
+        assert!(teks_pilihan(1, "FazzProject").contains("Type saat ini: *V1*"));
+        assert!(teks_pilihan(1, "FazzProject").contains("Current Design"));
     }
 
     fn ctx(args: &[&str]) -> Ctx {

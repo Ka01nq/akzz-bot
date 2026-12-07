@@ -4,7 +4,7 @@
 //! mendukung interactive buttons, implementasikan ulang dan tambahkan `pub mod swgcall;` di
 //! `src/owner/mod.rs` secara manual.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 #[plugin(
     name = "swgcall",

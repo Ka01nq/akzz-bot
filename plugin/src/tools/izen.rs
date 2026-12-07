@@ -4,7 +4,7 @@
 //! `Reply::with_reaction` hanya satu emoji — hanya `✅` yang dibawa. `encode_uri_component`
 //! disalin ke sini karena rule port tidak menyentuh file plugin lain.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 /// `encodeURIComponent` — spasi jadi `%20`, `+'` di-encode. Sama persis
 // implementasi (disalin karena file
@@ -100,7 +100,7 @@ pub fn izen(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
     use std::sync::{Arc, Mutex};
 
     #[derive(Debug, Default)]
@@ -136,7 +136,7 @@ mod tests {
                     },
                     headers: Vec::new(),
                 }),
-                None => Err(oktz_plugin_api::HttpError {
+                None => Err(akzz_plugin_api::HttpError {
                     message: "offline".into(),
                 }),
             }
@@ -176,7 +176,7 @@ mod tests {
 
     #[test]
     fn registers_with_js_plugin_config() {
-        let p = oktz_plugin_api::find("izen").unwrap();
+        let p = akzz_plugin_api::find("izen").unwrap();
         assert_eq!(p.meta.name, "izen");
         assert_eq!(p.meta.alias, ["skiplink", "izen"]);
         assert_eq!(p.meta.category, "tools");

@@ -1,4 +1,4 @@
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 /// `String.fromCharCode(8206)` = U+200E LEFT-TO-RIGHT MARK.
 pub(crate) const LRM: &str = "\u{200e}";

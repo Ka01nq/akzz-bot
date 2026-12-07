@@ -5,7 +5,7 @@ Status: disetujui (percakapan 2026-11-04)
 
 ## Intent
 
-Melengkapi port JS (oktz-md) → Rust (oktz):
+Melengkapi port JS (akzz-md) → Rust (akzz-bot):
 1. Session WhatsApp & data lowdb tersimpan di Turso (sekarang lokal-only, hapus = hilang).
 2. Group settings (antilinkgc per grup, welcome per grup) & data RPG (koin, exp, level) tersimpan di Turso.
 3. Plugin stub (mis. `.toimg`) di-port penuh — infra media sudah ada (`media_fetch.rs`).
@@ -19,7 +19,7 @@ Melengkapi port JS (oktz-md) → Rust (oktz):
 - Error → replyVariant: semua teks error yang terkirim ke user lewat `reply_variant::variant_from(settings)` + `render` yang sama seperti balasan sukses. Tanpa random.
 - Port stub bertahap: Batch 1 = `.toimg` + stub yang tinggal colok `media_fetch` + `Reply::image` (keluarga ai-image, dll). Batch 2 = sisanya sesuai penyebab masing-masing.
 
-## Model perilaku (dari JS, oktz-md/src/lib/database.js + turso-session.js)
+## Model perilaku (dari JS, akzz-md/src/lib/database.js + turso-session.js)
 
 - Write-behind: `markDirty(key)` → flush timer (min 15s), flush-all saat shutdown.
 - Boot: load dari Turso kalau lokal kosong; kalau Turso kosong → seed dari lokal.

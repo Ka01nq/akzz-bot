@@ -5,7 +5,7 @@
 //! melaporkan kegagalan sebagai `PipelineError`, bukan sebagai reply. Reaksi `🕕` di versi
 //! awal juga hilang — hanya reaksi terakhir (`✅`) yang dibawa.
 
-use oktz_plugin_api::{Ctx, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, MediaSource, Reply, plugin};
 
 pub(crate) const BARANDOM_URL: &str = "https://api.nexray.web.id/random/ba";
 
@@ -30,7 +30,7 @@ mod tests {
     use super::*;
 
     fn run() -> Reply {
-        (oktz_plugin_api::find("barandom").unwrap().handler)(Ctx {
+        (akzz_plugin_api::find("barandom").unwrap().handler)(Ctx {
             prefix: ".".into(),
             command: "barandom".into(),
             sender: "628111@s.whatsapp.net".into(),
@@ -41,7 +41,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("barandom").unwrap();
+        let p = akzz_plugin_api::find("barandom").unwrap();
         assert_eq!(p.meta.name, "barandom");
         assert_eq!(p.meta.alias, ["bluearchive", "ba"]);
         assert_eq!(p.meta.category, "random");
@@ -59,7 +59,7 @@ mod tests {
     fn every_alias_resolves_to_this_plugin() {
         for key in ["barandom", "bluearchive", "ba"] {
             assert_eq!(
-                oktz_plugin_api::find(key).map(|p| p.meta.name.as_str()),
+                akzz_plugin_api::find(key).map(|p| p.meta.name.as_str()),
                 Some("barandom"),
                 "key {key} salah resolve"
             );

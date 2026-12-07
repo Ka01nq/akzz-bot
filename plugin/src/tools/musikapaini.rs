@@ -1,7 +1,7 @@
 //! Identifikasi lagu dari audio.
 
-use oktz_plugin_api::registry::{InteractiveButton, MultipartPart};
-use oktz_plugin_api::{Ctx, HttpCall, Reply, plugin};
+use akzz_plugin_api::registry::{InteractiveButton, MultipartPart};
+use akzz_plugin_api::{Ctx, HttpCall, Reply, plugin};
 use serde_json::Value;
 
 const WHATMUSIC: &str = "https://api.neoxr.eu/api/whatmusic";
@@ -187,11 +187,11 @@ pub fn musikapaini(ctx: Ctx) -> Reply {
     let audio_di_quoted = quoted.is_some_and(|q| {
         matches!(
             q.kind,
-            oktz_plugin_api::QuotedKind::Audio | oktz_plugin_api::QuotedKind::Document
+            akzz_plugin_api::QuotedKind::Audio | akzz_plugin_api::QuotedKind::Document
         )
     });
-    let audio_di_pemicu = ctx.is_media_kind(oktz_plugin_api::IncomingKind::Audio)
-        || ctx.is_media_kind(oktz_plugin_api::IncomingKind::Document);
+    let audio_di_pemicu = ctx.is_media_kind(akzz_plugin_api::IncomingKind::Audio)
+        || ctx.is_media_kind(akzz_plugin_api::IncomingKind::Document);
 
     let (buffer, filename) = if audio_di_quoted {
         let q = quoted.expect("sudah dicek");
@@ -275,7 +275,7 @@ pub fn musikapaini(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{Ctx, Reply as R};
+    use akzz_plugin_api::{Ctx, Reply as R};
     use serde_json::json;
 
     const ME: &str = "628111@s.whatsapp.net";

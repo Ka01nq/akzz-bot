@@ -3,7 +3,7 @@
 //! `Keterbatasan:` kartu level-up `addExpWithLevelCheck` tidak ikut (butuh canvas +
 //! `sock.sendMedia`).
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 use serde_json::Value;
 
 use crate::rpg::heal::{
@@ -173,7 +173,7 @@ mod tests {
             user_data: user,
             ..Default::default()
         };
-        (oktz_plugin_api::find("gacha").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("gacha").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -182,7 +182,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("gacha").unwrap();
+        let p = akzz_plugin_api::find("gacha").unwrap();
         assert_eq!(p.meta.name, "gacha");
         assert_eq!(p.meta.alias, ["pull", "lucky"]);
         // `category` di versi awal adalah "rpg" walau berkasnya di `plugins/main/`.
@@ -198,7 +198,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["pull", "lucky"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "gacha");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "gacha");
         }
     }
 

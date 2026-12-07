@@ -7,7 +7,7 @@
 //! (tidak ada di Cargo.toml): cari `developer:`, lewati spasi, ambil antiko cutip, ganti
 //! isinya. `te(...)` → `crate::common::error_template(&ctx)`.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 /// Jalur berkas konfigurasi.
 const CONFIG_PATH: &str = "config.js";
@@ -107,7 +107,7 @@ pub fn ganti_namadev(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::berkas::{Berkas, BerkasPalsu};
+    use akzz_plugin_api::berkas::{Berkas, BerkasPalsu};
 
     const ME: &str = "628111@s.whatsapp.net";
 
@@ -127,7 +127,7 @@ mod tests {
             prefix: ".".into(),
             command: "ganti-namadev".into(),
             berkas: berkas.clone(),
-            config: std::sync::Arc::new(oktz_plugin_api::config::Runtime::default()),
+            config: std::sync::Arc::new(akzz_plugin_api::config::Runtime::default()),
             ..Ctx::default()
         };
         ganti_namadev(ctx)
@@ -149,12 +149,12 @@ mod tests {
             chat: ME.into(),
             prefix: ".".into(),
             command: "ganti-namadev".into(),
-            config: std::sync::Arc::new(oktz_plugin_api::config::Runtime {
-                bot: oktz_plugin_api::config::BotInfo {
+            config: std::sync::Arc::new(akzz_plugin_api::config::Runtime {
+                bot: akzz_plugin_api::config::BotInfo {
                     developer: "Zann".into(),
-                    ..oktz_plugin_api::config::BotInfo::default()
+                    ..akzz_plugin_api::config::BotInfo::default()
                 },
-                ..oktz_plugin_api::config::Runtime::default()
+                ..akzz_plugin_api::config::Runtime::default()
             }),
             ..Ctx::default()
         };
@@ -201,10 +201,10 @@ mod tests {
 
     #[test]
     fn kunci_tidak_ditemukan_berkas_tidak_berubah() {
-        let b = berkas_dengan("bot: { name: 'Oktz' }");
+        let b = berkas_dengan("bot: { name: 'FazzProject' }");
         let r = run(&b, &["Budi"]);
         assert_eq!(text_of(&r), sukses("Budi"));
-        assert_eq!(b.baca_teks(CONFIG_PATH).unwrap(), "bot: { name: 'Oktz' }");
+        assert_eq!(b.baca_teks(CONFIG_PATH).unwrap(), "bot: { name: 'FazzProject' }");
     }
 
     #[test]
@@ -221,7 +221,7 @@ mod tests {
     fn alias_semua_menunjuk_ke_ganti_namadev() {
         for alias in ["setnamadev", "setnamedev", "gantideveloper"] {
             assert_eq!(
-                oktz_plugin_api::find(alias).unwrap().meta.name,
+                akzz_plugin_api::find(alias).unwrap().meta.name,
                 "ganti-namadev"
             );
         }

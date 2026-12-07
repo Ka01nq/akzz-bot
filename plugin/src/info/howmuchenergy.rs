@@ -1,6 +1,6 @@
 //! Biaya energi tiap command dari registry.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 use serde_json::Value;
 
 use crate::common::render_probe;
@@ -31,7 +31,7 @@ pub fn howmuchenergy(ctx: Ctx) -> Reply {
         let cost = overrides
             .and_then(|m| m.get(name))
             .and_then(Value::as_i64)
-            .unwrap_or_else(|| oktz_plugin_api::find(name).map_or(0, |p| p.meta.energi));
+            .unwrap_or_else(|| akzz_plugin_api::find(name).map_or(0, |p| p.meta.energi));
         format!("✅ *{name}* : {cost} Energi\n")
     });
     Reply::text(body).with_reaction("✅")
@@ -40,7 +40,7 @@ pub fn howmuchenergy(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::Ctx;
+    use akzz_plugin_api::Ctx;
     use serde_json::Value;
 
     fn run(args: &[&str]) -> String {
@@ -64,12 +64,12 @@ mod tests {
             settings,
             ..Default::default()
         };
-        (oktz_plugin_api::find("howmuchenergy").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("howmuchenergy").unwrap().handler)(ctx)
     }
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("howmuchenergy").unwrap();
+        let p = akzz_plugin_api::find("howmuchenergy").unwrap();
         assert_eq!(p.meta.name, "howmuchenergy");
         assert!(p.meta.alias.is_empty());
         assert_eq!(p.meta.category, "info");
@@ -159,7 +159,7 @@ mod tests {
             "soulmatch",
             "kalkulatormbg",
         ] {
-            let expected = oktz_plugin_api::find(name).unwrap().meta.energi;
+            let expected = akzz_plugin_api::find(name).unwrap().meta.energi;
             assert_eq!(
                 run(&[name]),
                 format!("🔋 *DETAIL ENERGI FITUR*\n\n✅ *{name}* : {expected} Energi"),

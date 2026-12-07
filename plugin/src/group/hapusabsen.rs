@@ -1,6 +1,6 @@
 //! Hapus sesi absen milik grup ini.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 use serde_json::Value;
 
 use crate::group::mulaiabsen::ABSENSI;
@@ -58,7 +58,7 @@ mod tests {
     use super::*;
 
     use crate::group::mulaiabsen::{ABSENSI, DEFAULT_PESAN};
-    use oktz_plugin_api::{SessionStore, new_session_store};
+    use akzz_plugin_api::{SessionStore, new_session_store};
 
     const CHAT: &str = "120363@g.us";
 
@@ -72,7 +72,7 @@ mod tests {
             sessions,
             ..Default::default()
         };
-        (oktz_plugin_api::find("hapusabsen").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("hapusabsen").unwrap().handler)(ctx)
     }
 
     fn with_session(entry: serde_json::Value) -> SessionStore {
@@ -96,7 +96,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("hapusabsen").unwrap();
+        let p = akzz_plugin_api::find("hapusabsen").unwrap();
         assert_eq!(p.meta.name, "hapusabsen");
         assert_eq!(
             p.meta.alias,
@@ -114,7 +114,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["deleteabsen", "tutupabsen", "closeabsen", "resetabsen"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "hapusabsen");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "hapusabsen");
         }
     }
 

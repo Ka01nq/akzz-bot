@@ -1,6 +1,6 @@
 //! Daftar peserta yang sudah absen.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 use serde_json::Value;
 
 use crate::common::{date_long, jid_number, now_ms, time_hm};
@@ -93,7 +93,7 @@ mod tests {
         if let Some(v) = session {
             ctx.session_set(crate::group::absen::ABSENSI_KEY, v);
         }
-        (oktz_plugin_api::find("cekabsen").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("cekabsen").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -120,7 +120,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("cekabsen").unwrap();
+        let p = akzz_plugin_api::find("cekabsen").unwrap();
         assert_eq!(p.meta.name, "cekabsen");
         assert_eq!(p.meta.alias, ["listabsen", "daftarabsen", "lihathadir"]);
         assert_eq!(p.meta.category, "group");
@@ -137,7 +137,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["listabsen", "daftarabsen", "lihathadir"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "cekabsen");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "cekabsen");
         }
     }
 
@@ -197,7 +197,7 @@ mod tests {
         };
         let before = session(vec![SENDER]);
         ctx.session_set(crate::group::absen::ABSENSI_KEY, before.clone());
-        (oktz_plugin_api::find("cekabsen").unwrap().handler)(ctx.clone());
+        (akzz_plugin_api::find("cekabsen").unwrap().handler)(ctx.clone());
         assert_eq!(
             ctx.session_get(crate::group::absen::ABSENSI_KEY),
             Some(before)

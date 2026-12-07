@@ -1,6 +1,6 @@
 //! Membuat gambar quote WhatsApp lewat
 
-use oktz_plugin_api::{Ctx, HttpCall, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, HttpCall, MediaSource, Reply, plugin};
 use serde_json::json;
 
 const ENDPOINT: &str = "https://qwa.eeq.my.id/api/generate";
@@ -177,7 +177,7 @@ pub fn qwa(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{Ctx, Reply as R};
+    use akzz_plugin_api::{Ctx, Reply as R};
 
     const ME: &str = "628111@s.whatsapp.net";
 

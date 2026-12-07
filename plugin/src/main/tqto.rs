@@ -3,13 +3,13 @@
 //! `Keterbatasan:` `config.bot.name` tidak ada di `Ctx`, jadi nama bot di-hardcode — sama
 //! seperti `info/benefitpartner.rs`.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 /// `config.bot.name`.
-pub(crate) const BOT_NAME: &str = "Oktz Bot";
+pub(crate) const BOT_NAME: &str = "FazzProject Bot";
 
 /// `(name, role, icon)`.
-pub(crate) const CREDITS: [(&str, &str, &str); 1] = [("Oktz", "Creator & Developer", "👨‍💻")];
+pub(crate) const CREDITS: [(&str, &str, &str); 1] = [("FazzProject", "Creator & Developer", "👨‍💻")];
 
 /// `credits.map((c, i) => `*${i + 1}*. *${c.name}* [ ${c.icon} ${c.role} ]`)`.
 pub(crate) fn credit_lines() -> Vec<String> {
@@ -44,7 +44,7 @@ mod tests {
     use super::*;
 
     fn run() -> String {
-        (oktz_plugin_api::find("tqto").unwrap().handler)(Ctx {
+        (akzz_plugin_api::find("tqto").unwrap().handler)(Ctx {
             prefix: ".".into(),
             command: "tqto".into(),
             sender: "628111@s.whatsapp.net".into(),
@@ -58,7 +58,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("tqto").unwrap();
+        let p = akzz_plugin_api::find("tqto").unwrap();
         assert_eq!(p.meta.name, "tqto");
         assert_eq!(p.meta.alias, ["thanksto", "credits", "kredit"]);
         assert_eq!(p.meta.category, "main");
@@ -76,7 +76,7 @@ mod tests {
     fn every_alias_resolves_to_this_plugin() {
         for key in ["tqto", "thanksto", "credits", "kredit"] {
             assert_eq!(
-                oktz_plugin_api::find(key).map(|p| p.meta.name.as_str()),
+                akzz_plugin_api::find(key).map(|p| p.meta.name.as_str()),
                 Some("tqto"),
                 "key {key} salah resolve"
             );
@@ -84,15 +84,15 @@ mod tests {
     }
 
     #[test]
-    fn the_roster_only_credits_oktz() {
-        assert_eq!(CREDITS, [("Oktz", "Creator & Developer", "👨‍💻")]);
+    fn the_roster_only_credits_akzz-bot() {
+        assert_eq!(CREDITS, [("FazzProject", "Creator & Developer", "👨‍💻")]);
     }
 
     #[test]
     fn every_credit_is_numbered_from_one_in_source_order() {
         let lines = credit_lines();
         assert_eq!(lines.len(), CREDITS.len());
-        assert_eq!(lines[0], "*1. *Oktz* [ 👨‍💻 Creator & Developer ]");
+        assert_eq!(lines[0], "*1. *FazzProject* [ 👨‍💻 Creator & Developer ]");
     }
 
     #[test]
@@ -128,13 +128,13 @@ mod tests {
         // `\n \n` di versi awal — spasi ikut ke pengguna.
         let out = run();
         let idx = out.find("\n        \n").expect("jarak kosong JS hilang");
-        assert!(out[idx + 10..].starts_with("*1. *Oktz*"), "{out}");
+        assert!(out[idx + 10..].starts_with("*1. *FazzProject*"), "{out}");
     }
 
     #[test]
     fn the_plugin_only_reads() {
         let ctx = Ctx::default();
-        let r = (oktz_plugin_api::find("tqto").unwrap().handler)(ctx);
+        let r = (akzz_plugin_api::find("tqto").unwrap().handler)(ctx);
         assert!(r.mutations().is_empty());
     }
 }

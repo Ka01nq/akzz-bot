@@ -1,7 +1,7 @@
 //! Cek ID dan info lengkap grup.
 
-use oktz_plugin_api::registry::{CardContext, InteractiveButton};
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::registry::{CardContext, InteractiveButton};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 use serde_json::{Value, json};
 
 /// `config.saluran?.id || "120363400911374213@newsletter"`.
@@ -311,7 +311,7 @@ fn cari_grup(ctx: &Ctx, input: &str) -> CariGrup {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::sock::{AdaWhatsapp, AksiPeserta, Sock, SockError};
+    use akzz_plugin_api::sock::{AdaWhatsapp, AksiPeserta, Sock, SockError};
     use std::sync::{Arc, Mutex};
 
     #[derive(Debug, Default)]
@@ -433,7 +433,7 @@ mod tests {
             command: "cekidgc".into(),
             sender: "628999@s.whatsapp.net".into(),
             sock,
-            config: Arc::new(oktz_plugin_api::config::Runtime::default()),
+            config: Arc::new(akzz_plugin_api::config::Runtime::default()),
             ..Ctx::default()
         };
         cekidgc(ctx)
@@ -448,7 +448,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("cekidgc").unwrap();
+        let p = akzz_plugin_api::find("cekidgc").unwrap();
         assert_eq!(p.meta.name, "cekidgc");
         assert_eq!(p.meta.alias, ["idgc", "idgrup", "groupid"]);
         assert_eq!(p.meta.category, "group");
@@ -465,7 +465,7 @@ mod tests {
     fn every_alias_resolves_back_to_this_plugin() {
         for a in ["idgc", "idgrup", "groupid"] {
             assert_eq!(
-                oktz_plugin_api::find(a).map(|p| p.meta.name.as_str()),
+                akzz_plugin_api::find(a).map(|p| p.meta.name.as_str()),
                 Some("cekidgc"),
                 "alias {a}"
             );

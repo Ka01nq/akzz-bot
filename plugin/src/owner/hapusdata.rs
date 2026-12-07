@@ -15,8 +15,8 @@
 //! karena lokasi berkas store Rust tidak diekspos ke plugin; path-nya tetap ditulis supaya
 //! teksnya sama dengan versi awal.
 
-use oktz_plugin_api::registry::{CardContext, InteractiveButton};
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::registry::{CardContext, InteractiveButton};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 use serde_json::Value;
 
 /// Prefix key session penunggu konfirmasi.
@@ -188,7 +188,7 @@ pub fn hapusdata(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::find;
+    use akzz_plugin_api::find;
 
     const ME: &str = "628111@s.whatsapp.net";
 
@@ -201,7 +201,7 @@ mod tests {
             prefix: ".".into(),
             command: "hapusdata".into(),
             settings,
-            sessions: oktz_plugin_api::new_session_store(),
+            sessions: akzz_plugin_api::new_session_store(),
             ..Ctx::default()
         })
     }
@@ -286,7 +286,7 @@ mod tests {
             prefix: ".".into(),
             command: "hapusdata".into(),
             settings: serde_json::json!({ "selfMode": true }),
-            sessions: oktz_plugin_api::new_session_store(),
+            sessions: akzz_plugin_api::new_session_store(),
             ..Ctx::default()
         };
         // Langkah 1: buat permintaan.
@@ -329,7 +329,7 @@ mod tests {
             prefix: ".".into(),
             command: "hapusdata".into(),
             settings: serde_json::json!({ "selfMode": false }),
-            sessions: oktz_plugin_api::new_session_store(),
+            sessions: akzz_plugin_api::new_session_store(),
             ..Ctx::default()
         };
         let _ = hapusdata(ctx.clone());

@@ -1,6 +1,6 @@
 //! Jadikan fitur premium-only.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 use crate::owner::capenergi::apply_cap;
 
@@ -63,7 +63,7 @@ pub fn capprem(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::Mutation;
+    use akzz_plugin_api::Mutation;
     use serde_json::Value;
 
     fn run(text: &str, settings: Value) -> Reply {
@@ -77,7 +77,7 @@ mod tests {
             settings,
             ..Default::default()
         };
-        (oktz_plugin_api::find("capprem").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("capprem").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -97,7 +97,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("capprem").unwrap();
+        let p = akzz_plugin_api::find("capprem").unwrap();
         assert_eq!(p.meta.name, "capprem");
         assert_eq!(p.meta.alias, ["cappremium"]);
         assert_eq!(p.meta.category, "owner");
@@ -116,7 +116,7 @@ mod tests {
     #[test]
     fn the_alias_resolves_to_this_plugin() {
         assert_eq!(
-            oktz_plugin_api::find("cappremium").unwrap().meta.name,
+            akzz_plugin_api::find("cappremium").unwrap().meta.name,
             "capprem"
         );
     }

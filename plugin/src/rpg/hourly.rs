@@ -4,7 +4,7 @@
 //! satu flag owner dan field `isPremium` milik pengirim — partner tier tidak terlihat, jadi
 //! premium yang berasal dari luar store user tidak terdeteksi di sini.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 use serde_json::Value;
 
 use crate::rpg::heal::{apply_exp, or_default, rpg_map};
@@ -93,7 +93,7 @@ mod tests {
             user_data: user,
             ..Default::default()
         };
-        (oktz_plugin_api::find("hourly").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("hourly").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -113,7 +113,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("hourly").unwrap();
+        let p = akzz_plugin_api::find("hourly").unwrap();
         assert_eq!(p.meta.name, "hourly");
         assert_eq!(p.meta.alias, ["jam", "perjam"]);
         assert_eq!(p.meta.category, "rpg");
@@ -128,7 +128,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["jam", "perjam"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "hourly");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "hourly");
         }
     }
 
@@ -173,7 +173,7 @@ mod tests {
             user_data: serde_json::json!({ "isPremium": false, "koin": 0, "exp": 0 }),
             ..Default::default()
         };
-        let r = (oktz_plugin_api::find("hourly").unwrap().handler)(ctx);
+        let r = (akzz_plugin_api::find("hourly").unwrap().handler)(ctx);
         assert!(text_of(&r).contains("*+Rp 5.000*"), "{}", text_of(&r));
     }
 

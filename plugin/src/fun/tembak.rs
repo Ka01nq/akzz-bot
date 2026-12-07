@@ -1,6 +1,6 @@
 //! Menembak seseorang untuk pacaran.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 use serde_json::{Value, json};
 
 use crate::common::{jid_number, now_ms};
@@ -211,7 +211,7 @@ pub fn tembak(ctx: Ctx) -> Reply {
 
 /// Padanan `answerHandler`: teks persis `terima`/`tolak`
 /// (tanpa prefix) dari target tembakan yang me-reply pesan apa pun.
-#[oktz_plugin_api::answer_handler]
+#[akzz_plugin_api::answer_handler]
 pub fn tembak_answer(ctx: &Ctx) -> Option<Reply> {
     let text = ctx.text.trim().to_lowercase();
     if text != "terima" && text != "tolak" {
@@ -295,7 +295,7 @@ pub fn tembak_answer(ctx: &Ctx) -> Option<Reply> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::registry::{GroupRoster, Participant};
+    use akzz_plugin_api::registry::{GroupRoster, Participant};
 
     const ME: &str = "628111@s.whatsapp.net";
     const THEM: &str = "628222@s.whatsapp.net";
@@ -336,12 +336,12 @@ mod tests {
             is_group: true,
             text: String::new(),
             args: arg.map(str::to_string).into_iter().collect(),
-            quoted: quoted.map(|s| oktz_plugin_api::QuotedMessage {
+            quoted: quoted.map(|s| akzz_plugin_api::QuotedMessage {
                 id: "Q".into(),
                 sender: s.into(),
                 chat: "120363@g.us".into(),
                 text: String::new(),
-                kind: oktz_plugin_api::QuotedKind::Text,
+                kind: akzz_plugin_api::QuotedKind::Text,
                 mimetype: None,
                 file_name: None,
                 from_me: false,
@@ -350,7 +350,7 @@ mod tests {
             mentioned: mention.map(str::to_string).into_iter().collect(),
             user_data,
             roster: roster(data_target),
-            sessions: oktz_plugin_api::new_session_store(),
+            sessions: akzz_plugin_api::new_session_store(),
             ..Default::default()
         };
         tembak(ctx)
@@ -365,7 +365,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("tembak").unwrap();
+        let p = akzz_plugin_api::find("tembak").unwrap();
         assert_eq!(p.meta.name, "tembak");
         assert_eq!(p.meta.alias, ["nembak"]);
         assert_eq!(p.meta.category, "fun");
@@ -376,7 +376,7 @@ mod tests {
         assert_eq!(p.meta.energi, 1);
         assert!(p.meta.is_group && !p.meta.is_private);
         assert!(!p.meta.is_owner && !p.meta.is_premium && !p.meta.is_admin);
-        assert_eq!(oktz_plugin_api::find("nembak").unwrap().meta.name, "tembak");
+        assert_eq!(akzz_plugin_api::find("nembak").unwrap().meta.name, "tembak");
     }
 
     #[test]
@@ -430,7 +430,7 @@ mod tests {
                 ],
                 is_bot_admin: false,
             },
-            sessions: oktz_plugin_api::new_session_store(),
+            sessions: akzz_plugin_api::new_session_store(),
             ..Default::default()
         };
         let r = tembak(ctx);
@@ -469,7 +469,7 @@ mod tests {
                 ],
                 is_bot_admin: false,
             },
-            sessions: oktz_plugin_api::new_session_store(),
+            sessions: akzz_plugin_api::new_session_store(),
             ..Default::default()
         };
         let r = tembak(ctx);
@@ -506,7 +506,7 @@ mod tests {
 
     #[test]
     fn tembakan_baru_menyimpan_sesi_dan_mutation_target() {
-        let sessions = oktz_plugin_api::new_session_store();
+        let sessions = akzz_plugin_api::new_session_store();
         let ctx = Ctx {
             prefix: ".".into(),
             command: "tembak".into(),
@@ -556,7 +556,7 @@ mod tests {
 
     #[test]
     fn answer_menolak_teks_lain_dan_tanpa_quote() {
-        let sessions = oktz_plugin_api::new_session_store();
+        let sessions = akzz_plugin_api::new_session_store();
         // versi awal: body.trim().toLowerCase() harus persis "terima"/"tolak", plus
         // wajib me-reply sesuatu.
         for teks_masuk in ["", "terima ya", "tolak.", "Terimakasih"] {
@@ -581,7 +581,7 @@ mod tests {
 
     #[test]
     fn answer_terima_menyatukan_pasangan() {
-        let sessions = oktz_plugin_api::new_session_store();
+        let sessions = akzz_plugin_api::new_session_store();
         sessions.lock().unwrap().insert(
             session_key("120363@g.us", ME),
             json!({ "shooter": ME, "target": THEM, "chat": "120363@g.us", "timestamp": now_ms() }),
@@ -593,12 +593,12 @@ mod tests {
             chat: "120363@g.us".into(),
             is_group: true,
             text: "terima".into(),
-            quoted: Some(oktz_plugin_api::QuotedMessage {
+            quoted: Some(akzz_plugin_api::QuotedMessage {
                 id: "X".into(),
                 sender: ME.into(),
                 chat: "120363@g.us".into(),
                 text: String::new(),
-                kind: oktz_plugin_api::QuotedKind::Text,
+                kind: akzz_plugin_api::QuotedKind::Text,
                 mimetype: None,
                 file_name: None,
                 from_me: true,
@@ -643,7 +643,7 @@ mod tests {
 
     #[test]
     fn answer_tolak_menghapus_tembakan() {
-        let sessions = oktz_plugin_api::new_session_store();
+        let sessions = akzz_plugin_api::new_session_store();
         sessions.lock().unwrap().insert(
             session_key("120363@g.us", ME),
             json!({ "shooter": ME, "target": THEM, "chat": "120363@g.us", "timestamp": now_ms() }),
@@ -654,12 +654,12 @@ mod tests {
             chat: "120363@g.us".into(),
             is_group: true,
             text: "tolak".into(),
-            quoted: Some(oktz_plugin_api::QuotedMessage {
+            quoted: Some(akzz_plugin_api::QuotedMessage {
                 id: "X".into(),
                 sender: ME.into(),
                 chat: "120363@g.us".into(),
                 text: String::new(),
-                kind: oktz_plugin_api::QuotedKind::Text,
+                kind: akzz_plugin_api::QuotedKind::Text,
                 mimetype: None,
                 file_name: None,
                 from_me: true,
@@ -698,7 +698,7 @@ mod tests {
 
     #[test]
     fn answer_sesi_kedaluwarsa_dan_chat_lain_diabaikan() {
-        let sessions = oktz_plugin_api::new_session_store();
+        let sessions = akzz_plugin_api::new_session_store();
         sessions.lock().unwrap().insert(
             session_key("120363@g.us", ME),
             json!({ "shooter": ME, "target": THEM, "chat": "120363@g.us", "timestamp": now_ms() - EXPIRED_MS }),
@@ -707,12 +707,12 @@ mod tests {
             sender: THEM.into(),
             chat: "120363@g.us".into(),
             text: "terima".into(),
-            quoted: Some(oktz_plugin_api::QuotedMessage {
+            quoted: Some(akzz_plugin_api::QuotedMessage {
                 id: "X".into(),
                 sender: ME.into(),
                 chat: "120363@g.us".into(),
                 text: String::new(),
-                kind: oktz_plugin_api::QuotedKind::Text,
+                kind: akzz_plugin_api::QuotedKind::Text,
                 mimetype: None,
                 file_name: None,
                 from_me: true,

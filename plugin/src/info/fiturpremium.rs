@@ -3,7 +3,7 @@
 //! `Keterbatasan:` `db.setting('capprem')` adalah override global di store dan `Ctx` tidak
 //! membawanya, jadi syaratnya selalu `PluginMeta::is_premium`.
 
-use oktz_plugin_api::{Ctx, Reply, all_plugins, plugin};
+use akzz_plugin_api::{Ctx, Reply, all_plugins, plugin};
 
 const EMPTY: &str = "📝 *DAFTAR FITUR PREMIUM*\n\nSaat ini belum ada fitur yang terdaftar sebagai fitur premium eksklusif.";
 
@@ -55,7 +55,7 @@ mod tests {
     use super::*;
 
     fn run() -> String {
-        (oktz_plugin_api::find("fiturpremium").unwrap().handler)(Ctx {
+        (akzz_plugin_api::find("fiturpremium").unwrap().handler)(Ctx {
             prefix: ".".into(),
             command: "fiturpremium".into(),
             sender: "628111@s.whatsapp.net".into(),
@@ -68,7 +68,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("fiturpremium").unwrap();
+        let p = akzz_plugin_api::find("fiturpremium").unwrap();
         assert_eq!(p.meta.name, "fiturpremium");
         assert_eq!(p.meta.alias, ["listpremium", "fiturprem"]);
         assert_eq!(p.meta.category, "info");
@@ -86,7 +86,7 @@ mod tests {
     #[test]
     fn aliases_resolve() {
         for a in ["listpremium", "fiturprem"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "fiturpremium");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "fiturpremium");
         }
     }
 

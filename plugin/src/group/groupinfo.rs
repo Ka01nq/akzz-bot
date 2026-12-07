@@ -1,8 +1,8 @@
 //! Informasi lengkap grup.
 
-use oktz_plugin_api::MediaSource;
-use oktz_plugin_api::registry::{GroupRoster, Participant};
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::MediaSource;
+use akzz_plugin_api::registry::{GroupRoster, Participant};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 use serde_json::Value;
 
 use crate::common::{date_long, error_template, jid_number, js_truthy_value};

@@ -1,11 +1,11 @@
-//! Edit gambar dengan prompt lewat `oktz_scraper::seaart::live3d` (api-faa).
+//! Edit gambar dengan prompt lewat `akzz_scraper::seaart::live3d` (api-faa).
 //!
 //! `Keterbatasan:` versi awal bereaksi `🕕` lalu `✅`/`❌`; `Reply::with_reaction` hanya satu
 //! emoji, jadi hanya reaksi penutup yang dibawa.
 
-use oktz_plugin_api::{Ctx, IncomingKind, MediaSource, Reply, plugin};
-use oktz_scraper::seaart::live3d;
-use oktz_scraper::unggah::mime_gambar;
+use akzz_plugin_api::{Ctx, IncomingKind, MediaSource, Reply, plugin};
+use akzz_scraper::seaart::live3d;
+use akzz_scraper::unggah::mime_gambar;
 
 const GAGAL: &str = "🍀 *Waduhh, sepertinya ini ada kendala*\n\
                      Silahkan coba lagi nanti, dimohon jangan spam";
@@ -68,7 +68,7 @@ pub fn nanobanana(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{
+    use akzz_plugin_api::{
         HttpBody, HttpError, HttpGet, HttpResponse, MediaError, MediaFetch, MediaOrigin,
         QuotedKind, QuotedMessage,
     };
@@ -101,7 +101,7 @@ mod tests {
     }
 
     impl HttpGet for HttpStub {
-        fn call(&self, req: &oktz_plugin_api::HttpCall) -> Result<HttpResponse, HttpError> {
+        fn call(&self, req: &akzz_plugin_api::HttpCall) -> Result<HttpResponse, HttpError> {
             self.seen.lock().unwrap().push(req.url.clone());
             let mut hitung = self.hitung.lock().unwrap();
             let balasan = self.balasan.lock().unwrap();
@@ -188,8 +188,8 @@ mod tests {
             chat: "628111@s.whatsapp.net".into(),
             command: "nanobanana".into(),
             http,
-            media: media.as_ref().map(|_| oktz_plugin_api::IncomingMedia {
-                kind: oktz_plugin_api::IncomingKind::Image,
+            media: media.as_ref().map(|_| akzz_plugin_api::IncomingMedia {
+                kind: akzz_plugin_api::IncomingKind::Image,
                 mimetype: Some("image/jpeg".into()),
                 file_name: None,
                 caption: String::new(),
@@ -252,7 +252,7 @@ mod tests {
 
     #[test]
     fn terdaftar_dengan_meta() {
-        let p = oktz_plugin_api::find("nanobanana").unwrap();
+        let p = akzz_plugin_api::find("nanobanana").unwrap();
         assert_eq!(p.meta.name, "nanobanana");
         assert!(p.meta.alias.is_empty());
         assert_eq!(p.meta.category, "ai");

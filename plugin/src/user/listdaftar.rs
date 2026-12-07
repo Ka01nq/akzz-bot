@@ -3,7 +3,7 @@
 //! `Keterbatasan:` `contextInfo.forwardedNewsletterMessageInfo` (saluran) pada pengiriman
 //! versi awal tidak ada di `Reply::Text` — mentions tetap dikirim.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 use crate::store::done::date_ke_ms;
 
@@ -304,7 +304,7 @@ pub fn listdaftar(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::berkas::{Berkas, BerkasPalsu};
+    use akzz_plugin_api::berkas::{Berkas, BerkasPalsu};
     use serde_json::json;
 
     /// Store snapshot dengan 3 user terdaftar + 1 belum.
@@ -334,7 +334,7 @@ mod tests {
 
     #[test]
     fn meta_sama_dengan_js() {
-        let p = oktz_plugin_api::find("listdaftar").unwrap();
+        let p = akzz_plugin_api::find("listdaftar").unwrap();
         assert_eq!(p.meta.name, "listdaftar");
         assert_eq!(p.meta.alias, ["listuser", "registeredusers", "daftarlist"]);
         assert_eq!(p.meta.category, "user");

@@ -7,7 +7,7 @@
 //! Sesi yang lewat 120 detik dianggap habis saat dibaca berikutnya — efek yang sama dengan
 //! sweeper 5-menit, tanpa timer yang benar-benar memanggil `endSession`.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, answer_handler, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, answer_handler, plugin};
 use serde_json::{Value, json};
 
 use crate::common::rapikan_sesi_game;
@@ -515,7 +515,7 @@ mod tests {
     }
 
     fn run(ctx: Ctx) -> Reply {
-        (oktz_plugin_api::find("family100").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("family100").unwrap().handler)(ctx)
     }
 
     /// Dimiliki (bukan `&str`) supaya bisa dipakai langsung pada balasan
@@ -529,7 +529,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("family100").unwrap();
+        let p = akzz_plugin_api::find("family100").unwrap();
         assert_eq!(p.meta.name, "family100");
         assert_eq!(p.meta.alias, ["f100"]);
         assert_eq!(p.meta.category, "game");
@@ -549,7 +549,7 @@ mod tests {
     #[test]
     fn the_alias_f100_resolves_to_this_plugin() {
         assert_eq!(
-            oktz_plugin_api::find("f100").unwrap().meta.name,
+            akzz_plugin_api::find("f100").unwrap().meta.name,
             "family100"
         );
     }
@@ -745,13 +745,13 @@ mod tests {
         }
     }
 
-    fn quoted_from_bot() -> oktz_plugin_api::QuotedMessage {
-        oktz_plugin_api::QuotedMessage {
+    fn quoted_from_bot() -> akzz_plugin_api::QuotedMessage {
+        akzz_plugin_api::QuotedMessage {
             id: "AAA".into(),
             sender: "628999@s.whatsapp.net".into(),
             chat: CHAT.into(),
             text: "Waktunya main FAMILY 100".into(),
-            kind: oktz_plugin_api::QuotedKind::Text,
+            kind: akzz_plugin_api::QuotedKind::Text,
             mimetype: None,
             file_name: None,
             from_me: true,

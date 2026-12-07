@@ -10,7 +10,7 @@
 //! - `contextInfo` newsletter forwarding pada invoice — `Reply::Text`
 //! tidak membawa contextInfo.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 
 use crate::store::beli::{price_of, rupiah};
 use crate::store::liststok;
@@ -454,7 +454,7 @@ mod tests {
 
     #[test]
     fn meta_sama_dengan_js() {
-        let p = oktz_plugin_api::find("done").unwrap();
+        let p = akzz_plugin_api::find("done").unwrap();
         assert_eq!(p.meta.name, "done");
         assert_eq!(p.meta.alias, ["selesai", "kirim", "confirm"]);
         assert_eq!(p.meta.category, "store");
@@ -473,7 +473,7 @@ mod tests {
     fn semua_alias_menunjuk_done() {
         for key in ["done", "selesai", "kirim", "confirm"] {
             assert_eq!(
-                oktz_plugin_api::find(key).map(|p| p.meta.name.as_str()),
+                akzz_plugin_api::find(key).map(|p| p.meta.name.as_str()),
                 Some("done")
             );
         }
@@ -544,12 +544,12 @@ mod tests {
         let mut c = ctx_of("TRX-001");
         c.is_group = true;
         c.sender = "628333@s.whatsapp.net".into();
-        c.quoted = Some(oktz_plugin_api::registry::QuotedMessage {
+        c.quoted = Some(akzz_plugin_api::registry::QuotedMessage {
             id: "abc".into(),
             sender: "628999@s.whatsapp.net".into(),
             chat: c.chat.clone(),
             text: String::new(),
-            kind: oktz_plugin_api::registry::QuotedKind::Text,
+            kind: akzz_plugin_api::registry::QuotedKind::Text,
             mimetype: None,
             file_name: None,
             from_me: false,

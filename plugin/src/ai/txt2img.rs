@@ -4,7 +4,7 @@
 //! kembali `null`); di sini `ctx.http.get` mengembalikan `Err` untuk status >= 400, jadi
 //! cabang gagal ditangani lewat `Err`/null. Satu reaksi akhir (`❌`/`✅`/`☢`) dipasang.
 
-use oktz_plugin_api::{Ctx, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, MediaSource, Reply, plugin};
 use serde_json::Value;
 
 use crate::tools::phisingataubukan::encode_uri_component;
@@ -99,7 +99,7 @@ pub fn txt2img(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpResponse};
     use std::sync::{Arc, Mutex};
 
     const ME: &str = "628111@s.whatsapp.net";
@@ -125,7 +125,7 @@ mod tests {
         }
     }
 
-    impl oktz_plugin_api::HttpGet for Stub {
+    impl akzz_plugin_api::HttpGet for Stub {
         fn get(&self, url: &str) -> Result<HttpResponse, HttpError> {
             self.seen.lock().unwrap().push(url.to_string());
             match &self.balasan {
@@ -137,7 +137,7 @@ mod tests {
                     },
                     headers: Vec::new(),
                 }),
-                None => Err(oktz_plugin_api::HttpError {
+                None => Err(akzz_plugin_api::HttpError {
                     message: "offline".into(),
                 }),
             }
@@ -167,12 +167,12 @@ mod tests {
             prefix: ".".into(),
             command: "txt2img".into(),
             http,
-            config: Arc::new(oktz_plugin_api::config::Runtime {
-                api_keys: oktz_plugin_api::config::ApiKeys {
+            config: Arc::new(akzz_plugin_api::config::Runtime {
+                api_keys: akzz_plugin_api::config::ApiKeys {
                     neoxr: "KUNCI".into(),
-                    ..oktz_plugin_api::config::ApiKeys::default()
+                    ..akzz_plugin_api::config::ApiKeys::default()
                 },
-                ..oktz_plugin_api::config::Runtime::default()
+                ..akzz_plugin_api::config::Runtime::default()
             }),
             ..Ctx::default()
         };
@@ -190,12 +190,12 @@ mod tests {
             prefix: ".".into(),
             command: "txt2img".into(),
             http,
-            config: Arc::new(oktz_plugin_api::config::Runtime {
-                api_keys: oktz_plugin_api::config::ApiKeys {
+            config: Arc::new(akzz_plugin_api::config::Runtime {
+                api_keys: akzz_plugin_api::config::ApiKeys {
                     neoxr: String::new(),
-                    ..oktz_plugin_api::config::ApiKeys::default()
+                    ..akzz_plugin_api::config::ApiKeys::default()
                 },
-                ..oktz_plugin_api::config::Runtime::default()
+                ..akzz_plugin_api::config::Runtime::default()
             }),
             ..Ctx::default()
         };
@@ -279,7 +279,7 @@ mod tests {
             Reply::Image { media, .. } => {
                 assert_eq!(
                     media,
-                    &Some(oktz_plugin_api::MediaSource::Url {
+                    &Some(akzz_plugin_api::MediaSource::Url {
                         url: "https://neoxr/gambar.jpg".into(),
                         mimetype: None,
                     })

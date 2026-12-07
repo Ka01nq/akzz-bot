@@ -6,7 +6,7 @@
 //! `Keterbatasan:` `m.quoted.isMedia` (bukan `isImage`) yang dipakai untuk menentukan
 //! sumber unduhan; `Ctx::quoted().is_some_and(|q| q.is_media())` adalah padanannya.
 
-use oktz_plugin_api::{Ctx, IncomingKind, MediaSource, QuotedKind, Reply, plugin};
+use akzz_plugin_api::{Ctx, IncomingKind, MediaSource, QuotedKind, Reply, plugin};
 
 const PROMPT: &str = "Transform this image into a high-quality 3D rendered style like Pixar or DreamWorks CGI. \nApply realistic lighting, smooth textures, and that polished 3D animated movie look. \nKeep the original composition but make it look like a frame from a modern 3D animated film \nwith subsurface scattering on skin, detailed hair, and cinematic lighting.";
 
@@ -19,7 +19,7 @@ fn is_image_input(ctx: &Ctx) -> bool {
 }
 
 /// `m.quoted && m.quoted.isMedia` → quoted; `m.isMedia` → pemicu.
-fn unduh_media(ctx: &Ctx) -> Option<Result<Vec<u8>, oktz_plugin_api::MediaError>> {
+fn unduh_media(ctx: &Ctx) -> Option<Result<Vec<u8>, akzz_plugin_api::MediaError>> {
     if ctx.quoted().is_some_and(|q| q.is_media()) {
         return Some(ctx.download_quoted_media());
     }
@@ -64,7 +64,7 @@ pub fn to3d(ctx: Ctx) -> Reply {
     };
 
     // Hasil kosong = exception → cabang `catch`.
-    match oktz_scraper::seaart::live3d(ctx.http.as_ref(), &buffer, PROMPT) {
+    match akzz_scraper::seaart::live3d(ctx.http.as_ref(), &buffer, PROMPT) {
         Ok(image_bytes) => Reply::image(MediaSource::bytes(image_bytes), "").with_reaction("✅"),
         Err(_) => Reply::text(crate::common::error_template(&ctx)).with_reaction("☢"),
     }
@@ -73,7 +73,7 @@ pub fn to3d(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{
+    use akzz_plugin_api::{
         HttpBody, HttpError, HttpGet, HttpResponse, MediaError, MediaFetch, MediaOrigin,
     };
     use std::sync::{Arc, Mutex};
@@ -113,7 +113,7 @@ mod tests {
     }
 
     impl HttpGet for HttpStub {
-        fn call(&self, _: &oktz_plugin_api::HttpCall) -> Result<HttpResponse, HttpError> {
+        fn call(&self, _: &akzz_plugin_api::HttpCall) -> Result<HttpResponse, HttpError> {
             self.jawaban()
         }
         fn get(&self, _: &str) -> Result<HttpResponse, HttpError> {
@@ -173,13 +173,13 @@ mod tests {
         quoted: Option<QuotedKind>,
     ) -> Ctx {
         Ctx {
-            media: Some(oktz_plugin_api::IncomingMedia {
+            media: Some(akzz_plugin_api::IncomingMedia {
                 kind: IncomingKind::Image,
                 mimetype: Some("image/jpeg".into()),
                 file_name: None,
                 caption: String::new(),
             }),
-            quoted: quoted.map(|kind| oktz_plugin_api::QuotedMessage {
+            quoted: quoted.map(|kind| akzz_plugin_api::QuotedMessage {
                 id: "q1".into(),
                 sender: "628999@s.whatsapp.net".into(),
                 chat: ME.into(),
@@ -198,7 +198,7 @@ mod tests {
 
     #[test]
     fn meta_sama_dengan_js() {
-        let p = oktz_plugin_api::find("to3d").unwrap();
+        let p = akzz_plugin_api::find("to3d").unwrap();
         assert_eq!(p.meta.name, "to3d");
         assert_eq!(p.meta.alias, ["3d", "3dfy", "to3dmodel"]);
         assert_eq!(p.meta.category, "ai");
@@ -214,7 +214,7 @@ mod tests {
     #[test]
     fn setiap_alias_menunjuk_ke_plugin_ini() {
         for a in ["3d", "3dfy", "to3dmodel"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "to3d");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "to3d");
         }
     }
 

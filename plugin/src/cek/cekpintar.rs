@@ -1,7 +1,7 @@
 //! Cek seberapa pintar kamu.
 
 use crate::common::{num_and_self, roll};
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 /// `floor(rand * 100) + 70` -> 70..=169, yaitu rentang Rust `70..170`.
 ///
@@ -64,7 +64,7 @@ pub fn cekpintar(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::find;
+    use akzz_plugin_api::find;
 
     /// Tier — urutan dari ambang tertinggi.
     const TIERS: [&str; 5] = [

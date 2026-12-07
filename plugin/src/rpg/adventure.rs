@@ -1,6 +1,6 @@
 //! Petualangan acak: menang dapat koin + exp,
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 use serde_json::{Map, Value};
 
 use crate::rpg::heal::{apply_exp, or_default, roll_incl, roll_percent, rpg_int, rpg_map};
@@ -129,7 +129,7 @@ mod tests {
             user_data: user,
             ..Default::default()
         };
-        (oktz_plugin_api::find("adventure").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("adventure").unwrap().handler)(ctx)
     }
 
     /// Teks balasan TERAKHIR — pesan hasil. mengirim satu
@@ -158,7 +158,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("adventure").unwrap();
+        let p = akzz_plugin_api::find("adventure").unwrap();
         assert_eq!(p.meta.name, "adventure");
         assert_eq!(p.meta.alias, ["adv", "petualangan"]);
         assert_eq!(p.meta.category, "rpg");
@@ -176,7 +176,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["adv", "petualangan"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "adventure");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "adventure");
         }
     }
 

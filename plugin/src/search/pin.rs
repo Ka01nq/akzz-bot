@@ -6,7 +6,7 @@
 //! `Reply::image` ber-URL. Tiap gambar tetap diunduh dulu dengan header `Referer` dan
 //! ambang 1000 byte, persis versi awal: yang lolos ambanglah yang masuk daftar kirim.
 
-use oktz_plugin_api::{Ctx, HttpCall, HttpGet, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, HttpCall, HttpGet, MediaSource, Reply, plugin};
 
 /// Backend `nexray`
 /// (`aggregator.hit("nexrayWeb", "/api/search/pinterest", …)`; base
@@ -183,7 +183,7 @@ pub fn pin(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpCall, HttpError, HttpGet, HttpMethod, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpCall, HttpError, HttpGet, HttpMethod, HttpResponse};
     use std::sync::{Arc, Mutex};
 
     /// Stub `HttpGet`: pencarian mengembalikan `cari`, gambar `gambar_ok`
@@ -299,7 +299,7 @@ mod tests {
             http,
             ..Default::default()
         };
-        (oktz_plugin_api::find("pin").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("pin").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> String {
@@ -322,7 +322,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("pin").unwrap();
+        let p = akzz_plugin_api::find("pin").unwrap();
         assert_eq!(p.meta.name, "pin");
         assert_eq!(p.meta.alias, ["pinsearch", "pinterestsearch", "pins"]);
         assert_eq!(p.meta.category, "search");
@@ -338,7 +338,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["pinsearch", "pinterestsearch", "pins"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "pin");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "pin");
         }
     }
 

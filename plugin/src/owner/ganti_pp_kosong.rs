@@ -1,6 +1,6 @@
 //! Ganti gambar pp-kosong.jpg.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 fn bantuan(prefix: &str) -> String {
     format!(
@@ -28,10 +28,10 @@ fn bantuan(prefix: &str) -> String {
     is_bot_admin = false
 )]
 pub fn ganti_pp_kosong(ctx: Ctx) -> Reply {
-    let is_image = ctx.is_media_kind(oktz_plugin_api::IncomingKind::Image)
+    let is_image = ctx.is_media_kind(akzz_plugin_api::IncomingKind::Image)
         || ctx
             .quoted()
-            .map(|q| q.kind == oktz_plugin_api::QuotedKind::Image)
+            .map(|q| q.kind == akzz_plugin_api::QuotedKind::Image)
             .unwrap_or(false);
 
     if !is_image {
@@ -72,7 +72,7 @@ mod tests {
 
     #[test]
     fn meta_sama_dengan_js() {
-        let p = oktz_plugin_api::find("ganti-pp-kosong.jpg").unwrap();
+        let p = akzz_plugin_api::find("ganti-pp-kosong.jpg").unwrap();
         assert_eq!(p.meta.name, "ganti-pp-kosong.jpg");
         assert_eq!(p.meta.alias, ["gantippkosong", "setppkosong"]);
         assert_eq!(p.meta.category, "owner");
@@ -93,7 +93,7 @@ mod tests {
     fn setiap_alias_menunjuk_ke_plugin_ini() {
         for a in ["gantippkosong", "setppkosong"] {
             assert_eq!(
-                oktz_plugin_api::find(a).unwrap().meta.name,
+                akzz_plugin_api::find(a).unwrap().meta.name,
                 "ganti-pp-kosong.jpg"
             );
         }

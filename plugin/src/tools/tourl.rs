@@ -1,7 +1,7 @@
 //! Upload media ke beberapa host, atau paste teks
 
-use oktz_plugin_api::registry::{CardHeader, InteractiveButton};
-use oktz_plugin_api::{Ctx, HttpCall, Reply, plugin};
+use akzz_plugin_api::registry::{CardHeader, InteractiveButton};
+use akzz_plugin_api::{Ctx, HttpCall, Reply, plugin};
 use serde_json::Value;
 
 /// Batas keras: file di atas ini ditolak sebelum contacting host mana pun.
@@ -55,9 +55,9 @@ fn litterbox(ctx: &Ctx, buffer: &[u8], filename: &str) -> Option<Hasil> {
             .call(
                 &HttpCall::post("https://litterbox.catbox.moe/resources/internals/api.php")
                     .multipart(vec![
-                        oktz_plugin_api::registry::MultipartPart::field("reqtype", "fileupload"),
-                        oktz_plugin_api::registry::MultipartPart::field("time", "72h"),
-                        oktz_plugin_api::registry::MultipartPart::file(
+                        akzz_plugin_api::registry::MultipartPart::field("reqtype", "fileupload"),
+                        akzz_plugin_api::registry::MultipartPart::field("time", "72h"),
+                        akzz_plugin_api::registry::MultipartPart::file(
                             "fileToUpload",
                             filename,
                             buffer.to_vec(),
@@ -86,7 +86,7 @@ fn kappa(ctx: &Ctx, buffer: &[u8], filename: &str) -> Option<Hasil> {
                 .header("Accept", "*/*")
                 .header("Origin", "https://kappa.lol")
                 .header("Referer", "https://kappa.lol/")
-                .multipart(vec![oktz_plugin_api::registry::MultipartPart::file(
+                .multipart(vec![akzz_plugin_api::registry::MultipartPart::file(
                     "file",
                     filename,
                     buffer.to_vec(),
@@ -111,7 +111,7 @@ fn uguu(ctx: &Ctx, buffer: &[u8], filename: &str) -> Option<Hasil> {
                 .header("origin", "https://uguu.se")
                 .header("referer", "https://uguu.se/")
                 .header("user-agent", UA)
-                .multipart(vec![oktz_plugin_api::registry::MultipartPart::file(
+                .multipart(vec![akzz_plugin_api::registry::MultipartPart::file(
                     "files[]",
                     filename,
                     buffer.to_vec(),
@@ -143,7 +143,7 @@ fn nekohime(ctx: &Ctx, buffer: &[u8], filename: &str) -> Option<Hasil> {
         .http
         .call(
             &HttpCall::post("https://cdn.nekohime.site/upload").multipart(vec![
-                oktz_plugin_api::registry::MultipartPart::file("file", filename, buffer.to_vec()),
+                akzz_plugin_api::registry::MultipartPart::file("file", filename, buffer.to_vec()),
             ]),
         )
         .ok()?;
@@ -172,13 +172,13 @@ fn leopard(ctx: &Ctx, buffer: &[u8], filename: &str) -> Option<Hasil> {
                 .header("Origin", "https://leopard.hosting.pecon.us")
                 .header("Referer", page)
                 .multipart(vec![
-                    oktz_plugin_api::registry::MultipartPart::file(
+                    akzz_plugin_api::registry::MultipartPart::file(
                         "uploadContent",
                         filename,
                         buffer.to_vec(),
                     ),
-                    oktz_plugin_api::registry::MultipartPart::field("password", ""),
-                    oktz_plugin_api::registry::MultipartPart::field("showname", "yes"),
+                    akzz_plugin_api::registry::MultipartPart::field("password", ""),
+                    akzz_plugin_api::registry::MultipartPart::field("showname", "yes"),
                 ]),
         )
         .ok()?;
@@ -246,16 +246,16 @@ fn upload_ee(ctx: &Ctx, buffer: &[u8], filename: &str) -> Option<Hasil> {
             .header("Origin", "https://www.upload.ee")
             .header("Referer", "https://www.upload.ee/?")
             .multipart(vec![
-                oktz_plugin_api::registry::MultipartPart::file(
+                akzz_plugin_api::registry::MultipartPart::file(
                     "upfile_0",
                     filename,
                     buffer.to_vec(),
                 ),
-                oktz_plugin_api::registry::MultipartPart::field("link", ""),
-                oktz_plugin_api::registry::MultipartPart::field("email", ""),
-                oktz_plugin_api::registry::MultipartPart::field("category", category),
-                oktz_plugin_api::registry::MultipartPart::field("big_resize", "none"),
-                oktz_plugin_api::registry::MultipartPart::field("small_resize", "120x90"),
+                akzz_plugin_api::registry::MultipartPart::field("link", ""),
+                akzz_plugin_api::registry::MultipartPart::field("email", ""),
+                akzz_plugin_api::registry::MultipartPart::field("category", category),
+                akzz_plugin_api::registry::MultipartPart::field("big_resize", "none"),
+                akzz_plugin_api::registry::MultipartPart::field("small_resize", "120x90"),
             ]),
     );
 
@@ -611,7 +611,7 @@ fn kirim_media(ctx: &Ctx, buffer: Vec<u8>, mimetype: String, filename: String) -
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{Ctx, Reply as R};
+    use akzz_plugin_api::{Ctx, Reply as R};
 
     const ME: &str = "628111@s.whatsapp.net";
 

@@ -1,6 +1,6 @@
 //! Leader mengeluarkan member dari clan.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 use serde_json::Value;
 
 use crate::clan::clancreate::{
@@ -96,7 +96,7 @@ pub fn clankick(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{Ctx, QuotedKind, QuotedMessage};
+    use akzz_plugin_api::{Ctx, QuotedKind, QuotedMessage};
     use serde_json::Value;
 
     const SENDER: &str = "628111@s.whatsapp.net";
@@ -127,7 +127,7 @@ mod tests {
     }
 
     fn run(c: Ctx) -> Reply {
-        (oktz_plugin_api::find("clankick").unwrap().handler)(c)
+        (akzz_plugin_api::find("clankick").unwrap().handler)(c)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -160,7 +160,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("clankick").unwrap();
+        let p = akzz_plugin_api::find("clankick").unwrap();
         assert_eq!(p.meta.name, "clankick");
         assert_eq!(p.meta.alias, ["kickclan"]);
         assert_eq!(p.meta.category, "clan");

@@ -4,7 +4,7 @@
 //! `filterCategoriesByMode` dipakai middleware untuk menyembunyikan command, bukan oleh
 //! handler ini, jadi tidak ikut — lihat laporan batch.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 use serde_json::Value;
 
 /// `(key, nama, deskripsi)` — urutan `Object.entries(MODES)` di versi awal,
@@ -171,7 +171,7 @@ mod tests {
             group_data: group,
             ..Default::default()
         };
-        (oktz_plugin_api::find("botmodegrup").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("botmodegrup").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -191,7 +191,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config_not_the_file_name() {
-        let p = oktz_plugin_api::find("botmodegrup").unwrap();
+        let p = akzz_plugin_api::find("botmodegrup").unwrap();
         assert_eq!(p.meta.name, "botmodegrup");
         assert_eq!(p.meta.alias, ["setmodegrup", "modegrup"]);
         assert_eq!(p.meta.description, "Atur mode bot untuk grup ini");
@@ -210,7 +210,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["setmodegrup", "modegrup"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "botmodegrup");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "botmodegrup");
         }
     }
 

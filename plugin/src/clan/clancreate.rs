@@ -6,7 +6,7 @@
 //! global yang bisa dibaca plugin. Bentuk isinya sama dengan versi awal; hanya lokasinya
 //! yang berbeda.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 use serde_json::{Map, Value};
 
 use crate::common::jid_number;
@@ -359,7 +359,7 @@ mod tests {
             settings: serde_json::json!({ CLANS_KEY: clans }),
             ..Default::default()
         };
-        (oktz_plugin_api::find("clancreate").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("clancreate").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -398,7 +398,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("clancreate").unwrap();
+        let p = akzz_plugin_api::find("clancreate").unwrap();
         assert_eq!(p.meta.name, "clancreate");
         assert_eq!(p.meta.alias, ["createclan", "guildcreate"]);
         assert_eq!(p.meta.category, "clan");
@@ -415,7 +415,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["createclan", "guildcreate"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "clancreate");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "clancreate");
         }
     }
 

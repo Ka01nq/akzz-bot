@@ -9,7 +9,7 @@
 //! `Keterbatasan:` `Ctx` tidak membawa `m.pushName`, jadi `{pushName}` pada template error
 //! selalu jatuh ke `User`.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 use crate::common::js_truthy;
 use crate::fun::fuckmylife::{error_reply, text_value};
@@ -76,7 +76,7 @@ fn error_branch(ctx: &Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse, find, new_session_store};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse, find, new_session_store};
     use serde_json::Value;
     use std::sync::{Arc, Mutex};
 
@@ -106,7 +106,7 @@ mod tests {
         fn get(&self, url: &str) -> Result<HttpResponse, HttpError> {
             self.seen.lock().unwrap().push(url.to_string());
             let Some(body) = self.body else {
-                return Err(oktz_plugin_api::HttpError {
+                return Err(akzz_plugin_api::HttpError {
                     message: "offline".into(),
                 });
             };

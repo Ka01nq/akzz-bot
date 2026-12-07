@@ -1,6 +1,6 @@
 //! Ganti code plugin yang sudah ada.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 use super::addplugin::{ambil_label, bersihkan_nama, push_name};
 
@@ -259,7 +259,7 @@ pub fn ganticode(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{QuotedKind, QuotedMessage};
+    use akzz_plugin_api::{QuotedKind, QuotedMessage};
 
     fn ctx_dengan_quoted(teks: &str, quoted_text: Option<&str>) -> Ctx {
         Ctx {
@@ -294,7 +294,7 @@ mod tests {
 
     #[test]
     fn meta_dan_alias_sama_dengan_js() {
-        let p = oktz_plugin_api::find("ganticode").unwrap();
+        let p = akzz_plugin_api::find("ganticode").unwrap();
         assert_eq!(p.meta.name, "ganticode");
         assert_eq!(
             p.meta.alias,

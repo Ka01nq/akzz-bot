@@ -4,7 +4,7 @@
 //! untuk 4 template yang pernah muncul. Template baru dari DDG bikin angka challenge salah
 //! (server balas 418, bukan crash); tambahkan satu baris di `__tpl` saat itu terjadi.
 
-use oktz_plugin_api::{Ctx, HttpCall, HttpGet, Reply, plugin};
+use akzz_plugin_api::{Ctx, HttpCall, HttpGet, Reply, plugin};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
@@ -636,7 +636,7 @@ pub fn duck(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpResponse};
     use std::sync::{Arc, Mutex};
 
     const FIXTURE: &str = include_str!("fixtures/duckai-vqd.js");
@@ -740,7 +740,7 @@ mod tests {
     }
 
     fn jalankan(http: Arc<Stub>, args: &str) -> Reply {
-        (oktz_plugin_api::find("duck").unwrap().handler)(ctx(http, args))
+        (akzz_plugin_api::find("duck").unwrap().handler)(ctx(http, args))
     }
 
     fn teks(r: &Reply) -> &str {
@@ -868,11 +868,11 @@ mod tests {
 
     #[test]
     fn registrasi_plugin_sesuai() {
-        let p = oktz_plugin_api::find("duck").unwrap();
+        let p = akzz_plugin_api::find("duck").unwrap();
         assert_eq!(p.meta.name, "duck");
         assert_eq!(p.meta.alias, ["duckai", "duck-ai"]);
         assert_eq!(p.meta.category, "ai");
-        assert!(oktz_plugin_api::find("duckai").is_some());
+        assert!(akzz_plugin_api::find("duckai").is_some());
     }
 
     #[test]
@@ -942,7 +942,7 @@ mod tests {
     #[test]
     #[ignore = "butuh jaringan ke duck.ai"]
     fn live_chat_gpt6() {
-        let http = oktz_plugin_api::UreqHttp::new();
+        let http = akzz_plugin_api::UreqHttp::new();
         match tanya(&http, Model::Gpt6, "Reply with the single word PONG") {
             Hasil::Jawab { teks, .. } => assert!(!teks.trim().is_empty()),
             lain => panic!("{lain:?}"),
@@ -959,7 +959,7 @@ mod tests {
     fn simpan_model_tunduk_pada_cap_session() {
         let ctx = Ctx {
             chat: "6281@s.whatsapp.net".into(),
-            sessions: oktz_plugin_api::new_session_store(),
+            sessions: akzz_plugin_api::new_session_store(),
             ..Default::default()
         };
         {

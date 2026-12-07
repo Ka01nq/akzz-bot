@@ -1,6 +1,6 @@
 //! Cari dan tampilkan info plugin.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 /// `defaultConfig.limit`.
 const LIMIT_DEFAULT: i32 = 1;
@@ -104,7 +104,7 @@ pub fn searchplugin(ctx: Ctx) -> Reply {
         return Reply::text(bantuan(&ctx.prefix));
     }
 
-    let Some(entry) = oktz_plugin_api::find(name) else {
+    let Some(entry) = akzz_plugin_api::find(name) else {
         return Reply::text(tidak_ditemukan(name)).with_reaction("❌");
     };
     let meta = &entry.meta;
@@ -160,7 +160,7 @@ mod tests {
 
     #[test]
     fn meta_dan_alias_sama_dengan_js() {
-        let p = oktz_plugin_api::find("searchplugin").unwrap();
+        let p = akzz_plugin_api::find("searchplugin").unwrap();
         assert_eq!(p.meta.name, "searchplugin");
         assert_eq!(p.meta.alias, ["splugin", "findplugin", "infoplugin"]);
         assert_eq!(p.meta.category, "owner");

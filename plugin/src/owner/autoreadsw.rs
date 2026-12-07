@@ -1,6 +1,6 @@
 //! Flag `autoReadSW`.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 
 use crate::common::first_keyword;
 
@@ -79,7 +79,7 @@ mod tests {
             settings,
             ..Default::default()
         };
-        (oktz_plugin_api::find("autoreadsw").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("autoreadsw").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -99,7 +99,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("autoreadsw").unwrap();
+        let p = akzz_plugin_api::find("autoreadsw").unwrap();
         assert_eq!(p.meta.name, "autoreadsw");
         assert_eq!(p.meta.alias, ["autoreadstory", "readstory", "bacasw"]);
         assert_eq!(p.meta.category, "owner");
@@ -115,7 +115,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["autoreadstory", "readstory", "bacasw"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "autoreadsw");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "autoreadsw");
         }
     }
 

@@ -1,6 +1,6 @@
 //! Cek keberuntungan nomor HP.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 use serde_json::Value;
 
 use crate::primbon::artinama::{display, error_reply, payload, truthy};
@@ -113,7 +113,7 @@ pub fn nomerhoki(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse, NoHttp};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse, NoHttp};
     use std::sync::Arc;
 
     #[derive(Debug)]
@@ -156,7 +156,7 @@ mod tests {
             http,
             ..Default::default()
         };
-        (oktz_plugin_api::find("nomerhoki").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("nomerhoki").unwrap().handler)(ctx)
     }
 
     fn reply_text(r: &Reply) -> &str {
@@ -180,7 +180,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("nomerhoki").unwrap();
+        let p = akzz_plugin_api::find("nomerhoki").unwrap();
         assert_eq!(p.meta.name, "nomerhoki");
         assert_eq!(p.meta.alias, ["nomorhoki", "ceknomor"]);
         assert_eq!(p.meta.category, "primbon");

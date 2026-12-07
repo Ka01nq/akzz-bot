@@ -7,12 +7,12 @@
 //! 2. `m.fromMe` — tidak ada di `Ctx`, jadi jalur `if (m.fromMe) return true`
 //! hilang; owner tetap harus lolos cek nomor di bawah.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 
 use serde_json::Value;
 
 /// `config.owner.number` — cek kedua setelah `isOwner`.
-pub(crate) const OWNER_NUMBERS: [&str; 1] = ["6285608953677"];
+pub(crate) const OWNER_NUMBERS: [&str; 1] = ["6285196830986"];
 
 pub(crate) const DENIED: &str = "🚫 *ᴀᴋsᴇs ᴅɪᴛᴏʟᴀᴋ*\n\n> Hanya owner yang bisa mengubah mode bot!";
 pub(crate) const PUBLIC_TEXT: &str = "🌐 *ᴍᴏᴅᴇ ᴘᴜʙʟɪᴄ ᴀᴋᴛɪꜰ*\n\n> Bot sekarang merespon semua user!\n\n_Gunakan .self untuk menutup akses_";
@@ -87,7 +87,7 @@ mod tests {
             settings,
             ..Default::default()
         };
-        (oktz_plugin_api::find("public").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("public").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -105,7 +105,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("public").unwrap();
+        let p = akzz_plugin_api::find("public").unwrap();
         assert_eq!(p.meta.name, "public");
         assert_eq!(p.meta.alias, ["publicmode"]);
         assert_eq!(p.meta.category, "owner");
@@ -124,7 +124,7 @@ mod tests {
     #[test]
     fn the_alias_resolves_back_to_this_plugin() {
         assert_eq!(
-            oktz_plugin_api::find("publicmode").unwrap().meta.name,
+            akzz_plugin_api::find("publicmode").unwrap().meta.name,
             "public"
         );
     }
@@ -132,7 +132,7 @@ mod tests {
     #[test]
     fn the_owner_switches_the_mode_and_writes_botmode() {
         let r = run(
-            "6285608953677@s.whatsapp.net",
+            "6285196830986@s.whatsapp.net",
             true,
             serde_json::json!({"botMode": "self"}),
         );
@@ -143,7 +143,7 @@ mod tests {
     #[test]
     fn a_stored_public_mode_is_only_reported_never_rewritten() {
         let r = run(
-            "6285608953677@s.whatsapp.net",
+            "6285196830986@s.whatsapp.net",
             true,
             serde_json::json!({"botMode": "public"}),
         );
@@ -154,7 +154,7 @@ mod tests {
     #[test]
     fn a_missing_or_empty_setting_falls_back_to_the_js_default_mode() {
         for settings in [serde_json::json!({}), serde_json::json!({"botMode": ""})] {
-            let r = run("6285608953677@s.whatsapp.net", true, settings);
+            let r = run("6285196830986@s.whatsapp.net", true, settings);
             assert_eq!(text_of(&r), ALREADY, "config.mode default 'public'");
             assert!(r.mutations().is_empty());
         }
@@ -162,7 +162,7 @@ mod tests {
 
     #[test]
     fn a_non_owner_is_rejected_even_when_the_number_matches() {
-        let r = run("6285608953677@s.whatsapp.net", false, serde_json::json!({}));
+        let r = run("6285196830986@s.whatsapp.net", false, serde_json::json!({}));
         assert_eq!(text_of(&r), DENIED);
         assert!(r.mutations().is_empty());
     }
@@ -179,7 +179,7 @@ mod tests {
     #[test]
     fn a_sender_without_a_server_suffix_is_rejected() {
         assert!(!is_real_owner(&Ctx {
-            sender: "6285608953677".into(),
+            sender: "6285196830986".into(),
             is_owner: true,
             ..Default::default()
         }));

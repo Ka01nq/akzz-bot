@@ -5,7 +5,7 @@
 //! sisanya jadi command tambahan (`PluginMeta::commands`) — registry `find()` mengeceknya
 //! sebelum alias.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 
 pub(crate) const ON: &str = "✅ *ᴀᴜᴛᴏ ᴅᴏᴡɴʟᴏᴀᴅ ᴀᴋᴛɪꜰ*\n\n> Kirim link sosmed dan bot akan auto download!\n> Support: TikTok, IG, FB, YouTube, Twitter/X";
 pub(crate) const OFF: &str = "❌ *ᴀᴜᴛᴏ ᴅᴏᴡɴʟᴏᴀᴅ ɴᴏɴᴀᴋᴛɪꜰ*";
@@ -84,7 +84,7 @@ mod tests {
             group_data: group,
             ..Default::default()
         };
-        (oktz_plugin_api::find("autodl").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("autodl").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -104,7 +104,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("autodl").unwrap();
+        let p = akzz_plugin_api::find("autodl").unwrap();
         // `name` di versi awal adalah array `['autodl', 'autodownload']`.
         assert_eq!(p.meta.name, "autodl");
         assert_eq!(p.meta.commands, ["autodownload"]);
@@ -122,7 +122,7 @@ mod tests {
     #[test]
     fn both_names_from_the_js_array_resolve() {
         for c in ["autodl", "autodownload"] {
-            assert_eq!(oktz_plugin_api::find(c).unwrap().meta.name, "autodl");
+            assert_eq!(akzz_plugin_api::find(c).unwrap().meta.name, "autodl");
         }
     }
 

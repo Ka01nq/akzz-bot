@@ -3,7 +3,7 @@
 //! `Keterbatasan:` `m.groupMetadata.subject` diambil dari `groups[chat].name` (pola yang
 //! sama dengan `mute.rs`). `Ctx` tidak membawa subject langsung.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 use serde_json::Value;
 
 use crate::common::js_truthy_value;
@@ -80,7 +80,7 @@ mod tests {
             group_data: group,
             ..Default::default()
         };
-        (oktz_plugin_api::find("mutegc").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("mutegc").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -100,7 +100,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("mutegc").unwrap();
+        let p = akzz_plugin_api::find("mutegc").unwrap();
         assert_eq!(p.meta.name, "mutegc");
         assert_eq!(p.meta.alias, ["mutegrup", "mutebot", "blockbot", "lockbot"]);
         assert_eq!(p.meta.category, "group");
@@ -120,7 +120,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_here() {
         for a in ["mutegrup", "mutebot", "blockbot", "lockbot"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "mutegc");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "mutegc");
         }
     }
 
@@ -197,7 +197,7 @@ mod tests {
             group_data: serde_json::json!({}),
             ..Default::default()
         };
-        let r = (oktz_plugin_api::find("mutegc").unwrap().handler)(ctx);
+        let r = (akzz_plugin_api::find("mutegc").unwrap().handler)(ctx);
         assert!(text_of(&r).contains("!unmutegc"), "{}", text_of(&r));
     }
 

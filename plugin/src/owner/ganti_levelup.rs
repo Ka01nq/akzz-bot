@@ -1,6 +1,6 @@
 //! Ganti aset levelup.jpeg.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 use super::ganti_gambar::{Aset, Jenis, jalankan};
 
@@ -39,14 +39,14 @@ pub fn ganti_levelup(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{IncomingKind, IncomingMedia, QuotedKind, QuotedMessage};
+    use akzz_plugin_api::{IncomingKind, IncomingMedia, QuotedKind, QuotedMessage};
     use std::sync::Arc;
 
     const ME: &str = "628111@s.whatsapp.net";
 
     #[test]
     fn meta_dan_alias_sama_dengan_js() {
-        let p = oktz_plugin_api::find("ganti-levelup.jpg").unwrap();
+        let p = akzz_plugin_api::find("ganti-levelup.jpg").unwrap();
         assert_eq!(p.meta.name, "ganti-levelup.jpg");
         assert_eq!(p.meta.alias, ["gantilevelup", "setlevelup"]);
         assert_eq!(p.meta.category, "owner");
@@ -93,7 +93,7 @@ mod tests {
                 file_name: None,
                 caption: String::new(),
             }),
-            media_fetch: Arc::new(oktz_plugin_api::NoMediaFetch),
+            media_fetch: Arc::new(akzz_plugin_api::NoMediaFetch),
             ..Ctx::default()
         };
         let r = ganti_levelup(ctx);
@@ -126,7 +126,7 @@ mod tests {
                 from_me: false,
                 timestamp: 0,
             }),
-            media_fetch: Arc::new(oktz_plugin_api::NoMediaFetch),
+            media_fetch: Arc::new(akzz_plugin_api::NoMediaFetch),
             ..Ctx::default()
         };
         let r = ganti_levelup(ctx);

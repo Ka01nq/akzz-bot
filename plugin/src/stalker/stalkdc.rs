@@ -12,7 +12,7 @@
 //! `Keterbatasan:` versi awal mengirim avatar dengan `{ quoted: m }`; `Reply::image` tidak
 //! bisa mengutip pesan pemicu, jadi avatar dikirim tanpa quote.
 
-use oktz_plugin_api::{Ctx, HttpCall, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, HttpCall, MediaSource, Reply, plugin};
 use serde_json::Value;
 
 const BASE: &str = "https://www.dclookup.id";
@@ -390,7 +390,7 @@ fn gagal(pesan: &str) -> Reply {
 mod tests {
     use super::*;
     use crate::common::uji::{reaksi, teks};
-    use oktz_plugin_api::{HttpBody, HttpError, HttpGet, HttpMethod, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpGet, HttpMethod, HttpResponse};
     use std::sync::{Arc, Mutex};
 
     /// Stub HTTP yang MEREKAM setiap request — supaya kontrak request
@@ -508,7 +508,7 @@ mod tests {
 
     #[test]
     fn meta_sama_dengan_js() {
-        let p = oktz_plugin_api::find("stalkdc").unwrap();
+        let p = akzz_plugin_api::find("stalkdc").unwrap();
         assert_eq!(p.meta.alias, ["discordstalk", "cekkdc", "stalkdiscord"]);
         assert_eq!(
             p.meta.description,
@@ -550,7 +550,7 @@ mod tests {
         let http = jalur_sukses(
             r#"{"success":true,"data":{"username":"budi","global_name":null,"id":"123",
                 "is_bot":false,"creation_date":"1 Januari 2020","badges":[{"name":"Staff"}],
-                "clan":{"tag":"OKT","name":"Oktz"},
+                "clan":{"tag":"OKT","name":"FazzProject"},
                 "avatar_url":"https://cdn.example/a.png"}}"#,
         );
         let r = stalkdc(ctx_of(http.clone(), "1280009524941426700"));
@@ -568,7 +568,7 @@ mod tests {
         assert!(caption.contains("🤖 *Apakah Bot?:* Tidak (User)"));
         assert!(caption.contains("🗓️ *Dibuat Sejak:* 1 Januari 2020"));
         assert!(caption.contains("🏅 *Badges:* Staff"));
-        assert!(caption.contains("🛡️ *Clan:* OKT (Oktz)"));
+        assert!(caption.contains("🛡️ *Clan:* OKT (FazzProject)"));
         assert!(caption.ends_with("_Powered by dclookup.id_"));
         assert_eq!(http.jumlah(), 4);
     }

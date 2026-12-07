@@ -1,6 +1,6 @@
 //! Advanced HTTP request tool (Owner Only).
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 /// Deteksi ekstensi dari `content-type`.
 #[cfg(test)]
@@ -129,7 +129,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("get").unwrap();
+        let p = akzz_plugin_api::find("get").unwrap();
         assert_eq!(p.meta.name, "get");
         assert_eq!(p.meta.alias, ["fetch", "http", "request", "curl"]);
         assert_eq!(p.meta.category, "owner");

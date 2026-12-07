@@ -1,6 +1,6 @@
 //! Unduh video/audio Douyin.
 
-use oktz_plugin_api::{Ctx, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, MediaSource, Reply, plugin};
 use serde_json::Value;
 
 /// `nexrayWeb`.
@@ -207,7 +207,7 @@ pub fn douyindl(ctx: Ctx) -> Reply {
 
     // mengurutkan semua backend lokal sebelum backend API.
     // Kegagalan lokal tidak menghentikan percobaan aggregator.
-    let local = oktz_scraper::douyin::douyin_dl(ctx.http.as_ref(), text)
+    let local = akzz_scraper::douyin::douyin_dl(ctx.http.as_ref(), text)
         .ok()
         .and_then(|body| normalize_local(&body).ok());
     let data = local.or_else(|| {
@@ -245,14 +245,14 @@ pub fn douyindl(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
     use std::sync::{Arc, Mutex};
 
     #[derive(Debug)]
     struct Stub {
         local: Result<String, HttpError>,
         aggregator: Result<String, HttpError>,
-        seen: Mutex<Vec<oktz_plugin_api::HttpCall>>,
+        seen: Mutex<Vec<akzz_plugin_api::HttpCall>>,
     }
 
     impl Stub {
@@ -302,7 +302,7 @@ mod tests {
             self.seen
                 .lock()
                 .unwrap()
-                .push(oktz_plugin_api::HttpCall::get(url));
+                .push(akzz_plugin_api::HttpCall::get(url));
             let text = self.aggregator.clone()?;
             Ok(HttpResponse {
                 status: 200,
@@ -327,11 +327,11 @@ mod tests {
             unreachable!("scraper lokal memakai HttpCall::call")
         }
 
-        fn call(&self, req: &oktz_plugin_api::HttpCall) -> Result<HttpResponse, HttpError> {
+        fn call(&self, req: &akzz_plugin_api::HttpCall) -> Result<HttpResponse, HttpError> {
             self.seen.lock().unwrap().push(req.clone());
             let text = match req.method {
-                oktz_plugin_api::HttpMethod::Post => self.local.clone()?,
-                oktz_plugin_api::HttpMethod::Get => self.aggregator.clone()?,
+                akzz_plugin_api::HttpMethod::Post => self.local.clone()?,
+                akzz_plugin_api::HttpMethod::Get => self.aggregator.clone()?,
                 lain => panic!("metode {lain:?} tidak dipakai"),
             };
             Ok(HttpResponse {
@@ -356,7 +356,7 @@ mod tests {
             http,
             ..Default::default()
         };
-        (oktz_plugin_api::find("douyindl").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("douyindl").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -379,7 +379,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("douyindl").unwrap();
+        let p = akzz_plugin_api::find("douyindl").unwrap();
         assert_eq!(p.meta.name, "douyindl");
         assert_eq!(p.meta.alias, ["douyin", "dydl"]);
         assert_eq!(p.meta.category, "download");
@@ -399,7 +399,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["douyin", "dydl"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "douyindl");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "douyindl");
         }
     }
 
@@ -467,9 +467,9 @@ mod tests {
         assert_eq!(text_of(&r), "🎵 *Douyin*\n\nContoh Video");
         let seen = http.seen.lock().unwrap().clone();
         assert_eq!(seen.len(), 2);
-        assert_eq!(seen[0].method, oktz_plugin_api::HttpMethod::Post);
+        assert_eq!(seen[0].method, akzz_plugin_api::HttpMethod::Post);
         assert_eq!(seen[0].url, "https://snapvideotools.com/api/snap");
-        assert_eq!(seen[1].method, oktz_plugin_api::HttpMethod::Get);
+        assert_eq!(seen[1].method, akzz_plugin_api::HttpMethod::Get);
         assert_eq!(
             seen[1].url,
             "https://api.nexray.web.id/api/downloader/douyin?url=https%3A%2F%2Fv.douyin.com%2Fxxx"
@@ -497,7 +497,7 @@ mod tests {
             1,
             "aggregator tidak boleh dihubungi setelah local sukses"
         );
-        assert_eq!(seen[0].method, oktz_plugin_api::HttpMethod::Post);
+        assert_eq!(seen[0].method, akzz_plugin_api::HttpMethod::Post);
         assert_eq!(seen[0].url, "https://snapvideotools.com/api/snap");
     }
 
@@ -522,8 +522,8 @@ mod tests {
         assert_eq!(text_of(&r), "🎵 *Douyin*\n\nContoh Video");
         let seen = http.seen.lock().unwrap().clone();
         assert_eq!(seen.len(), 2);
-        assert_eq!(seen[0].method, oktz_plugin_api::HttpMethod::Post);
-        assert_eq!(seen[1].method, oktz_plugin_api::HttpMethod::Get);
+        assert_eq!(seen[0].method, akzz_plugin_api::HttpMethod::Post);
+        assert_eq!(seen[1].method, akzz_plugin_api::HttpMethod::Get);
     }
 
     #[test]
@@ -567,14 +567,14 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "uji jaringan Douyin; set OKTZ_TEST_DOUYIN_URL"]
+    #[ignore = "uji jaringan Douyin; set AKZZ_TEST_DOUYIN_URL"]
     fn live_douyindl_mengambil_video() {
         // Uji live padanan.
         use crate::download::live_test::{assert_media, env_required, live_ctx};
 
-        let url = env_required("OKTZ_TEST_DOUYIN_URL");
+        let url = env_required("AKZZ_TEST_DOUYIN_URL");
         let (http, ctx) = live_ctx("douyindl", &url, vec![url.clone()]);
-        let reply = (oktz_plugin_api::find("douyindl").unwrap().handler)(ctx);
+        let reply = (akzz_plugin_api::find("douyindl").unwrap().handler)(ctx);
         assert_media(&reply, &["video"], &http);
     }
 }

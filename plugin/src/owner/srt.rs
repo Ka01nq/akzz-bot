@@ -1,7 +1,7 @@
 //! Sistem Shuffle Reply Thumb (SRT).
 //!
 //! `Keterbatasan:` MD5 (`crypto.createHash("md5")`) tidak punya crate yang tersedia di
-//! `oktz-plugins`, jadi implementasinya diletakkan di berkas ini (lihat [`md5_hex`]).
+//! `akzz-plugins`, jadi implementasinya diletakkan di berkas ini (lihat [`md5_hex`]).
 //! Hasilnya identik dengan MD5 standar, sehingga nama berkas `srt_<hash>.jpeg` sama dengan
 //! yang dipakai versi awal.
 //!
@@ -11,7 +11,7 @@
 //! `Keterbatasan:` `global.srtSession` dipetakan ke `ctx.sessions` dengan key
 //! `srt:session:<chat>`; `srtEnabled` dipetakan ke setting global `srtEnabled`.
 
-use oktz_plugin_api::{Ctx, MediaSource, Mutation, Reply, answer_handler, plugin};
+use akzz_plugin_api::{Ctx, MediaSource, Mutation, Reply, answer_handler, plugin};
 use serde_json::Value;
 
 /// Folder koleksi gambar.
@@ -87,7 +87,7 @@ fn hash10(buffer: &[u8]) -> String {
 
 // --------------------------------------------------------------------------
 // MD5 — implementasi RFC 1321 ringkas (crate `md5` tidak tersedia di crate
-// `oktz-plugins`).
+// `akzz-plugins`).
 // --------------------------------------------------------------------------
 
 /// Tabel konstanta `K[i] = floor(abs(sin(i + 1)) * 2^32)`.
@@ -279,7 +279,7 @@ pub fn srt(ctx: Ctx) -> Reply {
     }
 
     if action == "del" || action == "delete" {
-        let is_image = ctx.is_media_kind(oktz_plugin_api::IncomingKind::Image)
+        let is_image = ctx.is_media_kind(akzz_plugin_api::IncomingKind::Image)
             || ctx.quoted().is_some_and(|q| q.kind.is_image());
         if !is_image {
             return Reply::text(
@@ -339,7 +339,7 @@ pub fn srt_answer(ctx: &Ctx) -> Option<Reply> {
     if s.get("sender").and_then(Value::as_str).unwrap_or("") != ctx.sender {
         return None;
     }
-    let is_image = ctx.is_media_kind(oktz_plugin_api::IncomingKind::Image)
+    let is_image = ctx.is_media_kind(akzz_plugin_api::IncomingKind::Image)
         || ctx.quoted().is_some_and(|q| q.kind.is_image());
     if !is_image {
         return None;
@@ -370,7 +370,7 @@ pub fn srt_answer(ctx: &Ctx) -> Option<Reply> {
 
     // `sharp(buffer).resize(1280, 720, { fit: 'inside', withoutEnlargement: false })
     // .jpeg({ quality: 85 })`.
-    let bytes = match oktz_plugin_api::gambar::sharp(&buffer)
+    let bytes = match akzz_plugin_api::gambar::sharp(&buffer)
         .ok()
         .map(|g| g.ubah_ukuran(1280, 720).pas_di_dalam().ke_jpeg(85))
     {
@@ -402,13 +402,13 @@ pub fn srt_answer(ctx: &Ctx) -> Option<Reply> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::berkas::BerkasPalsu;
-    use oktz_plugin_api::find;
+    use akzz_plugin_api::berkas::BerkasPalsu;
+    use akzz_plugin_api::find;
     use std::sync::Arc;
 
     const ME: &str = "628111@s.whatsapp.net";
 
-    fn run(args: &[&str], sessions: oktz_plugin_api::SessionStore) -> Reply {
+    fn run(args: &[&str], sessions: akzz_plugin_api::SessionStore) -> Reply {
         srt(Ctx {
             text: args.join(" "),
             args: args.iter().map(|s| (*s).to_string()).collect(),
@@ -463,7 +463,7 @@ mod tests {
 
     #[test]
     fn tanpa_argumen_tampil_menu() {
-        let r = run(&[], oktz_plugin_api::new_session_store());
+        let r = run(&[], akzz_plugin_api::new_session_store());
         let t = teks(&r);
         assert!(
             t.starts_with("🛠️ *SISTEM SHUFFLE REPLY THUMB (SRT)*"),
@@ -481,7 +481,7 @@ mod tests {
 
     #[test]
     fn on_menyimpan_setting() {
-        let r = run(&["on"], oktz_plugin_api::new_session_store());
+        let r = run(&["on"], akzz_plugin_api::new_session_store());
         assert_eq!(
             teks(&r),
             "✅ *FITUR SRT BERHASIL DIAKTIFKAN*\n\n\
@@ -495,7 +495,7 @@ mod tests {
 
     #[test]
     fn off_menyimpan_setting() {
-        let r = run(&["off"], oktz_plugin_api::new_session_store());
+        let r = run(&["off"], akzz_plugin_api::new_session_store());
         assert!(teks(&r).starts_with("❌ *FITUR SRT BERHASIL DINONAKTIFKAN*"));
         assert!(r.mutations().iter().any(|m| matches!(
             m,
@@ -505,7 +505,7 @@ mod tests {
 
     #[test]
     fn capture_membuka_sesi_dan_done_menutupnya() {
-        let s = oktz_plugin_api::new_session_store();
+        let s = akzz_plugin_api::new_session_store();
         let r = run(&["c"], s.clone());
         let t = teks(&r);
         assert!(t.starts_with("📸 *SESI TANGKAPAN GAMBAR DIMULAI*"), "{t}");
@@ -534,7 +534,7 @@ mod tests {
 
     #[test]
     fn done_tanpa_sesi_ditolak() {
-        let r = run(&["d"], oktz_plugin_api::new_session_store());
+        let r = run(&["d"], akzz_plugin_api::new_session_store());
         assert_eq!(
             teks(&r),
             "❌ Kamu sedang tidak berada di dalam sesi penangkapan gambar aktif untuk saat ini."
@@ -558,7 +558,7 @@ mod tests {
 
     #[test]
     fn del_tanpa_gambar_memberi_panduan() {
-        let r = run(&["del"], oktz_plugin_api::new_session_store());
+        let r = run(&["del"], akzz_plugin_api::new_session_store());
         assert_eq!(
             teks(&r),
             "❌ *CARA MENGHAPUS GAMBAR:*\n\n\
@@ -569,7 +569,7 @@ mod tests {
 
     #[test]
     fn perintah_tidak_dikenal_ditolak() {
-        let r = run(&["ngawur"], oktz_plugin_api::new_session_store());
+        let r = run(&["ngawur"], akzz_plugin_api::new_session_store());
         assert_eq!(
             teks(&r),
             "❌ Perintah lanjutan \"ngawur\" tidak dapat dikenali oleh sistem."

@@ -4,7 +4,7 @@
 //! `ptv: true`, tanpa caption. `Reply::video` tidak punya bidang `ptv`, jadi dikirim
 //! sebagai video biasa. Satu reaksi akhir (`✅`/`❌`/`☢`) dipasang.
 
-use oktz_plugin_api::{Ctx, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, MediaSource, Reply, plugin};
 use serde_json::Value;
 
 use crate::common::random_index;
@@ -42,7 +42,7 @@ pub fn ptvsearch(ctx: Ctx) -> Reply {
         return Reply::text(help(&ctx.prefix));
     }
 
-    let videos = match oktz_scraper::tiktoksearch::tiktok_search_video(&*ctx.http, &query) {
+    let videos = match akzz_scraper::tiktoksearch::tiktok_search_video(&*ctx.http, &query) {
         Ok(v) => v,
         Err(_) => {
             return Reply::text(crate::common::error_template(&ctx)).with_reaction("☢");
@@ -73,7 +73,7 @@ pub fn ptvsearch(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpResponse};
     use std::sync::{Arc, Mutex};
 
     const ME: &str = "628111@s.whatsapp.net";
@@ -99,8 +99,8 @@ mod tests {
         }
     }
 
-    impl oktz_plugin_api::HttpGet for Stub {
-        fn get(&self, _url: &str) -> Result<oktz_plugin_api::HttpResponse, HttpError> {
+    impl akzz_plugin_api::HttpGet for Stub {
+        fn get(&self, _url: &str) -> Result<akzz_plugin_api::HttpResponse, HttpError> {
             unimplemented!("lewat call")
         }
         fn post_json(&self, _: &str, _: &Value) -> Result<HttpResponse, HttpError> {
@@ -116,7 +116,7 @@ mod tests {
         ) -> Result<HttpResponse, HttpError> {
             unimplemented!("lewat call")
         }
-        fn call(&self, req: &oktz_plugin_api::HttpCall) -> Result<HttpResponse, HttpError> {
+        fn call(&self, req: &akzz_plugin_api::HttpCall) -> Result<HttpResponse, HttpError> {
             self.seen.lock().unwrap().push(req.url.clone());
             match &self.balasan {
                 Some(b) => Ok(HttpResponse {
@@ -127,7 +127,7 @@ mod tests {
                     },
                     headers: Vec::new(),
                 }),
-                None => Err(oktz_plugin_api::HttpError {
+                None => Err(akzz_plugin_api::HttpError {
                     message: "offline".into(),
                 }),
             }
@@ -225,7 +225,7 @@ mod tests {
         match isi.as_ref() {
             Reply::Video { media, .. } => {
                 let url = match media {
-                    Some(oktz_plugin_api::MediaSource::Url { url, .. }) => url.as_str(),
+                    Some(akzz_plugin_api::MediaSource::Url { url, .. }) => url.as_str(),
                     _ => "",
                 };
                 assert!(

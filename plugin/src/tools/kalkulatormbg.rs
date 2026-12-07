@@ -1,4 +1,4 @@
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 pub(crate) const PENGELUARAN_PER_HARI: f64 = 319_600_000_000.0;
 

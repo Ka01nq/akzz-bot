@@ -1,6 +1,6 @@
 //! Detail status partner dari `settings.partnerUsers`.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 use crate::cek::cekowner::{energi, koin, normalize, resolve_target};
 use crate::common::{akses_aktif, akses_entries, akses_id, date_long, now_ms};
@@ -139,7 +139,7 @@ mod tests {
     const ME: &str = "628111@s.whatsapp.net";
 
     fn run(ctx: Ctx) -> Reply {
-        (oktz_plugin_api::find("cekpartner").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("cekpartner").unwrap().handler)(ctx)
     }
 
     fn base() -> Ctx {
@@ -161,7 +161,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("cekpartner").unwrap();
+        let p = akzz_plugin_api::find("cekpartner").unwrap();
         assert_eq!(p.meta.name, "cekpartner");
         assert_eq!(p.meta.alias, ["partnerinfo"]);
         assert_eq!(p.meta.category, "cek");
@@ -179,7 +179,7 @@ mod tests {
     fn every_alias_resolves_to_this_plugin() {
         for key in ["cekpartner", "partnerinfo"] {
             assert_eq!(
-                oktz_plugin_api::find(key).map(|p| p.meta.name.as_str()),
+                akzz_plugin_api::find(key).map(|p| p.meta.name.as_str()),
                 Some("cekpartner"),
                 "key {key} salah resolve"
             );

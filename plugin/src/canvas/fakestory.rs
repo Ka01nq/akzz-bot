@@ -11,7 +11,7 @@
 //! `Keterbatasan:` reaksi `🕕` hilang — `Reply` hanya membawa satu reaksi; yang dipegang
 //! reaksi cabang terakhir (`❌`/`☢`).
 
-use oktz_plugin_api::{Ctx, IncomingKind, Reply, plugin};
+use akzz_plugin_api::{Ctx, IncomingKind, Reply, plugin};
 
 /// Kartu saat pesan bukan gambar.
 pub(crate) fn help(prefix: &str) -> String {
@@ -120,8 +120,8 @@ pub fn fakestory(ctx: Ctx) -> Reply {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
-    use oktz_plugin_api::sock::{AdaWhatsapp, AksiPeserta};
-    use oktz_plugin_api::{
+    use akzz_plugin_api::sock::{AdaWhatsapp, AksiPeserta};
+    use akzz_plugin_api::{
         HttpBody, HttpCall, HttpError, HttpResponse, IncomingMedia, MediaError, MediaFetch,
         MediaOrigin, Sock, SockError,
     };
@@ -135,7 +135,7 @@ pub(crate) mod tests {
         pp: Option<Vec<u8>>,
     }
 
-    impl oktz_plugin_api::HttpGet for StubHttp {
+    impl akzz_plugin_api::HttpGet for StubHttp {
         fn call(&self, _: &HttpCall) -> Result<HttpResponse, HttpError> {
             unreachable!("cuma get")
         }
@@ -269,7 +269,7 @@ pub(crate) mod tests {
         sock
     }
 
-    pub(crate) fn http_pp_example() -> Arc<dyn oktz_plugin_api::HttpGet> {
+    pub(crate) fn http_pp_example() -> Arc<dyn akzz_plugin_api::HttpGet> {
         Arc::new(StubHttp {
             pp: Some(b"PP".to_vec()),
         })
@@ -288,7 +288,7 @@ pub(crate) mod tests {
     }
 
     fn run(ctx: Ctx) -> Reply {
-        (oktz_plugin_api::find("fakestory").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("fakestory").unwrap().handler)(ctx)
     }
 
     fn teks(r: &Reply) -> String {
@@ -307,7 +307,7 @@ pub(crate) mod tests {
 
     #[test]
     fn meta_dan_alias_sesuai_js() {
-        let p = oktz_plugin_api::find("fakestory").unwrap();
+        let p = akzz_plugin_api::find("fakestory").unwrap();
         assert_eq!(p.meta.name, "fakestory");
         assert_eq!(p.meta.alias, ["fstory", "fakeinsta"]);
         assert_eq!(p.meta.category, "canvas");
@@ -320,7 +320,7 @@ pub(crate) mod tests {
         assert_eq!(p.meta.cooldown, 10);
         assert_eq!(p.meta.energi, 1);
         for k in ["fakestory", "fstory", "fakeinsta"] {
-            assert_eq!(oktz_plugin_api::find(k).unwrap().meta.name, "fakestory");
+            assert_eq!(akzz_plugin_api::find(k).unwrap().meta.name, "fakestory");
         }
     }
 

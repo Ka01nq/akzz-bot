@@ -1,6 +1,6 @@
 //! Sakelar anti-toxic per grup.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 
 use crate::group::listtoxic::DEFAULT_TOXIC_WORDS;
 
@@ -131,7 +131,7 @@ mod tests {
             group_data: group,
             ..Default::default()
         };
-        (oktz_plugin_api::find("antitoxic").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("antitoxic").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -151,7 +151,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("antitoxic").unwrap();
+        let p = akzz_plugin_api::find("antitoxic").unwrap();
         assert_eq!(p.meta.name, "antitoxic");
         assert_eq!(p.meta.alias, ["toxic", "antitoxik"]);
         assert_eq!(p.meta.category, "group");
@@ -170,7 +170,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["toxic", "antitoxik"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "antitoxic");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "antitoxic");
         }
     }
 

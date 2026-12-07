@@ -1,12 +1,12 @@
 //! Manajemen VPS Linode (13 command).
 //!
 //! `Keterbatasan:` versi awal memakai `fetch` global dengan header `Authorization: Bearer`,
-//! jadi semua permintaan lewat [`oktz_plugin_api::HttpCall`] + `ctx.http.call` (bukan
+//! jadi semua permintaan lewat [`akzz_plugin_api::HttpCall`] + `ctx.http.call` (bukan
 //! `http.get` polos yang membuang header). Semua kegagalan — fetch error, JSON rusak,
 //! `!res.ok` — jatuh ke `catch` yang sama: `m.react('☢')` + `te(prefix, command,
 //! pushName)`.
 
-use oktz_plugin_api::{Ctx, HttpCall, HttpMethod, Reply, plugin};
+use akzz_plugin_api::{Ctx, HttpCall, HttpMethod, Reply, plugin};
 use rand::Rng;
 use serde_json::Value;
 
@@ -524,16 +524,16 @@ fn cekvpslinode(ctx: &Ctx, token: &str) -> Result<Reply, ()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::find;
+    use akzz_plugin_api::find;
     use std::sync::Arc;
 
     fn ctx(command: &str, args: &[&str], token: &str) -> Ctx {
-        let config = oktz_plugin_api::config::Runtime {
-            api_keys: oktz_plugin_api::config::ApiKeys {
+        let config = akzz_plugin_api::config::Runtime {
+            api_keys: akzz_plugin_api::config::ApiKeys {
                 linode: token.to_string(),
-                ..oktz_plugin_api::config::ApiKeys::default()
+                ..akzz_plugin_api::config::ApiKeys::default()
             },
-            ..oktz_plugin_api::config::Runtime::default()
+            ..akzz_plugin_api::config::Runtime::default()
         };
         Ctx {
             prefix: ".".into(),

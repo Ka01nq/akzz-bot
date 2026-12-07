@@ -6,7 +6,7 @@
 //! awal, bukan diam. Bedanya nyata (user baru dapat cara mulai gacha) dan disengaja: diam
 //! tidak pernah bisa dit touted.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 use crate::common::{album_stats, render_album};
 
@@ -64,8 +64,8 @@ mod tests {
         serde_json::json!({"tier": tier, "name": name})
     }
 
-    fn meta() -> &'static oktz_plugin_api::PluginMeta {
-        &oktz_plugin_api::find("husbualbum").unwrap().meta
+    fn meta() -> &'static akzz_plugin_api::PluginMeta {
+        &akzz_plugin_api::find("husbualbum").unwrap().meta
     }
 
     #[test]
@@ -91,7 +91,7 @@ mod tests {
     #[test]
     fn the_second_name_array_entry_resolves_as_an_alias() {
         assert_eq!(
-            oktz_plugin_api::find("albumhusbu").map(|p| p.meta.name.clone()),
+            akzz_plugin_api::find("albumhusbu").map(|p| p.meta.name.clone()),
             Some("husbualbum".to_string())
         );
     }
@@ -99,7 +99,7 @@ mod tests {
     #[test]
     fn no_key_collides_with_another_registered_plugin() {
         for key in ["husbualbum", "albumhusbu"] {
-            let owners: Vec<&str> = oktz_plugin_api::all_plugins()
+            let owners: Vec<&str> = akzz_plugin_api::all_plugins()
                 .iter()
                 .filter(|e| e.meta.matches(key))
                 .map(|e| e.meta.name.as_str())

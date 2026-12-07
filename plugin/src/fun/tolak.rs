@@ -1,6 +1,6 @@
 //! Menolak tembakan dari seseorang.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 use serde_json::{Value, json};
 
 use crate::common::jid_number;
@@ -132,7 +132,7 @@ pub fn tolak(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::registry::{GroupRoster, Participant};
+    use akzz_plugin_api::registry::{GroupRoster, Participant};
 
     const ME: &str = "628111@s.whatsapp.net";
     const SHOOTER: &str = "628222@s.whatsapp.net";
@@ -152,7 +152,7 @@ mod tests {
         mention: Option<&str>,
         sesi_ada: bool,
     ) -> Reply {
-        let sessions = oktz_plugin_api::new_session_store();
+        let sessions = akzz_plugin_api::new_session_store();
         if sesi_ada {
             sessions.lock().unwrap().insert(
                 session_key("120363@g.us", ME),
@@ -165,12 +165,12 @@ mod tests {
             sender: ME.into(),
             chat: "120363@g.us".into(),
             is_group: true,
-            quoted: quoted.map(|s| oktz_plugin_api::QuotedMessage {
+            quoted: quoted.map(|s| akzz_plugin_api::QuotedMessage {
                 id: "Q".into(),
                 sender: s.into(),
                 chat: "120363@g.us".into(),
                 text: String::new(),
-                kind: oktz_plugin_api::QuotedKind::Text,
+                kind: akzz_plugin_api::QuotedKind::Text,
                 mimetype: None,
                 file_name: None,
                 from_me: false,
@@ -196,7 +196,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("tolak").unwrap();
+        let p = akzz_plugin_api::find("tolak").unwrap();
         assert_eq!(p.meta.name, "tolak");
         assert_eq!(p.meta.alias, ["reject", "no", "gaktau"]);
         assert_eq!(p.meta.category, "fun");
@@ -208,7 +208,7 @@ mod tests {
         assert!(p.meta.is_group && !p.meta.is_private);
         assert!(!p.meta.is_owner && !p.meta.is_premium && !p.meta.is_admin);
         for a in ["reject", "no", "gaktau"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "tolak");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "tolak");
         }
     }
 
@@ -292,7 +292,7 @@ mod tests {
 
     #[test]
     fn sesi_tembakan_dihapus_setelah_menolak() {
-        let sessions = oktz_plugin_api::new_session_store();
+        let sessions = akzz_plugin_api::new_session_store();
         sessions.lock().unwrap().insert(
             session_key("120363@g.us", ME),
             json!({ "shooter": SHOOTER, "target": ME, "chat": "120363@g.us", "timestamp": 0 }),

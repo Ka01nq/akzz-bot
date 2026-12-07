@@ -7,7 +7,7 @@
 //! angka), serta seluruh teks statis. Status/jadwal/win/lokal yang butuh modul itu berhenti
 //! di balasan "tidak tersedia".
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 pub(crate) const MIN_INTERVAL_MS: i64 = 60_000;
 pub(crate) const MAX_INTERVAL_MS: i64 = 7 * 24 * 60 * 60 * 1000;
@@ -133,7 +133,7 @@ pub fn autobackup(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::find;
+    use akzz_plugin_api::find;
 
     fn run(args: &[&str]) -> String {
         (find("autobackup").unwrap().handler)(Ctx {

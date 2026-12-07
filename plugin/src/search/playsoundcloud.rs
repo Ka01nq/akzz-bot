@@ -1,7 +1,7 @@
 //! Cari dan download lagu SoundCloud.
 
-use oktz_plugin_api::{Ctx, MediaSource, Reply, plugin};
-use oktz_scraper::{soundcloud::search_sound_cloud, soundclouddl::scdl};
+use akzz_plugin_api::{Ctx, MediaSource, Reply, plugin};
+use akzz_scraper::{soundcloud::search_sound_cloud, soundclouddl::scdl};
 
 /// Kartu pakai.
 pub(crate) fn pakai(prefix: &str) -> String {
@@ -131,7 +131,7 @@ pub fn playsoundcloud(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
     use std::sync::{Arc, Mutex};
 
     /// Stub yang menjawab GET (pencarian) dan POST form (unduhan) berurutan.
@@ -233,7 +233,7 @@ mod tests {
 
     #[test]
     fn meta_dan_alias() {
-        let p = oktz_plugin_api::find("playsoundcloud").unwrap();
+        let p = akzz_plugin_api::find("playsoundcloud").unwrap();
         assert_eq!(p.meta.name, "playsoundcloud");
         assert_eq!(p.meta.alias, ["playsc"]);
         assert_eq!(p.meta.category, "search");

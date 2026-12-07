@@ -4,8 +4,8 @@
 //! `gambar` Rust tidak punya mode itu, jadi gambar diunggah apa adanya (dikonversi PNG
 //! kalau bisa) — memegen menyesuaikan ukuran latar sendiri.
 
-use oktz_plugin_api::registry::{IncomingKind, MultipartPart};
-use oktz_plugin_api::{Ctx, EXIF_EMOJIS, HttpCall, MediaSource, Reply, StickerOpsi, plugin};
+use akzz_plugin_api::registry::{IncomingKind, MultipartPart};
+use akzz_plugin_api::{Ctx, EXIF_EMOJIS, HttpCall, MediaSource, Reply, StickerOpsi, plugin};
 use serde_json::Value;
 
 use crate::tools::phisingataubukan::encode_uri_component;
@@ -65,7 +65,7 @@ pub(crate) fn url_telegraph(body: &Value) -> Option<String> {
 /// Konversi gambar ke PNG — padanan `.png()` sharp. Kalau gagal, byte asli
 /// dipakai apa adanya.
 fn ke_png(media: &[u8]) -> Vec<u8> {
-    match oktz_plugin_api::gambar::sharp(media) {
+    match akzz_plugin_api::gambar::sharp(media) {
         Ok(gambar) => gambar.ke_png().unwrap_or_else(|_| media.to_vec()),
         Err(_) => media.to_vec(),
     }
@@ -157,11 +157,11 @@ pub fn smeme(ctx: Ctx) -> Reply {
     // memegen adalah PNG — WA menolak sticker yang byte-nya bukan WebP
     // (mimetype wire selalu `image/webp`), jadi wajib konversi + EXIF dulu.
     let (packname, author) = crate::sticker::sticker::metadata(&ctx, None, None);
-    let webp = match oktz_plugin_api::gambar_ke_stiker_webp(&buf, &[]) {
+    let webp = match akzz_plugin_api::gambar_ke_stiker_webp(&buf, &[]) {
         Ok(w) => w,
         Err(_) => return Reply::text(crate::common::error_template(&ctx)).with_reaction("☢"),
     };
-    let bytes = oktz_plugin_api::tempel_metadata_stiker(&webp, &packname, &author, &EXIF_EMOJIS)
+    let bytes = akzz_plugin_api::tempel_metadata_stiker(&webp, &packname, &author, &EXIF_EMOJIS)
         .unwrap_or(webp);
     Reply::sticker_opsi(
         MediaSource::bytes(bytes).with_mimetype("image/webp"),
@@ -175,7 +175,7 @@ pub fn smeme(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{
+    use akzz_plugin_api::{
         HttpBody, HttpError, HttpGet, HttpResponse, IncomingMedia, MediaError, MediaFetch,
         MediaOrigin,
     };
@@ -310,7 +310,7 @@ mod tests {
 
     #[test]
     fn meta_sama_dengan_js() {
-        let p = oktz_plugin_api::find("smeme").unwrap();
+        let p = akzz_plugin_api::find("smeme").unwrap();
         assert_eq!(p.meta.name, "smeme");
         assert_eq!(p.meta.alias, ["memesticker", "memes"]);
         assert_eq!(p.meta.category, "sticker");
@@ -326,7 +326,7 @@ mod tests {
     #[test]
     fn setiap_alias_menunjuk_plugin_ini() {
         for a in ["memesticker", "memes"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "smeme");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "smeme");
         }
     }
 

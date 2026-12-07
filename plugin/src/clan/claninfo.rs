@@ -1,6 +1,6 @@
 //! Tampilkan detail satu clan (level, exp bar, war stats).
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 use crate::clan::clancreate::{clans, emblem, field_i64, field_str_or, find_clan, members};
 use crate::common::jid_number;
@@ -202,7 +202,7 @@ mod tests {
             settings: serde_json::json!({ crate::clan::clancreate::CLANS_KEY: clans }),
             ..Default::default()
         };
-        (oktz_plugin_api::find("claninfo").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("claninfo").unwrap().handler)(ctx)
     }
 
     fn clan(extra: Value) -> Value {
@@ -234,7 +234,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("claninfo").unwrap();
+        let p = akzz_plugin_api::find("claninfo").unwrap();
         assert_eq!(p.meta.name, "claninfo");
         assert_eq!(p.meta.alias, ["infoclan", "myclan", "guildinfo"]);
         assert_eq!(p.meta.category, "clan");
@@ -249,7 +249,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["infoclan", "myclan", "guildinfo"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "claninfo");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "claninfo");
         }
     }
 

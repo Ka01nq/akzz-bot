@@ -1,6 +1,6 @@
 //! Papan bounty misi harian.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 use serde_json::Value;
 
 use crate::common::{int_field, now_ms};
@@ -193,7 +193,7 @@ mod tests {
             user_data: user,
             ..Default::default()
         };
-        (oktz_plugin_api::find("quest").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("quest").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -218,7 +218,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("quest").unwrap();
+        let p = akzz_plugin_api::find("quest").unwrap();
         assert_eq!(p.meta.name, "quest");
         assert_eq!(p.meta.alias, ["misi", "mission", "bounty"]);
         assert_eq!(p.meta.category, "rpg");
@@ -234,7 +234,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["misi", "mission", "bounty"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "quest");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "quest");
         }
     }
 

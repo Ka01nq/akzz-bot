@@ -1,6 +1,6 @@
 //! Cek sisa kuota VPS DigitalOcean.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 use serde_json::Value;
 
 use crate::common::error_template;
@@ -56,11 +56,11 @@ pub fn sisavps(ctx: Ctx) -> Reply {
 
     let auth = format!("Bearer {token}");
     let account = ctx.http.call(
-        &oktz_plugin_api::HttpCall::get("https://api.digitalocean.com/v2/account")
+        &akzz_plugin_api::HttpCall::get("https://api.digitalocean.com/v2/account")
             .header("Authorization", auth.clone()),
     );
     let droplets = ctx.http.call(
-        &oktz_plugin_api::HttpCall::get("https://api.digitalocean.com/v2/droplets")
+        &akzz_plugin_api::HttpCall::get("https://api.digitalocean.com/v2/droplets")
             .header("Authorization", auth),
     );
     let (Ok(account), Ok(droplets)) = (account, droplets) else {
@@ -88,7 +88,7 @@ pub fn sisavps(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
     use std::sync::Arc;
 
     #[derive(Debug)]
@@ -145,7 +145,7 @@ mod tests {
             is_owner: true,
             ..Default::default()
         };
-        (oktz_plugin_api::find("sisavps").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("sisavps").unwrap().handler)(ctx)
     }
 
     fn run_token(http: Arc<Stub>) -> Reply {
@@ -156,8 +156,8 @@ mod tests {
             chat: "628111@s.whatsapp.net".into(),
             http,
             is_owner: true,
-            config: std::sync::Arc::new(oktz_plugin_api::config::Runtime {
-                digitalocean: oktz_plugin_api::config::DigitalOcean {
+            config: std::sync::Arc::new(akzz_plugin_api::config::Runtime {
+                digitalocean: akzz_plugin_api::config::DigitalOcean {
                     token: "test".into(),
                     ..Default::default()
                 },
@@ -165,7 +165,7 @@ mod tests {
             }),
             ..Default::default()
         };
-        (oktz_plugin_api::find("sisavps").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("sisavps").unwrap().handler)(ctx)
     }
 
     fn teks(r: &Reply) -> String {
@@ -177,7 +177,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("sisavps").unwrap();
+        let p = akzz_plugin_api::find("sisavps").unwrap();
         assert_eq!(p.meta.name, "sisavps");
         assert_eq!(p.meta.commands, ["sisadroplet", "vpsquota"]);
         assert!(p.meta.alias.is_empty(), "alias JS: []");

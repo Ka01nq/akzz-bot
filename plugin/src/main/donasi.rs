@@ -7,7 +7,7 @@
 //! `saluran.id`/`saluran.name` (default id `120363400911374213@newsletter`) hanya dipakai
 //! untuk `contextInfo` itu, jadi tidak dibaca di sini.
 
-use oktz_plugin_api::{Ctx, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, MediaSource, Reply, plugin};
 
 /// Huruf pertama di-kecilkan lalu huruf depan di-capitalize (`dana` → `Dana`).
 fn nama_pay(nama: &str) -> String {
@@ -129,7 +129,7 @@ pub fn donasi(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpResponse};
     use std::sync::{Arc, Mutex};
 
     const ME: &str = "628111@s.whatsapp.net";
@@ -155,7 +155,7 @@ mod tests {
         }
     }
 
-    impl oktz_plugin_api::HttpGet for Stub {
+    impl akzz_plugin_api::HttpGet for Stub {
         fn get(&self, url: &str) -> Result<HttpResponse, HttpError> {
             self.seen.lock().unwrap().push(url.to_string());
             match &self.balasan {
@@ -167,7 +167,7 @@ mod tests {
                     },
                     headers: Vec::new(),
                 }),
-                None => Err(oktz_plugin_api::HttpError {
+                None => Err(akzz_plugin_api::HttpError {
                     message: "offline".into(),
                 }),
             }
@@ -187,18 +187,18 @@ mod tests {
         }
     }
 
-    fn config_ku() -> oktz_plugin_api::config::Runtime {
-        oktz_plugin_api::config::Runtime {
-            info: oktz_plugin_api::config::Info {
+    fn config_ku() -> akzz_plugin_api::config::Runtime {
+        akzz_plugin_api::config::Runtime {
+            info: akzz_plugin_api::config::Info {
                 website: String::new(),
                 grupwa: String::new(),
             },
-            owner: oktz_plugin_api::config::Owner {
-                name: "Oktz".into(),
-                number: vec!["6285608953677".into()],
+            owner: akzz_plugin_api::config::Owner {
+                name: "FazzProject".into(),
+                number: vec!["6285196830986".into()],
             },
-            bot: oktz_plugin_api::config::BotInfo {
-                name: "OktzBot".into(),
+            bot: akzz_plugin_api::config::BotInfo {
+                name: "FazzProjectBot".into(),
                 version: String::new(),
                 developer: String::new(),
                 website: String::new(),
@@ -206,35 +206,29 @@ mod tests {
             assets: Default::default(),
             sticker: Default::default(),
             payment: Default::default(),
-            donasi: oktz_plugin_api::config::Donasi {
+            donasi: akzz_plugin_api::config::Donasi {
                 payment: vec![
-                    oktz_plugin_api::config::PaymentMethod {
+                    akzz_plugin_api::config::PaymentMethod {
                         name: "Dana".into(),
                         number: "0812345678".into(),
                         holder: "Budi".into(),
                     },
-                    oktz_plugin_api::config::PaymentMethod {
+                    akzz_plugin_api::config::PaymentMethod {
                         name: "GOPAY".into(),
                         number: "08999999".into(),
                         holder: "Ani".into(),
                     },
                 ],
-                links: vec![
-                    oktz_plugin_api::config::DonasiLink {
-                        name: "Saweria".into(),
-                        url: "saweria.co/oktzz".into(),
-                    },
-                    oktz_plugin_api::config::DonasiLink {
-                        name: "Trakteer".into(),
-                        url: "trakteer.id/oktzz".into(),
-                    },
-                ],
+                links: vec![akzz_plugin_api::config::DonasiLink {
+                    name: "Saweria".into(),
+                    url: "https://saweria.co/fazstore".into(),
+                }],
                 benefits: vec!["Mendukung development".into()],
                 qris: "https://imgdrop.web.id/KodpV.webp".into(),
             },
-            saluran: oktz_plugin_api::config::Saluran {
+            saluran: akzz_plugin_api::config::Saluran {
                 id: "120363411617217441@newsletter".into(),
-                name: "Join saluran resmi Oktz".into(),
+                name: "Join saluran resmi FazzProject".into(),
                 link: "https://whatsapp.com/channel/x".into(),
             },
             digitalocean: Default::default(),
@@ -264,16 +258,16 @@ mod tests {
     fn config_digunakan_kosong_saat_tidak_terdaftar() {
         let r = run(Stub::offline());
         let t = text_of(&r);
-        assert!(t.starts_with("DONASI KE OWNER OktzBot 🙏"), "{t}");
+        assert!(t.starts_with("DONASI KE OWNER FazzProjectBot 🙏"), "{t}");
         assert!(t.contains("Pembayaran"), "{t}");
         assert!(t.contains("🏦 *Dana*\n"), "{t}");
         assert!(t.contains("◦ 0812345678 (a/n Budi)"), "{t}");
         assert!(t.contains("🏦 *Gopay*\n"), "{t}");
         assert!(t.contains("☕ *Saweria*\n"), "{t}");
-        assert!(t.contains("saweria.co/oktzz"), "{t}");
+        assert!(t.contains("https://saweria.co/fazstore"), "{t}");
         assert!(t.contains("🎁 *ʙᴇɴᴇꜰɪᴛ*\n"), "{t}");
         assert!(t.contains("◦ Mendukung development"), "{t}");
-        assert!(t.contains("Contact: @6285608953677"), "{t}");
+        assert!(t.contains("Contact: @6285196830986"), "{t}");
     }
 
     #[test]
@@ -283,7 +277,7 @@ mod tests {
             panic!("harus image, dapat {r:?}");
         };
         assert!(
-            matches!(media, Some(oktz_plugin_api::MediaSource::Bytes { .. })),
+            matches!(media, Some(akzz_plugin_api::MediaSource::Bytes { .. })),
             "harus bytes: {media:?}"
         );
         assert!(caption.contains("DONASI KE OWNER"));

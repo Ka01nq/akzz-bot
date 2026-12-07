@@ -7,12 +7,12 @@ pub mod sisavps;
 pub mod vpskontrol;
 
 /// `config.digitalocean.token`.
-pub(crate) fn token(ctx: &oktz_plugin_api::Ctx) -> String {
+pub(crate) fn token(ctx: &akzz_plugin_api::Ctx) -> String {
     ctx.config().digitalocean.token.clone()
 }
 
 /// `hasAccess(sender, isOwner)` — sama persis di kelima plugin `vps`.
-pub(crate) fn has_access(ctx: &oktz_plugin_api::Ctx) -> bool {
+pub(crate) fn has_access(ctx: &akzz_plugin_api::Ctx) -> bool {
     if ctx.is_owner {
         return true;
     }

@@ -1,6 +1,6 @@
 //! Sakelar "bot keluar kalau ditambah tanpa izin".
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 
 /// `group.anticulik ?? db.setting("anticulik") ?? "off"`, lalu `=== "on"`.
 /// `??` melompati `null`/`undefined` saja, jadi nilai falsy lain (`false`, `""`)
@@ -91,7 +91,7 @@ pub fn anticulik(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::find;
+    use akzz_plugin_api::find;
     use serde_json::Value;
 
     fn run(text: &str, group: Value, setting: Value) -> Reply {

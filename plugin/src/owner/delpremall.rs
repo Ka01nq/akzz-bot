@@ -1,6 +1,6 @@
 //! Lepas premium semua member grup.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 
 pub(crate) const NO_MEMBER: &str = "❌ *ɢᴀɢᴀʟ*\n\n> Tidak ada member di grup ini";
 
@@ -87,7 +87,7 @@ pub fn delpremall(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{Participant, registry::GroupRoster};
+    use akzz_plugin_api::{Participant, registry::GroupRoster};
     use serde_json::Value;
 
     fn member(jid: &str, data: Value) -> Participant {
@@ -117,7 +117,7 @@ mod tests {
             roster: r,
             ..Default::default()
         };
-        (oktz_plugin_api::find("delpremall").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("delpremall").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -136,7 +136,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("delpremall").unwrap();
+        let p = akzz_plugin_api::find("delpremall").unwrap();
         assert_eq!(p.meta.name, "delpremall");
         assert_eq!(p.meta.alias, ["delpremiumall", "removepremall"]);
         assert_eq!(p.meta.category, "owner");
@@ -155,7 +155,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["delpremiumall", "removepremall"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "delpremall");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "delpremall");
         }
     }
 
@@ -267,7 +267,7 @@ mod tests {
             roster: roster(vec![member("1@s.whatsapp.net", serde_json::json!({}))]),
             ..Default::default()
         };
-        let bare = (oktz_plugin_api::find("delpremall").unwrap().handler)(ctx);
+        let bare = (akzz_plugin_api::find("delpremall").unwrap().handler)(ctx);
         assert!(
             text_of(&bare).contains("> Grup: Grup"),
             "{}",

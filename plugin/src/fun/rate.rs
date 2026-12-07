@@ -1,5 +1,5 @@
 use crate::common::random_index;
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 pub(crate) const RATE: [(&str, &str); 20] = [
     ("10/10", "Sempurna! Nggak ada duanya!"),
@@ -53,7 +53,7 @@ pub fn rate(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::find;
+    use akzz_plugin_api::find;
 
     const SENDER: &str = "628111@s.whatsapp.net";
 

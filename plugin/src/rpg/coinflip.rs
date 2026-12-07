@@ -1,6 +1,6 @@
 //! Gambling coin flip.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 use serde_json::Value;
 
 use crate::common::parse_int;
@@ -158,7 +158,7 @@ mod tests {
 
     #[test]
     fn meta_sama_dengan_js() {
-        let p = oktz_plugin_api::find("coinflip").unwrap();
+        let p = akzz_plugin_api::find("coinflip").unwrap();
         assert_eq!(p.meta.name, "coinflip");
         assert_eq!(p.meta.alias, ["cf", "flip", "toss"]);
         assert_eq!(p.meta.category, "rpg");
@@ -170,7 +170,7 @@ mod tests {
     #[test]
     fn setiap_alias_menunjuk_ke_plugin_ini() {
         for a in ["cf", "flip", "toss"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "coinflip");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "coinflip");
         }
     }
 

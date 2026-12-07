@@ -5,7 +5,7 @@
 //! kosong langsung menghasilkan balasan template error yang sama — tidak ada jalur yang
 //! bisa "diam-diam" membalas tanpa target.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 use crate::common::{jid_number, random_index};
 
@@ -121,7 +121,7 @@ pub fn tod(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::registry::{GroupRoster, Participant};
+    use akzz_plugin_api::registry::{GroupRoster, Participant};
 
     fn roster_of(jids: &[&str]) -> GroupRoster {
         GroupRoster {
@@ -139,7 +139,7 @@ mod tests {
     }
 
     fn run(roster: GroupRoster, command: &str) -> Reply {
-        (oktz_plugin_api::find("tod").unwrap().handler)(Ctx {
+        (akzz_plugin_api::find("tod").unwrap().handler)(Ctx {
             prefix: ".".into(),
             command: command.into(),
             sender: "628111@s.whatsapp.net".into(),
@@ -152,7 +152,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("tod").unwrap();
+        let p = akzz_plugin_api::find("tod").unwrap();
         assert_eq!(p.meta.name, "tod");
         // `name` di versi awal berupa array; tiga elemen pertama jadi name + alias.
         assert_eq!(p.meta.commands, ["spin", "putarbotol"]);
@@ -175,7 +175,7 @@ mod tests {
     fn every_alias_resolves_to_this_plugin() {
         for key in ["tod", "spin", "putarbotol", "todgame"] {
             assert_eq!(
-                oktz_plugin_api::find(key).map(|p| p.meta.name.as_str()),
+                akzz_plugin_api::find(key).map(|p| p.meta.name.as_str()),
                 Some("tod"),
                 "key {key} salah resolve"
             );
@@ -265,7 +265,7 @@ mod tests {
 
     #[test]
     fn the_error_template_carries_the_live_prefix_and_command() {
-        let r = (oktz_plugin_api::find("tod").unwrap().handler)(Ctx {
+        let r = (akzz_plugin_api::find("tod").unwrap().handler)(Ctx {
             prefix: "!".into(),
             command: "spin".into(),
             chat: "120363@g.us".into(),

@@ -1,6 +1,6 @@
 //! Generate QR code dari teks.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 /// Kartu pakai saat teks kosong.
 pub(crate) fn help(prefix: &str) -> String {
@@ -31,7 +31,7 @@ pub fn txt2qr(ctx: Ctx) -> Reply {
 
     // `Keterbatasan:` `Ctx` tidak bawa kan QR renderer (qrcode versi awal). Pembuatan QR
     // membutuhkan crate gambar yang belum ada di dependensi crate ini.
-    // Tambahkan renderer QR di sini (atau panggil lewat `oktz_scraper`) bila
+    // Tambahkan renderer QR di sini (atau panggil lewat `akzz_scraper`) bila
     // tersedia. Sementara, balas pesan teks yang meniru output versi awal.
     Reply::text(format!(
         "📱 *Qʀ ᴄᴏᴅᴇ*\n\n> {}",

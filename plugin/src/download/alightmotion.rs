@@ -3,9 +3,9 @@
 //! `Keterbatasan:` versi awal mengirim `document: { url }` (sumber `Url`, bukan byte), dan
 //! nama berkas memakai `config.bot.name`. Di `Ctx::default()` nama bot kosong, jadi tes di
 //! bawah menghasilkan `AlightMotion_.zip`; produksi (lebih `Runtime::from_config`)
-//! menghasilkan `AlightMotion_Oktz Bot.zip` seperti versi awal.
+//! menghasilkan `AlightMotion_FazzProject Bot.zip` seperti versi awal.
 
-use oktz_plugin_api::{Ctx, HttpCall, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, HttpCall, MediaSource, Reply, plugin};
 use serde_json::Value;
 
 use crate::tools::phisingataubukan::encode_uri_component;
@@ -110,7 +110,7 @@ pub fn alightmotion(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
     use std::sync::{Arc, Mutex};
 
     const ME: &str = "628111@s.whatsapp.net";
@@ -148,7 +148,7 @@ mod tests {
                     },
                     headers: Vec::new(),
                 }),
-                None => Err(oktz_plugin_api::HttpError {
+                None => Err(akzz_plugin_api::HttpError {
                     message: "offline".into(),
                 }),
             }
@@ -199,7 +199,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("alightmotiondl").unwrap();
+        let p = akzz_plugin_api::find("alightmotiondl").unwrap();
         assert_eq!(p.meta.name, "alightmotiondl");
         assert_eq!(p.meta.alias, ["alightmotion", "amdl"]);
         assert_eq!(p.meta.category, "downloader");
@@ -215,7 +215,7 @@ mod tests {
     fn aliases_resolve_to_this_plugin() {
         for a in ["alightmotiondl", "alightmotion", "amdl"] {
             assert_eq!(
-                oktz_plugin_api::find(a).unwrap().meta.name,
+                akzz_plugin_api::find(a).unwrap().meta.name,
                 "alightmotiondl",
                 "alias {a}"
             );
@@ -304,12 +304,12 @@ mod tests {
             prefix: ".".into(),
             command: "alightmotiondl".into(),
             http: Stub::body(body),
-            config: Arc::new(oktz_plugin_api::config::Runtime {
-                bot: oktz_plugin_api::config::BotInfo {
-                    name: "Oktz Bot".into(),
-                    ..oktz_plugin_api::config::BotInfo::default()
+            config: Arc::new(akzz_plugin_api::config::Runtime {
+                bot: akzz_plugin_api::config::BotInfo {
+                    name: "FazzProject Bot".into(),
+                    ..akzz_plugin_api::config::BotInfo::default()
                 },
-                ..oktz_plugin_api::config::Runtime::default()
+                ..akzz_plugin_api::config::Runtime::default()
             }),
             ..Ctx::default()
         };
@@ -318,7 +318,7 @@ mod tests {
         let Reply::Document { file_name, .. } = r.without_mutations().tanpa_reaksi() else {
             panic!("harus document");
         };
-        assert_eq!(file_name, "AlightMotion_Oktz Bot.zip");
+        assert_eq!(file_name, "AlightMotion_FazzProject Bot.zip");
     }
 
     #[test]

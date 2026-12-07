@@ -4,7 +4,7 @@
 //! terpisah. Yang dipindah di sini murni jalur aksi malam; fase siang, vote, dan pengaturan
 //! ulang malam tetap milik.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 use serde_json::{Map, Value};
 // const dipakai jalur non-test juga; jangan disaring cfg(test).
 pub(crate) const GAMES_KEY: &str = "werewolfGames";
@@ -307,7 +307,7 @@ pub(crate) fn night_ctx(sender: &str, cmd: &str, arg: &str, games: Map<String, V
             vec![arg.into()]
         },
         sessions: {
-            let store = oktz_plugin_api::new_session_store();
+            let store = akzz_plugin_api::new_session_store();
             store
                 .lock()
                 .unwrap()
@@ -380,7 +380,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("wwkill").unwrap();
+        let p = akzz_plugin_api::find("wwkill").unwrap();
         assert_eq!(p.meta.name, "wwkill");
         assert_eq!(p.meta.alias, ["wolfkill", "wk"]);
         assert_eq!(p.meta.category, "game");

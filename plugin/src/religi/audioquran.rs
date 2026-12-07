@@ -4,7 +4,7 @@
 //! Semua pemanggilan API lewat `ctx.http.get` dengan `terima_semua_status()`
 //! (mirip `validateStatus: () => true` di axios). Header `Origin`/`Referer`
 //! dibawa pada setiap permintaan.
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 use serde_json::Value;
 
 const API: &str = "https://www.mp3quran.net/api/v3";
@@ -163,7 +163,7 @@ pub fn audioquran(ctx: Ctx) -> Reply {
 
         Reply::sequence(vec![
             Reply::text(caption),
-            Reply::audio(oktz_plugin_api::MediaSource::url(first_audio.to_string())),
+            Reply::audio(akzz_plugin_api::MediaSource::url(first_audio.to_string())),
         ])
     } else {
         let input = serde_json::json!({ "mode": mode, "language": "id" });

@@ -5,9 +5,9 @@
 //! setelah request selesai) yang dipasang. Gambar banner dikirim tanpa `quoted` karena
 //! `Reply::Image` tidak punya bidang quoted.
 
-use oktz_plugin_api::{Ctx, HttpCall, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, HttpCall, MediaSource, Reply, plugin};
 #[cfg(test)]
-use oktz_plugin_api::{HttpError, HttpGet};
+use akzz_plugin_api::{HttpError, HttpGet};
 use serde_json::Value;
 
 use crate::tools::phisingataubukan::encode_uri_component;
@@ -207,7 +207,7 @@ pub fn ffstalk(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpResponse};
     use std::sync::{Arc, Mutex};
 
     const ME: &str = "628111@s.whatsapp.net";
@@ -245,7 +245,7 @@ mod tests {
                     },
                     headers: Vec::new(),
                 }),
-                None => Err(oktz_plugin_api::HttpError {
+                None => Err(akzz_plugin_api::HttpError {
                     message: "offline".into(),
                 }),
             }

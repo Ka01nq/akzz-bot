@@ -4,11 +4,11 @@ use std::io::Write;
 
 // Memaksa crate plugin di-link agar `linkme::distributed_slice` dari
 // `#[plugin]` ikut terkumpul ke registry.
-extern crate oktz_plugins;
+extern crate akzz_plugins;
 
 fn main() {
     let mut map: BTreeMap<String, Vec<String>> = BTreeMap::new();
-    for p in oktz_plugin_api::all_plugins() {
+    for p in akzz_plugin_api::all_plugins() {
         let mut k = vec![p.meta.name.clone()];
         k.extend(p.meta.alias.iter().cloned());
         k.extend(p.meta.commands.iter().cloned());

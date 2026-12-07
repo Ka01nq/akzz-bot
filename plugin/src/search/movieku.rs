@@ -12,7 +12,7 @@
 
 #![allow(clippy::needless_range_loop)]
 
-use oktz_plugin_api::{Ctx, HttpCall, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, HttpCall, MediaSource, Reply, plugin};
 use serde_json::Value;
 
 use crate::tools::phisingataubukan::encode_uri_component;
@@ -505,7 +505,7 @@ mod tests {
     #![allow(dead_code)]
     #![allow(clippy::field_reassign_with_default)]
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
     use std::sync::{Arc, Mutex};
 
     const ME: &str = "628111@s.whatsapp.net";
@@ -545,7 +545,7 @@ mod tests {
                 .iter()
                 .find(|(u, _, _)| url.starts_with(u.as_str()));
             let Some((_, status, body)) = hit else {
-                return Err(oktz_plugin_api::HttpError {
+                return Err(akzz_plugin_api::HttpError {
                     message: "tanpa stub".into(),
                 });
             };
@@ -578,7 +578,7 @@ mod tests {
             unimplemented!("cuma POST")
         }
 
-        fn call(&self, req: &oktz_plugin_api::HttpCall) -> Result<HttpResponse, HttpError> {
+        fn call(&self, req: &akzz_plugin_api::HttpCall) -> Result<HttpResponse, HttpError> {
             self.jawab(&req.url)
         }
     }
@@ -594,7 +594,7 @@ mod tests {
             http,
             ..Default::default()
         };
-        (oktz_plugin_api::find("movieku").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("movieku").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> String {
@@ -628,7 +628,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("movieku").unwrap();
+        let p = akzz_plugin_api::find("movieku").unwrap();
         assert_eq!(p.meta.name, "movieku");
         assert_eq!(p.meta.alias, ["movie", "film", "carifilm", "carimovie"]);
         assert_eq!(p.meta.category, "search");
@@ -651,9 +651,9 @@ mod tests {
         // `aliases`, jadi `.film` tetap ke plugin
         // film — tabrakan ini tercatat di `common::JS_COLLISIONS`.
         for a in ["movie", "carifilm", "carimovie"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "movieku");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "movieku");
         }
-        assert_eq!(oktz_plugin_api::find("film").unwrap().meta.name, "film");
+        assert_eq!(akzz_plugin_api::find("film").unwrap().meta.name, "film");
     }
 
     #[test]
@@ -915,7 +915,7 @@ mod tests {
     #[test]
     fn the_search_is_a_form_post_with_the_two_javascript_headers() {
         let call = search_request("one piece");
-        assert_eq!(call.method, oktz_plugin_api::HttpMethod::Post);
+        assert_eq!(call.method, akzz_plugin_api::HttpMethod::Post);
         assert_eq!(call.url, ENDPOINT);
         assert!(
             call.headers

@@ -5,7 +5,7 @@
 //! reaksi penutup (`✅`/`❌`/`☢`), `🔍` hilang. Begitu pula `sock.sendMessage(..., { quoted: m
 //! })` untuk avatar tidak tersedia di `Ctx`; kirim avatar jadi `Reply::image` tanpa quoted.
 
-use oktz_plugin_api::{Ctx, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, MediaSource, Reply, plugin};
 use serde_json::Value;
 
 /// Kartu pakai saat `userId` kosong.
@@ -140,7 +140,7 @@ pub fn discordstalk(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
     use std::sync::{Arc, Mutex};
 
     const ME: &str = "628111@s.whatsapp.net";
@@ -178,7 +178,7 @@ mod tests {
                     },
                     headers: Vec::new(),
                 }),
-                None => Err(oktz_plugin_api::HttpError {
+                None => Err(akzz_plugin_api::HttpError {
                     message: "offline".into(),
                 }),
             }
@@ -229,7 +229,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("discordstalk").unwrap();
+        let p = akzz_plugin_api::find("discordstalk").unwrap();
         assert_eq!(p.meta.name, "discordstalk");
         assert_eq!(p.meta.alias, ["dcstalk", "dsstalk", "stalkdc"]);
         assert_eq!(p.meta.category, "stalker");
@@ -245,7 +245,7 @@ mod tests {
     fn aliases_resolve_to_this_plugin() {
         for a in ["discordstalk", "dcstalk", "dsstalk"] {
             assert_eq!(
-                oktz_plugin_api::find(a).unwrap().meta.name,
+                akzz_plugin_api::find(a).unwrap().meta.name,
                 "discordstalk",
                 "alias {a}"
             );
@@ -253,7 +253,7 @@ mod tests {
         // versi awal cek map `commands` dulu, baru `aliases`:
         // command `stalkdc` (plugin `stalkdc`) menang atas alias plugin ini.
         assert_eq!(
-            oktz_plugin_api::find("stalkdc").unwrap().meta.name,
+            akzz_plugin_api::find("stalkdc").unwrap().meta.name,
             "stalkdc",
             "command stalkdc harus menang atas alias discordstalk"
         );
@@ -319,8 +319,8 @@ mod tests {
         let body = serde_json::json!({
             "status": true,
             "data": {
-                "username": "oktzz",
-                "global_name": "Oktz",
+                "username": "ka01nq",
+                "global_name": "FazzProject",
                 "discriminator": "1234",
                 "id": 297574907510784000i64,
                 "created_at": created_at,
@@ -337,8 +337,8 @@ mod tests {
         };
         match isi.as_ref() {
             Reply::Image { media, caption, .. } => {
-                assert!(caption.contains("👤 *Username:* oktzz"));
-                assert!(caption.contains("📛 *Display Name:* Oktz"));
+                assert!(caption.contains("👤 *Username:* ka01nq"));
+                assert!(caption.contains("📛 *Display Name:* FazzProject"));
                 assert!(caption.contains("🔢 *Discriminator:* #1234"));
                 assert!(caption.contains("🆔 *User ID:* 297574907510784000"));
                 assert!(caption.contains("📅 *Dibuat:* 16 Januari 2026"));

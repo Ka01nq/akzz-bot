@@ -1,6 +1,6 @@
 //! Teks ke gambar/stiker (kanvas 512x512).
 //!
-//! `Keterbatasan:` render teks`) butuh rasterizer teks + font; `oktz_plugin_api::gambar`
+//! `Keterbatasan:` render teks`) butuh rasterizer teks + font; `akzz_plugin_api::gambar`
 //! hanya bisa resize/grayscale/encode. Jadi jalur teks berakhir di teks error versi awal +
 //! `☢`, sama seperti `sticker/attp2.rs`. Reaksi `🕕` tidak dikirim: `with_reaction` hanya
 //! membawa satu reaksi dan versi awal menimpanya dengan `☢`. `console.error("[TTP Maker]",
@@ -8,7 +8,7 @@
 //! kanvas 512x512 → `Reply::sticker(...)` + `✅`. `packname`/`author` (`config.sticker`)
 //! tidak ada di `Reply::Sticker`.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 /// Kartu pakai saat teks kosong.
 ///
@@ -85,7 +85,7 @@ mod tests {
 
     #[test]
     fn meta_sama_dengan_js() {
-        let p = oktz_plugin_api::find("ttp").unwrap();
+        let p = akzz_plugin_api::find("ttp").unwrap();
         assert_eq!(p.meta.name, "ttp");
         assert_eq!(p.meta.alias, ["texttopicture"]);
         assert_eq!(p.meta.category, "maker");
@@ -100,7 +100,7 @@ mod tests {
     #[test]
     fn alias_texttopicture_menunjuk_ke_plugin_ini() {
         assert_eq!(
-            oktz_plugin_api::find("texttopicture").unwrap().meta.name,
+            akzz_plugin_api::find("texttopicture").unwrap().meta.name,
             "ttp"
         );
     }

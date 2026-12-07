@@ -1,6 +1,6 @@
 //! Sakelar deteksi status/group mention.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 use serde_json::Value;
 
 pub(crate) const ON: &str = "✅ *AntiSWGC aktif*\n\n> Tipe SW group mention akan dihapus otomatis.";
@@ -85,7 +85,7 @@ mod tests {
             group_data: group,
             ..Default::default()
         };
-        (oktz_plugin_api::find("antiswgc").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("antiswgc").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -105,7 +105,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("antiswgc").unwrap();
+        let p = akzz_plugin_api::find("antiswgc").unwrap();
         assert_eq!(p.meta.name, "antiswgc");
         assert_eq!(
             p.meta.alias,
@@ -126,7 +126,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["antiswgroup", "antiswmentiongc", "antiswtaggc"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "antiswgc");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "antiswgc");
         }
     }
 

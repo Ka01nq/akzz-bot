@@ -3,7 +3,7 @@
 //! `Keterbatasan:` `m.groupMetadata.subject` diambil dari `groups[chat].name` (pola yang
 //! sama dengan `mute.rs`). `Ctx` tidak membawa subject langsung.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 use serde_json::Value;
 
 use crate::group::mutegc::is_mutegc;
@@ -67,7 +67,7 @@ mod tests {
             group_data: group,
             ..Default::default()
         };
-        (oktz_plugin_api::find("unmutegc").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("unmutegc").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -87,7 +87,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("unmutegc").unwrap();
+        let p = akzz_plugin_api::find("unmutegc").unwrap();
         assert_eq!(p.meta.name, "unmutegc");
         assert_eq!(
             p.meta.alias,
@@ -110,7 +110,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_here() {
         for a in ["unmutegrup", "unmutebot", "unblockbot", "unlockbot"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "unmutegc");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "unmutegc");
         }
     }
 

@@ -34,10 +34,10 @@ iOS tidak render, Android/Web normal.
 Kebutuhan wire untuk native flow SUDAH dipenuhi repo ini:
 
 - Node `<biz><interactive type=native_flow v=1><native_flow v=9 name=mixed/>`
-  terkirim: `lib/oktz-wa/cards.rs:163` (`biz_node`), dipasang otomatis untuk
-  semua `Reply::Interactive` di `lib/oktz-wa/pipeline.rs:3123`.
+  terkirim: `lib/akzz-wa/cards.rs:163` (`biz_node`), dipasang otomatis untuk
+  semua `Reply::Interactive` di `lib/akzz-wa/pipeline.rs:3123`.
 - Kartu dibungkus `viewOnceMessage` (FutureProofMessage) + `messageContextInfo`
-  dengan `deviceListMetadata`: `lib/oktz-wa/cards.rs:122-123, 215, 286`.
+  dengan `deviceListMetadata`: `lib/akzz-wa/cards.rs:122-123, 215, 286`.
 
 Artinya struktur pesan benar; masalahnya pada JENIS TOMBOL yang iOS pilih
 tidak render (`single_select`), bukan wrapper/node yang hilang.
@@ -53,7 +53,7 @@ gambar — kombinasi yang persis dilaporkan gagal di iOS (itsliaaa #25).
    nilai dummy yang sama (`canonical_url: https://example.com/shop`,
    `domain: shop.example.com`) dan tetap jalan. Lokasi placeholder memang ada
    (`menu.rs:454,479`, `menucat.rs:564`, `allmenu.rs:610`) dan dikirim ke wire
-   sebagai `nativeFlowMessage.messageParamsJson` (`lib/oktz-wa/cards.rs:86-97`),
+   sebagai `nativeFlowMessage.messageParamsJson` (`lib/akzz-wa/cards.rs:86-97`),
    tapi nilainya bukan penyebab.
 2. "Batas 24 jam Cloud API" — TIDAK berlaku untuk bot unofficial multi-device;
    itu kontrak business account Cloud API Meta.

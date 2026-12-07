@@ -8,7 +8,7 @@
 
 **Goal:** Handler plugin berat (HTTP/ffmpeg/image) jalan di thread pool blocking tokio, dan alokator bin diganti jemalloc dengan decay, supaya bot tidak macet saat multi command paralel dan RSS turun kembali ke OS.
 
-**Architecture:** `Router::route`/`answer` jadi async; titik dispatch handler dibungkus `tokio::task::spawn_blocking` dengan `catch_unwind` di dalam closure. Bin `oktz` pasang `#[global_allocator]` jemalloc + `tikv-jemalloc-ctl` untuk `background_thread`/decay 5 dtk.
+**Architecture:** `Router::route`/`answer` jadi async; titik dispatch handler dibungkus `tokio::task::spawn_blocking` dengan `catch_unwind` di dalam closure. Bin `akzz-bot` pasang `#[global_allocator]` jemalloc + `tikv-jemalloc-ctl` untuk `background_thread`/decay 5 dtk.
 
 **Tech Stack:** tokio `spawn_blocking`, tikv-jemallocator 0.6, tikv-jemalloc-ctl 0.6.
 
@@ -36,15 +36,15 @@
 ### Task 1: `Router::route`/`answer` async + handler di `spawn_blocking`
 
 **Files:**
-- Modify: `lib/oktz-router/Cargo.toml` (deps tokio)
-- Modify: `lib/oktz-router/lib.rs:86-174` (`route`), `lib.rs:161-174` (`answer`), `lib.rs:316-435` (tests)
-- Modify: `lib/oktz-wa/pipeline.rs:4512` (`.answer(...).await`), `lib/oktz-wa/pipeline.rs:4589` (`.route(...).await`)
+- Modify: `lib/akzz-router/Cargo.toml` (deps tokio)
+- Modify: `lib/akzz-router/lib.rs:86-174` (`route`), `lib.rs:161-174` (`answer`), `lib.rs:316-435` (tests)
+- Modify: `lib/akzz-wa/pipeline.rs:4512` (`.answer(...).await`), `lib/akzz-wa/pipeline.rs:4589` (`.route(...).await`)
 
 **Interfaces:**
-- Consumes: `oktz_plugin_api::run_answer_handlers(ctx: Ctx) -> Option<Reply>` (`registry.rs:1527`), `HandlerFn = Arc<dyn Fn(Ctx) -> Reply + Send + Sync>` (`registry.rs:10`), semua trait `Ctx` sudah `Send + Sync`.
+- Consumes: `akzz_plugin_api::run_answer_handlers(ctx: Ctx) -> Option<Reply>` (`registry.rs:1527`), `HandlerFn = Arc<dyn Fn(Ctx) -> Reply + Send + Sync>` (`registry.rs:10`), semua trait `Ctx` sudah `Send + Sync`.
 - Produces: `Router::route(&self, caller: &mut Caller, body: &str, plugin_lookup: impl Fn(&str) -> Option<&'static PluginEntry>) -> Decision` — kini `async`, tipe & perilaku Decision TIDAK berubah. `Router::answer(&self, caller: &Caller, body: &str) -> Option<Reply>` — kini `async`.
 
-- [ ] **Step 1: Tulis test gagal di `lib/oktz-router/lib.rs` (mod tests)**
+- [ ] **Step 1: Tulis test gagal di `lib/akzz-router/lib.rs` (mod tests)**
 
 ```rust
 #[tokio::test]
@@ -77,10 +77,10 @@ async fn handler_dijalankan_di_thread_bukan_tokio_worker() {
 
 - [ ] **Step 2: Jalankan test, pastikan gagal**
 
-Run: `cargo test --release -p oktz-router --lib handler_dijalankan_di_thread`
+Run: `cargo test --release -p akzz-router --lib handler_dijalankan_di_thread`
 Expected: FAIL — compile error (`.route(...).await` di fn sync, `#[tokio::test]` butuh dev-dep tokio).
 
-- [ ] **Step 3: Tambah tokio di `lib/oktz-router/Cargo.toml`**
+- [ ] **Step 3: Tambah tokio di `lib/akzz-router/Cargo.toml`**
 
 ```toml
 [dependencies]
@@ -94,7 +94,7 @@ tokio = { version = "1.53", features = ["rt", "macros"] }
 
 (dep `[dev-dependencies]` linkme yang sudah ada tetap)
 
-- [ ] **Step 4: Ubah `route` jadi async di `lib/oktz-router/lib.rs:86-153`**
+- [ ] **Step 4: Ubah `route` jadi async di `lib/akzz-router/lib.rs:86-153`**
 
 Tanda tangan: `pub async fn route(&self, caller: &mut Caller, body: &str, plugin_lookup: impl Fn(&str) -> Option<&'static PluginEntry>) -> Decision`.
 
@@ -125,7 +125,7 @@ match dipanik {
 
 (`entry: &'static PluginEntry` dan `c: Ctx` keduanya `'static` + `Send` — sah dipindah.)
 
-- [ ] **Step 5: Ubah `answer` jadi async di `lib/oktz-router/lib.rs:161-174`**
+- [ ] **Step 5: Ubah `answer` jadi async di `lib/akzz-router/lib.rs:161-174`**
 
 ```rust
 pub async fn answer(&self, caller: &Caller, body: &str) -> Option<Reply> {
@@ -141,7 +141,7 @@ pub async fn answer(&self, caller: &Caller, body: &str) -> Option<Reply> {
     let ctx = self.build_ctx(caller, &parsed);
     // JoinError = handler mati sebelum sempat panik-tertangkap → None,
     // paritas try/catch JS (`handler.js:440-473`) yang menelan galat.
-    tokio::task::spawn_blocking(move || oktz_plugin_api::run_answer_handlers(ctx))
+    tokio::task::spawn_blocking(move || akzz_plugin_api::run_answer_handlers(ctx))
         .await
         .unwrap_or(None)
 }
@@ -153,17 +153,17 @@ pub async fn answer(&self, caller: &Caller, body: &str) -> Option<Reply> {
 
 - [ ] **Step 7: Pipeline — tambah `.await` di dua pemanggilan**
 
-`lib/oktz-wa/pipeline.rs:4512`: `if let Some(reply) = router.answer(&caller, &body).await {`
-`lib/oktz-wa/pipeline.rs:4589`: `let decision = router.route(&mut caller, &body, lookup).await;`
+`lib/akzz-wa/pipeline.rs:4512`: `if let Some(reply) = router.answer(&caller, &body).await {`
+`lib/akzz-wa/pipeline.rs:4589`: `let decision = router.route(&mut caller, &body, lookup).await;`
 
 - [ ] **Step 8: Build + test crate router**
 
-Run: `cargo build --release && cargo test --release -p oktz-router --lib`
+Run: `cargo build --release && cargo test --release -p akzz-router --lib`
 Expected: BUILD OK, semua test router PASS (termasuk 2 test baru/lama panik).
 
 - [ ] **Step 9: Test pipeline + integrasi**
 
-Run: `cargo test --release -p oktz-wa --lib && cargo test --release --test live_route -- --nocapture`
+Run: `cargo test --release -p akzz-wa --lib && cargo test --release --test live_route -- --nocapture`
 Expected: PASS.
 
 - [ ] **Step 10: Clippy**
@@ -174,19 +174,19 @@ Expected: tanpa warning baru.
 - [ ] **Step 11: Commit**
 
 ```bash
-git add lib/oktz-router lib/oktz-wa/pipeline.rs
+git add lib/akzz-router lib/akzz-wa/pipeline.rs
 git commit -m "perf: handler plugin jalan di thread blocking, bukan worker tokio"
 ```
 
-### Task 2: Alokator jemalloc di bin `oktz`
+### Task 2: Alokator jemalloc di bin `akzz-bot`
 
 **Files:**
 - Modify: `Cargo.toml` (bagian `[dependencies]` bin, setelah baris tokio `:44`)
 - Modify: `src/main.rs` (bagian atas file + awal `main`)
 
 **Interfaces:**
-- Consumes: `oktz_core::logging::init` (sudah ada, `src/main.rs:107`).
-- Produces: `#[global_allocator]` jemalloc aktif untuk target bin `oktz` saja; fungsi `atur_jemalloc()` private di `src/main.rs`. Tidak ada tipe publik baru.
+- Consumes: `akzz_core::logging::init` (sudah ada, `src/main.rs:107`).
+- Produces: `#[global_allocator]` jemalloc aktif untuk target bin `akzz-bot` saja; fungsi `atur_jemalloc()` private di `src/main.rs`. Tidak ada tipe publik baru.
 
 - [ ] **Step 1: Tambah dua dep di `Cargo.toml` bin**
 
@@ -226,16 +226,16 @@ fn atur_jemalloc() {
 
 (Apel API ctl dicek pada Step 1; jika signature beda — mis. `set` menerima `&Jemalloc` atau tipe lain — ikuti docs, prinsipnya tetap: set sekali, gagal = warn.)
 
-Panggil `atur_jemalloc();` sebagai baris pertama `async fn main` (sebelum `oktz_core::logging::init` sekalipun boleh; warn ctl tetap terbaca karena subscriber sudah init saat itu — kalau belum, pindah panggilan ke SETELAH `logging::init`).
+Panggil `atur_jemalloc();` sebagai baris pertama `async fn main` (sebelum `akzz_core::logging::init` sekalipun boleh; warn ctl tetap terbaca karena subscriber sudah init saat itu — kalau belum, pindah panggilan ke SETELAH `logging::init`).
 
 - [ ] **Step 3: Build + smoke bin**
 
-Run: `cargo build --release && ./target/release/oktz plugins`
+Run: `cargo build --release && ./target/release/akzz-bot plugins`
 Expected: JSON `{"plugins": N, ...}` dengan N > 0, exit 0.
 
 - [ ] **Step 4: Build statis seperti CI**
 
-Run: `RUSTFLAGS="-C target-feature=+crt-static" cargo build --release --target x86_64-unknown-linux-gnu && readelf -l target/x86_64-unknown-linux-gnu/release/oktz | grep INTERP; echo exit=$?`
+Run: `RUSTFLAGS="-C target-feature=+crt-static" cargo build --release --target x86_64-unknown-linux-gnu && readelf -l target/x86_64-unknown-linux-gnu/release/akzz-bot | grep INTERP; echo exit=$?`
 Expected: build sukses; `grep INTERP` TIDAK menemukan apa pun (exit grep 1 = benar untuk aset statis). Kalau link gagal duplicate symbol → STOP, laporkan ke owner, JANGAN matikan fitur diam-diam.
 
 - [ ] **Step 5: Commit**
@@ -266,7 +266,7 @@ Expected: lulus (tidak ada file JS yang tersentuh, jadi wajib tetap hijau).
 
 - [ ] **Step 4: Lint launcher + smoke plugin count**
 
-Run: `node --test launcher.test.js && ./target/release/oktz plugins`
+Run: `node --test launcher.test.js && ./target/release/akzz-bot plugins`
 Expected: PASS; JSON plugins > 0.
 
 - [ ] **Step 5: Catat ukuran RSS nyata (opsional, produksi)**

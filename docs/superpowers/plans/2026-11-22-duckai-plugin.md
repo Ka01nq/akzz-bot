@@ -6,7 +6,7 @@
 
 **Architecture:** Satu modul `plugin/src/ai/duckai.rs`: solver challenge (blob base64 → dijalankan di QuickJS embed dengan shim DOM → `client_hashes` di-sha256 → header `x-vqd-hash-1`), klien dua langkah (status → chat) lewat `HttpCall`, parser SSE, lalu handler plugin dengan model per chat di `Ctx::sessions`.
 
-**Tech Stack:** Rust 2024, `oktz-plugin-api` (`HttpGet::call`, `HttpCall`, `Reply`, `Ctx`), `serde_json`, `sha2` (sudah di `Cargo.lock`).
+**Tech Stack:** Rust 2024, `akzz-plugin-api` (`HttpGet::call`, `HttpCall`, `Reply`, `Ctx`), `serde_json`, `sha2` (sudah di `Cargo.lock`).
 
 **Spec:** `docs/superpowers/specs/2026-11-22-duckai-plugin-design.md`
 
@@ -20,7 +20,7 @@
 - WebSearch selalu: `canUseTools: true` + `metadata.toolChoice.WebSearch`.
 - Reasoning selalu: `gpt-5.4` → `medium`, lainnya → `low`.
 - Gambar di luar scope.
-- Format + lint sebelum commit: `cargo fmt`, `cargo clippy -p oktz-plugins --all-targets`.
+- Format + lint sebelum commit: `cargo fmt`, `cargo clippy -p akzz-plugins --all-targets`.
 
 ## Review Focus
 
@@ -42,7 +42,7 @@
 - Produces: `fn b64_encode(&[u8]) -> String`, `fn b64_decode(&str) -> Option<Vec<u8>>`, `fn sha256_b64(&str) -> String`.
 
 - [ ] Tulis tes: encode `b"hi"` = `"aGk="`, decode balik, `sha256_b64("abc")` = `"ungWv48Bz+pBQUDeXa4iI7ADYaOWF3qctBD/YfIAFa0="`, `b64_decode("!!!")` = `None`.
-- [ ] Jalankan `cargo test -p oktz-plugins --lib b64` → FAIL (belum ada).
+- [ ] Jalankan `cargo test -p akzz-plugins --lib b64` → FAIL (belum ada).
 - [ ] Implement helper; sha256 lewat `sha2::{Digest, Sha256}`.
 - [ ] Tes lulus. Commit.
 
@@ -95,6 +95,6 @@
 
 ### Task 5: Verifikasi + rilis
 
-- [ ] `cargo fmt`; `cargo clippy -p oktz-plugins --all-targets`; `cargo check -p oktz-plugins`.
+- [ ] `cargo fmt`; `cargo clippy -p akzz-plugins --all-targets`; `cargo check -p akzz-plugins`.
 - [ ] Tes live sekali (`#[ignore]`, pakai `UreqHttp`): status → header → chat `gpt-6-luna` → ada jawaban.
 - [ ] Commit, push, pastikan workflow Actions + asset Release terbaru.

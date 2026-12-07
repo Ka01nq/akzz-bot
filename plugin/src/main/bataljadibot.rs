@@ -1,4 +1,4 @@
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 #[plugin(
     name = "bataljadibot",
@@ -40,7 +40,7 @@ pub fn bataljadibot(ctx: Ctx) -> Reply {
 mod tests {
     use super::*;
     use crate::test_jadibot::StubJadibot;
-    use oktz_plugin_api::{Ctx, Reply};
+    use akzz_plugin_api::{Ctx, Reply};
     use std::sync::Arc;
 
     const ME: &str = "628111@s.whatsapp.net";

@@ -12,18 +12,18 @@
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
-use oktz_router::command::ParseOptions;
-use oktz_store::json_store::JsonStore;
-use oktz_wa::{
+use akzz_router::command::ParseOptions;
+use akzz_store::json_store::JsonStore;
+use akzz_wa::{
     ImOneof, InboundMessage, Jid, Message, MessageInfo, MessageSender, MessageSource, Node,
     Outcome, Pipeline, SendBox, StoreContext,
 };
 
-// Tanpa rujukan ini `oktz_plugins` tidak ter-link ke binari test dan
+// Tanpa rujukan ini `akzz_plugins` tidak ter-link ke binari test dan
 // `find("menu")` mengembalikan `None` — bukan karena pluginnya hilang, tapi
 // karena tidak ada yang mendaftarkannya.
 const _: fn() = || {
-    let _ = oktz_plugins::main::menu::menu;
+    let _ = akzz_plugins::main::menu::menu;
 };
 
 const CHAT: &str = "628111@s.whatsapp.net";
@@ -48,24 +48,24 @@ impl MessageSender for Recorder {
 
 fn store_kosong() -> Arc<JsonStore> {
     let n = SEQ.fetch_add(1, Ordering::Relaxed);
-    let p = std::env::temp_dir().join(format!("oktz-menu-card-{n}.json"));
+    let p = std::env::temp_dir().join(format!("akzz-menu-card-{n}.json"));
     std::fs::write(&p, r#"{"settings":{},"users":{}}"#).unwrap();
     Arc::new(JsonStore::open(&p).unwrap())
 }
 
 /// Config seperti produksi: nama bot terisi dan nomor owner ada — tanpa
 /// nomor owner, tombol "Owner Kami" jadi `quick_reply` (bukan `cta_url`).
-fn config_produksi() -> oktz_plugin_api::config::Runtime {
-    oktz_plugin_api::config::Runtime {
-        bot: oktz_plugin_api::config::BotInfo {
-            name: "Oktz Bot".into(),
+fn config_produksi() -> akzz_plugin_api::config::Runtime {
+    akzz_plugin_api::config::Runtime {
+        bot: akzz_plugin_api::config::BotInfo {
+            name: "FazzProject Bot".into(),
             version: "3.3.1".into(),
             developer: "Zann".into(),
             website: String::new(),
         },
-        owner: oktz_plugin_api::config::Owner {
-            name: "Oktz".into(),
-            number: vec!["6285608953677".into()],
+        owner: akzz_plugin_api::config::Owner {
+            name: "FazzProject".into(),
+            number: vec!["6285196830986".into()],
         },
         ..Default::default()
     }

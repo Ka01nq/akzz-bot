@@ -5,7 +5,7 @@
 //! bawah hanya melaporkan "belum terdaftar" (karena store selalu kosong) dan jatuh ke error
 //! untuk cabang sukses yang seharusnya menyimpan.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 #[plugin(
     name = "unreg",

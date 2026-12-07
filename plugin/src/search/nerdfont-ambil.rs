@@ -7,7 +7,7 @@
 //! selalu selesai tanpa balasan apa pun; di sini dokumennya dikembalikan sebagai balasan
 //! karena itu satu-satunya jalanpipeline untuk mengirim media.
 
-use oktz_plugin_api::{Ctx, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, MediaSource, Reply, plugin};
 
 use crate::search::nerdfont::{Font, URL, parse_fonts};
 
@@ -87,7 +87,7 @@ pub fn nerdfont_ambil(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
     use std::sync::{Arc, Mutex};
 
     const ME: &str = "628111@s.whatsapp.net";
@@ -116,7 +116,7 @@ mod tests {
     impl HttpGet for Stub {
         fn get(&self, url: &str) -> Result<HttpResponse, HttpError> {
             self.seen.lock().unwrap().push(url.to_string());
-            let text = self.body.clone().map_err(|()| oktz_plugin_api::HttpError {
+            let text = self.body.clone().map_err(|()| akzz_plugin_api::HttpError {
                 message: "offline".into(),
             })?;
             Ok(HttpResponse {
@@ -154,7 +154,7 @@ mod tests {
             http,
             ..Default::default()
         };
-        (oktz_plugin_api::find("nerdfont-ambil").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("nerdfont-ambil").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> String {
@@ -182,7 +182,7 @@ Info: A patched font</div>
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("nerdfont-ambil").unwrap();
+        let p = akzz_plugin_api::find("nerdfont-ambil").unwrap();
         assert_eq!(p.meta.name, "nerdfont-ambil");
         assert_eq!(p.meta.alias, ["dafont-ambil", "fontambil"]);
         assert_eq!(p.meta.category, "search");
@@ -199,7 +199,7 @@ Info: A patched font</div>
     fn every_alias_resolves_to_this_plugin() {
         for a in ["dafont-ambil", "fontambil"] {
             assert_eq!(
-                oktz_plugin_api::find(a).unwrap().meta.name,
+                akzz_plugin_api::find(a).unwrap().meta.name,
                 "nerdfont-ambil"
             );
         }

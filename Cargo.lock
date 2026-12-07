@@ -2003,15 +2003,15 @@ dependencies = [
 ]
 
 [[package]]
-name = "oktz"
+name = "akzz-bot"
 version = "0.1.0"
 dependencies = [
- "oktz-core",
- "oktz-plugin-api",
- "oktz-plugins",
- "oktz-router",
- "oktz-store",
- "oktz-wa",
+ "akzz-core",
+ "akzz-plugin-api",
+ "akzz-plugins",
+ "akzz-router",
+ "akzz-store",
+ "akzz-wa",
  "serde_json",
  "tikv-jemalloc-ctl",
  "tikv-jemallocator",
@@ -2020,7 +2020,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "oktz-core"
+name = "akzz-core"
 version = "0.1.0"
 dependencies = [
  "anyhow",
@@ -2035,15 +2035,15 @@ dependencies = [
 ]
 
 [[package]]
-name = "oktz-plugin-api"
+name = "akzz-plugin-api"
 version = "0.1.0"
 dependencies = [
  "ab_glyph",
  "async-trait",
  "image",
  "linkme",
- "oktz-core",
- "oktz-plugin-macros",
+ "akzz-core",
+ "akzz-plugin-macros",
  "rand 0.9.5",
  "serde",
  "serde_json",
@@ -2054,7 +2054,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "oktz-plugin-macros"
+name = "akzz-plugin-macros"
 version = "0.1.0"
 dependencies = [
  "proc-macro2",
@@ -2063,18 +2063,18 @@ dependencies = [
 ]
 
 [[package]]
-name = "oktz-plugins"
+name = "akzz-plugins"
 version = "0.1.0"
 dependencies = [
  "ab_glyph",
  "image",
  "libc",
  "linkme",
- "oktz-core",
- "oktz-plugin-api",
- "oktz-scraper",
- "oktz-store",
- "oktz-wa",
+ "akzz-core",
+ "akzz-plugin-api",
+ "akzz-scraper",
+ "akzz-store",
+ "akzz-wa",
  "rand 0.9.5",
  "rquickjs",
  "serde_json",
@@ -2084,13 +2084,13 @@ dependencies = [
 ]
 
 [[package]]
-name = "oktz-router"
+name = "akzz-router"
 version = "0.1.0"
 dependencies = [
  "anyhow",
  "linkme",
- "oktz-core",
- "oktz-plugin-api",
+ "akzz-core",
+ "akzz-plugin-api",
  "serde",
  "serde_json",
  "tokio",
@@ -2098,13 +2098,13 @@ dependencies = [
 ]
 
 [[package]]
-name = "oktz-scraper"
+name = "akzz-scraper"
 version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
  "chrono",
  "md-5",
- "oktz-plugin-api",
+ "akzz-plugin-api",
  "rand 0.9.5",
  "regex",
  "serde_json",
@@ -2112,13 +2112,13 @@ dependencies = [
 ]
 
 [[package]]
-name = "oktz-store"
+name = "akzz-store"
 version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
  "flate2",
  "libsql",
- "oktz-core",
+ "akzz-core",
  "serde",
  "serde_json",
  "tokio",
@@ -2126,7 +2126,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "oktz-wa"
+name = "akzz-wa"
 version = "0.1.0"
 dependencies = [
  "anyhow",
@@ -2135,10 +2135,10 @@ dependencies = [
  "chrono",
  "diesel",
  "libsql",
- "oktz-core",
- "oktz-plugin-api",
- "oktz-router",
- "oktz-store",
+ "akzz-core",
+ "akzz-plugin-api",
+ "akzz-router",
+ "akzz-store",
  "owo-colors",
  "serde",
  "serde_json",

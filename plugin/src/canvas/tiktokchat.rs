@@ -1,6 +1,6 @@
 //! Fake chat TikTok dari avatar.
 
-use oktz_plugin_api::{
+use akzz_plugin_api::{
     Ctx, HttpCall, HttpError, HttpGet, IncomingKind, MediaSource, MultipartPart, Reply, plugin,
 };
 
@@ -91,7 +91,7 @@ pub fn tiktokchat(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpResponse, MediaError, MediaFetch, MediaOrigin};
+    use akzz_plugin_api::{HttpBody, HttpResponse, MediaError, MediaFetch, MediaOrigin};
     use serde_json::Value;
     use std::sync::Arc;
 
@@ -126,7 +126,7 @@ mod tests {
         fn post_multipart(
             &self,
             url: &str,
-            _: &[(&str, oktz_plugin_api::HttpBody)],
+            _: &[(&str, akzz_plugin_api::HttpBody)],
         ) -> Result<HttpResponse, HttpError> {
             self.respond(url)
         }
@@ -162,8 +162,8 @@ mod tests {
         }
     }
 
-    fn media_image() -> oktz_plugin_api::IncomingMedia {
-        oktz_plugin_api::IncomingMedia {
+    fn media_image() -> akzz_plugin_api::IncomingMedia {
+        akzz_plugin_api::IncomingMedia {
             kind: IncomingKind::Image,
             mimetype: None,
             file_name: None,
@@ -257,9 +257,9 @@ mod tests {
             fn post_multipart(
                 &self,
                 _: &str,
-                _: &[(&str, oktz_plugin_api::HttpBody)],
+                _: &[(&str, akzz_plugin_api::HttpBody)],
             ) -> Result<HttpResponse, HttpError> {
-                Err(oktz_plugin_api::HttpError {
+                Err(akzz_plugin_api::HttpError {
                     message: "offline".into(),
                 })
             }
@@ -288,14 +288,14 @@ mod tests {
 
     #[test]
     fn terdaftar_dengan_meta_js() {
-        let p = oktz_plugin_api::find("tiktokchat").unwrap();
+        let p = akzz_plugin_api::find("tiktokchat").unwrap();
         assert_eq!(p.meta.name, "tiktokchat");
         assert_eq!(p.meta.alias, ["tiktok-chat", "ttchat"]);
         assert_eq!(p.meta.category, "canvas");
         assert_eq!(p.meta.cooldown, 5);
         assert_eq!(p.meta.energi, 2);
         for a in ["tiktok-chat", "ttchat"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "tiktokchat");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "tiktokchat");
         }
     }
 }

@@ -1,6 +1,6 @@
 //! Masak resep PERTAMA yang bahannya cukup, bukan
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 use serde_json::{Map, Value};
 
 use crate::rpg::heal::{inventory_map, or_default, rpg_int, rpg_map};
@@ -128,7 +128,7 @@ mod tests {
             user_data: user,
             ..Default::default()
         };
-        (oktz_plugin_api::find("cook").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("cook").unwrap().handler)(ctx)
     }
 
     /// Teks balasan TERAKHIR — pesan hasil. Plugin ini mengirim satu pesan
@@ -151,7 +151,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("cook").unwrap();
+        let p = akzz_plugin_api::find("cook").unwrap();
         assert_eq!(p.meta.name, "cook");
         assert_eq!(p.meta.alias, ["masak"]);
         assert_eq!(p.meta.category, "rpg");
@@ -165,7 +165,7 @@ mod tests {
 
     #[test]
     fn every_alias_resolves_to_this_plugin() {
-        assert_eq!(oktz_plugin_api::find("masak").unwrap().meta.name, "cook");
+        assert_eq!(akzz_plugin_api::find("masak").unwrap().meta.name, "cook");
     }
 
     #[test]

@@ -1,6 +1,6 @@
 //! Unduh lagu dari Spotify.
 
-use oktz_plugin_api::{Ctx, MediaSource as Ms, Reply, plugin};
+use akzz_plugin_api::{Ctx, MediaSource as Ms, Reply, plugin};
 use serde_json::Value;
 
 use super::douyindl::query_encode;
@@ -99,7 +99,7 @@ fn normalize_aggregator(body: &Value) -> Result<Track, AggregatorFailure> {
     }
     if !body
         .get("status")
-        .map(oktz_scraper::common::truthy)
+        .map(akzz_scraper::common::truthy)
         .unwrap_or(false)
     {
         return Err(AggregatorFailure::Backend);
@@ -137,7 +137,7 @@ pub fn spotifydl(ctx: Ctx) -> Reply {
     // tidak menghentikan aggregator; hanya normalisasi yang gagal yang membuat
     // pesan tautan, sisanya adalah kegagalan proses.
     let mut normalisasi_gagal = false;
-    let local = match oktz_scraper::spotify::download_spotify(ctx.http.as_ref(), text) {
+    let local = match akzz_scraper::spotify::download_spotify(ctx.http.as_ref(), text) {
         Ok(body) => match normalize_local(&body) {
             Ok(track) => Some(track),
             Err(()) => {
@@ -181,7 +181,7 @@ pub fn spotifydl(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
     use std::sync::{Arc, Mutex};
 
     #[derive(Debug)]
@@ -189,7 +189,7 @@ mod tests {
         local: Result<String, HttpError>,
         aggregator: Result<String, HttpError>,
         izuka: Result<String, HttpError>,
-        seen: Mutex<Vec<oktz_plugin_api::HttpCall>>,
+        seen: Mutex<Vec<akzz_plugin_api::HttpCall>>,
     }
 
     impl Stub {
@@ -262,7 +262,7 @@ mod tests {
             self.seen
                 .lock()
                 .unwrap()
-                .push(oktz_plugin_api::HttpCall::get(url));
+                .push(akzz_plugin_api::HttpCall::get(url));
             let text = if url.contains("izuka") {
                 self.izuka.clone()?
             } else {
@@ -291,11 +291,11 @@ mod tests {
             unreachable!("scraper lokal memakai HttpCall::call")
         }
 
-        fn call(&self, req: &oktz_plugin_api::HttpCall) -> Result<HttpResponse, HttpError> {
+        fn call(&self, req: &akzz_plugin_api::HttpCall) -> Result<HttpResponse, HttpError> {
             self.seen.lock().unwrap().push(req.clone());
             let text = match req.method {
-                oktz_plugin_api::HttpMethod::Post => self.local.clone()?,
-                oktz_plugin_api::HttpMethod::Get => self.aggregator.clone()?,
+                akzz_plugin_api::HttpMethod::Post => self.local.clone()?,
+                akzz_plugin_api::HttpMethod::Get => self.aggregator.clone()?,
                 lain => panic!("metode {lain:?} tidak dipakai"),
             };
             Ok(HttpResponse {
@@ -320,7 +320,7 @@ mod tests {
             http,
             ..Default::default()
         };
-        (oktz_plugin_api::find("spotifydl").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("spotifydl").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -341,7 +341,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("spotifydl").unwrap();
+        let p = akzz_plugin_api::find("spotifydl").unwrap();
         assert_eq!(p.meta.name, "spotifydl");
         assert_eq!(p.meta.alias, ["spdl", "spotify-dl", "spotdl"]);
         assert_eq!(p.meta.category, "download");
@@ -360,7 +360,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["spdl", "spotify-dl", "spotdl"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "spotifydl");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "spotifydl");
         }
     }
 
@@ -426,9 +426,9 @@ mod tests {
         assert_eq!(mime, "audio/mpeg");
         let seen = http.seen.lock().unwrap().clone();
         assert_eq!(seen.len(), 2);
-        assert_eq!(seen[0].method, oktz_plugin_api::HttpMethod::Post);
+        assert_eq!(seen[0].method, akzz_plugin_api::HttpMethod::Post);
         assert_eq!(seen[0].url, "https://spotyloader.com/api/spotify/track");
-        assert_eq!(seen[1].method, oktz_plugin_api::HttpMethod::Get);
+        assert_eq!(seen[1].method, akzz_plugin_api::HttpMethod::Get);
         assert!(
             seen[1]
                 .url
@@ -457,7 +457,7 @@ mod tests {
             1,
             "aggregator tidak boleh dihubungi setelah local sukses"
         );
-        assert_eq!(seen[0].method, oktz_plugin_api::HttpMethod::Post);
+        assert_eq!(seen[0].method, akzz_plugin_api::HttpMethod::Post);
         assert_eq!(seen[0].url, "https://spotyloader.com/api/spotify/track");
     }
 
@@ -475,8 +475,8 @@ mod tests {
         assert!(audio_dari(isi(&r)).is_some());
         let seen = http.seen.lock().unwrap().clone();
         assert_eq!(seen.len(), 2);
-        assert_eq!(seen[0].method, oktz_plugin_api::HttpMethod::Post);
-        assert_eq!(seen[1].method, oktz_plugin_api::HttpMethod::Get);
+        assert_eq!(seen[0].method, akzz_plugin_api::HttpMethod::Post);
+        assert_eq!(seen[1].method, akzz_plugin_api::HttpMethod::Get);
     }
 
     #[test]
@@ -566,14 +566,14 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "uji jaringan Spotify; set OKTZ_TEST_SPOTIFY_URL"]
+    #[ignore = "uji jaringan Spotify; set AKZZ_TEST_SPOTIFY_URL"]
     fn live_spotifydl_mengambil_audio() {
         // Uji live padanan.
         use crate::download::live_test::{assert_media, env_required, live_ctx};
 
-        let url = env_required("OKTZ_TEST_SPOTIFY_URL");
+        let url = env_required("AKZZ_TEST_SPOTIFY_URL");
         let (http, ctx) = live_ctx("spotifydl", &url, vec![url.clone()]);
-        let reply = (oktz_plugin_api::find("spotifydl").unwrap().handler)(ctx);
+        let reply = (akzz_plugin_api::find("spotifydl").unwrap().handler)(ctx);
         assert_media(&reply, &["audio"], &http);
     }
 }

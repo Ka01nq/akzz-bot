@@ -3,14 +3,14 @@
 //! `Keterbatasan:` file versi awal punya DUA handler. `handler` (yang ada di sini) memulai
 //! pencarian dan menulis sesi; `comparationAnswerHandler` adalah hook pesan biasa (`if
 //! (!m.body || m.isCommand) return false`) yang membaca angka pilihan, kelanjutannya, lalu
-//! hasil perbandingan. Hook pesan biasa tidak ada di `oktz-plugin-api` — satu plugin satu
+//! hasil perbandingan. Hook pesan biasa tidak ada di `akzz-plugin-api` — satu plugin satu
 //! command — jadi handler kedua itu tidak ikut, dan sesi yang ditulis di sini tidak punya
 //! tahap lanjutan.
 //!
 //! `Keterbatasan:` `db.getUser(m.sender)` lalu `user.compare_session = {…}` + `db.save()`
 //! dipetakan ke `Mutation::SetUser` yang menimpa satu field.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 use serde_json::Value;
 
 use crate::common::{js_truthy, now_ms};
@@ -182,7 +182,7 @@ pub fn advance_comparation(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
     use std::sync::{Arc, Mutex};
 
     #[derive(Debug)]
@@ -212,7 +212,7 @@ mod tests {
             let body = self
                 .body
                 .clone()
-                .ok_or_else(|| oktz_plugin_api::HttpError {
+                .ok_or_else(|| akzz_plugin_api::HttpError {
                     message: "offline".into(),
                 })?;
             Ok(HttpResponse {
@@ -250,7 +250,7 @@ mod tests {
             http,
             ..Default::default()
         };
-        (oktz_plugin_api::find("advance-comparation")
+        (akzz_plugin_api::find("advance-comparation")
             .unwrap()
             .handler)(ctx)
     }
@@ -291,7 +291,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("advance-comparation").unwrap();
+        let p = akzz_plugin_api::find("advance-comparation").unwrap();
         assert_eq!(p.meta.name, "advance-comparation");
         assert_eq!(p.meta.alias, ["bandingkan-device", "compare"]);
         assert_eq!(p.meta.category, "search");
@@ -312,7 +312,7 @@ mod tests {
     fn every_alias_resolves_to_this_plugin() {
         for a in ["bandingkan-device", "compare"] {
             assert_eq!(
-                oktz_plugin_api::find(a).unwrap().meta.name,
+                akzz_plugin_api::find(a).unwrap().meta.name,
                 "advance-comparation",
                 "alias {a}"
             );

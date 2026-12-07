@@ -2,7 +2,7 @@
 //!
 //! `Keterbatasan:` dua hal tidak bisa dicerminkan persis:
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 
 use crate::common::jid_number;
 
@@ -75,14 +75,14 @@ pub fn putus(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::registry::{GroupRoster, Participant};
+    use akzz_plugin_api::registry::{GroupRoster, Participant};
     use serde_json::Value;
 
     const ME: &str = "628111@s.whatsapp.net";
     const THEM: &str = "628222@s.whatsapp.net";
 
     fn run(user_data: Value, roster: GroupRoster) -> Reply {
-        (oktz_plugin_api::find("putus").unwrap().handler)(Ctx {
+        (akzz_plugin_api::find("putus").unwrap().handler)(Ctx {
             prefix: ".".into(),
             command: "putus".into(),
             sender: ME.into(),
@@ -128,7 +128,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("putus").unwrap();
+        let p = akzz_plugin_api::find("putus").unwrap();
         assert_eq!(p.meta.name, "putus");
         assert_eq!(p.meta.alias, ["breakup"]);
         assert_eq!(p.meta.category, "fun");
@@ -146,7 +146,7 @@ mod tests {
     fn every_alias_resolves_to_this_plugin() {
         for key in ["putus", "breakup"] {
             assert_eq!(
-                oktz_plugin_api::find(key).map(|p| p.meta.name.as_str()),
+                akzz_plugin_api::find(key).map(|p| p.meta.name.as_str()),
                 Some("putus"),
                 "key {key} salah resolve"
             );
@@ -232,7 +232,7 @@ mod tests {
 
     #[test]
     fn the_breakup_hint_uses_the_live_prefix() {
-        let r = (oktz_plugin_api::find("putus").unwrap().handler)(Ctx {
+        let r = (akzz_plugin_api::find("putus").unwrap().handler)(Ctx {
             prefix: "!".into(),
             sender: ME.into(),
             ..Default::default()

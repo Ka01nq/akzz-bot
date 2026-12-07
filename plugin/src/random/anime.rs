@@ -14,7 +14,7 @@
 //! jalan: byte diambil lewat `ctx.http` lalu dicek magic `GIF` seperti, dan GIF dikirim
 //! sebagai video `gifPlayback`.
 
-use oktz_plugin_api::{Ctx, HttpCall, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, HttpCall, MediaSource, Reply, plugin};
 use serde_json::Value;
 
 use crate::common::error_template;
@@ -155,7 +155,7 @@ pub fn anime(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpResponse};
     use std::collections::VecDeque;
     use std::sync::{Arc, Mutex};
 
@@ -178,7 +178,7 @@ mod tests {
         }
     }
 
-    impl oktz_plugin_api::HttpGet for Stub {
+    impl akzz_plugin_api::HttpGet for Stub {
         fn get(&self, url: &str) -> Result<HttpResponse, HttpError> {
             self.urls.lock().unwrap().push(url.to_string());
             let (status, data) = self
@@ -196,7 +196,7 @@ mod tests {
                 headers: Vec::new(),
             })
         }
-        fn call(&self, req: &oktz_plugin_api::HttpCall) -> Result<HttpResponse, HttpError> {
+        fn call(&self, req: &akzz_plugin_api::HttpCall) -> Result<HttpResponse, HttpError> {
             self.ua.lock().unwrap().push(
                 req.headers
                     .iter()
@@ -262,7 +262,7 @@ mod tests {
 
     #[test]
     fn meta_sama_dengan_js() {
-        let p = oktz_plugin_api::find("loli").unwrap();
+        let p = akzz_plugin_api::find("loli").unwrap();
         assert_eq!(p.meta.name, "loli");
         assert_eq!(p.meta.commands, NEXRAY_TYPES.to_vec());
         assert!(p.meta.alias.is_empty());
@@ -282,7 +282,7 @@ mod tests {
     fn semua_tipe_nexray_menunjuk_plugin_ini() {
         for tipe in NEXRAY_TYPES {
             assert_eq!(
-                oktz_plugin_api::find(tipe).map(|p| p.meta.name.as_str()),
+                akzz_plugin_api::find(tipe).map(|p| p.meta.name.as_str()),
                 Some("loli"),
                 "command {tipe} salah resolve"
             );

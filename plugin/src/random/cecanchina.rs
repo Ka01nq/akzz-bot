@@ -6,7 +6,7 @@
 //! yang dibungkus reaksi tidak akan pernah di-upload. Gambar lebih penting daripada reaksi,
 //! jadi reaksi dibuang demi media yang benar-benar terkirim.
 
-use oktz_plugin_api::{Ctx, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, MediaSource, Reply, plugin};
 
 pub(crate) const CECANCHINA_URL: &str = "https://api.nexray.web.id/random/cecan/china";
 
@@ -35,7 +35,7 @@ mod tests {
     use super::*;
 
     fn run() -> Reply {
-        (oktz_plugin_api::find("cecanchina").unwrap().handler)(Ctx {
+        (akzz_plugin_api::find("cecanchina").unwrap().handler)(Ctx {
             prefix: ".".into(),
             command: "cecanchina".into(),
             sender: "628111@s.whatsapp.net".into(),
@@ -46,7 +46,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("cecanchina").unwrap();
+        let p = akzz_plugin_api::find("cecanchina").unwrap();
         assert_eq!(p.meta.name, "cecanchina");
         assert_eq!(p.meta.alias, ["cewekchina", "cewekcina"]);
         assert_eq!(p.meta.category, "cecan");
@@ -64,7 +64,7 @@ mod tests {
     fn every_alias_resolves_to_this_plugin() {
         for key in ["cecanchina", "cewekchina", "cewekcina"] {
             assert_eq!(
-                oktz_plugin_api::find(key).map(|p| p.meta.name.as_str()),
+                akzz_plugin_api::find(key).map(|p| p.meta.name.as_str()),
                 Some("cecanchina"),
                 "key {key} salah resolve"
             );

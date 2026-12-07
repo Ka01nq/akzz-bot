@@ -1,6 +1,6 @@
 //! `groups[chat].warnings` (peta jid → array).
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 use serde_json::Value;
 
 use crate::common::{date_dmy, jid_number, non_empty_map_entries};
@@ -119,7 +119,7 @@ mod tests {
             group_data: group,
             ..Default::default()
         };
-        (oktz_plugin_api::find("listwarn").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("listwarn").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -135,7 +135,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("listwarn").unwrap();
+        let p = akzz_plugin_api::find("listwarn").unwrap();
         assert_eq!(p.meta.name, "listwarn");
         assert_eq!(p.meta.alias, ["warnings", "cekwarn", "warnlist"]);
         assert_eq!(p.meta.category, "group");
@@ -149,7 +149,7 @@ mod tests {
     #[test]
     fn aliases_resolve() {
         for a in ["warnings", "cekwarn", "warnlist"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "listwarn");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "listwarn");
         }
     }
 

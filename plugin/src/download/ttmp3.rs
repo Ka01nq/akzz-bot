@@ -9,7 +9,7 @@
 //! - `Referer` saat mengunduh MP3 memakai origin URL; di sini
 //! memakai origin yang sama persis.
 
-use oktz_plugin_api::{Ctx, HttpCall, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, HttpCall, MediaSource, Reply, plugin};
 use serde_json::Value;
 
 /// UA unduhan audio.
@@ -45,7 +45,7 @@ fn unduhan<'a>(hasil: &'a Value, tipe: &str) -> Option<&'a Value> {
 /// `ffmpeg -i pipe:0 -vn -acodec libmp3lame -f mp3 pipe:1` — skalanya
 /// dengan `ffmpeg(input).noVideo().audioCodec("libmp3lame").format("mp3")`.
 fn ekstrak_audio(video: &[u8]) -> Result<Vec<u8>, String> {
-    oktz_plugin_api::ffmpeg::jalankan_dengan_masukan(
+    akzz_plugin_api::ffmpeg::jalankan_dengan_masukan(
         &[
             "-hide_banner",
             "-loglevel",
@@ -91,7 +91,7 @@ pub fn ttmp3(ctx: Ctx) -> Reply {
     let gagal =
         |pesan: &str| Reply::text(format!("❌ *ɢᴀɢᴀʟ ᴍᴇɴɢᴜɴᴅᴜʜ*\n\n> {pesan}")).with_reaction("❌");
 
-    let Ok(hasil) = oktz_scraper::tiktok::ttdown(&*ctx.http, url) else {
+    let Ok(hasil) = akzz_scraper::tiktok::ttdown(&*ctx.http, url) else {
         return gagal("Gagal mengambil data TikTok.");
     };
 
@@ -164,7 +164,7 @@ mod tests {
 
     #[test]
     fn meta_sama_dengan_js() {
-        let p = oktz_plugin_api::find("ttmp3").unwrap();
+        let p = akzz_plugin_api::find("ttmp3").unwrap();
         assert_eq!(p.meta.name, "ttmp3");
         // versi awal `name: ["ttmp3"]` + `alias: ["ttmusic", "tiktokmusic"]`.
         assert_eq!(p.meta.alias, ["ttmusic", "tiktokmusic"]);
@@ -178,7 +178,7 @@ mod tests {
     #[test]
     fn semua_alias_menunjuk_plugin_ini() {
         for alias in ["ttmusic", "tiktokmusic"] {
-            let p = oktz_plugin_api::find(alias).expect(alias);
+            let p = akzz_plugin_api::find(alias).expect(alias);
             assert_eq!(p.meta.name, "ttmp3", "alias {alias} salah plugin");
         }
     }

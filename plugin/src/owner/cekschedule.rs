@@ -5,7 +5,7 @@
 //! bagian dari `Ctx` API. Hanya `db.setting('autoSholat')` (lewat `ctx.setting`) yang
 //! tersedia. Sisa tidak dapat diimplementasikan saat ini.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 #[plugin(
     name = "cekschedule",
@@ -72,7 +72,7 @@ mod tests {
 
     #[test]
     fn registers_with_js_plugin_config() {
-        let p = oktz_plugin_api::find("cekschedule").unwrap();
+        let p = akzz_plugin_api::find("cekschedule").unwrap();
         assert_eq!(p.meta.name, "cekschedule");
         assert_eq!(
             p.meta.alias,

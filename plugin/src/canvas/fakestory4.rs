@@ -1,6 +1,6 @@
 //! Fake Instagram story, 2 gambar berbeda.
 
-use oktz_plugin_api::{Ctx, IncomingKind, Reply, plugin};
+use akzz_plugin_api::{Ctx, IncomingKind, Reply, plugin};
 
 use super::fakestory::{gagal, get_avatar, username_args};
 
@@ -67,7 +67,7 @@ pub fn fakestory4(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{IncomingMedia, MediaError, MediaFetch, MediaOrigin};
+    use akzz_plugin_api::{IncomingMedia, MediaError, MediaFetch, MediaOrigin};
     use std::sync::{Arc, Mutex};
 
     const ME: &str = "628111@s.whatsapp.net";
@@ -138,7 +138,7 @@ mod tests {
     }
 
     fn run(ctx: Ctx) -> Reply {
-        (oktz_plugin_api::find("fakestory4").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("fakestory4").unwrap().handler)(ctx)
     }
 
     fn teks(r: &Reply) -> String {
@@ -157,7 +157,7 @@ mod tests {
 
     #[test]
     fn meta_dan_alias_sesuai_js() {
-        let p = oktz_plugin_api::find("fakestory4").unwrap();
+        let p = akzz_plugin_api::find("fakestory4").unwrap();
         assert_eq!(p.meta.name, "fakestory4");
         assert_eq!(p.meta.alias, ["fstory4", "igstory4", "albumstory"]);
         assert_eq!(p.meta.category, "canvas");
@@ -170,7 +170,7 @@ mod tests {
         assert_eq!(p.meta.cooldown, 10);
         assert_eq!(p.meta.energi, 1);
         for k in ["fakestory4", "fstory4", "igstory4", "albumstory"] {
-            assert_eq!(oktz_plugin_api::find(k).unwrap().meta.name, "fakestory4");
+            assert_eq!(akzz_plugin_api::find(k).unwrap().meta.name, "fakestory4");
         }
     }
 

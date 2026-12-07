@@ -2,7 +2,7 @@
 //!
 //! `Keterbatasan:` versi awal memakai `cheerio` untuk parse `.items-row.item`,
 //! `h2[itemprop="name"] a`, `p img`, `time[itemprop="datePublished"]`, dan
-//! `p[style="text-align: center;"]`. `oktz-plugins` tidak punya parser HTML, jadi semua
+//! `p[style="text-align: center;"]`. `akzz-plugins` tidak punya parser HTML, jadi semua
 //! dipakai manual di bawah.
 //!
 //! `Keterbatasan:` `timeHelper.fromTimestamp(datePublished, "DD/MM/YYYY HH:mm")` — tanpa
@@ -14,7 +14,7 @@
 //! `Keterbatasan:` `m.react` dua kali (`🕕` lalu `✅`/`❌`) — hanya reaksi akhir yang
 //! terkirim.
 
-use oktz_plugin_api::{Ctx, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, MediaSource, Reply, plugin};
 
 /// Satu turnamen dari halaman infotourney.
 #[derive(Clone, Debug)]
@@ -28,7 +28,7 @@ struct Tournament {
 }
 
 /// Ambil halaman dan parse semua turnamen.
-fn fetch_tournaments(http: &dyn oktz_plugin_api::HttpGet) -> Result<Vec<Tournament>, String> {
+fn fetch_tournaments(http: &dyn akzz_plugin_api::HttpGet) -> Result<Vec<Tournament>, String> {
     let res = http
         .get("https://infotourney.com/tournament/mobile-legends")
         .map_err(|e| format!("Gagal mengambil halaman: {}", e.message))?;
@@ -270,7 +270,7 @@ pub fn infotourney(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
     use serde_json::Value;
     use std::sync::{Arc, Mutex};
 
@@ -309,7 +309,7 @@ mod tests {
                     },
                     headers: Vec::new(),
                 }),
-                None => Err(oktz_plugin_api::HttpError {
+                None => Err(akzz_plugin_api::HttpError {
                     message: "offline".into(),
                 }),
             }

@@ -11,7 +11,7 @@
 //! yang di versi awal `return` lebih awal setelah refund (gacha duplikat rod)
 //! tidak menulis apa pun, sesuai state versi awal akhirnya.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 use serde_json::{Value, json};
 
 use crate::store::done::ms_ke_iso;
@@ -2647,7 +2647,7 @@ mod tests {
 
     #[test]
     fn meta_sama_dengan_js() {
-        let p = oktz_plugin_api::find("fisht").unwrap();
+        let p = akzz_plugin_api::find("fisht").unwrap();
         assert_eq!(p.meta.name, "fisht");
         assert_eq!(p.meta.alias, ["fishit"]);
         assert_eq!(p.meta.category, "game");
@@ -2661,7 +2661,7 @@ mod tests {
     #[test]
     fn alias_fishit_menunjuk_plugin_ini() {
         assert_eq!(
-            oktz_plugin_api::find("fishit").map(|p| p.meta.name.as_str()),
+            akzz_plugin_api::find("fishit").map(|p| p.meta.name.as_str()),
             Some("fisht")
         );
     }
@@ -2696,7 +2696,7 @@ mod tests {
 
     #[test]
     fn toggle_fishit_on_di_grup_admin() {
-        use oktz_plugin_api::registry::{GroupRoster, Participant};
+        use akzz_plugin_api::registry::{GroupRoster, Participant};
         let mut c = ctx_of("on", "fishit");
         c.is_group = true;
         c.roster = GroupRoster {
@@ -2725,7 +2725,7 @@ mod tests {
 
     #[test]
     fn toggle_fishit_ditolak_untuk_member() {
-        use oktz_plugin_api::registry::{GroupRoster, Participant};
+        use akzz_plugin_api::registry::{GroupRoster, Participant};
         let mut c = ctx_of("on", "fishit");
         c.is_group = true;
         c.roster = GroupRoster {

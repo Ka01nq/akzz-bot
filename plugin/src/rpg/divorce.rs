@@ -5,7 +5,7 @@
 //! pemanggil yang dibersihkan. `spouse` dan `marriedAt` ditulis `null`, bukan `delete`,
 //! jadi tetap terbaca sebagai "tidak punya pasangan" (`!user.rpg.spouse`).
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 use serde_json::Value;
 
 use crate::common::jid_number;
@@ -98,7 +98,7 @@ pub fn divorce(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::registry::{GroupRoster, Participant};
+    use akzz_plugin_api::registry::{GroupRoster, Participant};
 
     fn run(user: Value, partner: Option<Value>) -> Reply {
         let ctx = Ctx {
@@ -118,7 +118,7 @@ mod tests {
             },
             ..Default::default()
         };
-        (oktz_plugin_api::find("divorce").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("divorce").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -133,7 +133,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("divorce").unwrap();
+        let p = akzz_plugin_api::find("divorce").unwrap();
         assert_eq!(p.meta.name, "divorce");
         assert_eq!(p.meta.alias, ["cerai", "pisah"]);
         assert_eq!(p.meta.category, "rpg");
@@ -148,7 +148,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["cerai", "pisah"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "divorce");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "divorce");
         }
     }
 

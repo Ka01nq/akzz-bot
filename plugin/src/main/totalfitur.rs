@@ -1,6 +1,6 @@
 //! Distribusi jumlah plugin per kategori.
 
-use oktz_plugin_api::{Ctx, Reply, all_plugins, plugin};
+use akzz_plugin_api::{Ctx, Reply, all_plugins, plugin};
 
 /// `ICONS` — urutan tidak memengaruhi hasil.
 const IKON: [(&str, &str); 37] = [
@@ -194,7 +194,7 @@ mod tests {
 
     #[test]
     fn meta_sama_dengan_js() {
-        let p = oktz_plugin_api::find("totalfitur").unwrap();
+        let p = akzz_plugin_api::find("totalfitur").unwrap();
         assert_eq!(p.meta.name, "totalfitur");
         assert_eq!(
             p.meta.alias,

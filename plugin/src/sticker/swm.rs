@@ -3,7 +3,7 @@
 //! `Keterbatasan:` `forwarded`/`premium` mati; kutipan `quoted: m` mengikuti default
 //! pipeline. Tag `☢` hanya di cabang `catch` versi awal (konversi gagal).
 
-use oktz_plugin_api::{Ctx, EXIF_EMOJIS, MediaSource, Reply, StickerOpsi, plugin};
+use akzz_plugin_api::{Ctx, EXIF_EMOJIS, MediaSource, Reply, StickerOpsi, plugin};
 
 use crate::search::applemusic::error_reply;
 use crate::sticker::saudio::webp_beranimasi;
@@ -55,12 +55,12 @@ fn siapkan(bytes: &[u8], packname: &str, author: &str) -> Result<(Vec<u8>, bool)
     let webp = if is_webp(bytes) {
         bytes.to_vec()
     } else if is_video(bytes) {
-        oktz_plugin_api::video_ke_stiker_webp(bytes, &[])?
+        akzz_plugin_api::video_ke_stiker_webp(bytes, &[])?
     } else {
-        oktz_plugin_api::gambar_ke_stiker_webp(bytes, &[])?
+        akzz_plugin_api::gambar_ke_stiker_webp(bytes, &[])?
     };
     let animasi = webp_beranimasi(&webp);
-    let webp = oktz_plugin_api::tempel_metadata_stiker(&webp, packname, author, &EXIF_EMOJIS)
+    let webp = akzz_plugin_api::tempel_metadata_stiker(&webp, packname, author, &EXIF_EMOJIS)
         .unwrap_or(webp);
     Ok((webp, animasi))
 }
@@ -141,7 +141,7 @@ pub fn swm(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{MediaError, MediaFetch, MediaOrigin, QuotedKind, QuotedMessage};
+    use akzz_plugin_api::{MediaError, MediaFetch, MediaOrigin, QuotedKind, QuotedMessage};
     use std::sync::Arc;
 
     /// WebP minimal `RIFF....WEBP` + chunk VP8L 5 byte (pola `sticker.rs`).
@@ -235,7 +235,7 @@ mod tests {
             media_fetch: fetch,
             ..Default::default()
         };
-        (oktz_plugin_api::find("swm").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("swm").unwrap().handler)(ctx)
     }
 
     fn run_ok(text: &str, q: Option<QuotedMessage>) -> Reply {
@@ -251,7 +251,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("swm").unwrap();
+        let p = akzz_plugin_api::find("swm").unwrap();
         assert_eq!(p.meta.name, "swm");
         assert_eq!(p.meta.alias, ["wm", "stickerwm", "stickermark", "colong"]);
         assert_eq!(p.meta.category, "sticker");
@@ -273,7 +273,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["wm", "stickerwm", "stickermark", "colong"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "swm");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "swm");
         }
     }
 
@@ -295,7 +295,7 @@ mod tests {
             text: "Foto-AI".into(),
             ..Default::default()
         };
-        let r = (oktz_plugin_api::find("swm").unwrap().handler)(ctx);
+        let r = (akzz_plugin_api::find("swm").unwrap().handler)(ctx);
         let body = text_of(&r);
         assert!(body.contains("`!swm packname`"), "{body}");
         assert!(

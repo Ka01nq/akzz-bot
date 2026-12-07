@@ -1,6 +1,6 @@
 //! Mencopet orang di pasar.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 use serde_json::Value;
 
 fn format_idr(n: i64) -> String {
@@ -214,7 +214,7 @@ mod tests {
 
     #[test]
     fn meta_sama_dengan_js() {
-        let p = oktz_plugin_api::find("maling").unwrap();
+        let p = akzz_plugin_api::find("maling").unwrap();
         assert_eq!(p.meta.name, "maling");
         assert_eq!(p.meta.alias, ["copet"]);
         assert_eq!(p.meta.category, "rpg");
@@ -225,7 +225,7 @@ mod tests {
 
     #[test]
     fn alias_copet_menunjuk_ke_maling() {
-        assert_eq!(oktz_plugin_api::find("copet").unwrap().meta.name, "maling");
+        assert_eq!(akzz_plugin_api::find("copet").unwrap().meta.name, "maling");
     }
 
     #[test]

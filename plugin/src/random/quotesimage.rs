@@ -1,6 +1,6 @@
 //! Random quotes image.
 
-use oktz_plugin_api::{Ctx, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, MediaSource, Reply, plugin};
 use serde_json::Value;
 
 #[plugin(
@@ -54,7 +54,7 @@ pub fn quotesimage(ctx: Ctx) -> Reply {
 mod tests {
     use super::*;
 
-    use oktz_plugin_api::{HttpBody, HttpError, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpResponse};
     use std::sync::Arc;
 
     #[derive(Debug)]
@@ -78,7 +78,7 @@ mod tests {
         }
     }
 
-    impl oktz_plugin_api::HttpGet for Stub {
+    impl akzz_plugin_api::HttpGet for Stub {
         fn get(&self, _url: &str) -> Result<HttpResponse, HttpError> {
             match &self.body {
                 Some(b) => Ok(HttpResponse {
@@ -89,7 +89,7 @@ mod tests {
                     },
                     headers: Vec::new(),
                 }),
-                None => Err(oktz_plugin_api::HttpError {
+                None => Err(akzz_plugin_api::HttpError {
                     message: "offline".into(),
                 }),
             }
@@ -115,12 +115,12 @@ mod tests {
             chat: "628111@s.whatsapp.net".into(),
             prefix: ".".into(),
             command: "quotesimage".into(),
-            config: Arc::new(oktz_plugin_api::config::Runtime {
-                api_keys: oktz_plugin_api::config::ApiKeys {
+            config: Arc::new(akzz_plugin_api::config::Runtime {
+                api_keys: akzz_plugin_api::config::ApiKeys {
                     neoxr: "KUNCI".into(),
-                    ..oktz_plugin_api::config::ApiKeys::default()
+                    ..akzz_plugin_api::config::ApiKeys::default()
                 },
-                ..oktz_plugin_api::config::Runtime::default()
+                ..akzz_plugin_api::config::Runtime::default()
             }),
             ..Ctx::default()
         }
@@ -132,7 +132,7 @@ mod tests {
 
     #[test]
     fn meta_sama_dengan_js() {
-        let p = oktz_plugin_api::find("quotesimage").unwrap();
+        let p = akzz_plugin_api::find("quotesimage").unwrap();
         assert_eq!(p.meta.name, "quotesimage");
         assert_eq!(p.meta.alias, ["quoteimg", "quotes-image", "qimg"]);
         assert_eq!(p.meta.category, "random");
@@ -144,7 +144,7 @@ mod tests {
     #[test]
     fn setiap_alias_menunjuk_ke_plugin_ini() {
         for a in ["quoteimg", "quotes-image", "qimg"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "quotesimage");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "quotesimage");
         }
     }
 

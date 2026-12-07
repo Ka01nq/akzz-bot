@@ -4,7 +4,7 @@
 //! mengisi `data` hanya untuk baris yang ada di store, jadi `Value::Null` = "user belum
 //! pernah ada" seperti `db.getUser` mengembalikan `undefined`.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 use crate::common::{jakarta_parts, jid_number, now_ms};
 
@@ -106,8 +106,8 @@ pub fn birthdaylist(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::Participant;
-    use oktz_plugin_api::registry::GroupRoster;
+    use akzz_plugin_api::Participant;
+    use akzz_plugin_api::registry::GroupRoster;
     use serde_json::Value;
 
     fn run(participants: Vec<(&str, Value)>) -> Reply {
@@ -130,7 +130,7 @@ mod tests {
             },
             ..Default::default()
         };
-        (oktz_plugin_api::find("birthdaylist").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("birthdaylist").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> String {
@@ -150,7 +150,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("birthdaylist").unwrap();
+        let p = akzz_plugin_api::find("birthdaylist").unwrap();
         assert_eq!(p.meta.name, "birthdaylist");
         assert_eq!(p.meta.alias, ["bdaylist", "listultah", "ultahlist"]);
         assert_eq!(p.meta.category, "user");
@@ -167,7 +167,7 @@ mod tests {
     fn all_three_aliases_resolve_back_to_this_plugin() {
         for a in ["bdaylist", "listultah", "ultahlist"] {
             assert_eq!(
-                oktz_plugin_api::find(a).map(|p| p.meta.name.as_str()),
+                akzz_plugin_api::find(a).map(|p| p.meta.name.as_str()),
                 Some("birthdaylist")
             );
         }

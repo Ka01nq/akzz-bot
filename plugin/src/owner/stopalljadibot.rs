@@ -1,4 +1,4 @@
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 #[plugin(
     name = "stopalljadibot",
@@ -65,7 +65,7 @@ mod tests {
 
     #[test]
     fn meta_sama_dengan_js() {
-        let p = oktz_plugin_api::find("stopalljadibot").unwrap();
+        let p = akzz_plugin_api::find("stopalljadibot").unwrap();
         assert_eq!(p.meta.name, "stopalljadibot");
         assert_eq!(p.meta.alias, ["stopsemuajadibot", "killalljadibots"]);
         assert_eq!(p.meta.category, "owner");

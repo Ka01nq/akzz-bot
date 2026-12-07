@@ -5,12 +5,12 @@
 //! yang sudah diketahui router — sedangkan `getAssetBuffer` tidak pernah mengembalikan
 //! path, hanya buffer. Jadi gambar tidak bisa dikirim dan balasan selalu teks.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 use crate::common::joined_strings;
 
 /// `config.bot?.name || "Bot"` — `Ctx` tidak membawa config.
-pub(crate) const BOT_NAME: &str = "Oktz Bot";
+pub(crate) const BOT_NAME: &str = "FazzProject Bot";
 
 /// `buildDefaultRules` dengan `botName` dan `prefix` diisi.
 pub(crate) fn build_default_rules(prefix: &str) -> String {
@@ -86,13 +86,13 @@ mod tests {
             settings,
             ..Default::default()
         };
-        let r = (oktz_plugin_api::find("rules").unwrap().handler)(ctx);
+        let r = (akzz_plugin_api::find("rules").unwrap().handler)(ctx);
         r.text_body().expect("harus membalas teks").to_string()
     }
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("rules").unwrap();
+        let p = akzz_plugin_api::find("rules").unwrap();
         assert_eq!(p.meta.name, "rules");
         assert_eq!(p.meta.alias, ["aturanbot", "botrules", "peraturanbot"]);
         assert_eq!(p.meta.category, "main");
@@ -113,7 +113,7 @@ mod tests {
     fn every_alias_resolves_to_this_plugin() {
         for key in ["rules", "aturanbot", "botrules", "peraturanbot"] {
             assert_eq!(
-                oktz_plugin_api::find(key).map(|p| p.meta.name.as_str()),
+                akzz_plugin_api::find(key).map(|p| p.meta.name.as_str()),
                 Some("rules"),
                 "key {key} salah resolve"
             );
@@ -132,7 +132,7 @@ mod tests {
     #[test]
     fn a_custom_array_becomes_a_numbered_list() {
         let out = run(Some(serde_json::json!(["Satu", "Dua", 7])), ".");
-        assert_eq!(out, "📜 *PERATURAN OKTZ BOT*\n\n1. Satu\n2. Dua\n3. 7\n");
+        assert_eq!(out, "📜 *PERATURAN AKZZ BOT*\n\n1. Satu\n2. Dua\n3. 7\n");
     }
 
     #[test]
@@ -147,7 +147,7 @@ mod tests {
         ] {
             let out = run(setting.clone(), ".");
             assert!(
-                out.starts_with("📜 *PERATURAN OKTZ BOT*\n\nHai!"),
+                out.starts_with("📜 *PERATURAN AKZZ BOT*\n\nHai!"),
                 "{setting:?} -> {out}"
             );
             assert!(out.contains(".benefitpremium"), "{setting:?} -> {out}");
@@ -183,7 +183,7 @@ mod tests {
             settings: serde_json::json!({"botRules": ["a"]}),
             ..Default::default()
         };
-        let r = (oktz_plugin_api::find("rules").unwrap().handler)(ctx);
+        let r = (akzz_plugin_api::find("rules").unwrap().handler)(ctx);
         assert!(r.mutations().is_empty());
     }
 }

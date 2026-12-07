@@ -7,7 +7,7 @@
 //! `src/fun/mod.rs` secara manual (mod.rs milik plugin lain — dilarang menyentuh per
 //! brief).
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 /// `PAGE_SIZE`. Dipakai hanya oleh test render/paginasi.
 #[cfg(test)]
@@ -145,7 +145,7 @@ mod tests {
 
     #[test]
     fn meta_dan_alias() {
-        let p = oktz_plugin_api::find("waifupool").unwrap();
+        let p = akzz_plugin_api::find("waifupool").unwrap();
         assert_eq!(p.meta.name, "waifupool");
         // Alias ikut versi awal (`name: ["waifupool",
         // "poolwaifu"]`).

@@ -1,6 +1,6 @@
 //! Padanan paket npm `yt-search` untuk plugin `search/*`.
 
-use oktz_plugin_api::{HttpCall, HttpError, HttpGet};
+use akzz_plugin_api::{HttpCall, HttpError, HttpGet};
 use serde_json::{Value, json};
 
 /// `innertubeKey`.
@@ -238,7 +238,7 @@ fn parse_durasi(timestamp: &str) -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpMethod, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpMethod, HttpResponse};
     use std::sync::{Arc, Mutex};
 
     #[derive(Debug)]

@@ -1,6 +1,6 @@
 //! Beli dan jual item RPG.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 use serde_json::Value;
 
 use crate::common::int_field;
@@ -192,7 +192,7 @@ mod tests {
             user_data: user,
             ..Default::default()
         };
-        (oktz_plugin_api::find("shop").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("shop").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -217,7 +217,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("shop").unwrap();
+        let p = akzz_plugin_api::find("shop").unwrap();
         assert_eq!(p.meta.name, "shop");
         assert_eq!(p.meta.alias, ["beli", "jual", "toko", "store", "sell"]);
         assert_eq!(p.meta.category, "rpg");
@@ -234,10 +234,10 @@ mod tests {
     fn every_alias_resolves_to_this_plugin() {
         // `beli` juga nama; nama didahulukan
         // , jadi alias `beli` bukan milik shop.
-        assert_eq!(oktz_plugin_api::find("beli").unwrap().meta.name, "beli");
+        assert_eq!(akzz_plugin_api::find("beli").unwrap().meta.name, "beli");
         for a in ["jual", "toko", "store", "sell"] {
             assert_eq!(
-                oktz_plugin_api::find(a).unwrap().meta.name,
+                akzz_plugin_api::find(a).unwrap().meta.name,
                 "shop",
                 "alias {a}"
             );

@@ -1,6 +1,6 @@
 //! Hapus VPS DigitalOcean.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 use crate::common::error_template;
 use crate::vps::{has_access, token};
@@ -45,7 +45,7 @@ pub fn delvps(ctx: Ctx) -> Reply {
     let progres = Reply::text(format!("🗑️ *ᴍᴇɴɢʜᴀᴘᴜs ᴠᴘs...*\n\n> ID: `{droplet_id}`"));
 
     let url = format!("https://api.digitalocean.com/v2/droplets/{droplet_id}");
-    let call = oktz_plugin_api::HttpCall::new(oktz_plugin_api::HttpMethod::Delete, url)
+    let call = akzz_plugin_api::HttpCall::new(akzz_plugin_api::HttpMethod::Delete, url)
         .header("Authorization", format!("Bearer {token}"));
     if ctx.http.call(&call).is_err() {
         return Reply::sequence(vec![progres, Reply::text(error_template(&ctx))]);
@@ -61,7 +61,7 @@ pub fn delvps(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
     use serde_json::Value;
     use std::sync::Arc;
 
@@ -80,17 +80,17 @@ mod tests {
 
     impl HttpGet for Stub {
         fn get(&self, _url: &str) -> Result<HttpResponse, HttpError> {
-            Err(oktz_plugin_api::HttpError {
+            Err(akzz_plugin_api::HttpError {
                 message: "offline".into(),
             })
         }
         fn post_json(&self, _url: &str, _body: &Value) -> Result<HttpResponse, HttpError> {
-            Err(oktz_plugin_api::HttpError {
+            Err(akzz_plugin_api::HttpError {
                 message: "offline".into(),
             })
         }
         fn post_form(&self, _: &str, _: &str) -> Result<HttpResponse, HttpError> {
-            Err(oktz_plugin_api::HttpError {
+            Err(akzz_plugin_api::HttpError {
                 message: "offline".into(),
             })
         }
@@ -99,11 +99,11 @@ mod tests {
             _: &str,
             _: &[(&str, HttpBody)],
         ) -> Result<HttpResponse, HttpError> {
-            Err(oktz_plugin_api::HttpError {
+            Err(akzz_plugin_api::HttpError {
                 message: "offline".into(),
             })
         }
-        fn call(&self, req: &oktz_plugin_api::HttpCall) -> Result<HttpResponse, HttpError> {
+        fn call(&self, req: &akzz_plugin_api::HttpCall) -> Result<HttpResponse, HttpError> {
             self.seen
                 .lock()
                 .unwrap()
@@ -130,7 +130,7 @@ mod tests {
             is_owner: true,
             ..Default::default()
         };
-        (oktz_plugin_api::find("delvps").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("delvps").unwrap().handler)(ctx)
     }
 
     fn semua_teks(r: &Reply) -> Vec<String> {
@@ -145,7 +145,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("delvps").unwrap();
+        let p = akzz_plugin_api::find("delvps").unwrap();
         assert_eq!(p.meta.name, "delvps");
         assert_eq!(p.meta.commands, ["deldroplet", "deletevps"]);
         assert!(p.meta.alias.is_empty(), "alias JS: []");

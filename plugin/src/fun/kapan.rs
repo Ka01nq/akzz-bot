@@ -1,5 +1,5 @@
 use crate::common::{tanya_plugin, tanya_reply};
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 pub(crate) const KAPAN: [&str; 20] = [
     "Besok mungkin?",
@@ -50,12 +50,12 @@ mod tests {
             text: text.into(),
             ..Default::default()
         };
-        (oktz_plugin_api::find("kapan").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("kapan").unwrap().handler)(ctx)
     }
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("kapan").unwrap();
+        let p = akzz_plugin_api::find("kapan").unwrap();
         assert_eq!(p.meta.name, "kapan");
         assert_eq!(p.meta.alias, ["when"]);
         assert_eq!(p.meta.category, "fun");
@@ -70,7 +70,7 @@ mod tests {
 
     #[test]
     fn the_alias_resolves_back_to_this_plugin() {
-        assert_eq!(oktz_plugin_api::find("when").unwrap().meta.name, "kapan");
+        assert_eq!(akzz_plugin_api::find("when").unwrap().meta.name, "kapan");
     }
 
     #[test]

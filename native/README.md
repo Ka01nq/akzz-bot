@@ -7,7 +7,7 @@ Tempat biner pendamping (ffmpeg, yt-dlp, dsb.) yang launcher pasang ke
 
 Dipasang `launcher.js` (`pasangFfmpeg`) dari aset
 `ffmpeg-linux-x64-static.gz`; dipakai plugin audio/sticker.
-`oktz-plugin-api::ffmpeg` mencari lewat env `OTKZ_FFMPEG_PATH` → `bin/ffmpeg`
+`akzz-plugin-api::ffmpeg` mencari lewat env `AKZZ_FFMPEG_PATH` → `bin/ffmpeg`
 → PATH.
 
 ## yt-dlp
@@ -15,7 +15,7 @@ Dipasang `launcher.js` (`pasangFfmpeg`) dari aset
 Dipasang `launcher.js` (`pasangYtDlp`) dari aset `yt-dlp-linux-x64`
 (biner PyInstaller mentah, tag `2026.11.23` dari rilis resmi yt-dlp).
 Dipakai plugin NSFW video (`pornhub`/`xnxx`/`eporner`); butuh `ffmpeg`
-yang sudah dipasang launcher. Override lewat env `OTKZ_YTDLP_PATH`.
+yang sudah dipasang launcher. Override lewat env `AKZZ_YTDLP_PATH`.
 
 Extractor situs berubah cepat: kalau situs berubah, naikkan tag yt-dlp di
 `.github/workflows/release.yml` — tidak perlu rilis ulang bot. Lisensi

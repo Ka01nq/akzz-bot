@@ -5,7 +5,7 @@
 //! dibawa. Header `User-Agent` dikirim lewat `HttpCall::call`. `sock.sendMessage` dengan
 //! `quoted: m` tidak tersedia; image dikirim tanpa quote.
 
-use oktz_plugin_api::{Ctx, HttpCall, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, HttpCall, MediaSource, Reply, plugin};
 use serde_json::Value;
 
 #[plugin(
@@ -124,7 +124,7 @@ pub fn genshinstalk(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
     use std::sync::{Arc, Mutex};
 
     #[derive(Debug, Default)]
@@ -160,7 +160,7 @@ mod tests {
                     },
                     headers: Vec::new(),
                 }),
-                None => Err(oktz_plugin_api::HttpError {
+                None => Err(akzz_plugin_api::HttpError {
                     message: "offline".into(),
                 }),
             }
@@ -207,7 +207,7 @@ mod tests {
 
     #[test]
     fn registers_with_js_plugin_config() {
-        let p = oktz_plugin_api::find("genshinstalk").unwrap();
+        let p = akzz_plugin_api::find("genshinstalk").unwrap();
         assert_eq!(p.meta.name, "genshinstalk");
         assert_eq!(p.meta.alias, ["genshin", "stalkgenshin", "gi"]);
         assert_eq!(p.meta.category, "stalker");

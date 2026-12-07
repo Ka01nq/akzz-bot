@@ -1,7 +1,7 @@
 //! Cek berat badan random.
 
 use crate::common::{num_and_self, roll};
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 /// `floor(rand * 60) + 40` -> 40..=99, yaitu rentang Rust `40..100`.
 pub(crate) fn berat_kg() -> u32 {
@@ -62,7 +62,7 @@ pub fn cekberat(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::find;
+    use akzz_plugin_api::find;
 
     /// Tier — urutan dari ambang tertinggi.
     const TIERS: [&str; 5] = [

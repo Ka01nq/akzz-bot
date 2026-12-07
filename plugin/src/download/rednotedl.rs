@@ -1,6 +1,6 @@
 //! Unduh video/foto dari RedNote.
 
-use oktz_plugin_api::{Ctx, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, MediaSource, Reply, plugin};
 use serde_json::Value;
 
 /// Kartu pakai, delimiter markdown-nya asterisk.
@@ -106,7 +106,7 @@ pub fn rednotedl(ctx: Ctx) -> Reply {
         return Reply::text(help(&ctx.prefix)).with_reaction("❌");
     }
 
-    let data = match oktz_scraper::rednote::red_note_dl(ctx.http.as_ref(), url) {
+    let data = match akzz_scraper::rednote::red_note_dl(ctx.http.as_ref(), url) {
         // `RedNoteDL` tidak punya `try`, jadi kegagalan transport melempar
         // masuk `catch`.
         Err(_) => return Reply::text(TRANSPORT_FAILED).with_reaction("☢"),
@@ -148,7 +148,7 @@ pub fn rednotedl(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpCall, HttpError, HttpGet, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpCall, HttpError, HttpGet, HttpResponse};
     use std::sync::{Arc, Mutex};
 
     const SENDER: &str = "628111@s.whatsapp.net";
@@ -196,7 +196,7 @@ mod tests {
             let text = self
                 .balasan
                 .clone()
-                .map_err(|message| oktz_plugin_api::HttpError { message })?;
+                .map_err(|message| akzz_plugin_api::HttpError { message })?;
             Ok(HttpResponse {
                 status: 200,
                 body: HttpBody::Bytes {
@@ -219,7 +219,7 @@ mod tests {
             http,
             ..Default::default()
         };
-        (oktz_plugin_api::find("rednotedl").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("rednotedl").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -244,7 +244,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("rednotedl").unwrap();
+        let p = akzz_plugin_api::find("rednotedl").unwrap();
         assert_eq!(p.meta.name, "rednotedl");
         assert_eq!(p.meta.alias, ["rednote", "xhsdl", "xiaohongshu"]);
         assert_eq!(p.meta.category, "download");
@@ -264,7 +264,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["rednote", "xhsdl", "xiaohongshu"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "rednotedl");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "rednotedl");
         }
     }
 
@@ -338,7 +338,7 @@ mod tests {
                 assert_eq!(caption, "Catatan Umum");
                 assert_eq!(
                     media,
-                    &Some(oktz_plugin_api::MediaSource::Url {
+                    &Some(akzz_plugin_api::MediaSource::Url {
                         url: "https://cdn.example/v.mp4".to_string(),
                         mimetype: None,
                     })
@@ -359,7 +359,7 @@ mod tests {
         match isi(&r) {
             Reply::Video { media, .. } => assert_eq!(
                 media,
-                &Some(oktz_plugin_api::MediaSource::Url {
+                &Some(akzz_plugin_api::MediaSource::Url {
                     url: "https://cdn.example/fallback.mp4".to_string(),
                     mimetype: None,
                 })
@@ -449,7 +449,7 @@ mod tests {
         match isi(&r) {
             Reply::Image { media, .. } => assert_eq!(
                 media,
-                &Some(oktz_plugin_api::MediaSource::Url {
+                &Some(akzz_plugin_api::MediaSource::Url {
                     url: "https://cdn.example/0.jpg".to_string(),
                     mimetype: None,
                 })

@@ -6,8 +6,8 @@
 //! `ytsearch::search`. Pesan "Lagu tidak ditemukan di YT Music"
 //! dipertahankan untuk jalur judul.
 //! - Savetube/ytmp3.ing tidak ditambahkan di sini: unduhan audio memakai
-//! [`oktz_scraper::playytmp3::savetube_download`] →
-//! [`oktz_scraper::playytmp3::ytmp3ing_download`] (jalur sama
+//! [`akzz_scraper::playytmp3::savetube_download`] →
+//! [`akzz_scraper::playytmp3::ytmp3ing_download`] (jalur sama
 //! `.play`), lalu fallback `crate::download::ytmp3::unduh_audio`
 //! (`ytdl-native → savetube → izuka → nexray`).
 //! - Kartu player HTML dikirim lewat `RichAi` (`Reply::TabelAi`)
@@ -34,7 +34,7 @@
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 
-use oktz_plugin_api::{AiSubMessage, Ctx, HttpCall, MediaSource, Reply, RichAi, plugin};
+use akzz_plugin_api::{AiSubMessage, Ctx, HttpCall, MediaSource, Reply, RichAi, plugin};
 use serde_json::json;
 
 use crate::download::douyindl::query_encode;
@@ -310,10 +310,10 @@ const MAX_POSTER_BYTES: usize = 100 * 1024;
 
 /// `getThumb`: `sharp.resize(250,250,{fit:'cover'})
 /// .jpeg({quality:50})` → `data:image/jpeg;base64...` via
-/// `oktz_plugin_api::gambar::sharp` (tanpa dependensi baru). Gagal/unduhan
+/// `akzz_plugin_api::gambar::sharp` (tanpa dependensi baru). Gagal/unduhan
 /// di atas 100 KB/gambar tak dikenali → `""` (HTML memakai placeholder SVG,
 ///
-pub(crate) fn poster_base64(http: &dyn oktz_plugin_api::HttpGet, url: &str) -> String {
+pub(crate) fn poster_base64(http: &dyn akzz_plugin_api::HttpGet, url: &str) -> String {
     if url.is_empty() {
         return String::new();
     }
@@ -328,7 +328,7 @@ pub(crate) fn poster_base64(http: &dyn oktz_plugin_api::HttpGet, url: &str) -> S
     if data.is_empty() || data.len() > MAX_POSTER_BYTES {
         return String::new();
     }
-    match oktz_plugin_api::gambar::sharp(data).and_then(|g| g.ubah_ukuran(250, 250).ke_jpeg(50)) {
+    match akzz_plugin_api::gambar::sharp(data).and_then(|g| g.ubah_ukuran(250, 250).ke_jpeg(50)) {
         Ok(jpeg) => format!("data:image/jpeg;base64,{}", base64_encode(&jpeg)),
         Err(_) => String::new(),
     }
@@ -346,9 +346,9 @@ fn cache_cari() -> &'static Mutex<HashMap<String, Vec<ytsearch::Video>>> {
 /// (`ytsearch.rs` di luar cakupan), tanpa dependency baru.
 /// `Keterbatasan:` tanpa TTL; upgrade path: simpan waktu + evict per entri.
 pub(crate) fn cari_video(
-    http: &dyn oktz_plugin_api::HttpGet,
+    http: &dyn akzz_plugin_api::HttpGet,
     q: &str,
-) -> Result<Vec<ytsearch::Video>, oktz_plugin_api::HttpError> {
+) -> Result<Vec<ytsearch::Video>, akzz_plugin_api::HttpError> {
     let kunci = q.trim().to_lowercase();
     if let Some(v) = cache_cari()
         .lock()
@@ -444,7 +444,7 @@ pub(crate) struct LirikLagu {
 /// `getLRCLyrics` — `None` = semua kegagalan (transport,
 /// status tidak ok, body rusak) di versi awal ditelan `catch`/pemeriksaan status.
 pub(crate) fn cari_lirik(
-    http: &dyn oktz_plugin_api::HttpGet,
+    http: &dyn akzz_plugin_api::HttpGet,
     judul: &str,
     artis: &str,
     durasi: f64,
@@ -576,10 +576,10 @@ fn kompres_dengan(input: &[u8], argumen: &[&str]) -> Result<Vec<u8>, String> {
     if input.is_empty() {
         return Err("Input buffer kosong".to_string());
     }
-    if oktz_plugin_api::ffmpeg::jalur_ffmpeg().is_none() {
+    if akzz_plugin_api::ffmpeg::jalur_ffmpeg().is_none() {
         return Err("FFmpeg tidak ditemukan.".to_string());
     }
-    let output = oktz_plugin_api::ffmpeg::jalankan_dengan_masukan(argumen, input)
+    let output = akzz_plugin_api::ffmpeg::jalankan_dengan_masukan(argumen, input)
         .map_err(|_| "FFmpeg gagal".to_string())?;
     if output.is_empty() {
         return Err("FFmpeg menghasilkan audio kosong".to_string());
@@ -1201,7 +1201,7 @@ fn proses(ctx: &Ctx, text: &str, kompres: Kompresor) -> Result<Reply, String> {
             .map(str::to_string)
     };
     let mut audio_utama =
-        match oktz_scraper::playytmp3::savetube_download(ctx.http.as_ref(), &video.url, "128") {
+        match akzz_scraper::playytmp3::savetube_download(ctx.http.as_ref(), &video.url, "128") {
             Ok(v) => {
                 let u = ambil_url(&v);
                 if u.is_none() {
@@ -1215,7 +1215,7 @@ fn proses(ctx: &Ctx, text: &str, kompres: Kompresor) -> Result<Reply, String> {
             }
         };
     if audio_utama.is_none() {
-        match oktz_scraper::playytmp3::ytmp3ing_download(ctx.http.as_ref(), &video.url) {
+        match akzz_scraper::playytmp3::ytmp3ing_download(ctx.http.as_ref(), &video.url) {
             Ok(v) => {
                 audio_utama = ambil_url(&v);
                 if audio_utama.is_none() {
@@ -1345,7 +1345,7 @@ fn jalankan(ctx: Ctx, kompres: Kompresor) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
     use serde_json::Value;
     use std::sync::{Arc, Mutex};
 
@@ -1471,7 +1471,7 @@ mod tests {
         ) -> Result<HttpResponse, HttpError> {
             unimplemented!("cuma GET/POST JSON")
         }
-        fn call(&self, req: &oktz_plugin_api::HttpCall) -> Result<HttpResponse, HttpError> {
+        fn call(&self, req: &akzz_plugin_api::HttpCall) -> Result<HttpResponse, HttpError> {
             self.seen.lock().unwrap().push(req.url.clone());
             self.jawab(&req.url)
         }
@@ -1596,7 +1596,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("play2").unwrap();
+        let p = akzz_plugin_api::find("play2").unwrap();
         assert_eq!(p.meta.name, "play2");
         assert_eq!(p.meta.alias, ["spotifywebui", "playweb"]);
         assert_eq!(p.meta.category, "search");
@@ -1615,7 +1615,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["spotifywebui", "playweb"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "play2");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "play2");
         }
     }
 

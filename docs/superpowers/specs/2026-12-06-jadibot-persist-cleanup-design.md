@@ -36,7 +36,7 @@ jalur bersih yang sama dengan pembersihan otomatis saat bot berjalan.
 
 ## Constraints
 
-- Tanpa dependency baru. Diesel + `wacore-libsignal` sudah ada di `oktz-wa`.
+- Tanpa dependency baru. Diesel + `wacore-libsignal` sudah ada di `akzz-wa`.
 - Jangan sentuh `prekeys`, `signed_prekeys`, `sessions`, `identities`,
   `sender_keys` kecuali memenuhi aturan aman di bawah.
 - Panel target 1 GB / 1 core: pembersihan harus murah, berjalan di
@@ -132,11 +132,11 @@ jalur bersih yang sama dengan pembersihan otomatis saat bot berjalan.
 
 ### `session_cleanup` (dipakai plugin + task runtime)
 
-Modul baru `lib/oktz-wa/session_cleanup.rs`, fungsi async
+Modul baru `lib/akzz-wa/session_cleanup.rs`, fungsi async
 `bersihkan(db_path, now_secs) -> CleanupReport`.
 
 Urutan:
-1. Panggil `oktz_store::session_db::prune_expired` untuk:
+1. Panggil `akzz_store::session_db::prune_expired` untuk:
    `msg_secrets` kedaluwarsa, `sent_messages` > 7 hari,
    `pending_inbound_messages` > 7 hari.
 2. Query diesel untuk pembersihan lanjutan:
@@ -165,7 +165,7 @@ session tanpa registry segar, identity valid, sender key valid, app-state.
 
 ### `.clearsessiondb`
 
-- Scan `OKTZ_DB_DIR`/`database/wa` untuk `oktz-run.db` (lama) dan
+- Scan `AKZZ_DB_DIR`/`database/wa` untuk `akzz-bot-run.db` (lama) dan
   `storage/jadibot/*/*/session.db` (baru).
 - Untuk setiap DB panggil `session_cleanup::bersihkan`.
 - Hapus karantina `*.broken-*` seperti sekarang.
@@ -181,13 +181,13 @@ session tanpa registry segar, identity valid, sender key valid, app-state.
 
 ## File yang disentuh
 
-- `lib/oktz-wa/jadibot.rs`
-- `lib/oktz-wa/bot.rs`
-- `lib/oktz-wa/pairing_run.rs`
-- `lib/oktz-wa/lib.rs`
-- `lib/oktz-wa/session_cleanup.rs` (baru)
+- `lib/akzz-wa/jadibot.rs`
+- `lib/akzz-wa/bot.rs`
+- `lib/akzz-wa/pairing_run.rs`
+- `lib/akzz-wa/lib.rs`
+- `lib/akzz-wa/session_cleanup.rs` (baru)
 - `plugin/src/owner/clearsessiondb.rs`
-- `lib/oktz-store/session_db.rs` hanya jika perlu mengekspos hitungan
+- `lib/akzz-store/session_db.rs` hanya jika perlu mengekspos hitungan
 - test terkait di file di atas
 
 ## Test

@@ -1,6 +1,6 @@
 //! Tambah exp user (plafon 9 miliar).
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 
 use crate::common::{jid_number, parse_int};
 use crate::user::exp::calculate_level;
@@ -145,7 +145,7 @@ pub fn addexp(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::QuotedKind;
+    use akzz_plugin_api::QuotedKind;
     use serde_json::Value;
 
     const SENDER: &str = "628111@s.whatsapp.net";
@@ -163,7 +163,7 @@ mod tests {
             user_data: user,
             ..Default::default()
         };
-        (oktz_plugin_api::find("addexp").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("addexp").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -190,7 +190,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("addexp").unwrap();
+        let p = akzz_plugin_api::find("addexp").unwrap();
         assert_eq!(p.meta.name, "addexp");
         assert_eq!(p.meta.alias, ["tambahexp", "giveexp", "addxp"]);
         assert_eq!(p.meta.category, "owner");
@@ -206,7 +206,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["tambahexp", "giveexp", "addxp"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "addexp");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "addexp");
         }
     }
 
@@ -237,7 +237,7 @@ mod tests {
     #[test]
     fn a_quote_supplies_the_target_for_the_message_only() {
         let ctx = Ctx {
-            quoted: Some(oktz_plugin_api::QuotedMessage {
+            quoted: Some(akzz_plugin_api::QuotedMessage {
                 id: "q".into(),
                 sender: OTHER.into(),
                 chat: SENDER.into(),
@@ -253,7 +253,7 @@ mod tests {
             sender: SENDER.into(),
             ..Default::default()
         };
-        let r = (oktz_plugin_api::find("addexp").unwrap().handler)(ctx);
+        let r = (akzz_plugin_api::find("addexp").unwrap().handler)(ctx);
         assert!(text_of(&r).contains("ke *@628999*"), "{}", text_of(&r));
         // versi awal tetap menulis ke `m.sender` — dijaga supaya
         // tidak "dikoreksi" tanpa sengaja.

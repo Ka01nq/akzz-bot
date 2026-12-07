@@ -1,6 +1,6 @@
 //! Menu variant brat dan generator sticker brat.
 
-use oktz_plugin_api::{Ctx, HttpCall, MediaSource, Reply, Tombol, plugin};
+use akzz_plugin_api::{Ctx, HttpCall, MediaSource, Reply, Tombol, plugin};
 
 pub(crate) const CAPTION_MENU: &str =
     "🌿 *kamu mau buat brat yak, silahkan pilih variant brat tombol dibawah*";
@@ -38,7 +38,7 @@ fn menu_brat(prefix: &str, text: &str, subtitle: &str) -> Reply {
         .collect();
 
     Reply::interactive(CAPTION_MENU)
-        .with_header(oktz_plugin_api::kartu::KartuHeader {
+        .with_header(akzz_plugin_api::kartu::KartuHeader {
             title: Some(String::new()),
             subtitle: Some(subtitle.to_string()),
             media: Some(MediaSource::path("assets/image/foto.jpeg")),
@@ -114,7 +114,7 @@ pub fn brat(ctx: Ctx) -> Reply {
     if command == "brat" || command == "bratmenu" {
         let cfg = ctx.config();
         let subtitle = if cfg.bot.name.is_empty() {
-            "Oktz Bot".to_string()
+            "FazzProject Bot".to_string()
         } else {
             cfg.bot.name.clone()
         };
@@ -144,12 +144,12 @@ pub fn brat(ctx: Ctx) -> Reply {
 
     /// Fallback render lokal putih.
     fn render_fallback(parsed: &str, blur: u8, pn: &str, au: &str) -> Result<Vec<u8>, ()> {
-        let png = oktz_plugin_api::render_brat(parsed, oktz_plugin_api::BratTema::Putih, blur)
+        let png = akzz_plugin_api::render_brat(parsed, akzz_plugin_api::BratTema::Putih, blur)
             .map_err(|_| ())?;
-        let webp = oktz_plugin_api::gambar_ke_stiker_webp(&png, &[]).map_err(|_| ())?;
+        let webp = akzz_plugin_api::gambar_ke_stiker_webp(&png, &[]).map_err(|_| ())?;
         // `addExifToWebp` gagal di versi awal hanya di-log —
         // webp polos tetap terkirim.
-        match oktz_plugin_api::tempel_metadata_stiker(&webp, pn, au, &oktz_plugin_api::EXIF_EMOJIS)
+        match akzz_plugin_api::tempel_metadata_stiker(&webp, pn, au, &akzz_plugin_api::EXIF_EMOJIS)
         {
             Ok(b) => Ok(b),
             Err(_) => Ok(webp),
@@ -164,14 +164,14 @@ pub fn brat(ctx: Ctx) -> Reply {
         .call(&HttpCall::get(api_url(&parsed)).with_timeout(15000))
     {
         Ok(res)
-            if (200..300).contains(&res.status) && !oktz_plugin_api::is_blank(res.body.bytes()) =>
+            if (200..300).contains(&res.status) && !akzz_plugin_api::is_blank(res.body.bytes()) =>
         {
-            match oktz_plugin_api::gambar_ke_stiker_webp(res.body.bytes(), &[]) {
-                Ok(webp) => match oktz_plugin_api::tempel_metadata_stiker(
+            match akzz_plugin_api::gambar_ke_stiker_webp(res.body.bytes(), &[]) {
+                Ok(webp) => match akzz_plugin_api::tempel_metadata_stiker(
                     &webp,
                     &pn,
                     &au,
-                    &oktz_plugin_api::EXIF_EMOJIS,
+                    &akzz_plugin_api::EXIF_EMOJIS,
                 ) {
                     Ok(b) => Ok(b),
                     // `addExifToWebp` gagal hanya di-log.
@@ -189,7 +189,7 @@ pub fn brat(ctx: Ctx) -> Reply {
             Reply::reaction("🕐"),
             Reply::sticker_opsi(
                 MediaSource::bytes(bytes).with_mimetype("image/webp"),
-                oktz_plugin_api::StickerOpsi::gambar()
+                akzz_plugin_api::StickerOpsi::gambar()
                     .with_packname(&pn)
                     .with_author(&au),
             ),
@@ -205,7 +205,7 @@ mod tests {
 
     #[test]
     fn brat_menu_has_six_rows() {
-        let r = menu_brat(".", "halo", "Oktz Bot");
+        let r = menu_brat(".", "halo", "FazzProject Bot");
         let Reply::Interactive { kartu } = r else {
             panic!("harus interactive")
         };

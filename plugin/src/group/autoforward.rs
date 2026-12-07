@@ -4,7 +4,7 @@
 //! `sock.sendMessage`/`sock.sendMessage` grup lain, yang tidak ada di `Ctx`. Yang dipindah
 //! hanya sakelar `.autoforward`.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 
 pub(crate) const BAD_OPTION: &str = "❌ Gunakan: on atau off";
 
@@ -83,7 +83,7 @@ mod tests {
             group_data: group,
             ..Default::default()
         };
-        (oktz_plugin_api::find("autoforward").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("autoforward").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -110,7 +110,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("autoforward").unwrap();
+        let p = akzz_plugin_api::find("autoforward").unwrap();
         assert_eq!(p.meta.name, "autoforward");
         assert_eq!(p.meta.alias, ["autofw", "autofwd"]);
         assert_eq!(
@@ -129,7 +129,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["autofw", "autofwd"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "autoforward");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "autoforward");
         }
     }
 

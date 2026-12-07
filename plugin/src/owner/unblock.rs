@@ -1,6 +1,6 @@
 //! Buka blokir nomor WhatsApp.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 use crate::owner::block::{INVALID_NUMBER, Target, resolve_target};
 
@@ -46,7 +46,7 @@ pub fn unblock(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{
+    use akzz_plugin_api::{
         AdaWhatsapp, AksiPeserta, PluginEntry, QuotedKind, QuotedMessage, Sock, SockError, find,
     };
     use serde_json::Value;
@@ -274,8 +274,8 @@ mod tests {
             Some(sukses_unblock("628777").as_str())
         );
         match r.without_mutations() {
-            oktz_plugin_api::Reply::Reaction { reply, .. } => match reply.as_ref() {
-                oktz_plugin_api::Reply::Text { mentions, .. } => {
+            akzz_plugin_api::Reply::Reaction { reply, .. } => match reply.as_ref() {
+                akzz_plugin_api::Reply::Text { mentions, .. } => {
                     assert_eq!(mentions, &["628777@s.whatsapp.net"]);
                 }
                 other => panic!("harus Text di dalam Reaction, dapat {other:?}"),

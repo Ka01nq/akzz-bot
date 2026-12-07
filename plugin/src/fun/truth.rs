@@ -1,5 +1,5 @@
 use crate::common::{data_plugin, data_reply};
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 /// `src/data/truth.json` — 61 entris, verbatim.
 pub(crate) const TRUTH: [&str; 61] = [
@@ -79,7 +79,7 @@ data_plugin!(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::find;
+    use akzz_plugin_api::find;
 
     const SENDER: &str = "628111@s.whatsapp.net";
 

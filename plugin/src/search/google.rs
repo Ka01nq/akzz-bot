@@ -5,7 +5,7 @@
 //! (`<item>` dengan `<title>`, `<link>`, `<pubDate>`, `<source>`), jadi parser HTML tidak
 //! perlu dan menambah dependency baru dilarang.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 use crate::tools::phisingataubukan::encode_uri_component;
 
@@ -205,7 +205,7 @@ fn decode_base64(input: &str) -> Option<Vec<u8>> {
 /// `pipelineError.message` di versi awal, jadi pesan axios apa adanya. Plugin
 /// membungkusnya jadi `❌ *Google Gagal*`.
 pub(crate) fn jalankan_pipeline(
-    http: &dyn oktz_plugin_api::HttpGet,
+    http: &dyn akzz_plugin_api::HttpGet,
     query: &str,
 ) -> Result<Vec<Item>, String> {
     if query.trim().is_empty() {
@@ -267,7 +267,7 @@ pub fn google(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
     use serde_json::Value;
     use std::sync::{Arc, Mutex};
 
@@ -320,7 +320,7 @@ mod tests {
             http,
             ..Default::default()
         };
-        (oktz_plugin_api::find("google").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("google").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> String {
@@ -405,7 +405,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let meta = oktz_plugin_api::find("google").unwrap().meta.clone();
+        let meta = akzz_plugin_api::find("google").unwrap().meta.clone();
         assert_eq!(meta.name, "google");
         assert_eq!(meta.alias, ["gsearch", "googlenews"]);
         assert_eq!(meta.category, "search");

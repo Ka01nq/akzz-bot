@@ -1,6 +1,6 @@
 //! Chat AI dipastebin dengan sesi per pengguna.
 
-use oktz_plugin_api::{Ctx, HttpCall, Reply, plugin};
+use akzz_plugin_api::{Ctx, HttpCall, Reply, plugin};
 use rand::Rng as _;
 use serde_json::{Value, json};
 
@@ -182,7 +182,7 @@ pub fn dpsteai(ctx: Ctx) -> Reply {
 mod tests {
     use super::*;
     use crate::common::uji::{HttpRangkaian, reaksi, teks};
-    use oktz_plugin_api::berkas::{Berkas, BerkasPalsu};
+    use akzz_plugin_api::berkas::{Berkas, BerkasPalsu};
     use std::sync::Arc;
 
     fn ctx_of(berkas: Arc<BerkasPalsu>, http: Arc<HttpRangkaian>, text: &str) -> Ctx {
@@ -200,7 +200,7 @@ mod tests {
 
     #[test]
     fn meta_sama_dengan_js() {
-        let p = oktz_plugin_api::find("dpsteai").unwrap();
+        let p = akzz_plugin_api::find("dpsteai").unwrap();
         assert_eq!(p.meta.alias, ["dpste", "dipasteai"]);
         assert_eq!(p.meta.category, "ai");
         assert_eq!(

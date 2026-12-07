@@ -1,7 +1,7 @@
 //! Manajer auto-upload anime winbu.net.
 
-use oktz_plugin_api::registry::{CardContext, InteractiveButton};
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::registry::{CardContext, InteractiveButton};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 use serde_json::{Value, json};
 
 use crate::common::{error_template, js_truthy};
@@ -378,8 +378,8 @@ pub fn autoanimewinbu(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::berkas::Berkas;
-    use oktz_plugin_api::berkas::BerkasPalsu;
+    use akzz_plugin_api::berkas::Berkas;
+    use akzz_plugin_api::berkas::BerkasPalsu;
     use std::sync::Arc;
 
     const ME: &str = "628111@s.whatsapp.net";
@@ -429,13 +429,13 @@ mod tests {
             .to_string()
     }
 
-    fn is_running_marker(sessions: &oktz_plugin_api::SessionStore) -> bool {
+    fn is_running_marker(sessions: &akzz_plugin_api::SessionStore) -> bool {
         sessions.lock().unwrap().get(RUNNING_KEY).is_some()
     }
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("autoanimewinbu").unwrap();
+        let p = akzz_plugin_api::find("autoanimewinbu").unwrap();
         assert_eq!(p.meta.name, "autoanimewinbu");
         assert_eq!(p.meta.alias, ["aaw", "autoanime"]);
         assert_eq!(p.meta.category, "anime");
@@ -454,7 +454,7 @@ mod tests {
         assert!(!p.meta.is_group && !p.meta.is_private);
         for a in ["aaw", "autoanime"] {
             assert_eq!(
-                oktz_plugin_api::find(a).unwrap().meta.name,
+                akzz_plugin_api::find(a).unwrap().meta.name,
                 "autoanimewinbu"
             );
         }

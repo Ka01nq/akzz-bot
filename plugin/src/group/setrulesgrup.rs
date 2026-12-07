@@ -6,7 +6,7 @@
 //! Instrumentasikan nanti, tambahkan `quoted: Option<Quoted>` ke `Ctx` dan pulihkan cabang
 //! itu.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 
 pub(crate) fn rules_text(ctx: &Ctx) -> String {
     ctx.text.trim().to_string()
@@ -71,7 +71,7 @@ mod tests {
             group_data: group,
             ..Default::default()
         };
-        (oktz_plugin_api::find("setrulesgrup").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("setrulesgrup").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -91,7 +91,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("setrulesgrup").unwrap();
+        let p = akzz_plugin_api::find("setrulesgrup").unwrap();
         assert_eq!(p.meta.name, "setrulesgrup");
         assert_eq!(p.meta.alias, ["setgrouprules", "setaturangrup"]);
         assert_eq!(p.meta.category, "group");
@@ -113,7 +113,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["setgrouprules", "setaturangrup"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "setrulesgrup");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "setrulesgrup");
         }
     }
 
@@ -150,7 +150,7 @@ mod tests {
 
     #[test]
     fn the_example_in_usage_carries_a_real_newline() {
-        let p = oktz_plugin_api::find("setrulesgrup").unwrap();
+        let p = akzz_plugin_api::find("setrulesgrup").unwrap();
         assert!(
             p.meta.example.contains('\n'),
             "contoh di JS itu multibaris: {:?}",

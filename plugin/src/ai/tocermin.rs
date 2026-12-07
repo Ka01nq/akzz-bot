@@ -1,6 +1,6 @@
 //! Efek cermin lewat scraper
 
-use oktz_plugin_api::{Ctx, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, MediaSource, Reply, plugin};
 
 const PROMPT: &str = "Create a mirror reflection effect of this image. \n\
 Add a realistic reflection as if the subject is in front of a mirror or reflective surface. \n\
@@ -40,10 +40,10 @@ fn ambil_buffer(ctx: &Ctx) -> Option<Vec<u8>> {
     is_bot_admin = false
 )]
 pub fn tocermin(ctx: Ctx) -> Reply {
-    let is_image = ctx.is_media_kind(oktz_plugin_api::IncomingKind::Image)
+    let is_image = ctx.is_media_kind(akzz_plugin_api::IncomingKind::Image)
         || ctx
             .quoted()
-            .is_some_and(|q| matches!(q.kind, oktz_plugin_api::QuotedKind::Image));
+            .is_some_and(|q| matches!(q.kind, akzz_plugin_api::QuotedKind::Image));
 
     if !is_image {
         return Reply::text(help(&ctx.prefix));
@@ -59,7 +59,7 @@ pub fn tocermin(ctx: Ctx) -> Reply {
         ]);
     };
 
-    match oktz_scraper::seaart::live3d(ctx.http.as_ref(), &buffer, PROMPT) {
+    match akzz_scraper::seaart::live3d(ctx.http.as_ref(), &buffer, PROMPT) {
         Ok(gambar) => Reply::sequence(vec![
             jam(),
             Reply::None.with_reaction("✅"),
@@ -77,7 +77,7 @@ pub fn tocermin(ctx: Ctx) -> Reply {
 mod tests {
     use super::*;
     use crate::common::uji::{HttpRangkaian, MediaStub, alur_live3d, reaksi, teks};
-    use oktz_plugin_api::{IncomingKind, IncomingMedia, MediaError, QuotedKind, QuotedMessage};
+    use akzz_plugin_api::{IncomingKind, IncomingMedia, MediaError, QuotedKind, QuotedMessage};
     use std::sync::Arc;
 
     const ME: &str = "628111@s.whatsapp.net";
@@ -118,7 +118,7 @@ mod tests {
 
     #[test]
     fn meta_sama_dengan_js() {
-        let p = oktz_plugin_api::find("tocermin").unwrap();
+        let p = akzz_plugin_api::find("tocermin").unwrap();
         assert_eq!(p.meta.name, "tocermin");
         assert_eq!(p.meta.alias, ["mirror", "tomirror"]);
         assert_eq!(p.meta.category, "ai");

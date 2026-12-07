@@ -7,7 +7,7 @@
 //! `Keterbatasan:` `console.error("[FakeOvo Error]", e)` di cabang `catch` tidak punya
 //! padanan — `Reply` tidak membawa log.
 
-use oktz_plugin_api::{Ctx, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, MediaSource, Reply, plugin};
 
 use crate::tools::phisingataubukan::encode_uri_component;
 
@@ -58,7 +58,7 @@ pub fn fakeovo(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
     use serde_json::Value;
     use std::sync::{Arc, Mutex};
 
@@ -111,7 +111,7 @@ mod tests {
             http,
             ..Default::default()
         };
-        (oktz_plugin_api::find("fakeovo").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("fakeovo").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> String {
@@ -134,7 +134,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let meta = oktz_plugin_api::find("fakeovo").unwrap().meta.clone();
+        let meta = akzz_plugin_api::find("fakeovo").unwrap().meta.clone();
         assert_eq!(meta.name, "fakeovo");
         assert_eq!(meta.alias, ["fake-ovo", "fakeovo"]);
         assert_eq!(meta.category, "canvas");
@@ -152,11 +152,11 @@ mod tests {
     #[test]
     fn both_aliases_resolve_to_fakeovo() {
         assert_eq!(
-            oktz_plugin_api::find("fake-ovo").unwrap().meta.name,
+            akzz_plugin_api::find("fake-ovo").unwrap().meta.name,
             "fakeovo"
         );
         assert_eq!(
-            oktz_plugin_api::find("fakeovo").unwrap().meta.name,
+            akzz_plugin_api::find("fakeovo").unwrap().meta.name,
             "fakeovo"
         );
     }
@@ -230,7 +230,7 @@ mod tests {
             text: "Budi".into(),
             ..Default::default()
         };
-        let r = (oktz_plugin_api::find("fakeovo").unwrap().handler)(ctx);
+        let r = (akzz_plugin_api::find("fakeovo").unwrap().handler)(ctx);
         assert!(!r.has_media());
         assert_eq!(
             text_of(&r),

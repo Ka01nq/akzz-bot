@@ -1,6 +1,6 @@
 //! Tempa senjata/armor dari material.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 use serde_json::{Map, Value};
 
 use crate::rpg::heal::{apply_exp, inventory_map, or_default, rpg_map};
@@ -231,7 +231,7 @@ mod tests {
             user_data: user,
             ..Default::default()
         };
-        (oktz_plugin_api::find("blacksmith").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("blacksmith").unwrap().handler)(ctx)
     }
 
     /// Teks balasan TERAKHIR — pesan hasil. Plugin ini mengirim satu pesan
@@ -254,7 +254,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("blacksmith").unwrap();
+        let p = akzz_plugin_api::find("blacksmith").unwrap();
         assert_eq!(p.meta.name, "blacksmith");
         assert_eq!(p.meta.alias, ["tempa", "forge", "pandai"]);
         assert_eq!(p.meta.category, "rpg");
@@ -269,7 +269,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["tempa", "forge", "pandai"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "blacksmith");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "blacksmith");
         }
     }
 

@@ -12,7 +12,7 @@
 //! `Reply` hanya membawa satu `Reaction`. Yang dipasang adalah reaksi
 //! cabang akhir.
 
-use oktz_plugin_api::{Ctx, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, MediaSource, Reply, plugin};
 use serde_json::Value;
 
 use super::gempa::js_str;
@@ -98,7 +98,7 @@ fn urls_of(list: &Value) -> Option<Vec<Value>> {
 /// Satu-satunya teks "Character … tidak ditemukan" di versi awal
 /// tidak pernah tampil: `char()` melempar,
 /// `catch` menggantinya dengan `te(...)`.
-fn fetch_char(http: &dyn oktz_plugin_api::HttpGet, name: &str) -> Option<Value> {
+fn fetch_char(http: &dyn akzz_plugin_api::HttpGet, name: &str) -> Option<Value> {
     let list = http.get(URL_LIST).ok()?.json()?;
     // `data.map(..)` melempar kalau `data` bukan array — `urls_of` mengembalikan
     // `None` untuk kasus itu, persis seperti catch.
@@ -240,7 +240,7 @@ pub fn bluearchive_char(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
     use std::sync::Arc;
 
     /// Stub dengan dua halaman: daftar character lalu detail satu character.
@@ -277,7 +277,7 @@ mod tests {
                 self.detail.clone()
             };
             let Some(text) = body else {
-                return Err(oktz_plugin_api::HttpError {
+                return Err(akzz_plugin_api::HttpError {
                     message: "offline".into(),
                 });
             };
@@ -338,7 +338,7 @@ mod tests {
             http,
             ..Default::default()
         };
-        (oktz_plugin_api::find("bluearchive-char").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("bluearchive-char").unwrap().handler)(ctx)
     }
 
     fn teks(r: &Reply) -> String {
@@ -350,7 +350,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("bluearchive-char").unwrap();
+        let p = akzz_plugin_api::find("bluearchive-char").unwrap();
         assert_eq!(p.meta.name, "bluearchive-char");
         assert_eq!(p.meta.alias, ["bachar"]);
         assert_eq!(p.meta.category, "info");
@@ -362,7 +362,7 @@ mod tests {
         assert!(!p.meta.is_admin && !p.meta.is_bot_admin);
         assert!(!p.meta.is_group && !p.meta.is_private && !p.meta.is_premium);
         assert_eq!(
-            oktz_plugin_api::find("bachar").unwrap().meta.name,
+            akzz_plugin_api::find("bachar").unwrap().meta.name,
             "bluearchive-char"
         );
     }
@@ -396,7 +396,7 @@ mod tests {
             chat: "628111@s.whatsapp.net".into(),
             ..Default::default()
         };
-        let r = (oktz_plugin_api::find("bachar").unwrap().handler)(ctx);
+        let r = (akzz_plugin_api::find("bachar").unwrap().handler)(ctx);
         assert!(teks(&r).contains("> !bachar hoshino\n"), "{}", teks(&r));
     }
 

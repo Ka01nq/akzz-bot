@@ -1,6 +1,6 @@
 //! Buat grup baru.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 /// Teks bantuan.
 pub(crate) fn bantuan(prefix: &str) -> String {
@@ -159,7 +159,7 @@ mod tests {
 
     #[test]
     fn meta_dan_alias_sama_dengan_js() {
-        let p = oktz_plugin_api::find("buatgrup").unwrap();
+        let p = akzz_plugin_api::find("buatgrup").unwrap();
         assert_eq!(p.meta.name, "buatgrup");
         assert_eq!(p.meta.commands, ["creategroup", "newgroup"]);
         assert!(p.meta.alias.is_empty(), "alias JS: []");

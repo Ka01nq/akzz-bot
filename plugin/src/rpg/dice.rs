@@ -4,7 +4,7 @@
 //! tidak ada di `Ctx` API (sinkron). Animasi "mengocok dadu" dilewati; validasi, undian,
 //! perhitungan kemenang/kehilangan, dan mutasi koin lewat `Mutation::SetUser` dipindah.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 use serde_json::Value;
 
 use crate::common::{parse_int, roll};
@@ -166,7 +166,7 @@ mod tests {
 
     #[test]
     fn registers_with_js_plugin_config() {
-        let p = oktz_plugin_api::find("dice").unwrap();
+        let p = akzz_plugin_api::find("dice").unwrap();
         assert_eq!(p.meta.name, "dice");
         assert_eq!(p.meta.alias, ["dadu", "roll"]);
         assert_eq!(p.meta.category, "rpg");

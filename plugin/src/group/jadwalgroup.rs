@@ -5,7 +5,7 @@
 //! Pembaca di versi awal semuanya `group.scheduleOpen || null`, jadi `null` dan key yang
 //! hilang tidak bisa dibedakan.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 use serde_json::Value;
 
 use crate::common::pad2;
@@ -184,7 +184,7 @@ mod tests {
             group_data: group,
             ..Default::default()
         };
-        (oktz_plugin_api::find("jadwalgroup").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("jadwalgroup").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -204,7 +204,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("jadwalgroup").unwrap();
+        let p = akzz_plugin_api::find("jadwalgroup").unwrap();
         assert_eq!(p.meta.name, "jadwalgroup");
         assert_eq!(p.meta.alias, ["schedulegroup", "jdwlgrup", "autoopenclose"]);
         assert_eq!(p.meta.category, "group");
@@ -219,7 +219,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["schedulegroup", "jdwlgrup", "autoopenclose"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "jadwalgroup");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "jadwalgroup");
         }
     }
 

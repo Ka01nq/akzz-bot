@@ -3,7 +3,7 @@
 //! `Keterbatasan:` reaksi `🕕` tidak ikut — `Reply` hanya membawa satu reaksi, jadi yang
 //! dikirim reaksi penutup.
 
-use oktz_plugin_api::{Ctx, IncomingKind, MediaError, MediaSource, QuotedKind, Reply, plugin};
+use akzz_plugin_api::{Ctx, IncomingKind, MediaError, MediaSource, QuotedKind, Reply, plugin};
 
 use super::efek::{apply_image_effect, upload_image};
 
@@ -83,7 +83,7 @@ pub fn tohijab(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{
+    use akzz_plugin_api::{
         HttpBody, HttpError, HttpResponse, IncomingMedia, MediaFetch, MediaOrigin, QuotedMessage,
     };
     use serde_json::Value;
@@ -99,7 +99,7 @@ mod tests {
     struct Stub {
         balasan: Mutex<Vec<(u16, Vec<u8>)>>,
         hitung: Mutex<usize>,
-        panggilan: Mutex<Vec<oktz_plugin_api::HttpCall>>,
+        panggilan: Mutex<Vec<akzz_plugin_api::HttpCall>>,
         unduhan: Mutex<Vec<MediaOrigin>>,
         hasil_unduh: Result<Vec<u8>, MediaError>,
     }
@@ -119,8 +119,8 @@ mod tests {
         }
     }
 
-    impl oktz_plugin_api::HttpGet for Stub {
-        fn call(&self, req: &oktz_plugin_api::HttpCall) -> Result<HttpResponse, HttpError> {
+    impl akzz_plugin_api::HttpGet for Stub {
+        fn call(&self, req: &akzz_plugin_api::HttpCall) -> Result<HttpResponse, HttpError> {
             self.panggilan.lock().unwrap().push(req.clone());
             let i = {
                 let mut hitung = self.hitung.lock().unwrap();
@@ -143,7 +143,7 @@ mod tests {
             }
         }
         fn get(&self, url: &str) -> Result<HttpResponse, HttpError> {
-            self.call(&oktz_plugin_api::HttpCall::get(url))
+            self.call(&akzz_plugin_api::HttpCall::get(url))
         }
         fn post_json(&self, _: &str, _: &Value) -> Result<HttpResponse, HttpError> {
             unimplemented!("pakai call")
@@ -231,7 +231,7 @@ mod tests {
 
     #[test]
     fn terdaftar_dengan_meta_js() {
-        let p = oktz_plugin_api::find("tohijab").unwrap();
+        let p = akzz_plugin_api::find("tohijab").unwrap();
         assert_eq!(p.meta.name, "tohijab");
         assert_eq!(p.meta.alias, ["hijab", "hijabstyle", "addhijab"]);
         assert_eq!(p.meta.category, "ai");
@@ -242,7 +242,7 @@ mod tests {
         assert_eq!(p.meta.energi, 2);
         assert!(!p.meta.is_owner && !p.meta.is_group && !p.meta.is_private);
         for a in ["hijab", "hijabstyle", "addhijab"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "tohijab");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "tohijab");
         }
     }
 

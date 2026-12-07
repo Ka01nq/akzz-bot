@@ -1,7 +1,7 @@
 //! Enhance gambar menjadi HD dengan AI (V3).
 
-use oktz_plugin_api::registry::MultipartPart;
-use oktz_plugin_api::{Ctx, HttpCall, MediaSource, Reply, plugin};
+use akzz_plugin_api::registry::MultipartPart;
+use akzz_plugin_api::{Ctx, HttpCall, MediaSource, Reply, plugin};
 use serde_json::Value;
 
 const IZUKA: &str = "https://my.izuka-api.xyz/api/tools/imglarger";
@@ -69,7 +69,7 @@ pub(crate) fn url_hasil(bentuk: &Value) -> String {
 
 /// Backend lokal — `photoai.imglarger.com`.
 fn lewat_photoai(ctx: &Ctx, path: &str) -> Option<String> {
-    let unggahan = oktz_scraper::hd::upload(ctx.http.as_ref(), path).ok()?;
+    let unggahan = akzz_scraper::hd::upload(ctx.http.as_ref(), path).ok()?;
     let code = unggahan
         .get("code")
         .and_then(Value::as_str)?
@@ -78,7 +78,7 @@ fn lewat_photoai(ctx: &Ctx, path: &str) -> Option<String> {
     if code.is_empty() {
         return None;
     }
-    let hasil = oktz_scraper::hd::get(ctx.http.as_ref(), &code).ok()?;
+    let hasil = akzz_scraper::hd::get(ctx.http.as_ref(), &code).ok()?;
     let url = url_hasil(&hasil);
     if url.is_empty() { None } else { Some(url) }
 }
@@ -122,7 +122,7 @@ pub fn hd2(ctx: Ctx) -> Reply {
     let is_image = ctx
         .media
         .as_ref()
-        .is_some_and(|m| m.kind == oktz_plugin_api::IncomingKind::Image)
+        .is_some_and(|m| m.kind == akzz_plugin_api::IncomingKind::Image)
         || ctx.quoted().is_some_and(|q| q.kind.is_image());
 
     if !is_image {
@@ -158,7 +158,7 @@ pub fn hd2(ctx: Ctx) -> Reply {
     };
 
     // Thumbnail 50×50Quality 30 — tidak bisa dikirim lewat `Reply::Document`.
-    let _ = oktz_plugin_api::gambar::sharp(&bytes)
+    let _ = akzz_plugin_api::gambar::sharp(&bytes)
         .map(|g| g.ubah_ukuran(50, 50))
         .and_then(|g| g.ke_jpeg(30));
 
@@ -171,7 +171,7 @@ pub fn hd2(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{Ctx, Reply as R};
+    use akzz_plugin_api::{Ctx, Reply as R};
     use serde_json::json;
 
     const ME: &str = "628111@s.whatsapp.net";

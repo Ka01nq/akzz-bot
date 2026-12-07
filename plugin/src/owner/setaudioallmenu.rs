@@ -1,6 +1,6 @@
 //! Pilih varian audio All Menu (1-4).
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 
 const STORE: &str = "allmenuAudioStyle";
 
@@ -95,7 +95,7 @@ mod tests {
             settings,
             ..Default::default()
         };
-        (oktz_plugin_api::find("setaudioallmenu").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("setaudioallmenu").unwrap().handler)(ctx)
     }
 
     fn body(r: &Reply) -> String {
@@ -115,7 +115,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("setaudioallmenu").unwrap();
+        let p = akzz_plugin_api::find("setaudioallmenu").unwrap();
         assert_eq!(p.meta.name, "setaudioallmenu");
         assert_eq!(p.meta.alias, ["setaudioam", "audioallmenu"]);
         assert_eq!(p.meta.category, "owner");
@@ -132,11 +132,11 @@ mod tests {
     #[test]
     fn both_aliases_resolve_back_to_this_plugin() {
         assert_eq!(
-            oktz_plugin_api::find("setaudioam").unwrap().meta.name,
+            akzz_plugin_api::find("setaudioam").unwrap().meta.name,
             "setaudioallmenu"
         );
         assert_eq!(
-            oktz_plugin_api::find("audioallmenu").unwrap().meta.name,
+            akzz_plugin_api::find("audioallmenu").unwrap().meta.name,
             "setaudioallmenu"
         );
     }

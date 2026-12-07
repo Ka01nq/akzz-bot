@@ -6,7 +6,7 @@
 //! `ctx.roster.is_bot_admin` sudah memberikan apakah bot admin, jadi pencarian
 //! peserta bot tidak diperlukan. `sock.user.id` (nomor bot sendiri) juga tidak
 //! ada di `Sock`, jadi tidak digunakan.
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 use serde_json::Value;
 
 #[plugin(
@@ -99,7 +99,7 @@ mod tests {
             is_group: true,
             is_owner: true,
             settings,
-            roster: oktz_plugin_api::registry::GroupRoster {
+            roster: akzz_plugin_api::registry::GroupRoster {
                 is_bot_admin,
                 ..Default::default()
             },

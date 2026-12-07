@@ -11,7 +11,7 @@
 //! selalu jatuh ke `User` seperti `pushName || 'User'` di versi awal saat `pushName`
 //! kosong.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 use serde_json::Value;
 
 use crate::common::js_truthy;
@@ -86,7 +86,7 @@ pub fn fuckmylife(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse, find, new_session_store};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse, find, new_session_store};
     use std::sync::{Arc, Mutex};
 
     /// Stub HTTP: satu body JSON untuk semua URL, atau `Err` kalau `None`.
@@ -115,7 +115,7 @@ mod tests {
         fn get(&self, url: &str) -> Result<HttpResponse, HttpError> {
             self.seen.lock().unwrap().push(url.to_string());
             let Some(body) = self.body else {
-                return Err(oktz_plugin_api::HttpError {
+                return Err(akzz_plugin_api::HttpError {
                     message: "offline".into(),
                 });
             };

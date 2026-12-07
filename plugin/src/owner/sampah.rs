@@ -1,6 +1,6 @@
 //! Menghapus semua sampah di folder `temp`.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 #[plugin(
     name = "sampah",
@@ -49,9 +49,9 @@ pub fn sampah(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::berkas::{Berkas, BerkasPalsu};
+    use akzz_plugin_api::berkas::{Berkas, BerkasPalsu};
 
-    fn ctx_sampah(berkas: std::sync::Arc<dyn oktz_plugin_api::berkas::Berkas>) -> Ctx {
+    fn ctx_sampah(berkas: std::sync::Arc<dyn akzz_plugin_api::berkas::Berkas>) -> Ctx {
         Ctx {
             text: String::new(),
             args: Vec::new(),

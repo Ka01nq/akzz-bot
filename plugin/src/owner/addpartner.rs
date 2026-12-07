@@ -1,9 +1,9 @@
 //! Satu file untuk tiga command
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 
 use crate::common::{akses_aktif, akses_entries, akses_id, id_dari_target, now_ms, parse_int};
-use oktz_wa::bot::status_expired;
+use akzz_wa::bot::status_expired;
 
 const DAY_MS: i64 = 24 * 60 * 60 * 1000;
 const DEFAULT_DAYS: i64 = 30;
@@ -247,7 +247,7 @@ mod tests {
             settings,
             ..Default::default()
         };
-        (oktz_plugin_api::find(command).unwrap().handler)(ctx)
+        (akzz_plugin_api::find(command).unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -268,7 +268,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("addpartner").unwrap();
+        let p = akzz_plugin_api::find("addpartner").unwrap();
         assert_eq!(p.meta.name, "addpartner");
         assert_eq!(p.meta.alias, ["delpartner", "listpartner"]);
         assert_eq!(p.meta.category, "owner");
@@ -287,7 +287,7 @@ mod tests {
     #[test]
     fn all_three_commands_reach_the_same_handler() {
         for c in ["addpartner", "delpartner", "listpartner"] {
-            assert_eq!(oktz_plugin_api::find(c).unwrap().meta.name, "addpartner");
+            assert_eq!(akzz_plugin_api::find(c).unwrap().meta.name, "addpartner");
         }
     }
 

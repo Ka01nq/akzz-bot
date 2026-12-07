@@ -1,6 +1,6 @@
 //! Sakelar anti tag status.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 use serde_json::Value;
 
 pub(crate) const ON: &str = "✅ *ᴀɴᴛɪᴛᴀɢsᴡ ᴀᴋᴛɪꜰ*\n\n> Anti tag status berhasil diaktifkan!\n> Pesan tag status akan dihapus otomatis.";
@@ -81,7 +81,7 @@ mod tests {
             group_data: group,
             ..Default::default()
         };
-        (oktz_plugin_api::find("antitagsw").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("antitagsw").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -101,7 +101,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("antitagsw").unwrap();
+        let p = akzz_plugin_api::find("antitagsw").unwrap();
         assert_eq!(p.meta.name, "antitagsw");
         assert_eq!(p.meta.alias, ["antitag", "antistatustag"]);
         assert_eq!(
@@ -119,7 +119,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["antitag", "antistatustag"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "antitagsw");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "antitagsw");
         }
     }
 

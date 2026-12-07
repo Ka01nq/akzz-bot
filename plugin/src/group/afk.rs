@@ -2,7 +2,7 @@
 //!
 //! `Keterbatasan:` dua beda yang dicatat, bukan disembunyikan:
 //! - versi awal memanggil `checkAfk` untuk SEMUA pesan, Rust hanya untuk non-command
-//! (jalur answer, `oktz-wa/src/pipeline.rs:4773`), jadi command tidak
+//! (jalur answer, `akzz-wa/src/pipeline.rs:4773`), jadi command tidak
 //! menghapus AFK.
 //! - `getAfkUser` versi awal jatuh ke `afkStorage` (memori) untuk JID `lid` yang tidak
 //! bisa dipersist; Rust tidak punya store memori itu, jadi AFK JID `lid`
@@ -10,7 +10,7 @@
 //! - Sebutan AFK dibaca dari `ctx.roster` (`p.data` = `db.getUser(p.jid)`),
 //! jadi hanya berlaku di grup yang rosternya terisi.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, answer_handler, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, answer_handler, plugin};
 use serde_json::Value;
 
 pub(crate) const NO_REASON: &str = "Tidak ada alasan";
@@ -69,8 +69,8 @@ pub fn afk(ctx: Ctx) -> Reply {
 }
 
 /// `formatAfkDuration` — sama
-/// `oktz_router::mode::format_afk_duration`, disalin karena plugin tidak
-/// bergantung pada `oktz-router`.
+/// `akzz_router::mode::format_afk_duration`, disalin karena plugin tidak
+/// bergantung pada `akzz-router`.
 pub(crate) fn format_durasi(ms: i64) -> String {
     let detik = ms / 1000;
     let menit = detik / 60;
@@ -109,7 +109,7 @@ fn data_peserta<'a>(ctx: &'a Ctx, jid: &str) -> Option<&'a Value> {
 /// `checkAfk` — hook yang dipanggil SEBELUM plugin lain.
 ///
 /// Di versi awal ini berjalan untuk SEMUA pesan; jalur answer Rust cuma dipanggil
-/// untuk pesan non-command (`oktz-wa/src/pipeline.rs:4773`), jadi AFK tidak
+/// untuk pesan non-command (`akzz-wa/src/pipeline.rs:4773`), jadi AFK tidak
 /// ikut terhapus saat pengirim mengetik command. Pengirim tetap menang atas
 /// rantai answer lain: begitu ada balasan, pipeline berhenti.
 #[answer_handler]
@@ -203,7 +203,7 @@ mod tests {
             args: text.split_whitespace().map(str::to_string).collect(),
             ..Default::default()
         };
-        (oktz_plugin_api::find("afk").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("afk").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -223,7 +223,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("afk").unwrap();
+        let p = akzz_plugin_api::find("afk").unwrap();
         assert_eq!(p.meta.name, "afk");
         assert_eq!(p.meta.alias, ["away", "brb"]);
         assert_eq!(p.meta.category, "group");
@@ -239,7 +239,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["away", "brb"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "afk");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "afk");
         }
     }
 
@@ -326,10 +326,10 @@ mod tests {
             is_group: true,
             mentioned: mentioned.iter().map(|s| s.to_string()).collect(),
             user_data,
-            roster: oktz_plugin_api::registry::GroupRoster {
+            roster: akzz_plugin_api::registry::GroupRoster {
                 participants: peserta
                     .iter()
-                    .map(|(jid, data)| oktz_plugin_api::registry::Participant {
+                    .map(|(jid, data)| akzz_plugin_api::registry::Participant {
                         jid: (*jid).to_string(),
                         data: data.clone(),
                         ..Default::default()

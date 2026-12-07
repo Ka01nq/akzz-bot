@@ -8,7 +8,7 @@
 //! jadi reaksi penutup yang dikirim dan `🕕` hilang — sama seperti batas
 //! "satu balasan" yang sudah dicatat di HANDOFF §3.5 butir 6.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 use serde_json::Value;
 
 use crate::common::jakarta_parts;
@@ -282,7 +282,7 @@ pub fn phisingataubukan(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
     use std::sync::{Arc, Mutex};
 
     /// HTTP offline: Balasan sudah disiapkan, atau gagal total.
@@ -313,7 +313,7 @@ mod tests {
             let text = self
                 .result
                 .clone()
-                .map_err(|()| oktz_plugin_api::HttpError {
+                .map_err(|()| akzz_plugin_api::HttpError {
                     message: "offline".into(),
                 })?;
             Ok(HttpResponse {
@@ -350,7 +350,7 @@ mod tests {
             http,
             ..Default::default()
         };
-        (oktz_plugin_api::find("phisingataubukan").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("phisingataubukan").unwrap().handler)(ctx)
     }
 
     fn body(r: &Reply) -> String {
@@ -379,7 +379,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("phisingataubukan").unwrap();
+        let p = akzz_plugin_api::find("phisingataubukan").unwrap();
         assert_eq!(p.meta.name, "phisingataubukan");
         assert_eq!(p.meta.alias, ["cekphising", "checkphishing", "webphishing"]);
         assert_eq!(p.meta.category, "tools");
@@ -401,7 +401,7 @@ mod tests {
     fn every_alias_resolves_to_this_plugin() {
         for a in ["cekphising", "checkphishing", "webphishing"] {
             assert_eq!(
-                oktz_plugin_api::find(a).map(|p| p.meta.name.as_str()),
+                akzz_plugin_api::find(a).map(|p| p.meta.name.as_str()),
                 Some("phisingataubukan"),
                 "alias {a}"
             );
@@ -502,7 +502,7 @@ mod tests {
             text: "https://google.com".into(),
             ..Default::default()
         };
-        let r = (oktz_plugin_api::find("phisingataubukan").unwrap().handler)(ctx);
+        let r = (akzz_plugin_api::find("phisingataubukan").unwrap().handler)(ctx);
         assert_eq!(body(&r), SYSTEM_ERROR);
     }
 

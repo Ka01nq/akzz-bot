@@ -1,6 +1,6 @@
 //! Sound sticker (sticker + audio), port.
 
-use oktz_plugin_api::{
+use akzz_plugin_api::{
     Ctx, EXIF_EMOJIS, HttpCall, IncomingKind, MediaSource, QuotedKind, Reply, StickerOpsi,
     gambar_ke_stiker_webp, plugin, tempel_metadata_stiker, video_ke_stiker_webp_durasi,
 };
@@ -103,7 +103,7 @@ fn kompres_video(data: &[u8]) -> Result<Vec<u8>, String> {
     let mut galat = String::from("tidak ada rung yang dicoba");
     for (size, quality, fps, detik) in TANGGA_WEBP {
         let vf = filter_kompres(size, fps);
-        match oktz_plugin_api::video_ke_stiker_webp_filter(data, &vf, quality, detik) {
+        match akzz_plugin_api::video_ke_stiker_webp_filter(data, &vf, quality, detik) {
             Ok(bytes) if !bytes.is_empty() && bytes.len() <= MAKS_ANIMASI => return Ok(bytes),
             Ok(bytes) if bytes.is_empty() => galat = "hasil kompres kosong".to_string(),
             Ok(bytes) => galat = format!("masih {} KB", bytes.len() / 1024),
@@ -156,9 +156,9 @@ fn argumen_opus_pass2() -> Vec<&'static str> {
 }
 
 fn ke_opus(data: &[u8]) -> Result<Vec<u8>, String> {
-    let stereo = oktz_plugin_api::ffmpeg::jalankan_dengan_masukan(&argumen_opus_pass1(), data)
+    let stereo = akzz_plugin_api::ffmpeg::jalankan_dengan_masukan(&argumen_opus_pass1(), data)
         .map_err(|e| format!("gagal konversi audio ke Opus: {e}"))?;
-    oktz_plugin_api::ffmpeg::jalankan_dengan_masukan(&argumen_opus_pass2(), &stereo)
+    akzz_plugin_api::ffmpeg::jalankan_dengan_masukan(&argumen_opus_pass2(), &stereo)
         .map_err(|e| format!("gagal konversi audio ke Opus: {e}"))
 }
 

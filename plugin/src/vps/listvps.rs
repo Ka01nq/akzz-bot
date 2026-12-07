@@ -1,6 +1,6 @@
 //! List semua VPS DigitalOcean.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 use serde_json::Value;
 
 use crate::common::error_template;
@@ -81,7 +81,7 @@ pub fn listvps(ctx: Ctx) -> Reply {
     // `await m.reply('🕕 *ᴍᴇɴɢᴀᴍʙɪʟ ᴅᴀᴛᴀ ᴠᴘs...*')`.
     let progres = Reply::text("🕕 *ᴍᴇɴɢᴀᴍʙɪʟ ᴅᴀᴛᴀ ᴠᴘs...*");
 
-    let call = oktz_plugin_api::HttpCall::get("https://api.digitalocean.com/v2/droplets")
+    let call = akzz_plugin_api::HttpCall::get("https://api.digitalocean.com/v2/droplets")
         .header("Authorization", format!("Bearer {token}"));
     let response = match ctx.http.call(&call) {
         Ok(r) => r,
@@ -110,7 +110,7 @@ pub fn listvps(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
     use std::sync::Arc;
 
     #[derive(Debug)]
@@ -129,7 +129,7 @@ mod tests {
     impl HttpGet for Stub {
         fn get(&self, _url: &str) -> Result<HttpResponse, HttpError> {
             let Some(text) = &self.body else {
-                return Err(oktz_plugin_api::HttpError {
+                return Err(akzz_plugin_api::HttpError {
                     message: "offline".into(),
                 });
             };
@@ -171,8 +171,8 @@ mod tests {
             chat: "628111@s.whatsapp.net".into(),
             http,
             is_owner: true,
-            config: std::sync::Arc::new(oktz_plugin_api::config::Runtime {
-                digitalocean: oktz_plugin_api::config::DigitalOcean {
+            config: std::sync::Arc::new(akzz_plugin_api::config::Runtime {
+                digitalocean: akzz_plugin_api::config::DigitalOcean {
                     token: "test".into(),
                     ..Default::default()
                 },
@@ -180,7 +180,7 @@ mod tests {
             }),
             ..Default::default()
         };
-        (oktz_plugin_api::find("listvps").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("listvps").unwrap().handler)(ctx)
     }
 
     fn semua_teks(r: &Reply) -> Vec<String> {
@@ -195,7 +195,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("listvps").unwrap();
+        let p = akzz_plugin_api::find("listvps").unwrap();
         assert_eq!(p.meta.name, "listvps");
         assert_eq!(p.meta.commands, ["listdroplet", "vpslist"]);
         assert!(p.meta.alias.is_empty(), "alias JS: []");

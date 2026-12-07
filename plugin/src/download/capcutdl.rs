@@ -1,6 +1,6 @@
 //! Unduh video CapCut.
 
-use oktz_plugin_api::{Ctx, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, MediaSource, Reply, plugin};
 use serde_json::Value;
 
 /// `/capcut\.com/i`, tidak dikunci ke host.
@@ -65,7 +65,7 @@ pub fn capcutdl(ctx: Ctx) -> Reply {
 
     // memakai SDK Node yang menangkap error transport
     // mengembalikan envelope `status: false`.
-    let data = oktz_scraper::btch::capcut(ctx.http.as_ref(), url);
+    let data = akzz_scraper::btch::capcut(ctx.http.as_ref(), url);
 
     let video = original_video_url(&data);
     if !status_ok(&data) || video.is_empty() {
@@ -80,7 +80,7 @@ pub fn capcutdl(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpCall, HttpError, HttpGet, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpCall, HttpError, HttpGet, HttpResponse};
     use std::sync::{Arc, Mutex};
 
     #[derive(Debug)]
@@ -157,7 +157,7 @@ mod tests {
             http,
             ..Default::default()
         };
-        (oktz_plugin_api::find("capcutdl").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("capcutdl").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -173,7 +173,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("capcutdl").unwrap();
+        let p = akzz_plugin_api::find("capcutdl").unwrap();
         assert_eq!(p.meta.name, "capcutdl");
         assert_eq!(p.meta.alias, ["ccdl", "capcut", "cc"]);
         assert_eq!(p.meta.category, "download");
@@ -193,7 +193,7 @@ mod tests {
         // (array `name`). Tabrakan bawaan repo, bukan
         // hasil port — hanya satu yang bisa menang di registry.
         for a in ["ccdl", "capcut"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "capcutdl");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "capcutdl");
         }
     }
 
@@ -285,14 +285,14 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "uji jaringan CapCut; set OKTZ_TEST_CAPCUT_URL"]
+    #[ignore = "uji jaringan CapCut; set AKZZ_TEST_CAPCUT_URL"]
     fn live_capcutdl_mengambil_video() {
         // Uji live padanan.
         use crate::download::live_test::{assert_media, env_required, live_ctx};
 
-        let url = env_required("OKTZ_TEST_CAPCUT_URL");
+        let url = env_required("AKZZ_TEST_CAPCUT_URL");
         let (http, ctx) = live_ctx("capcutdl", &url, vec![url.clone()]);
-        let reply = (oktz_plugin_api::find("capcutdl").unwrap().handler)(ctx);
+        let reply = (akzz_plugin_api::find("capcutdl").unwrap().handler)(ctx);
         assert_media(&reply, &["video"], &http);
     }
 }

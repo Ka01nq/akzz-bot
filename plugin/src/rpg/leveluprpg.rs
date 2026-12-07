@@ -1,6 +1,6 @@
 //! `users[sender].settings.rpgLevelupNotif`.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 
 use crate::common::{first_keyword, js_truthy_value};
 
@@ -90,7 +90,7 @@ mod tests {
             user_data: user,
             ..Default::default()
         };
-        (oktz_plugin_api::find("leveluprpg").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("leveluprpg").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -110,7 +110,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("leveluprpg").unwrap();
+        let p = akzz_plugin_api::find("leveluprpg").unwrap();
         assert_eq!(p.meta.name, "leveluprpg");
         assert_eq!(p.meta.alias, ["lvluprpg", "rpglevelup"]);
         assert_eq!(p.meta.category, "rpg");
@@ -125,7 +125,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["lvluprpg", "rpglevelup"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "leveluprpg");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "leveluprpg");
         }
     }
 
@@ -236,7 +236,7 @@ mod tests {
             ("leveluprpg", &["leveluprpg", "lvluprpg", "rpglevelup"][..]),
         ] {
             for k in keys {
-                let owners: Vec<&str> = oktz_plugin_api::all_plugins()
+                let owners: Vec<&str> = akzz_plugin_api::all_plugins()
                     .iter()
                     .filter(|e| e.meta.matches(k))
                     .map(|e| e.meta.name.as_str())

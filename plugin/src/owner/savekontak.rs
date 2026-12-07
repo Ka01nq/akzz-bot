@@ -9,8 +9,8 @@
 //! `Keterbatasan:` pesan kedua versi awal adalah `contactsMessage` WA; `Reply` tidak punya
 //! varian itu, jadi hanya dokumen VCF yang dikirim.
 
-use oktz_plugin_api::registry::{CardContext, CardList, CardRow, CardSection, InteractiveButton};
-use oktz_plugin_api::{Ctx, MediaSource, Reply, plugin};
+use akzz_plugin_api::registry::{CardContext, CardList, CardRow, CardSection, InteractiveButton};
+use akzz_plugin_api::{Ctx, MediaSource, Reply, plugin};
 use serde_json::Value;
 
 /// Footer kartu.
@@ -200,8 +200,8 @@ pub fn savekontak(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::find;
-    use oktz_plugin_api::sock::{AdaWhatsapp, Sock, SockError};
+    use akzz_plugin_api::find;
+    use akzz_plugin_api::sock::{AdaWhatsapp, Sock, SockError};
     use std::sync::Arc;
 
     const ME: &str = "628111@s.whatsapp.net";
@@ -228,7 +228,7 @@ mod tests {
             &self,
             _: &str,
             _: &[String],
-            _: oktz_plugin_api::sock::AksiPeserta,
+            _: akzz_plugin_api::sock::AksiPeserta,
         ) -> Result<(), SockError> {
             Err(SockError::baru("tidak dipakai"))
         }

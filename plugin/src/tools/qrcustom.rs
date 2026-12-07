@@ -2,7 +2,7 @@
 //!
 //! `Keterbatasan:` DUA hal versi awal tidak diimplementasikan:
 //! - Komposit logo (`sharp(logo).resize(120,120)` + `composite centre`,
-//! ): `oktz_plugin_api::gambar` tidak mengekspos piksel
+//! ): `akzz_plugin_api::gambar` tidak mengekspos piksel
 //! mentah (hanya resize/encode), jadi logo dari `m.download()` /
 //! `m.quoted.download()` tidak bisa ditempel ke matriks QR. QR dikirim
 //! tanpa logo.
@@ -10,7 +10,7 @@
 //! `with_reaction` membuat gambar tidak pernah di-upload (
 //! `random/cecanindo.rs`). Pesan `🕕` tetap dikirim lebih dulu seperti versi awal.
 
-use oktz_plugin_api::{Ctx, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, MediaSource, Reply, plugin};
 
 use crate::common::error_template;
 
@@ -784,7 +784,7 @@ mod tests {
 
     #[test]
     fn meta_sama_dengan_js() {
-        let p = oktz_plugin_api::find("qrcustom").unwrap();
+        let p = akzz_plugin_api::find("qrcustom").unwrap();
         assert_eq!(p.meta.name, "qrcustom");
         assert_eq!(p.meta.commands, ["qrcode", "qr"]);
         assert!(p.meta.alias.is_empty());
@@ -802,11 +802,11 @@ mod tests {
         // `commands` dicek sebelum alias, jadi
         // `qrcode` milik qrcustom (command) menimpa alias `txt2qr`.
         assert_eq!(
-            oktz_plugin_api::find("qrcode").map(|p| p.meta.name.as_str()),
+            akzz_plugin_api::find("qrcode").map(|p| p.meta.name.as_str()),
             Some("qrcustom")
         );
         assert_eq!(
-            oktz_plugin_api::find("qr").map(|p| p.meta.name.as_str()),
+            akzz_plugin_api::find("qr").map(|p| p.meta.name.as_str()),
             Some("qrcustom")
         );
     }
@@ -834,7 +834,7 @@ mod tests {
         match bagian[1].media_source().unwrap() {
             MediaSource::Bytes { data, .. } => {
                 assert_eq!(&data[..8], b"\x89PNG\r\n\x1a\n");
-                let (w, h) = oktz_plugin_api::kanvas::Kanvas::ukuran_png(data).expect("PNG valid");
+                let (w, h) = akzz_plugin_api::kanvas::Kanvas::ukuran_png(data).expect("PNG valid");
                 // Versi 3 = 29 modul + margin 4 = 33; scale = 512/33 = 15.
                 assert_eq!((w, h), (495, 495), "ukuran PNG 512 dipetakan ke grid");
             }
@@ -862,7 +862,7 @@ mod tests {
         // dijalankan dengan node (lib yang sama dipakai versi awal plugin), lalu
         // matriksnya dibuang ke sini sebagai bit-string baris-per-baris.
         let fixtures: [(&[u8], usize, usize, &str); 3] = [
-            (b"oktz".as_slice(), 1, 2, FIX_OKTZ),
+            (b"akzz-bot".as_slice(), 1, 2, FIX_AKZZ),
             (b"https://wa.me/628xxx".as_slice(), 3, 0, FIX_WA_ME),
             (&[b'x'; 130], 11, 2, FIX_X130),
         ];
@@ -916,7 +916,7 @@ mod tests {
 
     // - fixture dari node-qrcode (bit matriks, baris-per-baris) -----------
 
-    const FIX_OKTZ: &str = "111111101011001111111100000101100101000001101110101010001011101101110100001001011101101110100001001011101100000101010001000001111111101010101111111000000001011000000000001110101110011100111100000011110110100001111010111010111011010111111000010000111111101001110100101011011000000001011110001101111111100001101100110100000100001011001100101110101001100101010101110101000101100000101110101111101010000100000100011110110100111111100100111010110";
+    const FIX_AKZZ: &str = "111111101011001111111100000101100101000001101110101010001011101101110100001001011101101110100001001011101100000101010001000001111111101010101111111000000001011000000000001110101110011100111100000011110110100001111010111010111011010111111000010000111111101001110100101011011000000001011110001101111111100001101100110100000100001011001100101110101001100101010101110101000101100000101110101111101010000100000100011110110100111111100100111010110";
 
     const FIX_WA_ME: &str = "1111111011111110111000111111110000010010001001010001000001101110100101110000110010111011011101011011101101000101110110111010011000100011101011101100000100110001111011010000011111111010101010101010111111100000000011111111111000000000001011101010110110100100010010101110001010100111100100010110100011010001110010000011011111100011110101001010111110100000001101011001101010110100001111001010110000000111100011010110100100110010100001001011010100101111111000011010000011000010010001100000111101011001000010010011110011010000111001111010101111110111001001101101000011010111000101111010100010110100011001011111110110000000011011011100010001001111111110000000111011101010111100000101001100000101000100001011101011111101100011111101010111010010010010010110011000101110101100000010110001100011000001001000010000101110101011111110001010100000101011011";
 

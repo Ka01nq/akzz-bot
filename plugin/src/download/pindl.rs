@@ -5,7 +5,7 @@
 // begitu kapabilitasnya ada.
 #![allow(dead_code)]
 
-use oktz_plugin_api::{Ctx, HttpCall, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, HttpCall, MediaSource, Reply, plugin};
 
 use crate::common::host_dari;
 
@@ -276,10 +276,10 @@ pub(crate) fn normalize_pinterest(hasil: &serde_json::Value) -> Result<Media, ()
 /// `resolver.resolve("pinterest", { url })` — scraper lokal saja
 /// (`scrape_pinterest` tidak pernah `Err`; `catch`-nya mengembalikan `null`,
 /// jadi `null` di sini = lemparan versi awal).
-fn resolve_pinterest(http: &dyn oktz_plugin_api::HttpGet, url: &str) -> Result<Media, ()> {
+fn resolve_pinterest(http: &dyn akzz_plugin_api::HttpGet, url: &str) -> Result<Media, ()> {
     // `scrape_pinterest` tidak pernah `Err` (`catch` versi awal mengembalikan `null`),
     // jadi `null` = lemparan → `normalize` menolak.
-    let hasil = oktz_scraper::pindl::scrape_pinterest(http, url).unwrap_or(serde_json::Value::Null);
+    let hasil = akzz_scraper::pindl::scrape_pinterest(http, url).unwrap_or(serde_json::Value::Null);
     normalize_pinterest(&hasil)
 }
 #[plugin(
@@ -351,8 +351,8 @@ pub fn pindl(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::find;
-    use oktz_plugin_api::{HttpBody, HttpCall, HttpError, HttpGet, HttpResponse};
+    use akzz_plugin_api::find;
+    use akzz_plugin_api::{HttpBody, HttpCall, HttpError, HttpGet, HttpResponse};
     use std::sync::{Arc, Mutex};
 
     const SENDER: &str = "628111@s.whatsapp.net";
@@ -802,14 +802,14 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "uji jaringan Pinterest; set OKTZ_TEST_PINTEREST_URL"]
+    #[ignore = "uji jaringan Pinterest; set AKZZ_TEST_PINTEREST_URL"]
     fn live_pindl_mengambil_media() {
         // Uji live padanan.
         use crate::download::live_test::{assert_media, env_required, live_ctx};
 
-        let url = env_required("OKTZ_TEST_PINTEREST_URL");
+        let url = env_required("AKZZ_TEST_PINTEREST_URL");
         let (http, ctx) = live_ctx("pindl", &url, vec![url.clone()]);
-        let reply = (oktz_plugin_api::find("pindl").unwrap().handler)(ctx);
+        let reply = (akzz_plugin_api::find("pindl").unwrap().handler)(ctx);
         assert_media(&reply, &["video", "image"], &http);
     }
 }

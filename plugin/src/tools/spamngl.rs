@@ -1,6 +1,6 @@
 //! Send NGL Spam.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 use crate::tools::phisingataubukan::encode_uri_component;
 
@@ -84,7 +84,7 @@ pub fn spamngl(ctx: Ctx) -> Reply {
 mod tests {
     use super::*;
 
-    use oktz_plugin_api::{HttpBody, HttpError, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpResponse};
     use serde_json::Value;
     use std::sync::{Arc, Mutex};
 
@@ -102,7 +102,7 @@ mod tests {
         }
     }
 
-    impl oktz_plugin_api::HttpGet for Stub {
+    impl akzz_plugin_api::HttpGet for Stub {
         fn get(&self, _url: &str) -> Result<HttpResponse, HttpError> {
             *self.call_count.lock().unwrap() += 1;
             Ok(HttpResponse {
@@ -136,12 +136,12 @@ mod tests {
             prefix: ".".into(),
             command: "spamngl".into(),
             text: "https://ngl.link/xxxx | hai | 3".into(),
-            config: Arc::new(oktz_plugin_api::config::Runtime {
-                api_keys: oktz_plugin_api::config::ApiKeys {
+            config: Arc::new(akzz_plugin_api::config::Runtime {
+                api_keys: akzz_plugin_api::config::ApiKeys {
                     cuki: "KUNCI".into(),
-                    ..oktz_plugin_api::config::ApiKeys::default()
+                    ..akzz_plugin_api::config::ApiKeys::default()
                 },
-                ..oktz_plugin_api::config::Runtime::default()
+                ..akzz_plugin_api::config::Runtime::default()
             }),
             ..Ctx::default()
         }
@@ -153,7 +153,7 @@ mod tests {
 
     #[test]
     fn meta_sama_dengan_js() {
-        let p = oktz_plugin_api::find("spamngl").unwrap();
+        let p = akzz_plugin_api::find("spamngl").unwrap();
         assert_eq!(p.meta.name, "spamngl");
         assert!(p.meta.alias.is_empty(), "alias JS: []");
         assert_eq!(p.meta.category, "tools");
@@ -197,7 +197,7 @@ mod tests {
     #[test]
     fn api_key_kosong_mengembalikan_error() {
         let mut c = ctx();
-        c.config = Arc::new(oktz_plugin_api::config::Runtime::default());
+        c.config = Arc::new(akzz_plugin_api::config::Runtime::default());
         let r = spamngl(c);
         assert!(text_of(&r).contains("API Key belum diset"));
     }

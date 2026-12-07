@@ -1,6 +1,6 @@
 //! Buat gambar dari teks lewat Firefly.
 
-use oktz_plugin_api::{Ctx, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, MediaSource, Reply, plugin};
 use serde_json::Value;
 
 use crate::tools::phisingataubukan::encode_uri_component;
@@ -82,7 +82,7 @@ pub fn text2img(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
     use std::sync::{Arc, Mutex};
 
     #[derive(Debug)]
@@ -100,7 +100,7 @@ mod tests {
         }
         fn respond(&self) -> Result<HttpResponse, HttpError> {
             let Some(text) = &self.resp else {
-                return Err(oktz_plugin_api::HttpError {
+                return Err(akzz_plugin_api::HttpError {
                     message: "offline".into(),
                 });
             };
@@ -152,7 +152,7 @@ mod tests {
             http,
             ..ctx_dasar()
         };
-        (oktz_plugin_api::find("text2img").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("text2img").unwrap().handler)(ctx)
     }
 
     fn body(r: &Reply) -> &str {
@@ -161,7 +161,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("text2img").unwrap();
+        let p = akzz_plugin_api::find("text2img").unwrap();
         assert_eq!(p.meta.name, "text2img");
         assert!(p.meta.alias.is_empty(), "alias di JS kosong");
         assert_eq!(p.meta.category, "ai");
@@ -178,11 +178,11 @@ mod tests {
     #[test]
     fn no_alias_means_the_command_itself_is_the_only_key() {
         assert_eq!(
-            oktz_plugin_api::find("text2img").map(|p| p.meta.name.as_str()),
+            akzz_plugin_api::find("text2img").map(|p| p.meta.name.as_str()),
             Some("text2img")
         );
         assert_eq!(
-            oktz_plugin_api::find("t2i").map(|p| p.meta.name.as_str()),
+            akzz_plugin_api::find("t2i").map(|p| p.meta.name.as_str()),
             None
         );
     }
@@ -224,7 +224,7 @@ mod tests {
             args: vec!["kucing".into()],
             ..ctx_dasar()
         };
-        let r = (oktz_plugin_api::find("text2img").unwrap().handler)(ctx);
+        let r = (akzz_plugin_api::find("text2img").unwrap().handler)(ctx);
         assert!(body(&r).contains("Command `!text2img`"), "{}", body(&r));
     }
 
@@ -240,7 +240,7 @@ mod tests {
 
     #[test]
     fn dengan_api_key_gambar_dikirim_dengan_caption_prompt() {
-        let mut cfg = oktz_plugin_api::config::Runtime::default();
+        let mut cfg = akzz_plugin_api::config::Runtime::default();
         cfg.api_keys.firefly = "KEY-FIREFLY".into();
         let http =
             Stub::ok(r#"{"status":true,"data":{"data":{"output_url":"https://cdn/x.png"}}}"#);
@@ -251,7 +251,7 @@ mod tests {
             config: Arc::new(cfg),
             ..ctx_dasar()
         };
-        let r = (oktz_plugin_api::find("text2img").unwrap().handler)(ctx);
+        let r = (akzz_plugin_api::find("text2img").unwrap().handler)(ctx);
         assert!(matches!(
             r.without_mutations(),
             Reply::Reaction { emoji, .. } if emoji == "✅"
@@ -274,7 +274,7 @@ mod tests {
 
     #[test]
     fn output_kosong_membalas_template_error() {
-        let mut cfg = oktz_plugin_api::config::Runtime::default();
+        let mut cfg = akzz_plugin_api::config::Runtime::default();
         cfg.api_keys.firefly = "K".into();
         let http = Stub::ok(r#"{"status":true,"data":{"data":{}}}"#);
         let ctx = Ctx {
@@ -284,7 +284,7 @@ mod tests {
             config: Arc::new(cfg),
             ..ctx_dasar()
         };
-        let r = (oktz_plugin_api::find("text2img").unwrap().handler)(ctx);
+        let r = (akzz_plugin_api::find("text2img").unwrap().handler)(ctx);
         assert_eq!(
             body(&r),
             crate::common::error_template_bawaan(".", "text2img")

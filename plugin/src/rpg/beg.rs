@@ -1,6 +1,6 @@
 //! Mengemis: 4 dari 7 hasil memberi uang, satu
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 use serde_json::Value;
 
 use crate::rpg::heal::{apply_exp, or_default, rpg_map};
@@ -87,7 +87,7 @@ mod tests {
             user_data: user,
             ..Default::default()
         };
-        (oktz_plugin_api::find("beg").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("beg").unwrap().handler)(ctx)
     }
 
     /// Teks balasan TERAKHIR — pesan hasil. mengirim satu pesan
@@ -110,7 +110,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("beg").unwrap();
+        let p = akzz_plugin_api::find("beg").unwrap();
         assert_eq!(p.meta.name, "beg");
         assert_eq!(p.meta.alias, ["ngemis"]);
         assert_eq!(p.meta.category, "rpg");
@@ -126,7 +126,7 @@ mod tests {
     fn every_alias_resolves_to_this_plugin() {
         // `ngemis` juga nama; nama didahulukan
         // , jadi alias `ngemis` bukan milik beg.
-        assert_eq!(oktz_plugin_api::find("ngemis").unwrap().meta.name, "ngemis");
+        assert_eq!(akzz_plugin_api::find("ngemis").unwrap().meta.name, "ngemis");
     }
 
     #[test]

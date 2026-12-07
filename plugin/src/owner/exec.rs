@@ -5,7 +5,7 @@
 //! `Ctx`). Yang dipindah: deteksi kode dari quoted / teks, dan teks penjelasan. Eksekusi
 //! kode sendiri tidak dapat dilakukan.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 #[plugin(
     name = "exec",
@@ -62,12 +62,12 @@ mod tests {
         let ctx = Ctx {
             command: ">".into(),
             text: text.to_string(),
-            quoted: quoted_text.map(|t| oktz_plugin_api::QuotedMessage {
+            quoted: quoted_text.map(|t| akzz_plugin_api::QuotedMessage {
                 id: "q1".into(),
                 sender: "628999@s.whatsapp.net".into(),
                 chat: "628111@s.whatsapp.net".into(),
                 text: t.to_string(),
-                kind: oktz_plugin_api::QuotedKind::Text,
+                kind: akzz_plugin_api::QuotedKind::Text,
                 mimetype: None,
                 file_name: None,
                 from_me: false,
@@ -84,7 +84,7 @@ mod tests {
 
     #[test]
     fn registers_with_js_plugin_config() {
-        let p = oktz_plugin_api::find("exec").unwrap();
+        let p = akzz_plugin_api::find("exec").unwrap();
         assert_eq!(p.meta.name, "exec");
         assert_eq!(p.meta.alias, [">", "run", "execute"]);
         assert_eq!(p.meta.category, "owner");

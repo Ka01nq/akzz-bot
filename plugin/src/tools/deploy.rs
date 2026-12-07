@@ -4,7 +4,7 @@
 //! token, reaksi `🕕`, ekstrak ZIP/HTML, POST ke `https://api.vercel.com/v13/deployments`,
 //! GET domains, fallback ke `${name}.vercel.app`).
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 #[plugin(
     name = "deploy",

@@ -1,6 +1,6 @@
 //! Baca `users[sender].inventory`, tanpa tulis.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 use serde_json::Value;
 
 use crate::common::int_field;
@@ -141,7 +141,7 @@ mod tests {
             user_data: user,
             ..Default::default()
         };
-        (oktz_plugin_api::find("inventory").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("inventory").unwrap().handler)(ctx)
             .text_body()
             .expect("harus ada teks")
             .to_string()
@@ -149,7 +149,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("inventory").unwrap();
+        let p = akzz_plugin_api::find("inventory").unwrap();
         assert_eq!(p.meta.name, "inventory");
         assert_eq!(p.meta.alias, ["inv", "tas", "bag"]);
         assert_eq!(p.meta.category, "rpg");
@@ -164,7 +164,7 @@ mod tests {
     #[test]
     fn aliases_resolve() {
         for a in ["inv", "tas", "bag"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "inventory");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "inventory");
         }
     }
 

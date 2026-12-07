@@ -3,7 +3,7 @@
 //! `Keterbatasan:` kalau API canvas penuh tersedia di `Ctx` nanti, tambahkan `render`
 //! (canvas 1080x2280 @2x, PP bundar, bubble putih wrap 520px, menu 6 item Font Awesome).
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 use crate::common::error_template;
 
@@ -118,12 +118,12 @@ mod tests {
             push_name: "Budi".into(),
             sender: "628111@s.whatsapp.net".into(),
             chat: "628111@s.whatsapp.net".into(),
-            quoted: quoted_text.map(|t| oktz_plugin_api::QuotedMessage {
+            quoted: quoted_text.map(|t| akzz_plugin_api::QuotedMessage {
                 id: "Q".into(),
                 sender: "628999@s.whatsapp.net".into(),
                 chat: "628111@s.whatsapp.net".into(),
                 text: t.into(),
-                kind: oktz_plugin_api::QuotedKind::Text,
+                kind: akzz_plugin_api::QuotedKind::Text,
                 mimetype: None,
                 file_name: None,
                 from_me: false,
@@ -136,7 +136,7 @@ mod tests {
 
     #[test]
     fn meta_dan_alias() {
-        let p = oktz_plugin_api::find("ttqc").unwrap();
+        let p = akzz_plugin_api::find("ttqc").unwrap();
         assert_eq!(p.meta.name, "ttqc");
         assert_eq!(p.meta.alias, ["tiktokquote", "ttq"]);
         assert_eq!(p.meta.category, "canvas");
@@ -146,7 +146,7 @@ mod tests {
         assert_eq!(p.meta.cooldown, 5);
         assert_eq!(p.meta.energi, 2);
         for a in ["tiktokquote", "ttq"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "ttqc");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "ttqc");
         }
     }
 

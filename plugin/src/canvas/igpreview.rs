@@ -4,7 +4,7 @@ use ab_glyph::{Font, FontArc, GlyphId, ScaleFont, point};
 use image::imageops::FilterType;
 use image::io::Reader as ImageReader;
 use image::{GenericImageView, ImageOutputFormat, Rgba, RgbaImage};
-use oktz_plugin_api::{Ctx, IncomingKind, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, IncomingKind, MediaSource, Reply, plugin};
 use std::collections::HashMap;
 use std::io::Cursor;
 
@@ -1478,7 +1478,7 @@ pub fn igpreview(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{
+    use akzz_plugin_api::{
         HttpBody, HttpError, HttpGet, HttpResponse, MediaError, MediaFetch, MediaOrigin,
     };
     use serde_json::Value;
@@ -1531,7 +1531,7 @@ mod tests {
 
     #[test]
     fn meta_terdaftar_dengan_alias() {
-        let p = oktz_plugin_api::find("igpreview").unwrap();
+        let p = akzz_plugin_api::find("igpreview").unwrap();
         assert_eq!(p.meta.name, "igpreview");
         assert_eq!(p.meta.alias, ["igcard", "postpreview"]);
         assert_eq!(p.meta.category, "canvas");
@@ -1540,7 +1540,7 @@ mod tests {
         assert!(!p.meta.is_group);
         assert!(!p.meta.is_private);
         for a in ["igcard", "postpreview"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "igpreview");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "igpreview");
         }
     }
 
@@ -1748,7 +1748,7 @@ mod tests {
             chat: ME.into(),
             prefix: ".".into(),
             command: "igpreview".into(),
-            media: is_image.then(|| oktz_plugin_api::IncomingMedia {
+            media: is_image.then(|| akzz_plugin_api::IncomingMedia {
                 kind: IncomingKind::Image,
                 mimetype: Some("image/jpeg".into()),
                 file_name: None,

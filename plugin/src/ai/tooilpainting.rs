@@ -3,7 +3,7 @@
 //! `Keterbatasan:` reaksi `🕕` tidak ikut — `Reply` hanya bisa membawa satu emoji, jadi yang
 //! dikirim reaksi penutup.
 
-use oktz_plugin_api::{Ctx, IncomingKind, MediaError, MediaSource, QuotedKind, Reply, plugin};
+use akzz_plugin_api::{Ctx, IncomingKind, MediaError, MediaSource, QuotedKind, Reply, plugin};
 
 const PROMPT: &str = "Transform this image into a classical oil painting style. \nApply thick brushstrokes, rich colors, and the texture of traditional oil paint on canvas. \nKeep the original composition but make it look like a masterpiece painting \nwith visible brushwork, artistic color blending, and that timeless gallery-quality aesthetic.";
 
@@ -67,7 +67,7 @@ pub fn tooilpainting(ctx: Ctx) -> Reply {
     };
 
     // Hasil kosong = exception → cabang `catch`.
-    match oktz_scraper::seaart::live3d(ctx.http.as_ref(), &buffer, PROMPT) {
+    match akzz_scraper::seaart::live3d(ctx.http.as_ref(), &buffer, PROMPT) {
         Ok(gambar) => Reply::image(MediaSource::bytes(gambar), String::new()).with_reaction("✅"),
         Err(_) => Reply::text(crate::common::error_template(&ctx)).with_reaction("☢"),
     }
@@ -76,7 +76,7 @@ pub fn tooilpainting(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{
+    use akzz_plugin_api::{
         HttpBody, HttpError, HttpGet, HttpResponse, IncomingMedia, MediaFetch, MediaOrigin,
         QuotedMessage,
     };
@@ -117,7 +117,7 @@ mod tests {
     }
 
     impl HttpGet for HttpStub {
-        fn call(&self, _: &oktz_plugin_api::HttpCall) -> Result<HttpResponse, HttpError> {
+        fn call(&self, _: &akzz_plugin_api::HttpCall) -> Result<HttpResponse, HttpError> {
             self.jawaban()
         }
         fn get(&self, _: &str) -> Result<HttpResponse, HttpError> {
@@ -202,7 +202,7 @@ mod tests {
 
     #[test]
     fn terdaftar_dengan_meta_js() {
-        let p = oktz_plugin_api::find("tooilpainting").unwrap();
+        let p = akzz_plugin_api::find("tooilpainting").unwrap();
         assert_eq!(p.meta.name, "tooilpainting");
         assert_eq!(p.meta.alias, ["oilpainting", "tooil", "oil"]);
         assert_eq!(p.meta.category, "ai");
@@ -217,7 +217,7 @@ mod tests {
         assert!(p.meta.is_premium);
         assert!(!p.meta.is_owner && !p.meta.is_group && !p.meta.is_private);
         for a in ["oilpainting", "tooil", "oil"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "tooilpainting");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "tooilpainting");
         }
     }
 

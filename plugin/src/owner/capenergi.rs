@@ -1,6 +1,6 @@
 //! Override biaya energi beberapa plugin.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 
 use crate::common::parse_int;
 
@@ -25,7 +25,7 @@ pub(crate) const BAD_COST: &str =
 
 /// `getPlugin(cmd)` → nama kanonik plugin. `None` kalau tidak dikenal.
 fn canonical(cmd: &str) -> Option<String> {
-    oktz_plugin_api::find(&cmd.to_lowercase()).map(|p| p.meta.name.clone())
+    akzz_plugin_api::find(&cmd.to_lowercase()).map(|p| p.meta.name.clone())
 }
 
 /// Pisahkan argumen jadi (nama-nama fitur, biaya). Argumen terakhir selalu
@@ -152,7 +152,7 @@ mod tests {
             settings,
             ..Default::default()
         };
-        (oktz_plugin_api::find("capenergi").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("capenergi").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -172,7 +172,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("capenergi").unwrap();
+        let p = akzz_plugin_api::find("capenergi").unwrap();
         assert_eq!(p.meta.name, "capenergi");
         assert_eq!(p.meta.alias, ["setenergi"]);
         assert_eq!(p.meta.category, "owner");
@@ -194,7 +194,7 @@ mod tests {
     #[test]
     fn the_alias_resolves_to_this_plugin() {
         assert_eq!(
-            oktz_plugin_api::find("setenergi").unwrap().meta.name,
+            akzz_plugin_api::find("setenergi").unwrap().meta.name,
             "capenergi"
         );
     }

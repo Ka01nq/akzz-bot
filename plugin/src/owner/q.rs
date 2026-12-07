@@ -1,6 +1,6 @@
 //! Balas JSON pesan yang sedang di-reply.
 
-use oktz_plugin_api::{Ctx, QuotedMessage, Reply, plugin};
+use akzz_plugin_api::{Ctx, QuotedMessage, Reply, plugin};
 use serde_json::{Map, Value};
 
 pub(crate) const NO_QUOTE: &str = "❌ *Reply pesan yang ingin di-inspect*";
@@ -51,7 +51,7 @@ pub fn q(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{QuotedKind, find};
+    use akzz_plugin_api::{QuotedKind, find};
 
     fn ctx_with(quoted: Option<QuotedMessage>) -> Ctx {
         Ctx {

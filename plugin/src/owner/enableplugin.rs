@@ -6,7 +6,7 @@
 //! yang ada di registry memang sudah aktif, dan hasilnya sama persis dengan balasan "sudah
 //! aktif".
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 /// Teks bantuan.
 fn bantuan(prefix: &str) -> String {
@@ -42,7 +42,7 @@ pub fn enableplugin(ctx: Ctx) -> Reply {
         return Reply::text(bantuan(&ctx.prefix));
     };
 
-    let found = oktz_plugin_api::find(&plugin_name);
+    let found = akzz_plugin_api::find(&plugin_name);
 
     if found.is_none() {
         return Reply::text(format!("❌ Plugin *{plugin_name}* tidak ditemukan!"));
@@ -56,7 +56,7 @@ pub fn enableplugin(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::find;
+    use akzz_plugin_api::find;
 
     const ME: &str = "628111@s.whatsapp.net";
 

@@ -5,7 +5,7 @@
 //! owner (`config.energi.owner = -1`) yang dapat, dan itu dicerminkan di
 //! `unlimited_energi()`.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 use serde_json::{Map, Value};
 
 use crate::common::{int_field, parse_int};
@@ -158,7 +158,7 @@ mod tests {
             is_owner,
             ..Default::default()
         };
-        (oktz_plugin_api::find("buyenergi").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("buyenergi").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> String {
@@ -191,7 +191,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("buyenergi").unwrap();
+        let p = akzz_plugin_api::find("buyenergi").unwrap();
         assert_eq!(p.meta.name, "buyenergi");
         assert_eq!(p.meta.alias, ["belienergi", "purchaseenergi", "buyenergy"]);
         assert_eq!(p.meta.category, "user");
@@ -210,7 +210,7 @@ mod tests {
     fn every_alias_resolves_to_this_plugin() {
         for key in ["buyenergi", "belienergi", "purchaseenergi", "buyenergy"] {
             assert_eq!(
-                oktz_plugin_api::find(key).map(|p| p.meta.name.as_str()),
+                akzz_plugin_api::find(key).map(|p| p.meta.name.as_str()),
                 Some("buyenergi"),
                 "key {key} salah resolve"
             );
@@ -412,7 +412,7 @@ mod tests {
             user_data: serde_json::json!({"koin": 5_000, "energi": 1, "isPremium": true}),
             ..Default::default()
         };
-        let r = (oktz_plugin_api::find("buyenergi").unwrap().handler)(ctx);
+        let r = (akzz_plugin_api::find("buyenergi").unwrap().handler)(ctx);
         assert_eq!(write_of(&r).unwrap()["energi"], serde_json::json!(11));
     }
 }

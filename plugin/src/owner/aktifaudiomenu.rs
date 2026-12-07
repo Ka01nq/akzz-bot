@@ -1,6 +1,6 @@
 //! Flag `audioMenu`.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 
 use crate::common::first_keyword;
 
@@ -101,7 +101,7 @@ mod tests {
             settings,
             ..Default::default()
         };
-        (oktz_plugin_api::find("aktifaudiomenu").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("aktifaudiomenu").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -121,7 +121,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("aktifaudiomenu").unwrap();
+        let p = akzz_plugin_api::find("aktifaudiomenu").unwrap();
         assert_eq!(p.meta.name, "aktifaudiomenu");
         assert_eq!(
             p.meta.alias,
@@ -140,7 +140,7 @@ mod tests {
     fn every_alias_resolves_to_this_plugin() {
         for a in ["audiomenu", "setaudiomenu", "toggleaudiomenu"] {
             assert_eq!(
-                oktz_plugin_api::find(a).unwrap().meta.name,
+                akzz_plugin_api::find(a).unwrap().meta.name,
                 "aktifaudiomenu"
             );
         }

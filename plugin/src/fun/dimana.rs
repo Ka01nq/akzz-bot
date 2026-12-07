@@ -1,5 +1,5 @@
 use crate::common::{tanya_plugin, tanya_reply};
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 pub(crate) const DIMANA: [&str; 20] = [
     "Di dekatmu!",
@@ -50,12 +50,12 @@ mod tests {
             text: text.into(),
             ..Default::default()
         };
-        (oktz_plugin_api::find("dimana").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("dimana").unwrap().handler)(ctx)
     }
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("dimana").unwrap();
+        let p = akzz_plugin_api::find("dimana").unwrap();
         assert_eq!(p.meta.name, "dimana");
         assert_eq!(p.meta.alias, ["where", "mana"]);
         assert_eq!(p.meta.category, "fun");
@@ -70,8 +70,8 @@ mod tests {
 
     #[test]
     fn both_aliases_resolve_back_to_this_plugin() {
-        assert_eq!(oktz_plugin_api::find("where").unwrap().meta.name, "dimana");
-        assert_eq!(oktz_plugin_api::find("mana").unwrap().meta.name, "dimana");
+        assert_eq!(akzz_plugin_api::find("where").unwrap().meta.name, "dimana");
+        assert_eq!(akzz_plugin_api::find("mana").unwrap().meta.name, "dimana");
     }
 
     #[test]

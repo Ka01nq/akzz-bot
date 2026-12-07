@@ -4,7 +4,7 @@
 //! bisa membawa satu emoji, yang ikut adalah reaksi terakhir: `❌` saat profil tidak
 //! ditemukan, `✅` setelah caption terkirim, `☢` saat gagal.
 
-use oktz_plugin_api::{Ctx, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, MediaSource, Reply, plugin};
 use serde_json::Value;
 
 use super::npmstalk::{NEXRAY, js_str, or_dash};
@@ -107,7 +107,7 @@ pub fn pintereststalk(ctx: Ctx) -> Reply {
 
     let Ok(res) = ctx
         .http
-        .call(&oktz_plugin_api::HttpCall::get(api_url(&username)).header("User-Agent", UA))
+        .call(&akzz_plugin_api::HttpCall::get(api_url(&username)).header("User-Agent", UA))
     else {
         return Reply::text(FAILED).with_reaction("☢");
     };
@@ -135,7 +135,7 @@ pub fn pintereststalk(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
     use std::sync::{Arc, Mutex};
 
     const ME: &str = "628111@s.whatsapp.net";
@@ -143,7 +143,7 @@ mod tests {
     #[derive(Debug, Default)]
     struct Stub {
         balasan: Option<String>,
-        seen: Mutex<Vec<oktz_plugin_api::HttpCall>>,
+        seen: Mutex<Vec<akzz_plugin_api::HttpCall>>,
     }
 
     impl Stub {
@@ -178,7 +178,7 @@ mod tests {
         ) -> Result<HttpResponse, HttpError> {
             unimplemented!("cuma GET")
         }
-        fn call(&self, req: &oktz_plugin_api::HttpCall) -> Result<HttpResponse, HttpError> {
+        fn call(&self, req: &akzz_plugin_api::HttpCall) -> Result<HttpResponse, HttpError> {
             self.seen.lock().unwrap().push(req.clone());
             match &self.balasan {
                 Some(b) => Ok(HttpResponse {
@@ -189,7 +189,7 @@ mod tests {
                     },
                     headers: Vec::new(),
                 }),
-                None => Err(oktz_plugin_api::HttpError {
+                None => Err(akzz_plugin_api::HttpError {
                     message: "offline".into(),
                 }),
             }
@@ -217,7 +217,7 @@ mod tests {
         }
     }
 
-    fn header(req: &oktz_plugin_api::HttpCall, nama: &str) -> Option<String> {
+    fn header(req: &akzz_plugin_api::HttpCall, nama: &str) -> Option<String> {
         req.headers
             .iter()
             .find(|(k, _)| k.eq_ignore_ascii_case(nama))

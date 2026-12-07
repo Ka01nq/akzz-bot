@@ -1,6 +1,6 @@
 //! Kembalikan fitur menjadi gratis untuk semua.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 use crate::owner::capenergi::apply_cap;
 
@@ -63,7 +63,7 @@ pub fn capfree(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::Mutation;
+    use akzz_plugin_api::Mutation;
     use serde_json::Value;
 
     fn run(text: &str, settings: Value) -> Reply {
@@ -77,7 +77,7 @@ mod tests {
             settings,
             ..Default::default()
         };
-        (oktz_plugin_api::find("capfree").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("capfree").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -97,7 +97,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("capfree").unwrap();
+        let p = akzz_plugin_api::find("capfree").unwrap();
         assert_eq!(p.meta.name, "capfree");
         assert_eq!(p.meta.alias, ["capgratis", "setfree"]);
         assert_eq!(p.meta.category, "owner");
@@ -116,7 +116,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["capgratis", "setfree"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "capfree");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "capfree");
         }
     }
 

@@ -1,6 +1,6 @@
 //! Unduh video SnackVideo.
 
-use oktz_plugin_api::{Ctx, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, MediaSource, Reply, plugin};
 
 use serde_json::Value;
 
@@ -76,7 +76,7 @@ pub fn snackvideodl(ctx: Ctx) -> Reply {
 
     // memakai SDK Node yang menangkap error transport
     // mengembalikan envelope `status: false`.
-    let data = oktz_scraper::btch::snackvideo(ctx.http.as_ref(), url);
+    let data = akzz_scraper::btch::snackvideo(ctx.http.as_ref(), url);
 
     if !accepted(&data) {
         return Reply::text(NO_VIDEO).with_reaction("🕕");
@@ -90,7 +90,7 @@ pub fn snackvideodl(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
     use std::sync::{Arc, Mutex};
 
     #[derive(Debug)]
@@ -163,7 +163,7 @@ mod tests {
             http,
             ..Default::default()
         };
-        (oktz_plugin_api::find("snackvideodl").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("snackvideodl").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -179,7 +179,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("snackvideodl").unwrap();
+        let p = akzz_plugin_api::find("snackvideodl").unwrap();
         assert_eq!(p.meta.name, "snackvideodl");
         assert_eq!(p.meta.alias, ["svdl", "snackvideo"]);
         assert_eq!(p.meta.category, "download");
@@ -199,7 +199,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["svdl", "snackvideo"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "snackvideodl");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "snackvideodl");
         }
     }
 
@@ -275,14 +275,14 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "uji jaringan SnackVideo; set OKTZ_TEST_SNACKVIDEO_URL"]
+    #[ignore = "uji jaringan SnackVideo; set AKZZ_TEST_SNACKVIDEO_URL"]
     fn live_snackvideodl_mengambil_video() {
         // Uji live padanan.
         use crate::download::live_test::{assert_media, env_required, live_ctx};
 
-        let url = env_required("OKTZ_TEST_SNACKVIDEO_URL");
+        let url = env_required("AKZZ_TEST_SNACKVIDEO_URL");
         let (http, ctx) = live_ctx("snackvideodl", &url, vec![url.clone()]);
-        let reply = (oktz_plugin_api::find("snackvideodl").unwrap().handler)(ctx);
+        let reply = (akzz_plugin_api::find("snackvideodl").unwrap().handler)(ctx);
         assert_media(&reply, &["video"], &http);
     }
 }

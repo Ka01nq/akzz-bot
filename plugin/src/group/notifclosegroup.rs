@@ -3,7 +3,7 @@
 //! `Keterbatasan:` `m.isAdmin` tidak ada di `Ctx`; guard memakainya
 //! `ctx.roster.is_admin(sender)`, roster grup untuk pesan yang sama.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 
 use serde_json::Value;
 
@@ -88,8 +88,8 @@ pub fn notifclosegroup(ctx: Ctx) -> Reply {
 mod tests {
     use super::*;
 
-    use oktz_plugin_api::Participant;
-    use oktz_plugin_api::registry::GroupRoster;
+    use akzz_plugin_api::Participant;
+    use akzz_plugin_api::registry::GroupRoster;
 
     const SENDER: &str = "628111@s.whatsapp.net";
 
@@ -118,7 +118,7 @@ mod tests {
         let mut ctx = ctx_with_roster(false, true);
         ctx.group_data = group;
         ctx.args = arg.into_iter().map(String::from).collect();
-        (oktz_plugin_api::find("notifclosegroup").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("notifclosegroup").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -138,7 +138,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("notifclosegroup").unwrap();
+        let p = akzz_plugin_api::find("notifclosegroup").unwrap();
         assert_eq!(p.meta.name, "notifclosegroup");
         assert_eq!(p.meta.alias, ["notifclose"]);
         assert_eq!(p.meta.category, "group");
@@ -155,14 +155,14 @@ mod tests {
     #[test]
     fn alias_resolves() {
         assert_eq!(
-            oktz_plugin_api::find("notifclose").unwrap().meta.name,
+            akzz_plugin_api::find("notifclose").unwrap().meta.name,
             "notifclosegroup"
         );
     }
 
     #[test]
     fn a_member_who_is_neither_admin_nor_owner_is_rejected() {
-        let r = (oktz_plugin_api::find("notifclosegroup").unwrap().handler)(ctx_with_roster(
+        let r = (akzz_plugin_api::find("notifclosegroup").unwrap().handler)(ctx_with_roster(
             false, false,
         ));
         assert_eq!(text_of(&r), ADMIN_ONLY);
@@ -174,7 +174,7 @@ mod tests {
 
     #[test]
     fn the_owner_flag_alone_passes_the_guard() {
-        let r = (oktz_plugin_api::find("notifclosegroup").unwrap().handler)(ctx_with_roster(
+        let r = (akzz_plugin_api::find("notifclosegroup").unwrap().handler)(ctx_with_roster(
             false, true,
         ));
         assert_ne!(text_of(&r), ADMIN_ONLY);
@@ -182,7 +182,7 @@ mod tests {
 
     #[test]
     fn the_roster_admin_flag_alone_passes_the_guard() {
-        let r = (oktz_plugin_api::find("notifclosegroup").unwrap().handler)(ctx_with_roster(
+        let r = (akzz_plugin_api::find("notifclosegroup").unwrap().handler)(ctx_with_roster(
             true, false,
         ));
         assert_ne!(text_of(&r), ADMIN_ONLY);

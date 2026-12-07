@@ -1,6 +1,6 @@
 //! Baca `users[sender].exp`.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 use crate::common::{int_field, user_target};
 
@@ -78,8 +78,8 @@ mod tests {
     /// `find` mengembalikan siapa pun yang terdaftar lebih dulu
     /// `distributed_slice`. Cari lewat `meta.name` supaya test ini selalu
     /// menguji plugin yang namanya `exp`.
-    fn plugin() -> &'static oktz_plugin_api::registry::PluginEntry {
-        oktz_plugin_api::all_plugins()
+    fn plugin() -> &'static akzz_plugin_api::registry::PluginEntry {
+        akzz_plugin_api::all_plugins()
             .iter()
             .copied()
             .find(|e| e.meta.name == "exp")
@@ -118,7 +118,7 @@ mod tests {
     #[test]
     fn aliases_resolve() {
         for a in ["cekexp", "myexp", "xp"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "exp");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "exp");
         }
     }
 

@@ -9,7 +9,7 @@
 //! `Sequence` lewat loop, bukan `render_reply`, jadi reaksi ✅/☢ pada jalur multi-pesan
 //! tidak ikut (pola yang sama dipakai `download/tiktokdl2.rs`).
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 const API: &str = "https://api.neoxr.eu/api/linesticker";
 
@@ -177,7 +177,7 @@ pub fn linesticker(ctx: Ctx) -> Reply {
             continue;
         }
         terkirim += 1;
-        balasan.push(Reply::sticker(oktz_plugin_api::MediaSource::bytes(buf)));
+        balasan.push(Reply::sticker(akzz_plugin_api::MediaSource::bytes(buf)));
     }
 
     // Hasil pengiriman.
@@ -199,7 +199,7 @@ mod tests {
 
     #[test]
     fn meta_dan_alias() {
-        let p = oktz_plugin_api::find("linesticker").unwrap();
+        let p = akzz_plugin_api::find("linesticker").unwrap();
         assert_eq!(p.meta.name, "linesticker");
         assert_eq!(p.meta.alias, ["linepack", "line"]);
         assert_eq!(p.meta.category, "sticker");
@@ -311,20 +311,20 @@ mod tests {
         seen: std::sync::Mutex<Vec<String>>,
     }
 
-    impl oktz_plugin_api::HttpGet for Stub {
+    impl akzz_plugin_api::HttpGet for Stub {
         fn get(
             &self,
             url: &str,
-        ) -> Result<oktz_plugin_api::HttpResponse, oktz_plugin_api::HttpError> {
+        ) -> Result<akzz_plugin_api::HttpResponse, akzz_plugin_api::HttpError> {
             self.seen.lock().unwrap().push(url.to_string());
             let body = if url.contains("neoxr") {
                 self.body.clone().into_bytes()
             } else {
                 b"PNG".to_vec()
             };
-            Ok(oktz_plugin_api::HttpResponse {
+            Ok(akzz_plugin_api::HttpResponse {
                 status: 200,
-                body: oktz_plugin_api::HttpBody::Bytes {
+                body: akzz_plugin_api::HttpBody::Bytes {
                     data: std::sync::Arc::from(body),
                     mimetype: None,
                 },
@@ -335,21 +335,21 @@ mod tests {
             &self,
             _: &str,
             _: &serde_json::Value,
-        ) -> Result<oktz_plugin_api::HttpResponse, oktz_plugin_api::HttpError> {
+        ) -> Result<akzz_plugin_api::HttpResponse, akzz_plugin_api::HttpError> {
             unimplemented!("cuma GET")
         }
         fn post_form(
             &self,
             _: &str,
             _: &str,
-        ) -> Result<oktz_plugin_api::HttpResponse, oktz_plugin_api::HttpError> {
+        ) -> Result<akzz_plugin_api::HttpResponse, akzz_plugin_api::HttpError> {
             unimplemented!("cuma GET")
         }
         fn post_multipart(
             &self,
             _: &str,
-            _: &[(&str, oktz_plugin_api::HttpBody)],
-        ) -> Result<oktz_plugin_api::HttpResponse, oktz_plugin_api::HttpError> {
+            _: &[(&str, akzz_plugin_api::HttpBody)],
+        ) -> Result<akzz_plugin_api::HttpResponse, akzz_plugin_api::HttpError> {
             unimplemented!("cuma GET")
         }
     }
@@ -361,12 +361,12 @@ mod tests {
             args: vec!["https://store.line.me/x".into()],
             sender: "628111@s.whatsapp.net".into(),
             chat: "628111@s.whatsapp.net".into(),
-            config: std::sync::Arc::new(oktz_plugin_api::config::Runtime {
-                api_keys: oktz_plugin_api::config::ApiKeys {
+            config: std::sync::Arc::new(akzz_plugin_api::config::Runtime {
+                api_keys: akzz_plugin_api::config::ApiKeys {
                     neoxr: "KUNCI".into(),
-                    ..oktz_plugin_api::config::ApiKeys::default()
+                    ..akzz_plugin_api::config::ApiKeys::default()
                 },
-                ..oktz_plugin_api::config::Runtime::default()
+                ..akzz_plugin_api::config::Runtime::default()
             }),
             http: std::sync::Arc::new(Stub {
                 body: body.to_string(),

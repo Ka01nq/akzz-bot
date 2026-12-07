@@ -8,7 +8,7 @@
 //! sumber yang dibaca `config.isBanned` adalah `db.setting('bannedUsers')`,
 //! jadi mutasi setting sudah cukup.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 use serde_json::Value;
 
 pub(crate) const NO_TARGET: &str = "✅ *ᴜɴʃᴀɴ ᴅsᴇʀ*\n\n> Masukkan nomor atau tag user";
@@ -127,7 +127,7 @@ pub fn unban(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{QuotedKind, QuotedMessage};
+    use akzz_plugin_api::{QuotedKind, QuotedMessage};
 
     fn run(args: &str, mentioned: &[&str], quoted_from: Option<&str>, settings: Value) -> Reply {
         let ctx = Ctx {
@@ -152,7 +152,7 @@ mod tests {
             settings,
             ..Default::default()
         };
-        (oktz_plugin_api::find("unban").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("unban").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -179,7 +179,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("unban").unwrap();
+        let p = akzz_plugin_api::find("unban").unwrap();
         assert_eq!(p.meta.name, "unban");
         assert_eq!(p.meta.alias, ["delban", "unblock"]);
         assert_eq!(p.meta.category, "owner");
@@ -196,9 +196,9 @@ mod tests {
     fn every_alias_resolves_to_this_plugin() {
         // `unblock` juga nama; nama didahulukan
         // , jadi alias `unblock` bukan milik unban.
-        assert_eq!(oktz_plugin_api::find("delban").unwrap().meta.name, "unban");
+        assert_eq!(akzz_plugin_api::find("delban").unwrap().meta.name, "unban");
         assert_eq!(
-            oktz_plugin_api::find("unblock").unwrap().meta.name,
+            akzz_plugin_api::find("unblock").unwrap().meta.name,
             "unblock"
         );
     }
@@ -283,7 +283,7 @@ mod tests {
             chat: "628111@s.whatsapp.net".into(),
             ..Default::default()
         };
-        let r = (oktz_plugin_api::find("unban").unwrap().handler)(ctx);
+        let r = (akzz_plugin_api::find("unban").unwrap().handler)(ctx);
         assert!(text_of(&r).contains("`Contoh: !unban 6281234567890`"));
         assert!(r.mutations().is_empty());
     }

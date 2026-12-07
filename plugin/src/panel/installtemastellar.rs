@@ -3,7 +3,7 @@
 //! `Keterbatasan:` guard + validasi dipindah; tiga `execSSH` (deps, `flavor.sh`, build
 //! assets) butuh klien SSH yang tidak ada di `Ctx`.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 use crate::panel::installtemabilling::{BAD_FORMAT, parse_input, ssh_unavailable};
 
@@ -42,7 +42,7 @@ pub fn installtemastellar(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::find;
+    use akzz_plugin_api::find;
 
     const SENDER: &str = "628111@s.whatsapp.net";
 

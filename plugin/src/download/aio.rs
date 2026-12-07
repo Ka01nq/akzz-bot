@@ -1,6 +1,6 @@
-//! All-in-one downloader lewat `oktz_scraper::aio`.
+//! All-in-one downloader lewat `akzz_scraper::aio`.
 
-use oktz_plugin_api::{Ctx, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, MediaSource, Reply, plugin};
 use serde_json::Value;
 
 pub(crate) fn help(prefix: &str) -> String {
@@ -38,7 +38,7 @@ pub fn aio(ctx: Ctx) -> Reply {
         return Reply::text(INVALID_URL);
     }
 
-    let hasil = oktz_scraper::aio::aiodl(&*ctx.http, url);
+    let hasil = akzz_scraper::aio::aiodl(&*ctx.http, url);
     let Ok(result) = hasil else {
         return Reply::text(crate::common::error_template(&ctx)).with_reaction("☢");
     };
@@ -80,7 +80,7 @@ pub fn aio(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
     use std::sync::{Arc, Mutex};
 
     #[derive(Debug)]
@@ -110,7 +110,7 @@ mod tests {
             let text = self
                 .result
                 .clone()
-                .map_err(|()| oktz_plugin_api::HttpError {
+                .map_err(|()| akzz_plugin_api::HttpError {
                     message: "offline".into(),
                 })?;
             Ok(HttpResponse {

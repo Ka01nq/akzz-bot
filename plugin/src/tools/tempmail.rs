@@ -1,12 +1,12 @@
 //! Buat email sementara & cek inbox.
 //!
 //! `Keterbatasan:` `TempMailCreate()` / `TempMailInbox()` dipanggil lewat crate
-//! `oktz_scraper::tempmail` (bukan menyalin logika scraper). Simpan email ke store user
+//! `akzz_scraper::tempmail` (bukan menyalin logika scraper). Simpan email ke store user
 //! lewat `Mutation::SetUser`. `m.react("🕕")` / `✅` / `❌` / `☢` / `📭` — satu reaksi saja
 //! yang dibawa (`✅` atau error).
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
-use oktz_scraper::tempmail::{temp_mail_create, temp_mail_inbox};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_scraper::tempmail::{temp_mail_create, temp_mail_inbox};
 use serde_json::{Value, json};
 
 #[plugin(
@@ -173,7 +173,7 @@ pub fn tempmail(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpCall, HttpError, HttpGet, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpCall, HttpError, HttpGet, HttpResponse};
     use std::sync::{Arc, Mutex};
 
     #[derive(Debug, Default)]
@@ -277,7 +277,7 @@ mod tests {
 
     #[test]
     fn registers_with_js_plugin_config() {
-        let p = oktz_plugin_api::find("tempmail").unwrap();
+        let p = akzz_plugin_api::find("tempmail").unwrap();
         assert_eq!(p.meta.name, "tempmail");
         assert_eq!(p.meta.alias, ["tmpmail", "tmp", "trashmail"]);
         assert_eq!(p.meta.category, "tools");

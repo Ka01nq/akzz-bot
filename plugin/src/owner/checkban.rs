@@ -6,7 +6,7 @@
 //! `config.isBanned()`; di sini hanya sumber `db.setting('bannedUsers')` yang dibaca,
 //! karena itu satu-satunya yang benar-benar persisten.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 use crate::common::joined_strings;
 
@@ -100,7 +100,7 @@ mod tests {
             settings,
             ..Default::default()
         };
-        (oktz_plugin_api::find("checkban").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("checkban").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -109,7 +109,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("checkban").unwrap();
+        let p = akzz_plugin_api::find("checkban").unwrap();
         assert_eq!(p.meta.name, "checkban");
         assert!(p.meta.alias.is_empty());
         assert_eq!(p.meta.category, "owner");

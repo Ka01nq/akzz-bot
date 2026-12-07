@@ -1,6 +1,6 @@
 //! Mulai ulang scheduler tertentu atau semua.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 
 /// Nama scheduler yang dikenal dan label tampilnya.
 const SCHEDULER: [(&str, &str); 5] = [
@@ -167,7 +167,7 @@ mod tests {
 
     #[test]
     fn meta_dan_alias_sama_dengan_js() {
-        let p = oktz_plugin_api::find("startschedule").unwrap();
+        let p = akzz_plugin_api::find("startschedule").unwrap();
         assert_eq!(p.meta.name, "startschedule");
         assert_eq!(
             p.meta.alias,

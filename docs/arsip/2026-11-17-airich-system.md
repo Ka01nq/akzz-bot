@@ -4,9 +4,9 @@
 
 **Goal:** Isi kartu AIRich dari `.ai`, `.ytplay`, `.play2` sama dengan ourin-md (`extractIE`, tokenizer kode ber-highlight, `markdown_cells`) tanpa mengubah amplop wire yang sudah terbukti render; `.play2` berhenti mengirim stanza edit.
 
-**Architecture:** Modul baru `oktz_plugin_api::airich` memegang port murni `extractIE` + `tokenizer` + builder `RichAi` (`teks`/`kode`/`tabel`/`section`). Model `AiSubMessage` jadi enum 3 varian; `oktz-wa::rich` memetakan varian ke proto. Pipeline memakai flag `RichAi::kirim_edit` untuk memutuskan stanza `protocolMessage type=14`.
+**Architecture:** Modul baru `akzz_plugin_api::airich` memegang port murni `extractIE` + `tokenizer` + builder `RichAi` (`teks`/`kode`/`tabel`/`section`). Model `AiSubMessage` jadi enum 3 varian; `akzz-wa::rich` memetakan varian ke proto. Pipeline memakai flag `RichAi::kirim_edit` untuk memutuskan stanza `protocolMessage type=14`.
 
-**Tech Stack:** Rust workspace (`oktz-plugin-api`, `oktz-wa`, `oktz-plugins`), `serde_json` (`preserve_order` sudah aktif), `whatsapp-rust 0.7.0` / `waproto 0.7.0` (buffa codegen).
+**Tech Stack:** Rust workspace (`akzz-plugin-api`, `akzz-wa`, `akzz-plugins`), `serde_json` (`preserve_order` sudah aktif), `whatsapp-rust 0.7.0` / `waproto 0.7.0` (buffa codegen).
 
 **Spec:** `docs/superpowers/specs/2026-11-17-airich-system-design.md`
 
@@ -38,8 +38,8 @@
 ### Task 1: `extract_ie` — port `builder.js:40-212`
 
 **Files:**
-- Create: `lib/oktz-plugin-api/airich.rs`
-- Modify: `lib/oktz-plugin-api/lib.rs` (tambah `pub mod airich;` + re-export setelah blok `rich`)
+- Create: `lib/akzz-plugin-api/airich.rs`
+- Modify: `lib/akzz-plugin-api/lib.rs` (tambah `pub mod airich;` + re-export setelah blok `rich`)
 
 **Interfaces (dipakai Task 2–5):**
 
@@ -86,7 +86,7 @@ pub fn extract_ie(teks: &str, flag: &Flag) -> HasilEkstrak
 
   Tambahan yang wajib ada: dua link berurutan → `HYPERLINK_0` + `HYPERLINK_1` (indeks urut), dan `[]()`, `[` tanpa penutup → teks utuh tanpa entity.
 
-- [ ] **Step 2:** `cargo test -p oktz-plugin-api --lib airich` → FAIL (fungsi belum ada).
+- [ ] **Step 2:** `cargo test -p akzz-plugin-api --lib airich` → FAIL (fungsi belum ada).
 
 - [ ] **Step 3: Implementasi** — port literal, indeks per `char` (`Vec<char>`):
 
@@ -114,14 +114,14 @@ pub fn extract_ie(teks: &str, flag: &Flag) -> HasilEkstrak
 
     Nilai = `parse::<f64>()` sukses & `!= 0.0` & finite, kalau tidak pakai default (`100`, `100`, `83.333333333333`, `15`).
 
-- [ ] **Step 4:** `cargo test -p oktz-plugin-api --lib airich` → PASS.
+- [ ] **Step 4:** `cargo test -p akzz-plugin-api --lib airich` → PASS.
 - [ ] **Step 5:** Commit `feat(plugin-api): port extractIE (inline entity link/sitasi/LaTeX)`.
 
 ### Task 2: `tokenize_kode` — port `builder.js:1540-2203`
 
 **Files:**
-- Modify: `lib/oktz-plugin-api/airich.rs`
-- Modify: `lib/oktz-plugin-api/lib.rs` (re-export `Highlight`, `KodeToken`, `tokenize_kode`)
+- Modify: `lib/akzz-plugin-api/airich.rs`
+- Modify: `lib/akzz-plugin-api/lib.rs` (re-export `Highlight`, `KodeToken`, `tokenize_kode`)
 
 **Interfaces (dipakai Task 3–5):**
 
@@ -151,7 +151,7 @@ pub fn tokenize_kode(kode: &str, bahasa: &str) -> Vec<KodeToken>
   - `("a() color: x", "CSS")` → `[("a",Method),("() color: x",Default)]`; versi `"css"` → `[("a",Method),("() ",Default),("color",Keyword),(": x",Default)]` (cabang css pakai `lang` mentah, bukan lowercase).
   - Gabung token: `("a  b", "javascript")` → satu token `("a  b", Default)`.
 
-- [ ] **Step 2:** `cargo test -p oktz-plugin-api --lib airich` → FAIL.
+- [ ] **Step 2:** `cargo test -p akzz-plugin-api --lib airich` → FAIL.
 
 - [ ] **Step 3: Implementasi**:
 
@@ -164,15 +164,15 @@ pub fn tokenize_kode(kode: &str, bahasa: &str) -> Vec<KodeToken>
   - `push` menggabungkan token bila `jenis` sama dengan token terakhir.
   - Indeks per `char` (bukan byte); aman karena semua predikat ASCII.
 
-- [ ] **Step 4:** `cargo test -p oktz-plugin-api --lib airich` → PASS.
+- [ ] **Step 4:** `cargo test -p akzz-plugin-api --lib airich` → PASS.
 - [ ] **Step 5:** Commit `feat(plugin-api): port tokenizer kode AIRich (highlight per token)`.
 
 ### Task 3: Model + builder `RichAi`
 
 **Files:**
-- Modify: `lib/oktz-plugin-api/rich.rs`
-- Modify: `lib/oktz-plugin-api/airich.rs` (`impl RichAi`)
-- Modify: `lib/oktz-plugin-api/lib.rs`
+- Modify: `lib/akzz-plugin-api/rich.rs`
+- Modify: `lib/akzz-plugin-api/airich.rs` (`impl RichAi`)
+- Modify: `lib/akzz-plugin-api/lib.rs`
 
 **Interfaces (dipakai Task 4–6):**
 
@@ -219,7 +219,7 @@ impl RichAi {
   submessage tabel: {"items":["Nama","Link"],"isHeading":true} lalu {"items":["Vue","[Vue](https://vuejs.org)"]} + {"items":["React","https://react.dev"]}
   ```
 
-- [ ] **Step 2:** `cargo test -p oktz-plugin-api --lib` → FAIL (tipe lama).
+- [ ] **Step 2:** `cargo test -p akzz-plugin-api --lib` → FAIL (tipe lama).
 
 - [ ] **Step 3: Implementasi**:
 
@@ -232,13 +232,13 @@ impl RichAi {
   - Builder `section`: push apa adanya.
   - Kunci JSON yang butuh urutan tertentu dibangun dengan `serde_json::Map` (bukan `json!` bertingkat) supaya `is_header` → `cells` → `markdown_cells` pasti urut.
 
-- [ ] **Step 4:** `cargo test -p oktz-plugin-api --lib` → PASS.
+- [ ] **Step 4:** `cargo test -p akzz-plugin-api --lib` → PASS.
 - [ ] **Step 5:** Commit `feat(plugin-api): AiSubMessage enum + builder teks/kode/tabel AIRich`.
 
 ### Task 4: Wire kode + disclaimer + escape UTF-16
 
 **Files:**
-- Modify: `lib/oktz-wa/rich.rs`
+- Modify: `lib/akzz-wa/rich.rs`
 
 **Interfaces:**
 - Consumes: `AiSubMessage::{Teks,Tabel,Kode}`, `Highlight`, `RichAi::disclaimer: String`.
@@ -251,7 +251,7 @@ impl RichAi {
   - Emoji: `RichAi { sections: vec![json!({"text":"🚀"})], .. }` → `unified_data` berisi ASCII `\ud83d\ude80` (cari substring), dan `serde_json::from_slice::<Value>(&unified_data)` berhasil dengan nilai `"🚀"`.
   - Nama fungsi di test lama: `escape_ascii_7f` diganti `stringify_escaped` (langsung unit-test: `stringify_escaped("a\u{7f}b🚀") == "a\\u007fb\\ud83d\\ude80"`).
 
-- [ ] **Step 2:** `cargo test -p oktz-wa --lib rich` → FAIL.
+- [ ] **Step 2:** `cargo test -p akzz-wa --lib rich` → FAIL.
 
 - [ ] **Step 3: Implementasi**:
 
@@ -261,7 +261,7 @@ impl RichAi {
   - `escape_ascii_7f` → `stringify_escaped`: iterasi `char`; `c as u32 > 0xffff` → `encode_utf16` lalu escape **tiap** unit (`\u{:04x}`); `0x7f..=0xffff` → satu escape; selain itu push char. Doc: `builder.js`/ruby-baileys `stringifyEscaped` (`MessageBuilder/index.js:561`) — `JSON.stringify` lalu replace per **UTF-16 code unit**; `char`-based membuat `\u1f680` yang bukan JSON valid.
   - Perbarui test lama `ai_rich_disclaimer_lands_in_bot_metadata` dan `play2_send_music_player_contract_is_not_airich` (`disclaimer: String::new()` / `"Syarat pakai".into()`), plus semua literal `AiSubMessage` di test ini.
 
-- [ ] **Step 4:** `cargo test -p oktz-wa --lib rich` → PASS.
+- [ ] **Step 4:** `cargo test -p akzz-wa --lib rich` → PASS.
 - [ ] **Step 5:** Commit `feat(wa): submessage kode AIRich + escape UTF-16 + disclaimer selalu ditulis`.
 
 ### Task 5: `.ai` pakai builder (end-to-end oracle)
@@ -295,7 +295,7 @@ impl RichAi {
 
     `serde_json::to_string(&rich.sections)` harus sama persis dengan `sections` di **Lampiran A** (satu baris). Tambahan assert submessage: teks pertama memuat `{{NIXEL_HYPERLINK_0}}`, tabel 3 baris dengan `heading`, kode `bahasa == "js"` + 8 blok, teks terakhir `"Penutup."`.
 
-- [ ] **Step 2:** `cargo test -p oktz-plugins --lib ai:` → FAIL.
+- [ ] **Step 2:** `cargo test -p akzz-plugins --lib ai:` → FAIL.
 
 - [ ] **Step 3: Implementasi**:
 
@@ -305,7 +305,7 @@ impl RichAi {
   - Header modul: buang dua paragraf `ponytail:` (tokenizer & extractIE sudah diport).
   - `src/main.rs`: varian `richai` pakai `AiSubMessage::Teks` / `AiSubMessage::Tabel`.
 
-- [ ] **Step 4:** `cargo test -p oktz-plugins --lib ai:` → PASS.
+- [ ] **Step 4:** `cargo test -p akzz-plugins --lib ai:` → PASS.
 - [ ] **Step 5:** Commit `feat(ai): pakai builder AIRich (entity, highlight kode, markdown_cells)`.
 
 ### Task 6: `.play2` tanpa edit, `.ytplay` dengan edit
@@ -313,7 +313,7 @@ impl RichAi {
 **Files:**
 - Modify: `plugin/src/search/play2.rs`
 - Modify: `plugin/src/search/ytplay.rs`
-- Modify: `lib/oktz-wa/pipeline.rs`
+- Modify: `lib/akzz-wa/pipeline.rs`
 
 **Interfaces:**
 - Consumes: `RichAi::kirim_edit`.
@@ -345,7 +345,7 @@ impl RichAi {
 
   Nama test berbeda; `entry_named`/`pipeline_for`/`inbound_n` sudah ada di modul yang sama.
 
-- [ ] **Step 2:** `cargo test -p oktz-wa --lib pipeline` → FAIL (test play2 dapat 2 kiriman).
+- [ ] **Step 2:** `cargo test -p akzz-wa --lib pipeline` → FAIL (test play2 dapat 2 kiriman).
 
 - [ ] **Step 3: Implementasi**:
 
@@ -353,7 +353,7 @@ impl RichAi {
   - `ytplay.rs`: `kirim_edit: true` di literal `RichAi`.
   - `play2.rs`: `disclaimer: String::new()`, `kirim_edit: false` (atau biarkan default; tulis eksplisit karena kontrak), komentar diperbarui.
 
-- [ ] **Step 4:** `cargo test -p oktz-wa --lib pipeline` + `cargo test -p oktz-plugins --lib search::` → PASS.
+- [ ] **Step 4:** `cargo test -p akzz-wa --lib pipeline` + `cargo test -p akzz-plugins --lib search::` → PASS.
 - [ ] **Step 5:** Commit `fix(wa): stanza edit AIRich hanya untuk RichAi.kirim_edit (play2 tidak)`.
 
 ### Task 7: Verifikasi penuh
@@ -362,7 +362,7 @@ impl RichAi {
 - [ ] **Step 2:** `cargo test --release` → semua hijau (`--test live_route` butuh jaringan; kalau offline, catat test yang di-skip, jangan dihapus).
 - [ ] **Step 3:** `cargo clippy --release --all-targets` → tanpa warning baru.
 - [ ] **Step 4:** `python scripts/paritas-audit.py` → tidak menambah temuan baru. Catatan: `docs/rust-rewrite/STUBS.md` masih memuat dua entri `ponytail:` `ai.rs` yang sudah dihapus dan tidak ada skrip generator di repo — biarkan (di luar scope), jangan mengarang angka baru.
-- [ ] **Step 5:** Cek cepat `./target/release/oktz plugins | head` (registry tidak kosong — `all_plugins()` > 0).
+- [ ] **Step 5:** Cek cepat `./target/release/akzz-bot plugins | head` (registry tidak kosong — `all_plugins()` > 0).
 - [ ] **Step 6:** Commit `chore(airich): verifikasi build/test/clippy` bila ada sisa perubahan (mis. doc), lalu laporkan hasil nyata (angka test, bukan klaim).
 
 ---

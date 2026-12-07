@@ -4,7 +4,7 @@
 //! `Reply` tidak punya field context, jadi yang hilang hanya metadata itu. Teks balasannya
 //! utuh.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 
 use crate::common::js_truthy_value;
 
@@ -102,7 +102,7 @@ mod tests {
             settings,
             ..Default::default()
         };
-        (oktz_plugin_api::find("autotyping").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("autotyping").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -122,7 +122,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("autotyping").unwrap();
+        let p = akzz_plugin_api::find("autotyping").unwrap();
         assert_eq!(p.meta.name, "autotyping");
         assert_eq!(p.meta.alias, ["typing", "autoketik"]);
         assert_eq!(p.meta.category, "owner");
@@ -143,7 +143,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["typing", "autoketik"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "autotyping");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "autotyping");
         }
     }
 

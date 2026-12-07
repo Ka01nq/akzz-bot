@@ -5,7 +5,7 @@
 //! dipegang adalah yang terakhir (`✅`), dan kedua pesan jadi satu `Sequence` (audio dulu,
 //! image dengan caption diikuti). `example` diisi persis `pluginConfig` versi awal.
 
-use oktz_plugin_api::{Ctx, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, MediaSource, Reply, plugin};
 use serde_json::Value;
 
 /// Endpoint `https://api.nexray.eu.cc/ai/suno?prompt=...`.
@@ -106,7 +106,7 @@ pub fn musicmaker(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
     use std::sync::{Arc, Mutex};
 
     const ME: &str = "628111@s.whatsapp.net";
@@ -144,7 +144,7 @@ mod tests {
                     },
                     headers: Vec::new(),
                 }),
-                None => Err(oktz_plugin_api::HttpError {
+                None => Err(akzz_plugin_api::HttpError {
                     message: "offline".into(),
                 }),
             }
@@ -158,7 +158,7 @@ mod tests {
         fn post_multipart(
             &self,
             _: &str,
-            _: &[(&str, oktz_plugin_api::HttpBody)],
+            _: &[(&str, akzz_plugin_api::HttpBody)],
         ) -> Result<HttpResponse, HttpError> {
             unimplemented!("cuma GET")
         }
@@ -312,7 +312,7 @@ mod tests {
             fn post_multipart(
                 &self,
                 _: &str,
-                _: &[(&str, oktz_plugin_api::HttpBody)],
+                _: &[(&str, akzz_plugin_api::HttpBody)],
             ) -> Result<HttpResponse, HttpError> {
                 unimplemented!()
             }

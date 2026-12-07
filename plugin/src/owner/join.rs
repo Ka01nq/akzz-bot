@@ -1,6 +1,6 @@
 //! Bot join ke grup lewat link invite.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 use serde_json::Value;
 
 const MAX_JOIN: usize = 2;
@@ -257,12 +257,12 @@ mod tests {
             chat: "628111@s.whatsapp.net".into(),
             text: text.into(),
             args: text.split_whitespace().map(str::to_string).collect(),
-            quoted: quoted.map(|t| oktz_plugin_api::QuotedMessage {
+            quoted: quoted.map(|t| akzz_plugin_api::QuotedMessage {
                 id: "q1".into(),
                 sender: "628999@s.whatsapp.net".into(),
                 chat: "628111@s.whatsapp.net".into(),
                 text: t.into(),
-                kind: oktz_plugin_api::QuotedKind::Text,
+                kind: akzz_plugin_api::QuotedKind::Text,
                 mimetype: None,
                 file_name: None,
                 from_me: false,
@@ -282,7 +282,7 @@ mod tests {
 
     #[test]
     fn meta_dan_alias_sama_dengan_js() {
-        let p = oktz_plugin_api::find("join").unwrap();
+        let p = akzz_plugin_api::find("join").unwrap();
         assert_eq!(p.meta.name, "join");
         assert_eq!(p.meta.alias, ["joingrup", "joingroup", "gabung"]);
         assert_eq!(p.meta.category, "owner");

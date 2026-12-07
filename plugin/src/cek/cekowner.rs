@@ -1,6 +1,6 @@
 //! Role owner/partner/premium + ringkasan store.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 use crate::common::{akses_aktif, akses_entries, akses_id, id_dari_target, joined_strings, now_ms};
 
@@ -172,15 +172,15 @@ pub fn cekowner(ctx: Ctx) -> Reply {
 mod tests {
     use super::*;
     use crate::common::{date_long, now_ms};
-    use oktz_plugin_api::QuotedKind;
-    use oktz_plugin_api::QuotedMessage;
+    use akzz_plugin_api::QuotedKind;
+    use akzz_plugin_api::QuotedMessage;
     use serde_json::Value;
     use std::sync::Arc;
 
     const ME: &str = "628111@s.whatsapp.net";
 
     fn run(ctx: Ctx) -> Reply {
-        (oktz_plugin_api::find("cekowner").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("cekowner").unwrap().handler)(ctx)
     }
 
     fn base() -> Ctx {
@@ -202,7 +202,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("cekowner").unwrap();
+        let p = akzz_plugin_api::find("cekowner").unwrap();
         assert_eq!(p.meta.name, "cekowner");
         assert_eq!(p.meta.alias, ["ownerinfo"]);
         assert_eq!(p.meta.category, "cek");
@@ -220,7 +220,7 @@ mod tests {
     fn every_alias_resolves_to_this_plugin() {
         for key in ["cekowner", "ownerinfo"] {
             assert_eq!(
-                oktz_plugin_api::find(key).map(|p| p.meta.name.as_str()),
+                akzz_plugin_api::find(key).map(|p| p.meta.name.as_str()),
                 Some("cekowner"),
                 "key {key} salah resolve"
             );
@@ -305,8 +305,8 @@ mod tests {
     #[test]
     fn cekowner_mengenali_owner_dari_config_db_dan_setting() {
         let mut ctx = base();
-        ctx.config = Arc::new(oktz_core::config::Runtime {
-            owner: oktz_core::config::Owner {
+        ctx.config = Arc::new(akzz_core::config::Runtime {
+            owner: akzz_core::config::Owner {
                 number: vec!["628111".into()],
                 ..Default::default()
             },

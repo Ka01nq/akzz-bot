@@ -1,6 +1,6 @@
 //! Video bocil, khusus premium/owner.
 
-use oktz_plugin_api::{Ctx, HttpGet, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, HttpGet, MediaSource, Reply, plugin};
 use serde_json::Value;
 
 const PATH: &str = "src/tiktok/bocil.json";
@@ -22,7 +22,7 @@ pub(crate) fn pesan_premium(prefix: &str) -> String {
 
 /// `loadJsonData('bocil.json')` — item dibiarkan utuh supaya `item.url`
 /// hilang tetap jatuh ke cabang `catch` seperti di versi awal.
-fn muat_data(berkas: &dyn oktz_plugin_api::berkas::Berkas) -> Vec<Value> {
+fn muat_data(berkas: &dyn akzz_plugin_api::berkas::Berkas) -> Vec<Value> {
     let Ok(teks) = berkas.baca_teks(PATH) else {
         return Vec::new();
     };
@@ -104,7 +104,7 @@ fn ambil_video(http: &dyn HttpGet, urls: &[String]) -> Option<Vec<u8>> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{
+    use akzz_plugin_api::{
         HttpBody, HttpError, HttpResponse,
         berkas::{Berkas, BerkasPalsu},
     };
@@ -231,7 +231,7 @@ mod tests {
 
     #[test]
     fn meta_sama_dengan_js() {
-        let p = oktz_plugin_api::find("bocil").unwrap();
+        let p = akzz_plugin_api::find("bocil").unwrap();
         assert_eq!(p.meta.name, "bocil");
         assert_eq!(p.meta.alias, ["bocilvid"]);
         assert_eq!(p.meta.category, "asupan");

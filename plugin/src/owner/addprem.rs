@@ -1,8 +1,8 @@
 //! Kelola premium users (tambah / hapus / daftar).
 
 use crate::common::{akses_aktif, akses_entries, akses_id, id_dari_target, now_ms};
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
-use oktz_wa::bot::status_expired;
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_wa::bot::status_expired;
 use serde_json::Value;
 
 /// Energi default yang dipakai versi awal saat mempromosikan user ke premium
@@ -356,7 +356,7 @@ mod tests {
 
     #[test]
     fn terdaftar_dengan_meta_js() {
-        let p = oktz_plugin_api::find("addprem").unwrap();
+        let p = akzz_plugin_api::find("addprem").unwrap();
         assert_eq!(p.meta.name, "addprem");
         assert_eq!(
             p.meta.alias,
@@ -387,7 +387,7 @@ mod tests {
             "premlist",
         ] {
             assert_eq!(
-                oktz_plugin_api::find(a).unwrap().meta.name,
+                akzz_plugin_api::find(a).unwrap().meta.name,
                 "addprem",
                 "alias {a}"
             );

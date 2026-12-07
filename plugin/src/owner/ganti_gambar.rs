@@ -4,7 +4,7 @@
 //! (cover) lebih dulu, lalu `pas_di_dalam()` mengecilkan ke dalam 1280x720. Hasil gambarnya
 //! sedikit berbeda dari versi awal, teks balasannya tidak.
 
-use oktz_plugin_api::{Ctx, IncomingKind, Reply};
+use akzz_plugin_api::{Ctx, IncomingKind, Reply};
 
 /// Jenis media yang boleh diunggah plugin ini.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -124,7 +124,7 @@ pub(crate) fn jalur_aset(ctx: &Ctx, a: &Aset) -> String {
 ///
 /// Kalau gagal, buffer asli dipakai — sama seperti `catch` di versi awal.
 fn perkecil_jpeg(buffer: &[u8]) -> Vec<u8> {
-    match oktz_plugin_api::gambar::sharp(buffer) {
+    match akzz_plugin_api::gambar::sharp(buffer) {
         Ok(gambar) => gambar
             .ubah_ukuran(1280, 720)
             .pas_di_dalam()

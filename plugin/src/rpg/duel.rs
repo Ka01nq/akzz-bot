@@ -1,6 +1,6 @@
 //! Duel PvP dengan player lain.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 use serde_json::{Value, json};
 
 use crate::common::parse_int;
@@ -195,7 +195,7 @@ pub fn duel(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::Participant;
+    use akzz_plugin_api::Participant;
 
     fn ctx() -> Ctx {
         Ctx {
@@ -215,7 +215,7 @@ mod tests {
 
     #[test]
     fn meta_sama_dengan_js() {
-        let p = oktz_plugin_api::find("duel").unwrap();
+        let p = akzz_plugin_api::find("duel").unwrap();
         assert_eq!(p.meta.name, "duel");
         assert_eq!(p.meta.alias, ["pvp", "fight"]);
         assert_eq!(p.meta.category, "rpg");
@@ -228,7 +228,7 @@ mod tests {
     #[test]
     fn setiap_alias_menunjuk_ke_plugin_ini() {
         for a in ["pvp", "fight"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "duel");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "duel");
         }
     }
 

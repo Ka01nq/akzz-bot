@@ -1,6 +1,6 @@
 //! Gabung ke clan berdasarkan ID, nama, atau nama clan.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 use serde_json::Value;
 
 use crate::clan::clancreate::{
@@ -120,7 +120,7 @@ mod tests {
             settings: serde_json::json!({ crate::clan::clancreate::CLANS_KEY: clans }),
             ..Default::default()
         };
-        (oktz_plugin_api::find("clanjoin").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("clanjoin").unwrap().handler)(ctx)
     }
 
     fn clan(extra: Value) -> Value {
@@ -167,7 +167,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("clanjoin").unwrap();
+        let p = akzz_plugin_api::find("clanjoin").unwrap();
         assert_eq!(p.meta.name, "clanjoin");
         assert_eq!(p.meta.alias, ["joinclan", "guildjoin"]);
         assert_eq!(p.meta.category, "clan");
@@ -182,7 +182,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["joinclan", "guildjoin"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "clanjoin");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "clanjoin");
         }
     }
 

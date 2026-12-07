@@ -6,7 +6,7 @@
 //! reaksi `🕕`, gambar avatar di (199,112) 235x235, overlay di (0,0),
 //! encode PNG).
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 #[plugin(
     name = "facepalm",
@@ -32,7 +32,7 @@ pub fn facepalm(_ctx: Ctx) -> Reply {
 mod tests {
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("facepalm").unwrap();
+        let p = akzz_plugin_api::find("facepalm").unwrap();
         assert_eq!(p.meta.name, "facepalm");
         assert!(p.meta.alias.is_empty());
         assert_eq!(p.meta.category, "canvas");

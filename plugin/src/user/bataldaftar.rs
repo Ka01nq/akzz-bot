@@ -5,7 +5,7 @@
 //! ikut terhitung, sama seperti `replace(/[^0-9]/g,"")`). Plugin `daftar` yang menulis sesi
 //! harus memakai kunci yang sama; lihat `Keterbatasan:` di modul itu.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 const NONE: &str = "❌ Kamu tidak punya sesi pendaftaran aktif.";
 
@@ -53,7 +53,7 @@ pub fn bataldaftar(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{Ctx, SessionStore, new_session_store};
+    use akzz_plugin_api::{Ctx, SessionStore, new_session_store};
     use serde_json::Value;
 
     fn run(sessions: Value, sender: &str) -> (Reply, bool) {
@@ -69,7 +69,7 @@ mod tests {
             ..Default::default()
         };
         let left = !ctx.sessions.lock().unwrap().is_empty();
-        let r = (oktz_plugin_api::find("bataldaftar").unwrap().handler)(ctx);
+        let r = (akzz_plugin_api::find("bataldaftar").unwrap().handler)(ctx);
         (r, left)
     }
 
@@ -79,7 +79,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("bataldaftar").unwrap();
+        let p = akzz_plugin_api::find("bataldaftar").unwrap();
         assert_eq!(p.meta.name, "bataldaftar");
         assert_eq!(p.meta.alias, ["cancelreg", "canceldaftar", "regcancel"]);
         assert_eq!(p.meta.category, "user");
@@ -103,7 +103,7 @@ mod tests {
     fn all_three_aliases_resolve_back_to_this_plugin() {
         for a in ["cancelreg", "canceldaftar", "regcancel"] {
             assert_eq!(
-                oktz_plugin_api::find(a).map(|p| p.meta.name.as_str()),
+                akzz_plugin_api::find(a).map(|p| p.meta.name.as_str()),
                 Some("bataldaftar")
             );
         }
@@ -145,7 +145,7 @@ mod tests {
             ..Default::default()
         };
         assert!(ctx.session_get("628111").is_some());
-        (oktz_plugin_api::find("bataldaftar").unwrap().handler)(ctx);
+        (akzz_plugin_api::find("bataldaftar").unwrap().handler)(ctx);
         assert!(store.lock().unwrap().is_empty(), "sesi harus hilang");
     }
 
@@ -163,7 +163,7 @@ mod tests {
             sessions: store.clone(),
             ..Default::default()
         };
-        let r = (oktz_plugin_api::find("bataldaftar").unwrap().handler)(ctx);
+        let r = (akzz_plugin_api::find("bataldaftar").unwrap().handler)(ctx);
         assert_eq!(text_of(&r), NONE);
         assert!(store.lock().unwrap().contains_key("628999"));
     }
@@ -180,7 +180,7 @@ mod tests {
                 sessions: store.clone(),
                 ..Default::default()
             };
-            text_of(&(oktz_plugin_api::find("bataldaftar").unwrap().handler)(
+            text_of(&(akzz_plugin_api::find("bataldaftar").unwrap().handler)(
                 ctx,
             ))
         };
@@ -224,7 +224,7 @@ mod tests {
             ..Default::default()
         };
         assert!(
-            text_of(&(oktz_plugin_api::find("bataldaftar").unwrap().handler)(
+            text_of(&(akzz_plugin_api::find("bataldaftar").unwrap().handler)(
                 ctx
             ))
             .starts_with("✅ Sesi pendaftaran berhasil dibatalkan.")

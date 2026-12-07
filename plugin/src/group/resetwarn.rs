@@ -1,6 +1,6 @@
 //! Hapus satu kunci dari `groups[chat].warnings`.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 use serde_json::Value;
 
 /// `⚠️ *ᴄᴀʀᴀ ᴘᴀᴋᴀɪ*` — dua contoh perintah pakai prefix yang sedang hidup.
@@ -96,7 +96,7 @@ pub fn resetwarn(ctx: Ctx) -> Reply {
 mod tests {
     use super::*;
 
-    use oktz_plugin_api::QuotedMessage;
+    use akzz_plugin_api::QuotedMessage;
 
     fn run(group: Value, mentioned: &[&str], quoted: Option<&str>) -> Reply {
         let ctx = Ctx {
@@ -111,7 +111,7 @@ mod tests {
                 sender: sender.into(),
                 chat: "120363@g.us".into(),
                 text: "x".into(),
-                kind: oktz_plugin_api::QuotedKind::Text,
+                kind: akzz_plugin_api::QuotedKind::Text,
                 mimetype: None,
                 file_name: None,
                 from_me: false,
@@ -120,7 +120,7 @@ mod tests {
             group_data: group,
             ..Default::default()
         };
-        (oktz_plugin_api::find("resetwarn").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("resetwarn").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -147,7 +147,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("resetwarn").unwrap();
+        let p = akzz_plugin_api::find("resetwarn").unwrap();
         assert_eq!(p.meta.name, "resetwarn");
         assert_eq!(p.meta.alias, ["clearwarn", "hapuswarn", "delwarn"]);
         assert_eq!(p.meta.category, "group");
@@ -162,7 +162,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["clearwarn", "hapuswarn", "delwarn"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "resetwarn");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "resetwarn");
         }
     }
 

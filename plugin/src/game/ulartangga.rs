@@ -3,7 +3,7 @@
 //! `Keterbatasan:` saat state game + canvas board tersedia, implementasikan ulang dan
 //! tambahkan `pub mod ulartangga;` di `src/game/mod.rs` secara manual.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 #[plugin(
     name = "ulartangga",

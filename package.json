@@ -1,6 +1,7 @@
 {
-  "name": "oktz-rs",
+  "name": "akzz-bot",
   "version": "0.1.0",
+  "author": "FazzProject",
   "private": true,
   "type": "module",
   "main": "launcher.js",

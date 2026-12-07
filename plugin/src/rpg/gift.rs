@@ -5,7 +5,7 @@
 //! partner tidak pernah ditulis. Capacitas hilang satu-directional: item keluar dari tas
 //! pengirim tapi tidak masuk ke pasangan.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 use serde_json::Value;
 
 use crate::common::jid_number;
@@ -112,7 +112,7 @@ pub fn gift(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::registry::{GroupRoster, Participant};
+    use akzz_plugin_api::registry::{GroupRoster, Participant};
 
     fn run(user: Value, partner: Option<Value>, args: &[&str]) -> Reply {
         let ctx = Ctx {
@@ -134,7 +134,7 @@ mod tests {
             user_data: user,
             ..Default::default()
         };
-        (oktz_plugin_api::find("gift").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("gift").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -148,7 +148,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("gift").unwrap();
+        let p = akzz_plugin_api::find("gift").unwrap();
         assert_eq!(p.meta.name, "gift");
         assert_eq!(p.meta.alias, ["kasih", "hadiah"]);
         assert_eq!(p.meta.category, "rpg");
@@ -166,7 +166,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["kasih", "hadiah"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "gift");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "gift");
         }
     }
 

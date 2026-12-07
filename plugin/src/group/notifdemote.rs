@@ -1,6 +1,6 @@
 //! Toggle `groups[chat].notifDemote`.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 use crate::group::notifclosegroup::{NotifToggle, notif_toggle};
 
@@ -32,7 +32,7 @@ mod tests {
     use super::*;
 
     use crate::group::notifclosegroup::ADMIN_ONLY;
-    use oktz_plugin_api::{Mutation, Participant};
+    use akzz_plugin_api::{Mutation, Participant};
     use serde_json::Value;
 
     fn run(group: Value, arg: Option<&str>, admin: bool) -> Reply {
@@ -44,7 +44,7 @@ mod tests {
             is_group: true,
             args: arg.into_iter().map(String::from).collect(),
             group_data: group,
-            roster: oktz_plugin_api::registry::GroupRoster {
+            roster: akzz_plugin_api::registry::GroupRoster {
                 participants: vec![Participant {
                     jid: "628111@s.whatsapp.net".into(),
                     is_admin: admin,
@@ -55,7 +55,7 @@ mod tests {
             },
             ..Default::default()
         };
-        (oktz_plugin_api::find("notifdemote").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("notifdemote").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -72,7 +72,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("notifdemote").unwrap();
+        let p = akzz_plugin_api::find("notifdemote").unwrap();
         assert_eq!(p.meta.name, "notifdemote");
         assert!(p.meta.alias.is_empty(), "alias di JS kosong");
         assert_eq!(p.meta.category, "group");

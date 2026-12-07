@@ -3,7 +3,7 @@
 //! `Keterbatasan:` `setSessionTimer` butuh event loop; sesi kedaluwarsa dihapus saat dibaca
 //! berikutnya (pola `family100.rs`), bukan timer yang memanggil `endSession`.
 
-use oktz_plugin_api::{Ctx, MediaSource, Mutation, Reply};
+use akzz_plugin_api::{Ctx, MediaSource, Mutation, Reply};
 use serde_json::{Map, Value, json};
 
 use crate::common::now_ms;
@@ -28,7 +28,7 @@ fn gambar_byte(ctx: &Ctx, url: &str) -> Option<Vec<u8>> {
     if url.trim().is_empty() {
         return None;
     }
-    let call = oktz_plugin_api::HttpCall::get(url).with_timeout(15_000);
+    let call = akzz_plugin_api::HttpCall::get(url).with_timeout(15_000);
     let res = ctx.http.call(&call).ok()?;
     if !(200..300).contains(&res.status) {
         return None;
@@ -598,14 +598,14 @@ pub(crate) mod test_support {
     #[derive(Debug)]
     pub struct GambarStub;
 
-    impl oktz_plugin_api::HttpGet for GambarStub {
+    impl akzz_plugin_api::HttpGet for GambarStub {
         fn get(
             &self,
             _url: &str,
-        ) -> Result<oktz_plugin_api::HttpResponse, oktz_plugin_api::HttpError> {
-            Ok(oktz_plugin_api::HttpResponse {
+        ) -> Result<akzz_plugin_api::HttpResponse, akzz_plugin_api::HttpError> {
+            Ok(akzz_plugin_api::HttpResponse {
                 status: 200,
-                body: oktz_plugin_api::HttpBody::Bytes {
+                body: akzz_plugin_api::HttpBody::Bytes {
                     data: Arc::from(vec![7u8; 256]),
                     mimetype: Some("image/png".into()),
                 },
@@ -616,26 +616,26 @@ pub(crate) mod test_support {
             &self,
             _: &str,
             _: &serde_json::Value,
-        ) -> Result<oktz_plugin_api::HttpResponse, oktz_plugin_api::HttpError> {
+        ) -> Result<akzz_plugin_api::HttpResponse, akzz_plugin_api::HttpError> {
             unimplemented!("cuma GET")
         }
         fn post_form(
             &self,
             _: &str,
             _: &str,
-        ) -> Result<oktz_plugin_api::HttpResponse, oktz_plugin_api::HttpError> {
+        ) -> Result<akzz_plugin_api::HttpResponse, akzz_plugin_api::HttpError> {
             unimplemented!("cuma GET")
         }
         fn post_multipart(
             &self,
             _: &str,
-            _: &[(&str, oktz_plugin_api::HttpBody)],
-        ) -> Result<oktz_plugin_api::HttpResponse, oktz_plugin_api::HttpError> {
+            _: &[(&str, akzz_plugin_api::HttpBody)],
+        ) -> Result<akzz_plugin_api::HttpResponse, akzz_plugin_api::HttpError> {
             unimplemented!("cuma GET")
         }
     }
 
-    pub fn http_gambar() -> Arc<dyn oktz_plugin_api::HttpGet> {
+    pub fn http_gambar() -> Arc<dyn akzz_plugin_api::HttpGet> {
         Arc::new(GambarStub)
     }
 }
@@ -644,25 +644,25 @@ pub(crate) mod test_support {
 mod tests {
     use super::*;
     use Status::{Close, Correct, Wrong};
-    use oktz_plugin_api::berkas::Berkas as _;
+    use akzz_plugin_api::berkas::Berkas as _;
     use std::sync::Arc;
 
     #[derive(Debug)]
     struct StubHttp(Option<Vec<u8>>);
 
-    impl oktz_plugin_api::HttpGet for StubHttp {
+    impl akzz_plugin_api::HttpGet for StubHttp {
         fn get(
             &self,
             _url: &str,
-        ) -> Result<oktz_plugin_api::HttpResponse, oktz_plugin_api::HttpError> {
+        ) -> Result<akzz_plugin_api::HttpResponse, akzz_plugin_api::HttpError> {
             let Some(body) = &self.0 else {
-                return Err(oktz_plugin_api::HttpError {
+                return Err(akzz_plugin_api::HttpError {
                     message: "offline".into(),
                 });
             };
-            Ok(oktz_plugin_api::HttpResponse {
+            Ok(akzz_plugin_api::HttpResponse {
                 status: 200,
-                body: oktz_plugin_api::HttpBody::Bytes {
+                body: akzz_plugin_api::HttpBody::Bytes {
                     data: Arc::from(body.clone()),
                     mimetype: Some("image/png".into()),
                 },
@@ -673,21 +673,21 @@ mod tests {
             &self,
             _: &str,
             _: &Value,
-        ) -> Result<oktz_plugin_api::HttpResponse, oktz_plugin_api::HttpError> {
+        ) -> Result<akzz_plugin_api::HttpResponse, akzz_plugin_api::HttpError> {
             unimplemented!("cuma GET")
         }
         fn post_form(
             &self,
             _: &str,
             _: &str,
-        ) -> Result<oktz_plugin_api::HttpResponse, oktz_plugin_api::HttpError> {
+        ) -> Result<akzz_plugin_api::HttpResponse, akzz_plugin_api::HttpError> {
             unimplemented!("cuma GET")
         }
         fn post_multipart(
             &self,
             _: &str,
-            _: &[(&str, oktz_plugin_api::HttpBody)],
-        ) -> Result<oktz_plugin_api::HttpResponse, oktz_plugin_api::HttpError> {
+            _: &[(&str, akzz_plugin_api::HttpBody)],
+        ) -> Result<akzz_plugin_api::HttpResponse, akzz_plugin_api::HttpError> {
             unimplemented!("cuma GET")
         }
     }
@@ -761,13 +761,13 @@ mod tests {
         ctx.session_set(SESSIONS_KEY, Value::Object(m));
     }
 
-    fn quote_bot(chat: &str) -> oktz_plugin_api::QuotedMessage {
-        oktz_plugin_api::QuotedMessage {
+    fn quote_bot(chat: &str) -> akzz_plugin_api::QuotedMessage {
+        akzz_plugin_api::QuotedMessage {
             id: "abc".into(),
             sender: "628999@s.whatsapp.net".into(),
             chat: chat.to_string(),
             text: String::new(),
-            kind: oktz_plugin_api::QuotedKind::Text,
+            kind: akzz_plugin_api::QuotedKind::Text,
             mimetype: None,
             file_name: None,
             from_me: true,
@@ -801,7 +801,7 @@ mod tests {
 
     #[test]
     fn preview_bawa_thumbnail_dari_aset() {
-        let b = oktz_plugin_api::berkas::BerkasPalsu::baru();
+        let b = akzz_plugin_api::berkas::BerkasPalsu::baru();
         b.tulis("./assets/image/foto2.jpeg", &[1u8; 64]).unwrap();
         let ctx = Ctx {
             berkas: Arc::new(b),

@@ -4,7 +4,7 @@
 //! tidak menyimpan JID bot, jadi bot bisa ikut masuk daftar. Tambahkan `bot_jid` ke
 //! `GroupRoster` kalau ini terasa mengganggu.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 use crate::common::{jid_number, roster_jids};
 
@@ -68,8 +68,8 @@ pub fn top(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::all_plugins;
-    use oktz_plugin_api::registry::{GroupRoster, Participant};
+    use akzz_plugin_api::all_plugins;
+    use akzz_plugin_api::registry::{GroupRoster, Participant};
 
     fn roster(n: usize) -> GroupRoster {
         GroupRoster {
@@ -98,8 +98,8 @@ mod tests {
         }
     }
 
-    fn meta() -> &'static oktz_plugin_api::PluginMeta {
-        &oktz_plugin_api::find("top").unwrap().meta
+    fn meta() -> &'static akzz_plugin_api::PluginMeta {
+        &akzz_plugin_api::find("top").unwrap().meta
     }
 
     #[test]
@@ -121,13 +121,13 @@ mod tests {
     #[test]
     fn every_alias_resolves_and_nothing_collides() {
         for a in ["top5", "toplist"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "top");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "top");
         }
         // `top` bentrok di versi awal sendiri: memakai `top`
         // sebagai alias padahal sudah memakai nama itu. Karena
         // `top` di sini sebuah command (bukan alias), aturan `getPlugin` versi awal
         // (command menang) membuat `find("top")` tetap milik kita.
-        assert_eq!(oktz_plugin_api::find("top").unwrap().meta.name, "top");
+        assert_eq!(akzz_plugin_api::find("top").unwrap().meta.name, "top");
         for key in ["top5", "toplist"] {
             let owners: Vec<&str> = all_plugins()
                 .iter()

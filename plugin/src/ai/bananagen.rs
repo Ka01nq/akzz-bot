@@ -7,8 +7,8 @@
 //! Hasil dikirim sebagai `Reply::image` byte (MediaSource::bytes) + MIME hasil sniff
 //! (`unggah::mime_gambar`), tanpa quote.
 
-use oktz_plugin_api::{Ctx, MediaSource, Reply, plugin};
-use oktz_scraper::unggah::{gambar, mime_gambar};
+use akzz_plugin_api::{Ctx, MediaSource, Reply, plugin};
+use akzz_scraper::unggah::{gambar, mime_gambar};
 
 #[plugin(
     name = "bananagen",
@@ -37,14 +37,14 @@ pub fn bananagen(ctx: Ctx) -> Reply {
         );
     }
 
-    let is_image = ctx.is_media_kind(oktz_plugin_api::IncomingKind::Image)
+    let is_image = ctx.is_media_kind(akzz_plugin_api::IncomingKind::Image)
         || ctx.quoted().is_some_and(|q| q.kind.is_image());
 
     if !is_image {
         return Reply::text("🍌 *ɴᴀɴᴏ ʙᴀɴᴀɴᴀ*\n\n> Reply atau kirim gambar dengan caption");
     }
 
-    let buffer = if ctx.is_media_kind(oktz_plugin_api::IncomingKind::Image) {
+    let buffer = if ctx.is_media_kind(akzz_plugin_api::IncomingKind::Image) {
         match ctx.download_media() {
             Ok(b) => b,
             Err(_) => {
@@ -69,7 +69,7 @@ pub fn bananagen(ctx: Ctx) -> Reply {
         .with_reaction("❌");
     };
 
-    match oktz_scraper::rinn::nanobanana(ctx.http.as_ref(), &url, &prompt) {
+    match akzz_scraper::rinn::nanobanana(ctx.http.as_ref(), &url, &prompt) {
         Ok(hasil) => {
             let mime = mime_gambar(&hasil);
             Reply::image(MediaSource::bytes(hasil).with_mimetype(mime), String::new())
@@ -86,7 +86,7 @@ pub fn bananagen(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{
+    use akzz_plugin_api::{
         HttpBody, HttpError, HttpGet, HttpResponse, MediaError, MediaFetch, MediaOrigin,
     };
     use std::sync::{Arc, Mutex};
@@ -116,14 +116,14 @@ mod tests {
     }
 
     impl HttpGet for HttpStub {
-        fn call(&self, req: &oktz_plugin_api::HttpCall) -> Result<HttpResponse, HttpError> {
+        fn call(&self, req: &akzz_plugin_api::HttpCall) -> Result<HttpResponse, HttpError> {
             self.seen.lock().unwrap().push(req.url.clone());
             let mut hit = self.hit.lock().unwrap();
             let i = *hit;
             *hit += 1;
             let responses = self.responses.lock().unwrap();
             if i >= responses.len() {
-                return Err(oktz_plugin_api::HttpError {
+                return Err(akzz_plugin_api::HttpError {
                     message: "offline".into(),
                 });
             }
@@ -192,8 +192,8 @@ mod tests {
             chat: "628111@s.whatsapp.net".into(),
             command: "bananagen".into(),
             http,
-            media: media.as_ref().map(|_| oktz_plugin_api::IncomingMedia {
-                kind: oktz_plugin_api::IncomingKind::Image,
+            media: media.as_ref().map(|_| akzz_plugin_api::IncomingMedia {
+                kind: akzz_plugin_api::IncomingKind::Image,
                 mimetype: Some("image/jpeg".into()),
                 file_name: None,
                 caption: String::new(),
@@ -203,12 +203,12 @@ mod tests {
                 fail: media_fail,
             }),
             quoted: if quoted {
-                Some(oktz_plugin_api::QuotedMessage {
+                Some(akzz_plugin_api::QuotedMessage {
                     id: "q1".into(),
                     sender: "628999@s.whatsapp.net".into(),
                     chat: "628111@s.whatsapp.net".into(),
                     text: String::new(),
-                    kind: oktz_plugin_api::QuotedKind::Image,
+                    kind: akzz_plugin_api::QuotedKind::Image,
                     mimetype: None,
                     file_name: None,
                     from_me: false,
@@ -228,7 +228,7 @@ mod tests {
 
     #[test]
     fn registers_with_js_plugin_config() {
-        let p = oktz_plugin_api::find("bananagen").unwrap();
+        let p = akzz_plugin_api::find("bananagen").unwrap();
         assert_eq!(p.meta.name, "bananagen");
         assert!(p.meta.alias.is_empty());
         assert_eq!(p.meta.category, "ai");

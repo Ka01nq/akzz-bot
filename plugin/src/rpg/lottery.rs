@@ -1,6 +1,6 @@
 //! Gacha berbayar 1..10 tarikan.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 use serde_json::Value;
 
 use crate::common::int_field;
@@ -218,7 +218,7 @@ mod tests {
             user_data: user,
             ..Default::default()
         };
-        (oktz_plugin_api::find("lottery").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("lottery").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -238,7 +238,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("lottery").unwrap();
+        let p = akzz_plugin_api::find("lottery").unwrap();
         assert_eq!(p.meta.name, "lottery");
         assert_eq!(p.meta.alias, ["undian"]);
         assert_eq!(p.meta.category, "rpg");
@@ -254,7 +254,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         assert_eq!(
-            oktz_plugin_api::find("undian").unwrap().meta.name,
+            akzz_plugin_api::find("undian").unwrap().meta.name,
             "lottery"
         );
     }

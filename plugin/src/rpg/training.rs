@@ -1,6 +1,6 @@
 //! Latihan untuk meningkatkan stats.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 use serde_json::Value;
 
 use crate::rpg::jualan::{apply_exp, coalesce, or_default, roll_incl, rpg_int, rpg_map};
@@ -140,7 +140,7 @@ mod tests {
             user_data: user,
             ..Default::default()
         };
-        (oktz_plugin_api::find("training").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("training").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -157,7 +157,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("training").unwrap();
+        let p = akzz_plugin_api::find("training").unwrap();
         assert_eq!(p.meta.name, "training");
         assert_eq!(p.meta.alias, ["train", "latihan", "workout"]);
         assert_eq!(p.meta.category, "rpg");
@@ -173,7 +173,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["train", "latihan", "workout"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "training");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "training");
         }
     }
 

@@ -1,6 +1,6 @@
 //! Google Text To Speech.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 #[plugin(
     name = "tts",
@@ -57,7 +57,7 @@ mod tests {
 
     #[test]
     fn meta_sama_dengan_js() {
-        let p = oktz_plugin_api::find("tts").unwrap();
+        let p = akzz_plugin_api::find("tts").unwrap();
         assert_eq!(p.meta.name, "tts");
         assert_eq!(p.meta.alias, ["say"]);
         assert_eq!(p.meta.category, "tts");
@@ -68,7 +68,7 @@ mod tests {
 
     #[test]
     fn alias_say_menunjuk_ke_tts() {
-        assert_eq!(oktz_plugin_api::find("say").unwrap().meta.name, "tts");
+        assert_eq!(akzz_plugin_api::find("say").unwrap().meta.name, "tts");
     }
 
     #[test]

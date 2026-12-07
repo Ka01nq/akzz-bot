@@ -1,6 +1,6 @@
 //! Lookup IP lewat ipwho.is.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 use serde_json::Value;
 
 pub(crate) fn usage(prefix: &str) -> String {
@@ -111,7 +111,7 @@ pub fn ipwho(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpGet, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpGet, HttpResponse};
     use std::sync::{Arc, Mutex};
 
     #[derive(Debug, Default)]
@@ -163,7 +163,7 @@ mod tests {
         }
     }
 
-    use oktz_plugin_api::HttpError;
+    use akzz_plugin_api::HttpError;
 
     fn run(http: Arc<Stub>, text: &str) -> Reply {
         let mut args = text.split_whitespace();

@@ -1,6 +1,6 @@
 //! Aksi malam Werewolf: lindungi target.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 use crate::game::wwkill::night_action;
 
@@ -50,7 +50,7 @@ mod tests {
             games.insert("120363@g.us".into(), g);
         }
         let ctx = night_ctx(GUARD, "wwprotect", arg, games);
-        (oktz_plugin_api::find("wwprotect").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("wwprotect").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -64,7 +64,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("wwprotect").unwrap();
+        let p = akzz_plugin_api::find("wwprotect").unwrap();
         assert_eq!(p.meta.name, "wwprotect");
         assert_eq!(p.meta.alias, ["protect", "guardian", "wpr"]);
         assert_eq!(p.meta.category, "game");
@@ -80,7 +80,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["protect", "guardian", "wpr"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "wwprotect");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "wwprotect");
         }
     }
 
@@ -92,7 +92,7 @@ mod tests {
             "3",
             [("120363@g.us".to_string(), game())].into_iter().collect(),
         );
-        let r = (oktz_plugin_api::find("wwprotect").unwrap().handler)(ctx.clone());
+        let r = (akzz_plugin_api::find("wwprotect").unwrap().handler)(ctx.clone());
         let t = r.without_mutations().text_body().unwrap();
         assert!(t.contains("🛡️ *TARGET DILINDUNGI*"), "{t}");
         assert!(t.contains("Melindungi: @628999"), "{t}");

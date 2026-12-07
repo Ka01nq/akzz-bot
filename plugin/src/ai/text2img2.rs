@@ -4,7 +4,7 @@
 //! punya setter header. reacted `🕕` dilewati karena `Reply::Reaction` hanya menampung satu
 //! emoji; reaksi terakhir (`❌`/`✅`) yang ikut.
 
-use oktz_plugin_api::{Ctx, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, MediaSource, Reply, plugin};
 
 use crate::tools::phisingataubukan::encode_uri_component;
 
@@ -58,7 +58,7 @@ pub fn text2img2(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
     use serde_json::Value;
     use std::sync::{Arc, Mutex};
 
@@ -83,7 +83,7 @@ mod tests {
         }
         fn respond(&self) -> Result<HttpResponse, HttpError> {
             let Some(data) = &self.resp else {
-                return Err(oktz_plugin_api::HttpError {
+                return Err(akzz_plugin_api::HttpError {
                     message: "offline".into(),
                 });
             };
@@ -136,7 +136,7 @@ mod tests {
             http,
             ..Default::default()
         };
-        (oktz_plugin_api::find("text2img2").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("text2img2").unwrap().handler)(ctx)
     }
 
     fn body(r: &Reply) -> &str {
@@ -145,7 +145,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("text2img2").unwrap();
+        let p = akzz_plugin_api::find("text2img2").unwrap();
         assert_eq!(p.meta.name, "text2img2");
         assert_eq!(p.meta.alias, ["genimg"]);
         assert_eq!(p.meta.category, "ai");
@@ -163,7 +163,7 @@ mod tests {
     fn every_alias_resolves_to_this_plugin() {
         for k in ["text2img2", "genimg"] {
             assert_eq!(
-                oktz_plugin_api::find(k).map(|p| p.meta.name.as_str()),
+                akzz_plugin_api::find(k).map(|p| p.meta.name.as_str()),
                 Some("text2img2"),
                 "key {k} salah resolve"
             );

@@ -1,6 +1,6 @@
 //! Sakelar pesan sambutan per grup.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 use serde_json::Value;
 
 /// `config.messages.ownerOnly` — literal statis di config,
@@ -122,7 +122,7 @@ pub fn welcome(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::find;
+    use akzz_plugin_api::find;
 
     fn run(group: Value, args: &[&str], is_owner: bool) -> Reply {
         let ctx = Ctx {

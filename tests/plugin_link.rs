@@ -1,23 +1,23 @@
 //! Guard: binary harus benar-benar me-link crate plugin.
 //!
 //! `all_plugins()` mengembalikan slice yang bisa KOSONG tanpa error — kalau
-//! crate plugin tidak ter-link, `oktz boot` tetap exit 0 sambil melaporkan
+//! crate plugin tidak ter-link, `akzz-bot boot` tetap exit 0 sambil melaporkan
 //! `plugins: 0`. Ini persis kegagalan yang tidak terlihat sampai bot
 //! diam di grup. Test ini menjaganya.
 
 use std::process::Command;
 
-/// Path binary `oktz` hasil build. `CARGO_BIN_EXE_oktz` diisi cargo untuk test
+/// Path binary `akzz-bot` hasil build. `CARGO_BIN_EXE_akzz-bot` diisi cargo untuk test
 /// integrasi pada crate yang punya bin target.
 fn boot_output() -> String {
-    let exe = env!("CARGO_BIN_EXE_oktz");
+    let exe = env!("CARGO_BIN_EXE_akzz-bot");
     let out = Command::new(exe)
         .arg("boot")
         .output()
-        .expect("binary oktz harus bisa dijalankan");
+        .expect("binary akzz-bot harus bisa dijalankan");
     assert!(
         out.status.success(),
-        "oktz boot gagal: {}",
+        "akzz-bot boot gagal: {}",
         String::from_utf8_lossy(&out.stderr)
     );
     String::from_utf8_lossy(&out.stdout).to_string()
@@ -42,7 +42,7 @@ fn boot_reports_a_non_zero_plugin_count() {
     assert!(
         count > 0,
         "plugins: 0 berarti crate plugin tidak ter-link — \
-         cek `use_plugin_crates()` di oktz-bin/src/main.rs"
+         cek `use_plugin_crates()` di akzz-bin/src/main.rs"
     );
 }
 

@@ -1,6 +1,6 @@
 //! Ubah deskripsi grup.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 /// `descToSet.length > 2048`.
 pub(crate) const MAX_DESC: usize = 2048;
@@ -65,7 +65,7 @@ pub fn setdeskgc(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::find;
+    use akzz_plugin_api::find;
 
     fn run(text: &str) -> Reply {
         run_with(".", text)

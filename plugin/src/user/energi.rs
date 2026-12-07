@@ -6,7 +6,7 @@
 //! [`render`], yang menerima flag-nya sebagai argumen — begitu router expose settings,
 //! cukup teruskan nilainya.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 use serde_json::Value;
 
 use crate::common::user_target;
@@ -119,7 +119,7 @@ mod tests {
             user_data: user,
             ..Default::default()
         };
-        (oktz_plugin_api::find("energi").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("energi").unwrap().handler)(ctx)
             .text_body()
             .expect("harus ada teks")
             .to_string()
@@ -136,7 +136,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("energi").unwrap();
+        let p = akzz_plugin_api::find("energi").unwrap();
         assert_eq!(p.meta.name, "energi");
         assert_eq!(
             p.meta.alias,
@@ -153,7 +153,7 @@ mod tests {
     #[test]
     fn aliases_resolve() {
         for a in ["cekenergi", "myenergi", "energy", "limit", "ceklimit"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "energi");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "energi");
         }
     }
 

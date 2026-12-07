@@ -4,8 +4,8 @@
 //! reaksi, jadi yang dipegang adalah yang terakhir. versi awal gagal API tetap kirim
 //! `m.quoted.download()` sebagai gambar; ini balas error template.
 
-use oktz_plugin_api::{Ctx, MediaSource, Reply, plugin};
-use oktz_scraper::common::encode_uri_component;
+use akzz_plugin_api::{Ctx, MediaSource, Reply, plugin};
+use akzz_scraper::common::encode_uri_component;
 
 /// Avatar cadangan.
 pub(crate) const AVATAR_CADANGAN: &str = "https://files.catbox.moe/nwvkbt.png";
@@ -118,7 +118,7 @@ pub fn fakecall(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpResponse};
     use serde_json::Value;
     use std::sync::{Arc, Mutex};
 
@@ -148,7 +148,7 @@ mod tests {
         }
     }
 
-    impl oktz_plugin_api::HttpGet for Stub {
+    impl akzz_plugin_api::HttpGet for Stub {
         fn get(&self, url: &str) -> Result<HttpResponse, HttpError> {
             if self.gagal {
                 return Err(HttpError {

@@ -1,7 +1,7 @@
 //! Cek tingkat kegameran 0-100%, lima ambang `>= 90/70/50/30`.
 
 use crate::common::{cek_reply, percent_101};
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 #[plugin(
     name = "cekgamer",
@@ -54,7 +54,7 @@ mod tests {
     const SAMPLES: usize = 2_000;
 
     fn run(ctx: Ctx) -> Reply {
-        (oktz_plugin_api::find("cekgamer").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("cekgamer").unwrap().handler)(ctx)
     }
 
     fn base() -> Ctx {
@@ -91,7 +91,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("cekgamer").unwrap();
+        let p = akzz_plugin_api::find("cekgamer").unwrap();
         assert_eq!(p.meta.name, "cekgamer");
         assert_eq!(p.meta.alias, ["gamer", "pro"]);
         assert_eq!(p.meta.category, "cek");
@@ -109,7 +109,7 @@ mod tests {
     fn every_alias_resolves_to_this_plugin() {
         for key in ["cekgamer", "gamer"] {
             assert_eq!(
-                oktz_plugin_api::find(key).map(|p| p.meta.name.as_str()),
+                akzz_plugin_api::find(key).map(|p| p.meta.name.as_str()),
                 Some("cekgamer"),
                 "key {key} salah resolve"
             );
@@ -117,7 +117,7 @@ mod tests {
         // `pro` juga command plugin `siapa` (`bego`) — command didahulukan
         // , jadi alias `pro` kalah, persis seperti versi awal.
         assert_eq!(
-            oktz_plugin_api::find("pro").map(|p| p.meta.name.as_str()),
+            akzz_plugin_api::find("pro").map(|p| p.meta.name.as_str()),
             Some("bego")
         );
     }

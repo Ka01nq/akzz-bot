@@ -1,10 +1,10 @@
 //! Mengubah audio/video menjadi voice note.
 
 //
-//! FFmpeg lewat `oktz_plugin_api::ffmpeg::jalankan_ke_berkas`.
+//! FFmpeg lewat `akzz_plugin_api::ffmpeg::jalankan_ke_berkas`.
 //! Unduh media lewat `ctx.download_media()` / `ctx.download_quoted_media()`.
 //! Kirim voice note lewat `Reply::voice_note`.
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 #[plugin(
     name = "tovn",
@@ -27,8 +27,8 @@ pub fn tovn(ctx: Ctx) -> Reply {
     } else if trigger_is_audio {
         (false, ctx.download_media())
     } else if let Some(q) = ctx.quoted() {
-        let q_is_video = matches!(q.kind, oktz_plugin_api::QuotedKind::Video);
-        let q_is_audio = matches!(q.kind, oktz_plugin_api::QuotedKind::Audio);
+        let q_is_video = matches!(q.kind, akzz_plugin_api::QuotedKind::Video);
+        let q_is_audio = matches!(q.kind, akzz_plugin_api::QuotedKind::Audio);
         if q_is_video || q_is_audio {
             (q_is_video, ctx.download_quoted_media())
         } else {
@@ -104,7 +104,7 @@ pub fn tovn(ctx: Ctx) -> Reply {
         &output_path,
     ];
 
-    match oktz_plugin_api::ffmpeg::jalankan_ke_berkas(&ffmpeg_args) {
+    match akzz_plugin_api::ffmpeg::jalankan_ke_berkas(&ffmpeg_args) {
         Ok(()) => {}
         Err(_) => {
             let _ = ctx.berkas().hapus(&input_path);
@@ -138,7 +138,7 @@ pub fn tovn(ctx: Ctx) -> Reply {
     let _ = ctx.berkas().hapus(&input_path);
     let _ = ctx.berkas().hapus(&output_path);
 
-    Reply::voice_note(oktz_plugin_api::MediaSource::bytes(vn_buffer))
+    Reply::voice_note(akzz_plugin_api::MediaSource::bytes(vn_buffer))
 }
 
 #[cfg(test)]

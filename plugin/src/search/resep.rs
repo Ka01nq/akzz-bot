@@ -7,7 +7,7 @@
 //! answer handler tersedia, tambahkan `pub mod resep;` di `src/search/mod.rs` secara manual
 //! (mod.rs milik plugin lain — dilarang menyentuh per brief).
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 #[cfg(test)]
 use serde_json::Value;
 
@@ -150,7 +150,7 @@ mod tests {
 
     #[test]
     fn meta_dan_alias() {
-        let p = oktz_plugin_api::find("resep").unwrap();
+        let p = akzz_plugin_api::find("resep").unwrap();
         assert_eq!(p.meta.name, "resep");
         assert_eq!(p.meta.alias, ["resepmasak", "resepmasakan", "caramasak"]);
         assert_eq!(p.meta.category, "search");

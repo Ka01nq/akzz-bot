@@ -1,6 +1,6 @@
 //! Hapus isi `storage/sessions/` kecuali
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 const FOLDER: &str = "storage/sessions";
 const CREDS: &str = "creds.json";
@@ -70,7 +70,7 @@ pub fn clearsessions(ctx: Ctx) -> Reply {
 mod tests {
     use super::*;
     use crate::common::uji::{reaksi, teks};
-    use oktz_plugin_api::berkas::{Berkas, BerkasPalsu};
+    use akzz_plugin_api::berkas::{Berkas, BerkasPalsu};
     use std::sync::Arc;
 
     fn ctx_of(berkas: BerkasPalsu) -> Ctx {
@@ -87,7 +87,7 @@ mod tests {
 
     #[test]
     fn meta_sama_dengan_js() {
-        let p = oktz_plugin_api::find("clearsessions").unwrap();
+        let p = akzz_plugin_api::find("clearsessions").unwrap();
         assert_eq!(p.meta.alias, ["clearsession", "delsession", "delsessions"]);
         assert_eq!(p.meta.category, "owner");
         assert_eq!(p.meta.cooldown, 60);

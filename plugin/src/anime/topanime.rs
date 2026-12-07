@@ -3,7 +3,7 @@
 //! `Keterbatasan:` versi awal mengirim gambar dengan `{ quoted: m }`. `Reply::Image` tidak
 //! punya penanda kutipan, jadi pipeline yang menentukan.
 
-use oktz_plugin_api::{Ctx, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, MediaSource, Reply, plugin};
 use serde_json::Value;
 
 use crate::common::js_truthy;
@@ -147,7 +147,7 @@ pub fn topanime(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
     use std::sync::{Arc, Mutex};
 
     #[derive(Debug)]
@@ -171,7 +171,7 @@ mod tests {
         }
         fn respond(&self) -> Result<HttpResponse, HttpError> {
             let Some(text) = &self.resp else {
-                return Err(oktz_plugin_api::HttpError {
+                return Err(akzz_plugin_api::HttpError {
                     message: "offline".into(),
                 });
             };
@@ -215,7 +215,7 @@ mod tests {
             http,
             ..Default::default()
         };
-        (oktz_plugin_api::find("topanime").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("topanime").unwrap().handler)(ctx)
     }
 
     fn body(r: &Reply) -> &str {
@@ -244,7 +244,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("topanime").unwrap();
+        let p = akzz_plugin_api::find("topanime").unwrap();
         assert_eq!(p.meta.name, "topanime");
         assert_eq!(p.meta.alias, ["top-anime", "waifutop"]);
         assert_eq!(p.meta.category, "anime");
@@ -264,7 +264,7 @@ mod tests {
     fn every_alias_resolves_to_this_plugin() {
         for k in ["topanime", "top-anime", "waifutop"] {
             assert_eq!(
-                oktz_plugin_api::find(k).map(|p| p.meta.name.as_str()),
+                akzz_plugin_api::find(k).map(|p| p.meta.name.as_str()),
                 Some("topanime"),
                 "key {k} salah resolve"
             );

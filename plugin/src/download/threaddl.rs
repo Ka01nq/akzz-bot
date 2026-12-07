@@ -14,7 +14,7 @@
 //! hanya mengirim teks caption-nya; satu video juga hanya teks caption; satu foto masih
 //! terkirim sebagai gambar.
 
-use oktz_plugin_api::{Ctx, HttpCall, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, HttpCall, MediaSource, Reply, plugin};
 use serde_json::Value;
 
 use super::facebookdl::axios_query;
@@ -370,8 +370,8 @@ pub fn threaddl(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::HttpGet;
-    use oktz_plugin_api::{HttpBody, HttpCall, HttpError, HttpResponse};
+    use akzz_plugin_api::HttpGet;
+    use akzz_plugin_api::{HttpBody, HttpCall, HttpError, HttpResponse};
     use std::sync::{Arc, Mutex};
 
     #[derive(Debug)]
@@ -446,7 +446,7 @@ mod tests {
             http,
             ..Default::default()
         };
-        (oktz_plugin_api::find("threaddl").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("threaddl").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -462,7 +462,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("threaddl").unwrap();
+        let p = akzz_plugin_api::find("threaddl").unwrap();
         assert_eq!(p.meta.name, "threaddl");
         assert_eq!(p.meta.alias, ["tdl", "threads", "threadsdl"]);
         assert_eq!(p.meta.category, "download");
@@ -482,7 +482,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["tdl", "threads", "threadsdl"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "threaddl");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "threaddl");
         }
     }
 
@@ -793,14 +793,14 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "uji jaringan Threads; set OKTZ_TEST_THREADS_URL"]
+    #[ignore = "uji jaringan Threads; set AKZZ_TEST_THREADS_URL"]
     fn live_threaddl_mengambil_video() {
         // Uji live padanan.
         use crate::download::live_test::{assert_media, env_required, live_ctx};
 
-        let url = env_required("OKTZ_TEST_THREADS_URL");
+        let url = env_required("AKZZ_TEST_THREADS_URL");
         let (http, ctx) = live_ctx("threaddl", &url, vec![url.clone()]);
-        let reply = (oktz_plugin_api::find("threaddl").unwrap().handler)(ctx);
+        let reply = (akzz_plugin_api::find("threaddl").unwrap().handler)(ctx);
         assert_media(&reply, &["video"], &http);
     }
 }

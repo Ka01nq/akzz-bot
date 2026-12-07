@@ -5,7 +5,7 @@
 //! digunakan, tetapi `quoted: m` pada tiap pesan tidak tersedia di `Ctx`, jadi pesan tidak
 //! mengutip pemicu. Header kustom (Cookie, User-Agent) dikirim lewat `HttpCall::call`.
 
-use oktz_plugin_api::{Ctx, HttpCall, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, HttpCall, MediaSource, Reply, plugin};
 use serde_json::Value;
 
 const BASE: &str = "https://searchthatsong.com";
@@ -39,11 +39,11 @@ type JsonPost = (u16, Vec<(String, String)>, Value);
 
 /// Satu permintaan JSON POST.
 fn json_post(
-    http: &dyn oktz_plugin_api::HttpGet,
+    http: &dyn akzz_plugin_api::HttpGet,
     url: &str,
     body: &Value,
     cookie: Option<&str>,
-) -> Result<JsonPost, oktz_plugin_api::HttpError> {
+) -> Result<JsonPost, akzz_plugin_api::HttpError> {
     let mut req = header_dasar();
     req.url = url.to_string();
     if let Some(c) = cookie {
@@ -56,9 +56,9 @@ fn json_post(
 
 /// `search(query)` — dua langkah: route-preview lalu full search.
 fn search(
-    http: &dyn oktz_plugin_api::HttpGet,
+    http: &dyn akzz_plugin_api::HttpGet,
     query: &str,
-) -> Result<Value, oktz_plugin_api::HttpError> {
+) -> Result<Value, akzz_plugin_api::HttpError> {
     let (status, headers, route_data) = json_post(
         http,
         &format!("{BASE}/api/search/route-preview"),
@@ -66,7 +66,7 @@ fn search(
         None,
     )?;
     if status != 200 {
-        return Err(oktz_plugin_api::HttpError {
+        return Err(akzz_plugin_api::HttpError {
             message: format!("request failed [rp] status={status}"),
         });
     }
@@ -95,7 +95,7 @@ fn search(
     // Status full search diperiksa terpisah,
     // penanda `[fs]` (route preview memakai `[rp]`).
     if s2 != 200 {
-        return Err(oktz_plugin_api::HttpError {
+        return Err(akzz_plugin_api::HttpError {
             message: format!("request failed [fs] status={s2}"),
         });
     }
@@ -224,7 +224,7 @@ pub fn searchthatsong(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
     use std::sync::{Arc, Mutex};
 
     #[derive(Debug, Default)]
@@ -376,7 +376,7 @@ mod tests {
 
     #[test]
     fn registers_with_js_plugin_config() {
-        let p = oktz_plugin_api::find("searchthatsong").unwrap();
+        let p = akzz_plugin_api::find("searchthatsong").unwrap();
         assert_eq!(p.meta.name, "searchthatsong");
         assert_eq!(p.meta.alias, ["sts", "carilagu"]);
         assert_eq!(p.meta.category, "search");

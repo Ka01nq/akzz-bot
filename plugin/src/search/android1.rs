@@ -14,7 +14,7 @@
 //! emoji, dan reaksi terakhir (`✅`/`❌`/`☢`) yang menandai hasil akhir — sama seperti
 //! `info/jadwalbola.rs`.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 use serde_json::Value;
 
 use crate::common::js_truthy;
@@ -143,7 +143,7 @@ pub fn android1(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
     use std::sync::{Arc, Mutex};
 
     #[derive(Debug)]
@@ -173,7 +173,7 @@ mod tests {
             let body = self
                 .body
                 .clone()
-                .ok_or_else(|| oktz_plugin_api::HttpError {
+                .ok_or_else(|| akzz_plugin_api::HttpError {
                     message: "offline".into(),
                 })?;
             Ok(HttpResponse {
@@ -211,7 +211,7 @@ mod tests {
             http,
             ..Default::default()
         };
-        (oktz_plugin_api::find("android1").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("android1").unwrap().handler)(ctx)
     }
 
     fn body_of(r: &Reply) -> String {
@@ -238,7 +238,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("android1").unwrap();
+        let p = akzz_plugin_api::find("android1").unwrap();
         assert_eq!(p.meta.name, "android1");
         assert_eq!(p.meta.alias, ["an1"]);
         assert_eq!(p.meta.category, "search");
@@ -257,7 +257,7 @@ mod tests {
 
     #[test]
     fn alias_resolves_to_this_plugin() {
-        assert_eq!(oktz_plugin_api::find("an1").unwrap().meta.name, "android1");
+        assert_eq!(akzz_plugin_api::find("an1").unwrap().meta.name, "android1");
     }
 
     #[test]

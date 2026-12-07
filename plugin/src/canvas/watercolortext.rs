@@ -5,7 +5,7 @@
 //! key belum diset" selalu benar dan jalur HTTP setelahnya tidak terjangkau sampai router
 //! menyediakan config.
 
-use oktz_plugin_api::{Ctx, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, MediaSource, Reply, plugin};
 
 use crate::tools::phisingataubukan::encode_uri_component;
 
@@ -99,7 +99,7 @@ pub fn watercolortext(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
     use serde_json::Value;
     use std::sync::{Arc, Mutex};
 
@@ -154,7 +154,7 @@ mod tests {
             http,
             ..Default::default()
         };
-        (oktz_plugin_api::find("watercolorfx").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("watercolorfx").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> String {
@@ -177,7 +177,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let meta = oktz_plugin_api::find("watercolorfx").unwrap().meta.clone();
+        let meta = akzz_plugin_api::find("watercolorfx").unwrap().meta.clone();
         assert_eq!(meta.name, "watercolorfx");
         assert_eq!(meta.alias, ["watercolor", "wctext"]);
         assert_eq!(meta.category, "canvas");
@@ -199,7 +199,7 @@ mod tests {
     fn both_aliases_resolve_to_the_same_plugin() {
         for a in ["watercolorfx", "watercolor", "wctext"] {
             assert_eq!(
-                oktz_plugin_api::find(a).unwrap().meta.name,
+                akzz_plugin_api::find(a).unwrap().meta.name,
                 "watercolorfx",
                 "alias {a}"
             );

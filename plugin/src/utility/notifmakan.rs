@@ -1,6 +1,6 @@
 //! Pengaturan pengingat makan
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 use serde_json::Value;
 
 pub(crate) const SETTING_KEY: &str = "notifMakan";
@@ -351,7 +351,7 @@ mod tests {
     }
 
     fn run(settings: Value, args: &[&str]) -> Reply {
-        (oktz_plugin_api::find("notifmakan").unwrap().handler)(ctx(settings, args))
+        (akzz_plugin_api::find("notifmakan").unwrap().handler)(ctx(settings, args))
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -385,7 +385,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("notifmakan").unwrap();
+        let p = akzz_plugin_api::find("notifmakan").unwrap();
         assert_eq!(p.meta.name, "notifmakan");
         assert_eq!(p.meta.alias, ["jadwalmakan", "makanreminder"]);
         assert_eq!(p.meta.category, "group");
@@ -410,7 +410,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["jadwalmakan", "makanreminder"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "notifmakan");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "notifmakan");
         }
     }
 

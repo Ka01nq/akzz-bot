@@ -7,7 +7,7 @@
 //! Pengiriman sekarang dikerjakan pipeline, jadi cabang itu tidak lagi punya pemicu di
 //! dalam handler.
 
-use oktz_plugin_api::{Ctx, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, MediaSource, Reply, plugin};
 
 use crate::common::{now_ms, random_index, roll, time_hm};
 use crate::tools::phisingataubukan::encode_uri_component;
@@ -100,7 +100,7 @@ pub fn iqc2(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{QuotedKind, QuotedMessage};
+    use akzz_plugin_api::{QuotedKind, QuotedMessage};
 
     fn run(text: &str, quoted: Option<&str>) -> Reply {
         let ctx = Ctx {
@@ -123,7 +123,7 @@ mod tests {
             }),
             ..Default::default()
         };
-        (oktz_plugin_api::find("iqc2").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("iqc2").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> String {
@@ -153,7 +153,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let meta = oktz_plugin_api::find("iqc2").unwrap().meta.clone();
+        let meta = akzz_plugin_api::find("iqc2").unwrap().meta.clone();
         assert_eq!(meta.name, "iqc2");
         assert_eq!(meta.alias, ["qc3"]);
         assert_eq!(meta.category, "canvas");
@@ -174,7 +174,7 @@ mod tests {
 
     #[test]
     fn the_alias_resolves_to_iqc2() {
-        assert_eq!(oktz_plugin_api::find("qc3").unwrap().meta.name, "iqc2");
+        assert_eq!(akzz_plugin_api::find("qc3").unwrap().meta.name, "iqc2");
     }
 
     #[test]

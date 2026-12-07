@@ -4,7 +4,7 @@
 //! `true` lewat `fromMe`. Dampaknya hanya melonggarkan gerbang izin: pesan bot yang bukan
 //! `fromMe` diperlakukan seperti pesan orang lain (perlu admin).
 
-use oktz_plugin_api::{Ctx, Participant, Reply, plugin};
+use akzz_plugin_api::{Ctx, Participant, Reply, plugin};
 
 pub(crate) const NO_QUOTE: &str = "⚠️ *Reply pesan yang ingin dihapus!*";
 pub(crate) const BOT_NOT_ADMIN: &str = "⚠️ *Bot harus jadi admin untuk hapus pesan orang lain!*";
@@ -52,11 +52,11 @@ pub(crate) fn is_same_participant(a: &str, b: &str) -> bool {
 /// `findParticipantByNumber` — dicocokkan pada bagian
 /// sebelum `@`; roster Rust hanya menyimpan satu JID per peserta.
 fn find_by_number<'a>(roster: &'a [Participant], target: &str) -> Option<&'a Participant> {
-    let want = oktz_plugin_api::registry::jid_user(target);
+    let want = akzz_plugin_api::registry::jid_user(target);
     roster.iter().find(|p| {
-        oktz_plugin_api::registry::jid_user(&p.jid) == want
+        akzz_plugin_api::registry::jid_user(&p.jid) == want
             || p.phone_number()
-                .is_some_and(|pn| oktz_plugin_api::registry::jid_user(pn) == want)
+                .is_some_and(|pn| akzz_plugin_api::registry::jid_user(pn) == want)
     })
 }
 
@@ -124,8 +124,8 @@ pub fn delete(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::registry::GroupRoster;
-    use oktz_plugin_api::{QuotedKind, QuotedMessage, Sock, SockError};
+    use akzz_plugin_api::registry::GroupRoster;
+    use akzz_plugin_api::{QuotedKind, QuotedMessage, Sock, SockError};
     use std::sync::{Arc, Mutex};
 
     #[derive(Debug, Default)]
@@ -156,7 +156,7 @@ mod tests {
         fn ada_whatsapp(
             &self,
             _: &[String],
-        ) -> Result<Vec<oktz_plugin_api::AdaWhatsapp>, SockError> {
+        ) -> Result<Vec<akzz_plugin_api::AdaWhatsapp>, SockError> {
             Err(SockError::baru("x"))
         }
         fn foto_profil(&self, _: &str, _: &str) -> Result<Option<String>, SockError> {
@@ -172,7 +172,7 @@ mod tests {
             &self,
             _: &str,
             _: &[String],
-            _: oktz_plugin_api::AksiPeserta,
+            _: akzz_plugin_api::AksiPeserta,
         ) -> Result<(), SockError> {
             Err(SockError::baru("x"))
         }
@@ -290,7 +290,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("delete").unwrap();
+        let p = akzz_plugin_api::find("delete").unwrap();
         assert_eq!(p.meta.name, "delete");
         assert_eq!(p.meta.alias, ["del", "hapus", "d"]);
         assert_eq!(p.meta.category, "group");
@@ -308,7 +308,7 @@ mod tests {
     fn every_alias_resolves_back_to_this_plugin() {
         for a in ["del", "hapus", "d"] {
             assert_eq!(
-                oktz_plugin_api::find(a).map(|p| p.meta.name.as_str()),
+                akzz_plugin_api::find(a).map(|p| p.meta.name.as_str()),
                 Some("delete")
             );
         }
@@ -316,7 +316,7 @@ mod tests {
 
     #[test]
     fn without_a_reply_it_asks_for_one() {
-        let r = (oktz_plugin_api::find("delete").unwrap().handler)(Ctx {
+        let r = (akzz_plugin_api::find("delete").unwrap().handler)(Ctx {
             prefix: ".".into(),
             chat: "120363@g.us".into(),
             ..Default::default()
@@ -326,7 +326,7 @@ mod tests {
 
     #[test]
     fn replying_to_your_own_message_needs_no_admin_rights() {
-        let r = (oktz_plugin_api::find("delete").unwrap().handler)(ctx_with(Opts {
+        let r = (akzz_plugin_api::find("delete").unwrap().handler)(ctx_with(Opts {
             quoted_sender: Some("628111@s.whatsapp.net"),
             from_me: true,
             bot_admin: false,
@@ -340,7 +340,7 @@ mod tests {
     #[test]
     fn a_member_who_is_also_the_roster_sender_passes_the_own_check() {
         // `fromMe` false, tapi JID sama persis dengan pengirim.
-        let r = (oktz_plugin_api::find("delete").unwrap().handler)(ctx_with(Opts {
+        let r = (akzz_plugin_api::find("delete").unwrap().handler)(ctx_with(Opts {
             quoted_sender: Some("628111@s.whatsapp.net"),
             from_me: false,
             bot_admin: false,
@@ -352,7 +352,7 @@ mod tests {
 
     #[test]
     fn deleting_someone_elses_message_needs_a_bot_that_is_admin() {
-        let r = (oktz_plugin_api::find("delete").unwrap().handler)(ctx_with(Opts {
+        let r = (akzz_plugin_api::find("delete").unwrap().handler)(ctx_with(Opts {
             quoted_sender: Some("628999@s.whatsapp.net"),
             from_me: false,
             bot_admin: false,
@@ -364,7 +364,7 @@ mod tests {
 
     #[test]
     fn with_the_bot_as_admin_the_caller_must_be_admin_or_owner() {
-        let guest = (oktz_plugin_api::find("delete").unwrap().handler)(ctx_with(Opts {
+        let guest = (akzz_plugin_api::find("delete").unwrap().handler)(ctx_with(Opts {
             quoted_sender: Some("628999@s.whatsapp.net"),
             from_me: false,
             bot_admin: true,
@@ -374,7 +374,7 @@ mod tests {
         assert_eq!(body(&guest), NOT_ADMIN);
 
         for is_owner in [true, false] {
-            let allowed = (oktz_plugin_api::find("delete").unwrap().handler)(ctx_with(Opts {
+            let allowed = (akzz_plugin_api::find("delete").unwrap().handler)(ctx_with(Opts {
                 quoted_sender: Some("628999@s.whatsapp.net"),
                 from_me: false,
                 bot_admin: true,
@@ -421,7 +421,7 @@ mod tests {
 
     #[test]
     fn hapus_gagal_karena_hilang_menampilkan_teks_js() {
-        let r = (oktz_plugin_api::find("delete").unwrap().handler)(ctx_with_sock(
+        let r = (akzz_plugin_api::find("delete").unwrap().handler)(ctx_with_sock(
             Opts {
                 quoted_sender: Some("628999@s.whatsapp.net"),
                 from_me: false,
@@ -439,7 +439,7 @@ mod tests {
 
     #[test]
     fn hapus_gagal_lainnya_hanya_reaksi_silang() {
-        let r = (oktz_plugin_api::find("delete").unwrap().handler)(ctx_with_sock(
+        let r = (akzz_plugin_api::find("delete").unwrap().handler)(ctx_with_sock(
             Opts {
                 quoted_sender: Some("628999@s.whatsapp.net"),
                 from_me: false,

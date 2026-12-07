@@ -34,8 +34,8 @@ Selain itu dianggap invalid.
 
 Lokal:
 
-- `.broken-*` di `OKTZ_DB_DIR`/`database/wa` (perilaku lama).
-- SQLite `oktz-run.db`: hapus `msg_secrets` dengan `expires_at != 0 AND expires_at <= now`, `sent_messages`/`pending_inbound_messages` lebih tua dari 7 hari.
+- `.broken-*` di `AKZZ_DB_DIR`/`database/wa` (perilaku lama).
+- SQLite `akzz-bot-run.db`: hapus `msg_secrets` dengan `expires_at != 0 AND expires_at <= now`, `sent_messages`/`pending_inbound_messages` lebih tua dari 7 hari.
 
 Turso:
 

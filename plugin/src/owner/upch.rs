@@ -1,6 +1,6 @@
 //! Upload gambar, audio, video, atau teks ke saluran.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 /// Teks bantuan.
 pub(crate) fn bantuan(prefix: &str) -> String {
@@ -79,11 +79,11 @@ pub fn upch(ctx: Ctx) -> Reply {
     let caption = args.join(" ").trim().to_string();
 
     let quoted = ctx.quoted();
-    let is_image = ctx.is_media_kind(oktz_plugin_api::IncomingKind::Image)
+    let is_image = ctx.is_media_kind(akzz_plugin_api::IncomingKind::Image)
         || quoted.is_some_and(|q| q.kind.is_image());
-    let is_video = ctx.is_media_kind(oktz_plugin_api::IncomingKind::Video)
+    let is_video = ctx.is_media_kind(akzz_plugin_api::IncomingKind::Video)
         || quoted.is_some_and(|q| q.kind.is_video());
-    let is_audio = ctx.is_media_kind(oktz_plugin_api::IncomingKind::Audio)
+    let is_audio = ctx.is_media_kind(akzz_plugin_api::IncomingKind::Audio)
         || quoted.is_some_and(|q| q.kind.is_audio());
     let is_media = is_image || is_video || is_audio;
 
@@ -156,7 +156,7 @@ mod tests {
 
     #[test]
     fn meta_dan_alias_sama_dengan_js() {
-        let p = oktz_plugin_api::find("upch").unwrap();
+        let p = akzz_plugin_api::find("upch").unwrap();
         assert_eq!(p.meta.name, "upch");
         assert_eq!(p.meta.alias, ["uploadch", "uploadsaluran", "uch"]);
         assert_eq!(p.meta.category, "owner");

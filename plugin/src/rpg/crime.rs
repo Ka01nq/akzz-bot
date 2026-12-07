@@ -1,6 +1,6 @@
 //! Bobol ATM, 50% berhasil.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 use serde_json::Value;
 
 use crate::rpg::heal::{apply_exp, math_random, or_default, roll_incl, rpg_int, rpg_map};
@@ -82,7 +82,7 @@ mod tests {
             user_data: user,
             ..Default::default()
         };
-        (oktz_plugin_api::find("crime").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("crime").unwrap().handler)(ctx)
     }
 
     /// Teks balasan TERAKHIR — pesan hasil. Plugin ini mengirim satu pesan
@@ -105,7 +105,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("crime").unwrap();
+        let p = akzz_plugin_api::find("crime").unwrap();
         assert_eq!(p.meta.name, "crime");
         assert_eq!(p.meta.alias, ["jahat"]);
         assert_eq!(p.meta.category, "rpg");
@@ -122,7 +122,7 @@ mod tests {
 
     #[test]
     fn every_alias_resolves_to_this_plugin() {
-        assert_eq!(oktz_plugin_api::find("jahat").unwrap().meta.name, "crime");
+        assert_eq!(akzz_plugin_api::find("jahat").unwrap().meta.name, "crime");
     }
 
     #[test]

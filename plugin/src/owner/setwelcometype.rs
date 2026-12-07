@@ -4,7 +4,7 @@
 //! `Ctx`/`Reply`. Body versi awal dikirim apa adanya, lalu baris tombol (`:54-61`) dirender
 //! jadi daftar teks — pola yang sama dengan `owner/setgoodbyetype.rs`.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 use serde_json::Value;
 
 /// `VARIANTS` — `(id, name, desc, emoji)`.
@@ -150,7 +150,7 @@ pub fn setwelcometype(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::find;
+    use akzz_plugin_api::find;
 
     const ME: &str = "628111@s.whatsapp.net";
 

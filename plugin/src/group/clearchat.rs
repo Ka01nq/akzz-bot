@@ -6,7 +6,7 @@
 //! tidak ada balasan sukses yang dikirim — plugin diam, bukan melapor chat sudah bersih.
 //! `m.react('🗑️')`/`'☢'` ikut hilang karena menempel pada percakapan yang sama.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 // `pluginConfig.name` di versi awal adalah array 5 nama.
 // Sisa array masuk `PluginMeta::commands`, bukan alias:
@@ -41,7 +41,7 @@ pub fn clearchat(_ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::find;
+    use akzz_plugin_api::find;
 
     fn run() -> Reply {
         let ctx = Ctx {

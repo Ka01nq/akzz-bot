@@ -1,6 +1,6 @@
 //! `groups[chat].antilinkList` tambah satu.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 
 /// `m.text?.toLowerCase()` — TANPA `trim()`. Jadi `" tiktok.com "` masuk
 /// daftar dengan spasi ikut tersimpan, dan tidak akan cocok
@@ -92,7 +92,7 @@ mod tests {
             group_data: group,
             ..Default::default()
         };
-        (oktz_plugin_api::find("addantilink").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("addantilink").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -112,7 +112,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("addantilink").unwrap();
+        let p = akzz_plugin_api::find("addantilink").unwrap();
         assert_eq!(p.meta.name, "addantilink");
         assert_eq!(p.meta.alias, ["addalink", "addblocklink"]);
         assert_eq!(p.meta.category, "group");
@@ -128,7 +128,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["addalink", "addblocklink"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "addantilink");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "addantilink");
         }
     }
 

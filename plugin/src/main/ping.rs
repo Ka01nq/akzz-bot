@@ -3,7 +3,7 @@
 use std::fs;
 use std::time::Instant;
 
-use oktz_plugin_api::{Ctx, Kanvas, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, Kanvas, MediaSource, Reply, plugin};
 
 fn fmt_size(b: u64) -> String {
     if b == 0 {

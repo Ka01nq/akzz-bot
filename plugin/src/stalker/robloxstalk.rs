@@ -5,7 +5,7 @@
 //! UTF-16), dan `created` ditulis mentah karena `Ctx` tidak punya parser tanggal ISO bawaan
 //! (Keterbatasan: tambahkan field tanggal ke `Ctx` kalau diperlukan).
 
-use oktz_plugin_api::{Ctx, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, MediaSource, Reply, plugin};
 use serde_json::Value;
 
 const NOT_FOUND: &str = "❌ Username *{username}* tidak ditemukan";
@@ -165,7 +165,7 @@ pub fn robloxstalk(ctx: Ctx) -> Reply {
     let search_url =
         format!("https://users.roblox.com/v1/users/search?keyword={username}&limit=10");
     let search = match http.get(&search_url).and_then(|r| {
-        r.json().ok_or_else(|| oktz_plugin_api::HttpError {
+        r.json().ok_or_else(|| akzz_plugin_api::HttpError {
             message: "bukan JSON".into(),
         })
     }) {
@@ -317,7 +317,7 @@ pub fn robloxstalk(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
     use std::sync::{Arc, Mutex};
 
     /// Balasan 11 permintaan secara berurutan; setelah habis, balasan terakhir dipakai lagi.
@@ -458,7 +458,7 @@ mod tests {
         };
         match isi.as_ref() {
             Reply::Image { media, .. } => match media {
-                Some(oktz_plugin_api::MediaSource::Url { url, .. }) => {
+                Some(akzz_plugin_api::MediaSource::Url { url, .. }) => {
                     assert_eq!(url, "https://cdn/avatar.png")
                 }
                 m => panic!("harus URL avatar, dapat {m:?}"),

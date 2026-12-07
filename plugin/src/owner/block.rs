@@ -4,7 +4,7 @@
 //! bot) yang tidak ada di `Ctx` — guard tidak diimplementasikan, blokir nomor bot sendiri
 //! tetap mungkin. Upgrade path: ekspos `bot_id` di `Ctx`.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 pub(crate) const INVALID_NUMBER: &str = "❌ Nomor tidak valid.";
 
@@ -94,7 +94,7 @@ pub fn block(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{
+    use akzz_plugin_api::{
         AdaWhatsapp, AksiPeserta, PluginEntry, QuotedMessage, Sock, SockError, find,
     };
     use serde_json::Value;
@@ -287,8 +287,8 @@ mod tests {
         );
         // versi awal `{ mentions: [targetJid] }` — target di-tag supaya muncul di notif.
         match r.without_mutations() {
-            oktz_plugin_api::Reply::Reaction { reply, .. } => match reply.as_ref() {
-                oktz_plugin_api::Reply::Text { mentions, .. } => {
+            akzz_plugin_api::Reply::Reaction { reply, .. } => match reply.as_ref() {
+                akzz_plugin_api::Reply::Text { mentions, .. } => {
                     assert_eq!(mentions, &["628777@s.whatsapp.net"]);
                 }
                 other => panic!("harus Text di dalam Reaction, dapat {other:?}"),
@@ -296,10 +296,10 @@ mod tests {
             other => panic!("harus dibungkus reaksi, dapat {other:?}"),
         }
         match &r {
-            oktz_plugin_api::Reply::Mutate { reply, .. } => {
+            akzz_plugin_api::Reply::Mutate { reply, .. } => {
                 assert!(matches!(
                     reply.as_ref(),
-                    oktz_plugin_api::Reply::Reaction { emoji, .. } if emoji == "🚫"
+                    akzz_plugin_api::Reply::Reaction { emoji, .. } if emoji == "🚫"
                 ));
             }
             other => panic!("harus dibungkus reaksi 🚫, dapat {other:?}"),

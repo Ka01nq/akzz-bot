@@ -1,4 +1,4 @@
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 /// Template versi awal yang dibungkus ```` ``` ````. Diawali dan diakhiri newline
 /// persis seperti literal.

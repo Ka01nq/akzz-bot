@@ -10,8 +10,8 @@
 //! `open.spotify.com/track/`. Kalau salah satu tidak terpenuhi, plugin mengirim teks polos
 //! — persis.
 
-use oktz_plugin_api::registry::{CardContext, CardHeader, CardLocation, InteractiveButton};
-use oktz_plugin_api::{Ctx, HttpError, HttpGet, Reply, plugin};
+use akzz_plugin_api::registry::{CardContext, CardHeader, CardLocation, InteractiveButton};
+use akzz_plugin_api::{Ctx, HttpError, HttpGet, Reply, plugin};
 use serde_json::Value;
 
 /// `aggregator.hit("nexray", "/search/spotify", { params: { q } })`
@@ -243,7 +243,7 @@ pub fn spotify(ctx: Ctx) -> Reply {
         ctx.http
             .get(&first.cover)
             .ok()
-            .and_then(|res| oktz_plugin_api::gambar::sharp(res.body.bytes()).ok())
+            .and_then(|res| akzz_plugin_api::gambar::sharp(res.body.bytes()).ok())
             .map(|g| g.ubah_ukuran(300, 170))
             .and_then(|g| g.ke_jpeg(80).ok())
     };
@@ -278,7 +278,7 @@ pub fn spotify(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpResponse};
     use std::sync::{Arc, Mutex};
 
     /// Stub HTTP: membalas body yang sudah disiapkan, atau gagal total.
@@ -344,7 +344,7 @@ mod tests {
             http,
             ..Default::default()
         };
-        (oktz_plugin_api::find("spotify").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("spotify").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> String {
@@ -367,7 +367,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("spotify").unwrap();
+        let p = akzz_plugin_api::find("spotify").unwrap();
         assert_eq!(p.meta.name, "spotify");
         assert_eq!(p.meta.alias, ["spotifysearch", "spsearch"]);
         assert_eq!(p.meta.category, "search");

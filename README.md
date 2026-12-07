@@ -1,11 +1,11 @@
-# oktz-rs
+# FazzProject
 
 Bot WhatsApp berbasis Rust. Implementasi Rust adalah acuan perilaku; tidak ada
 lagi kewajiban meniru bot JS lama.
 
 Repo ini TIDAK menyimpan binary. Binary Linux x64 diunduh otomatis dari
 GitHub Release saat `launcher.js` pertama kali dijalankan (disimpan ke
-`bin/oktz`), jadi clone repo tetap kecil dan panel tidak butuh toolchain Rust.
+`bin/akzz-bot`), jadi clone repo tetap kecil dan panel tidak butuh toolchain Rust.
 
 ## Jalankan
 
@@ -21,25 +21,25 @@ Tanpa argumen launcher mengikuti urutan bot JS lama:
 1. `storage/session/creds.json` ada dan sudah paired → `run`.
 2. Belum ada sesi, Turso aktif (`TURSO_URL`/`TURSO_AUTH_TOKEN` di `.env`) →
    pulihkan `session_state` scope `main` (snapshot utuh: db SQLite + creds +
-   marker), tulis `database/wa/oktz-run.db` + `creds.json` + `.ident`, lalu
+   marker), tulis `database/wa/akzz-bot-run.db` + `creds.json` + `.ident`, lalu
    `run`.
 3. Belum ada sesi dan tidak ada Turso → pairing code (atau QR bila
    `USE_PAIRING_CODE=false`), simpan `creds.json`, lalu `run`.
 
-Launcher mencari `bin/oktz`, lalu `target/release/oktz`; kalau tidak ada, launcher
-mengunduh aset `oktz-linux-x64-static` dari release terbaru (fallback
-`oktz-linux-x64`). Bisa dipaksa lewat `OKTZ_BIN=/path/ke/oktz`.
+Launcher mencari `bin/akzz-bot`, lalu `target/release/akzz-bot`; kalau tidak ada, launcher
+mengunduh aset `akzz-bot-linux-x64-static` dari release terbaru (fallback
+`akzz-bot-linux-x64`). Bisa dipaksa lewat `AKZZ_BIN=/path/ke/akzz-bot`.
 
 Versi target diambil dari tag rilis terbaru GitHub (redirect `releases/latest`,
 bukan API karena IP panel sering kena rate limit 403). Penanda versi disimpan di
-`bin/.oktz-versi`; kalau tag berbeda, binary diunduh ulang. Kalau GitHub tidak
+`bin/.akzz-versi`; kalau tag berbeda, binary diunduh ulang. Kalau GitHub tidak
 bisa dihubungi, binary yang sudah ada tetap dipakai.
 
-Unduh manual (misal mesin tanpa internet): ambil `oktz-linux-x64-static` dari
-halaman release, simpan sebagai `bin/oktz`, `chmod +x bin/oktz`.
+Unduh manual (misal mesin tanpa internet): ambil `akzz-bot-linux-x64-static` dari
+halaman release, simpan sebagai `bin/akzz-bot`, `chmod +x bin/akzz-bot`.
 
 Setelah pairing, creds tersimpan di `storage/session/creds.json` dan sesi
-ratchet di `database/wa/oktz-run.db`. Dua direktori itu harus persisten.
+ratchet di `database/wa/akzz-bot-run.db`. Dua direktori itu harus persisten.
 
 ## Panel Pterodactyl (egg Node.js)
 
@@ -52,7 +52,7 @@ ratchet di `database/wa/oktz-run.db`. Dua direktori itu harus persisten.
    pairing sendiri lewat `PAIRING_NUMBER`; kalau Turso diisi, sesi dipulihkan
    dulu.
 7. Deteksi "Running" panel: buka *Startup* → **Start Configuration** dan set
-   `done` ke `oktz bot online` (baris yang dicetak bot saat tersambung ke
+   `done` ke `fazzproject bot online` (baris yang dicetak bot saat tersambung ke
    WhatsApp). Tanpa itu server tetap "Starting" walau bot jalan. Bisa juga
    dikosongkan (`{}`) supaya panel menandai Running begitu proses jalan.
 
@@ -64,8 +64,8 @@ launcher.
 Semua config lewat `.env` (salin dari `.env.example`), dibaca binary Rust dan
 launcher. Kunci utama: `OWNER_NUMBERS`, `BOT_*`, `PAIRING_NUMBER`,
 `USE_PAIRING_CODE`, `DATABASE_PATH`, `TURSO_*`, `STICKER_*`, `SALURAN_*`,
-`APIKEY_*`. Config JSON kompleks masih bisa lewat `OKTZ_CONFIG_JSON`.
-`OKTZ_LOG` mengatur keriuhan log tracing Rust: `off|error|warn|info|debug|trace`
+`APIKEY_*`. Config JSON kompleks masih bisa lewat `AKZZ_CONFIG_JSON`.
+`AKZZ_LOG` mengatur keriuhan log tracing Rust: `off|error|warn|info|debug|trace`
 (default `info`); `off` = senyap total, `RUST_LOG` menimpa.
 
 ## Build ulang
@@ -73,7 +73,7 @@ launcher. Kunci utama: `OWNER_NUMBERS`, `BOT_*`, `PAIRING_NUMBER`,
 ```bash
 RUSTFLAGS="-C target-feature=+crt-static" \
   cargo build --release --target x86_64-unknown-linux-gnu
-cp target/x86_64-unknown-linux-gnu/release/oktz bin/oktz
+cp target/x86_64-unknown-linux-gnu/release/akzz-bot bin/akzz-bot
 ```
 
 ## Verifikasi

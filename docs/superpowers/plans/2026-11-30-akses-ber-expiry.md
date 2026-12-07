@@ -4,7 +4,7 @@
 
 **Goal:** Satukan status premium/partner, hentikan akses saat `expired`, dan hapus entri expired otomatis tanpa restart.
 
-**Architecture:** `oktz-wa` menjadi satu-satunya parser status (`status_*`) dipakai loader, pipeline sweep, dan plugin. Plugin menulis key kanonik `settings.premiumUsers`/`partnerUsers`; pipeline menyapu expired tiap 60 detik dan menyegarkan `Identity`.
+**Architecture:** `akzz-wa` menjadi satu-satunya parser status (`status_*`) dipakai loader, pipeline sweep, dan plugin. Plugin menulis key kanonik `settings.premiumUsers`/`partnerUsers`; pipeline menyapu expired tiap 60 detik dan menyegarkan `Identity`.
 
 **Tech Stack:** Rust 2024, serde_json, linkme plugin registry, Existing `JsonStore`/`Mutation` pipeline. Tanpa dependency baru.
 
@@ -16,8 +16,8 @@
 - Tanpa dependency baru.
 - `cargo fmt`, `cargo clippy --release --all-targets`, `cargo check` sebelum commit.
 - Build/test penuh di CI, bukan lokal; lokal pakai test terfokus.
-- Identitas commit & committer WAJIB `OktzO <oktznih@outlook.com>`; aktifkan hook `git config core.hooksPath .githooks`.
-- Setiap push diikuti GitHub Release berisi `oktz-linux-x64-static` + `oktz-linux-x64`.
+- Identitas commit & committer WAJIB `ka01nq <ka01nq@users.noreply.github.com>`; aktifkan hook `git config core.hooksPath .githooks`.
+- Setiap push diikuti GitHub Release berisi `akzz-bot-linux-x64-static` + `akzz-bot-linux-x64`.
 - Jangan tulis komentar kode baru kecuali invariant/workaround non-obvious.
 - Jangan bocorkan secret, token, atau sesi WhatsApp.
 
@@ -34,13 +34,13 @@
 ### Task 1: Parser status + `load_identity`
 
 **Files:**
-- Modify: `lib/oktz-wa/bot.rs` (helpers dekat `identity_from_owners`, `load_identity`, `mod tests`)
+- Modify: `lib/akzz-wa/bot.rs` (helpers dekat `identity_from_owners`, `load_identity`, `mod tests`)
 
 **Interfaces:**
 - Consumes: `serde_json::Value`, `JsonStore`.
 - Produces: `pub fn now_ms() -> i64`, `pub fn status_id(v: &Value) -> Option<String>`, `pub fn status_expired(v: &Value) -> Option<i64>`, `pub fn status_is_active(v: &Value, now_ms: i64) -> bool`, `pub fn status_active_ids(entries: &[Value], now_ms: i64) -> Vec<String>`, `pub fn status_entries(settings: &Value, canonical: &str, legacy: &[&str]) -> Vec<Value>`.
 
-- [x] **Step 1: Tulis test gagal di `lib/oktz-wa/bot.rs`**
+- [x] **Step 1: Tulis test gagal di `lib/akzz-wa/bot.rs`**
 
 Tambah test di `mod tests` dengan nama dan assertion:
 - `load_identity_memfilter_expired_dari_settings_bersarang`: tulis file JSON `{"settings":{"premiumUsers":["6281",{"id":"6282","expired":1}]}}`; `load_identity(path, [])` harus `is_premium("6281@s.whatsapp.net")` true dan `is_premium("6282@s.whatsapp.net")` false.
@@ -52,7 +52,7 @@ Gunakan helper `tmpfile` yang sudah ada; `std::fs::write` + hapus file di akhir 
 
 - [x] **Step 2: Jalankan test hingga gagal**
 
-Run: `cargo test -p oktz-wa bot::tests::load_identity_memfilter_expired_dari_settings_bersarang`
+Run: `cargo test -p akzz-wa bot::tests::load_identity_memfilter_expired_dari_settings_bersarang`
 Expected: gagal karena helper belum ada / key belum dibaca bersarang.
 
 - [x] **Step 3: Implementasi helper + loader**
@@ -63,13 +63,13 @@ Di `load_identity()`, ganti pembacaan `root.get("premiumUsers")`/`partnerUsers` 
 
 - [x] **Step 4: Jalankan test Task 1 hingga lulus**
 
-Run: `cargo test -p oktz-wa bot::tests`
+Run: `cargo test -p akzz-wa bot::tests`
 Expected: PASS, termasuk 4 test baru.
 
 - [x] **Step 5: Commit**
 
 ```bash
-git add docs/superpowers/specs/2026-11-30-akses-ber-expiry-design.md docs/superpowers/plans/2026-11-30-akses-ber-expiry.md lib/oktz-wa/bot.rs
+git add docs/superpowers/specs/2026-11-30-akses-ber-expiry-design.md docs/superpowers/plans/2026-11-30-akses-ber-expiry.md lib/akzz-wa/bot.rs
 git commit -m "fix(wa): satukan parser status premium/partner dan filter expired saat boot"
 ```
 
@@ -78,7 +78,7 @@ git commit -m "fix(wa): satukan parser status premium/partner dan filter expired
 ### Task 2: Sweep expired di pipeline
 
 **Files:**
-- Modify: `lib/oktz-wa/pipeline.rs` (struct `Pipeline`, `Pipeline::new`, `refresh_identity_premium`, dua call site refresh mutasi, `process`, `mod tests`)
+- Modify: `lib/akzz-wa/pipeline.rs` (struct `Pipeline`, `Pipeline::new`, `refresh_identity_premium`, dua call site refresh mutasi, `process`, `mod tests`)
 
 **Interfaces:**
 - Consumes: `crate::bot::{status_entries, status_active_ids, status_expired, status_id}` dari Task 1; `StoreContext::apply(&[Mutation], i64)`.
@@ -96,7 +96,7 @@ Pakai helper `pipeline_with(...)` yang sudah ada di `mod tests`.
 
 - [x] **Step 2: Jalankan test hingga gagal**
 
-Run: `cargo test -p oktz-wa pipeline::tests::sweep_menghapus_expired_dan_mematikan_flag`
+Run: `cargo test -p akzz-wa pipeline::tests::sweep_menghapus_expired_dan_mematikan_flag`
 Expected: gagal karena `sweep_expired_status` belum ada.
 
 - [x] **Step 3: Implementasi sweep**
@@ -117,13 +117,13 @@ Di awal `process()`, setelah early return `NoBody` dan sebelum `caller_of(m)`, p
 
 - [x] **Step 4: Jalankan test Task 2 hingga lulus**
 
-Run: `cargo test -p oktz-wa pipeline::tests`
+Run: `cargo test -p akzz-wa pipeline::tests`
 Expected: PASS, termasuk test baru.
 
 - [x] **Step 5: Commit**
 
 ```bash
-git add lib/oktz-wa/pipeline.rs
+git add lib/akzz-wa/pipeline.rs
 git commit -m "feat(wa): auto-remove premium/partner expired via pipeline sweep"
 ```
 
@@ -135,7 +135,7 @@ git commit -m "feat(wa): auto-remove premium/partner expired via pipeline sweep"
 - Modify: `plugin/src/common.rs` (dekat `joined_strings`, `mod tests`)
 
 **Interfaces:**
-- Consumes: `oktz_wa::bot::{status_entries, status_active_ids, status_id, status_expired, status_is_active}`.
+- Consumes: `akzz_wa::bot::{status_entries, status_active_ids, status_id, status_expired, status_is_active}`.
 - Produces: `pub(crate) fn akses_entries(ctx: &Ctx, canonical: &str, legacy: &[&str]) -> Vec<Value>`, `pub(crate) fn akses_aktif(entries: &[Value], now: i64) -> Vec<Value>`, `pub(crate) fn akses_id(v: &Value) -> Option<String>`.
 
 - [x] **Step 1: Tulis test gagal**
@@ -146,16 +146,16 @@ Tambah test di `mod tests` `common.rs`:
 
 - [x] **Step 2: Jalankan test hingga gagal**
 
-Run: `cargo test -p oktz-plugins common::tests::akses_entries_kanonik_menang`
+Run: `cargo test -p akzz-plugins common::tests::akses_entries_kanonik_menang`
 Expected: gagal karena helper belum ada.
 
 - [x] **Step 3: Implementasi wrapper**
 
-Tambah tiga helper di `common.rs` yang memanggil helper `oktz_wa::bot` dengan `&ctx.settings`. `akses_aktif` memfilter `status_is_active`. `akses_id` meneruskan `status_id`.
+Tambah tiga helper di `common.rs` yang memanggil helper `akzz_wa::bot` dengan `&ctx.settings`. `akses_aktif` memfilter `status_is_active`. `akses_id` meneruskan `status_id`.
 
 - [x] **Step 4: Jalankan test Task 3 hingga lulus**
 
-Run: `cargo test -p oktz-plugins common::tests::akses_entries`
+Run: `cargo test -p akzz-plugins common::tests::akses_entries`
 Expected: PASS.
 
 - [x] **Step 5: Commit**
@@ -173,7 +173,7 @@ git commit -m "refactor(plugin): helper baca status premium/partner terpusat"
 - Modify: `plugin/src/owner/addprem.rs` (handler + `mod tests`)
 
 **Interfaces:**
-- Consumes: `crate::common::{akses_entries, akses_aktif, akses_id, now_ms}`; `oktz_wa::bot::status_expired`.
+- Consumes: `crate::common::{akses_entries, akses_aktif, akses_id, now_ms}`; `akzz_wa::bot::status_expired`.
 - Produces: entri kanonik `{"id","expired","addedAt"}` di `settings.premiumUsers`.
 
 - [x] **Step 1: Tulis test gagal**
@@ -186,7 +186,7 @@ Tambah/revisi test:
 
 - [x] **Step 2: Jalankan test hingga gagal**
 
-Run: `cargo test -p oktz-plugins owner::addprem::tests`
+Run: `cargo test -p akzz-plugins owner::addprem::tests`
 Expected: gagal karena mutasi masih berisi string / tanpa `expired`.
 
 - [x] **Step 3: Implementasi**
@@ -202,7 +202,7 @@ Di `hapus_premium` dan `daftar_premium`: pakai `akses_aktif` dan `akses_id`. `da
 
 - [x] **Step 4: Jalankan test Task 4 hingga lulus**
 
-Run: `cargo test -p oktz-plugins owner::addprem::tests`
+Run: `cargo test -p akzz-plugins owner::addprem::tests`
 Expected: PASS.
 
 - [x] **Step 5: Commit**
@@ -233,7 +233,7 @@ Tambah/revisi test:
 
 - [x] **Step 2: Jalankan test hingga gagal**
 
-Run: `cargo test -p oktz-plugins owner::addpartner::tests`
+Run: `cargo test -p akzz-plugins owner::addpartner::tests`
 Expected: gagal karena key masih `partnerList`.
 
 - [x] **Step 3: Implementasi**
@@ -242,7 +242,7 @@ Ganti `partners()` memakai `akses_entries(ctx, "partnerUsers", &["partner","part
 
 - [x] **Step 4: Jalankan test Task 5 hingga lulus**
 
-Run: `cargo test -p oktz-plugins owner::addpartner::tests`
+Run: `cargo test -p akzz-plugins owner::addpartner::tests`
 Expected: PASS.
 
 - [x] **Step 5: Commit**
@@ -260,7 +260,7 @@ git commit -m "feat(owner): satukan daftar partner dan tegakkan expiry"
 - Modify: `plugin/src/cek/cekprem.rs`, `plugin/src/cek/cekpartner.rs`, `plugin/src/cek/cekowner.rs` (handler + test masing-masing)
 
 **Interfaces:**
-- Consumes: helper Task 3 + `oktz_wa::bot::status_expired`.
+- Consumes: helper Task 3 + `akzz_wa::bot::status_expired`.
 - Produces: di `cekowner.rs`, `pub(crate) fn is_owner_gate(ctx: &Ctx, number: &str) -> bool`, `pub(crate) fn is_partner_gate(ctx: &Ctx, number: &str) -> bool`, `pub(crate) fn is_premium_gate(ctx: &Ctx, number: &str) -> bool`. Owner dari `ctx.config().owner.number`, `ctx.db_owners`, `ctx.setting_list("ownerNumbers")`.
 
 - [x] **Step 1: Tulis test gagal**
@@ -273,7 +273,7 @@ Di `cekowner.rs`: `cekowner_mengenali_owner_dari_config_db_dan_setting` (owner d
 
 - [x] **Step 2: Jalankan test hingga gagal**
 
-Run: `cargo test -p oktz-plugins cek::`
+Run: `cargo test -p akzz-plugins cek::`
 Expected: gagal pada test baru.
 
 - [x] **Step 3: Implementasi reader**
@@ -284,7 +284,7 @@ Expected: gagal pada test baru.
 
 - [x] **Step 4: Jalankan test Task 6 hingga lulus**
 
-Run: `cargo test -p oktz-plugins cek::`
+Run: `cargo test -p akzz-plugins cek::`
 Expected: PASS.
 
 - [x] **Step 5: Commit**
@@ -318,12 +318,12 @@ Expected: tanpa error; warning clippy tidak mengubah perilaku.
 
 Run:
 ```bash
-cargo test -p oktz-wa bot::tests
-cargo test -p oktz-wa pipeline::tests
-cargo test -p oktz-plugins common::tests
-cargo test -p oktz-plugins owner::addprem::tests
-cargo test -p oktz-plugins owner::addpartner::tests
-cargo test -p oktz-plugins cek::
+cargo test -p akzz-wa bot::tests
+cargo test -p akzz-wa pipeline::tests
+cargo test -p akzz-plugins common::tests
+cargo test -p akzz-plugins owner::addprem::tests
+cargo test -p akzz-plugins owner::addpartner::tests
+cargo test -p akzz-plugins cek::
 ```
 Expected: PASS.
 
@@ -334,7 +334,7 @@ Run:
 git config core.hooksPath .githooks
 git log -1 --format='%an <%ae> | %cn <%ce>'
 ```
-Expected: `OktzO <oktznih@outlook.com>` untuk author DAN committer.
+Expected: `ka01nq <ka01nq@users.noreply.github.com>` untuk author DAN committer.
 
 - [x] **Step 4: Push, tag, rilis**
 
@@ -344,7 +344,7 @@ git push origin HEAD
 git tag -a v0.2.138 -m "release: akses premium/partner ber-expiry"
 git push origin v0.2.138
 ```
-Expected: workflow `ci.yml` sukses di push, `release.yml` sukses di tag. Verifikasi asset `oktz-linux-x64-static`, `oktz-linux-x64`, `ffmpeg-linux-x64-static.gz`, `.sha256` ada di Release tag itu.
+Expected: workflow `ci.yml` sukses di push, `release.yml` sukses di tag. Verifikasi asset `akzz-bot-linux-x64-static`, `akzz-bot-linux-x64`, `ffmpeg-linux-x64-static.gz`, `.sha256` ada di Release tag itu.
 
 - [x] **Step 5: Tandai plan selesai**
 

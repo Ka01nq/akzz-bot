@@ -1,6 +1,6 @@
 //! Stub `Sock` untuk test plugin grup — merekam `ubah_peserta`, sisanya gagal.
 
-use oktz_plugin_api::{AdaWhatsapp, AksiPeserta, Sock, SockError};
+use akzz_plugin_api::{AdaWhatsapp, AksiPeserta, Sock, SockError};
 use serde_json::Value;
 use std::sync::Mutex;
 

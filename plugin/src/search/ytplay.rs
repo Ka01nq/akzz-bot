@@ -4,10 +4,10 @@
 //! dicapai dari API plugin (tidak ada klien WebSocket) — player HTML memakai URL direct
 //! 360p (`getYoutubeDirectUrl`, sama seperti `search/playvid.rs`) sebagai `<video src>`,
 //! dan URL WS ditampilkan sebagai teks di dalam player untuk pemutar eksternal. Upgrade
-//! path: tambah klien WebSocket di `oktz-plugin-api`, atau varian HTML RichAi di sana bila
+//! path: tambah klien WebSocket di `akzz-plugin-api`, atau varian HTML RichAi di sana bila
 //! klien butuh `wsUrl` terstruktur.
 
-use oktz_plugin_api::{AiSubMessage, Ctx, Reply, RichAi, plugin};
+use akzz_plugin_api::{AiSubMessage, Ctx, Reply, RichAi, plugin};
 use serde_json::json;
 
 use super::play2::{MAX_HTML_PAYLOAD_BYTES, POSTER_PLACEHOLDER, cari_video, poster_base64};
@@ -164,7 +164,7 @@ pub fn ytplay(ctx: Ctx) -> Reply {
     };
 
     // `getYoutubeDirectUrl(yt.url, "360")`.
-    let direct = match oktz_scraper::youtube::get_youtube_direct_url(
+    let direct = match akzz_scraper::youtube::get_youtube_direct_url(
         ctx.http.as_ref(),
         &video.url,
         Some("360"),
@@ -210,7 +210,7 @@ pub fn ytplay(ctx: Ctx) -> Reply {
     let ws_url = format!("wss://stream.kanara.my.id/?url={}", url_encode(direct_url));
     // Kualitas HD opsional — gagal diam-diam (tombol disembunyikan).
     let hd_url =
-        oktz_scraper::youtube::get_youtube_direct_url(ctx.http.as_ref(), &video.url, Some("720"))
+        akzz_scraper::youtube::get_youtube_direct_url(ctx.http.as_ref(), &video.url, Some("720"))
             .ok()
             .and_then(|v| v.get("url").and_then(|u| u.as_str()).map(str::to_string))
             .unwrap_or_default();
@@ -270,7 +270,7 @@ fn url_encode(s: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
     use serde_json::Value;
     use std::sync::{Arc, Mutex};
 
@@ -332,7 +332,7 @@ mod tests {
         ) -> Result<HttpResponse, HttpError> {
             unimplemented!("cuma GET")
         }
-        fn call(&self, req: &oktz_plugin_api::HttpCall) -> Result<HttpResponse, HttpError> {
+        fn call(&self, req: &akzz_plugin_api::HttpCall) -> Result<HttpResponse, HttpError> {
             self.seen.lock().unwrap().push(req.url.clone());
             Ok(HttpResponse {
                 status: 200,
@@ -356,7 +356,7 @@ mod tests {
             http,
             ..Default::default()
         };
-        (oktz_plugin_api::find("ytplay").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("ytplay").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> String {
@@ -385,7 +385,7 @@ mod tests {
       ]}}
     ]}}}}]}}"#;
 
-    /// Payload SaveTube terenkripsi (sama dengan uji `oktz-scraper`).
+    /// Payload SaveTube terenkripsi (sama dengan uji `akzz-scraper`).
     const INFO_B64: &str = "ABEiM0RVZneImaq7zN3u/ySRS+noY6Ay7XJ1nsZrbPP+2RcuGwwaev1qt4NlUA72hdBgn3XNiSl7QfGCo62X8B9A/hxp+1z3KaAFgGgptf1W9l6yzPe64HY5MMw0+o0UIV9n44ophBe+83JkcPivUaDXq2VdkgkvfkNkCj8KBaSrAXnP+WsnSmzRTPJUDJp/Ho+m4WSj/2N97wh2sdHfkQ==";
 
     #[test]
@@ -419,7 +419,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("ytplay").unwrap();
+        let p = akzz_plugin_api::find("ytplay").unwrap();
         assert_eq!(p.meta.name, "ytplay");
         assert_eq!(p.meta.alias, ["ytp", "playvideo"]);
         assert_eq!(p.meta.category, "search");

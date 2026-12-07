@@ -3,11 +3,11 @@
 //! `Keterbatasan:` `m.react('🚀')` lalu `✅`/`❌`/`☢` — satu reaksi terakhir. `ctx.config()`
 //! tidak dibaca (API tidak butuh kunci). `sock.sendMessage({ audio, contextInfo:
 //! saluranCtx() })` → `Reply::voice_note` (contextInfo/saluran diabaikan, `Reply` tidak
-//! bawa contextInfo). `fs` temp + ffmpeg → `ctx.berkas()` + `oktz_plugin_api::ffmpeg`.
+//! bawa contextInfo). `fs` temp + ffmpeg → `ctx.berkas()` + `akzz_plugin_api::ffmpeg`.
 //! `te(...)` → `crate::common::error_template(&ctx)`.
 
-use oktz_plugin_api::ffmpeg;
-use oktz_plugin_api::{Ctx, HttpCall, MediaSource, Reply, plugin};
+use akzz_plugin_api::ffmpeg;
+use akzz_plugin_api::{Ctx, HttpCall, MediaSource, Reply, plugin};
 use serde_json::Value;
 
 /// `https://api.emiliabot.my.id/tools/text-to-speech?text=<teks>`.
@@ -34,7 +34,7 @@ const TEMP_PREFIX: &str = "tts_";
 
 /// `ctx.berkas()` + ffmpeg: tulis WAV, konversi ke Opus/OGG, baca, bersihkan.
 fn konversi_ke_opus(
-    berkas: &dyn oktz_plugin_api::berkas::Berkas,
+    berkas: &dyn akzz_plugin_api::berkas::Berkas,
     wav: &[u8],
 ) -> Result<Vec<u8>, String> {
     let nama = format!(
@@ -145,7 +145,7 @@ pub fn ttselon(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
     use std::sync::{Arc, Mutex};
 
     const ME: &str = "628111@s.whatsapp.net";
@@ -175,7 +175,7 @@ mod tests {
     impl HttpGet for Stub {
         fn get(&self, url: &str) -> Result<HttpResponse, HttpError> {
             if self.gagal {
-                return Err(oktz_plugin_api::HttpError {
+                return Err(akzz_plugin_api::HttpError {
                     message: "offline".into(),
                 });
             }
@@ -204,8 +204,8 @@ mod tests {
         }
     }
 
-    fn berkas_palsu() -> oktz_plugin_api::berkas::BerkasPalsu {
-        oktz_plugin_api::berkas::BerkasPalsu::baru()
+    fn berkas_palsu() -> akzz_plugin_api::berkas::BerkasPalsu {
+        akzz_plugin_api::berkas::BerkasPalsu::baru()
     }
 
     fn run(http: Arc<Stub>, text: &str) -> Reply {

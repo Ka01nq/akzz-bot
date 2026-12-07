@@ -4,7 +4,7 @@
 //! `db.setting('botMode')` dan `m.fromMe` tidak ada di `Ctx`. Cek owner dan pembacaan mode
 //! dipinjam dari `public.rs` supaya kedua plugin tidak menyimpang diam-diam.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 
 use serde_json::Value;
 
@@ -56,7 +56,7 @@ mod tests {
             settings,
             ..Default::default()
         };
-        (oktz_plugin_api::find("self").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("self").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -74,7 +74,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("self").unwrap();
+        let p = akzz_plugin_api::find("self").unwrap();
         assert_eq!(p.meta.name, "self");
         assert_eq!(p.meta.alias, ["selfmode", "private-mode"]);
         assert_eq!(p.meta.category, "owner");
@@ -93,14 +93,14 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["selfmode", "private-mode"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "self");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "self");
         }
     }
 
     #[test]
     fn the_owner_switches_the_mode_and_writes_botmode() {
         let r = run(
-            "6285608953677@s.whatsapp.net",
+            "6285196830986@s.whatsapp.net",
             true,
             serde_json::json!({"botMode": "public"}),
         );
@@ -111,7 +111,7 @@ mod tests {
     #[test]
     fn a_stored_self_mode_is_only_reported_never_rewritten() {
         let r = run(
-            "6285608953677@s.whatsapp.net",
+            "6285196830986@s.whatsapp.net",
             true,
             serde_json::json!({"botMode": "self"}),
         );

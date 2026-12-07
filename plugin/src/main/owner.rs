@@ -1,6 +1,6 @@
 //! Teks owner + kartu kontak/vCard.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 use serde_json::Value;
 
 fn digits(raw: &str) -> String {
@@ -139,11 +139,11 @@ pub fn owner(ctx: Ctx) -> Reply {
 mod tests {
     use super::*;
 
-    fn cfg_with_owner() -> oktz_plugin_api::config::Runtime {
-        let mut cfg = oktz_plugin_api::config::Runtime::default();
-        cfg.owner.name = "Oktz".into();
+    fn cfg_with_owner() -> akzz_plugin_api::config::Runtime {
+        let mut cfg = akzz_plugin_api::config::Runtime::default();
+        cfg.owner.name = "FazzProject".into();
         cfg.owner.number = vec!["628999".into()];
-        cfg.bot.name = "Oktz Bot".into();
+        cfg.bot.name = "FazzProject Bot".into();
         cfg
     }
 
@@ -208,9 +208,9 @@ mod tests {
             "ownerNames": {"628111": "Zann", "": "Kosong"}
         }));
         assert_eq!(owner_name(&c, "628111"), "Zann");
-        assert_eq!(owner_name(&c, "+62 899-9"), "Oktz");
+        assert_eq!(owner_name(&c, "+62 899-9"), "FazzProject");
         assert_eq!(owner_name(&c, "628000"), "Owner");
-        assert_eq!(owner_name(&c, ""), "Oktz");
+        assert_eq!(owner_name(&c, ""), "FazzProject");
         assert_eq!(owner_name(&c, "  "), "Kosong");
     }
 
@@ -250,11 +250,11 @@ mod tests {
         let c = ctx(serde_json::json!({}));
         assert_eq!(
             vcard(&c, "628999", true),
-            "BEGIN:VCARD\nVERSION:3.0\nFN:Oktz (Owner Oktz Bot)\nTEL;type=CELL;type=VOICE;waid=628999:+628999\nEND:VCARD"
+            "BEGIN:VCARD\nVERSION:3.0\nFN:FazzProject (Owner FazzProject Bot)\nTEL;type=CELL;type=VOICE;waid=628999:+628999\nEND:VCARD"
         );
         assert_eq!(
             vcard(&c, "628999", false),
-            "BEGIN:VCARD\nVERSION:3.0\nFN:Oktz\nTEL;type=CELL;type=VOICE;waid=628999:+628999\nEND:VCARD"
+            "BEGIN:VCARD\nVERSION:3.0\nFN:FazzProject\nTEL;type=CELL;type=VOICE;waid=628999:+628999\nEND:VCARD"
         );
     }
 

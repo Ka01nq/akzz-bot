@@ -75,7 +75,7 @@ Dua masalah yang saling lepas tapi rilis bareng:
 
 ### 2. NSFW
 
-- **A — Gate pusat di `oktz-router` + parser `oktz-wa` (dipilih).** Tambah
+- **A — Gate pusat di `akzz-router` + parser `akzz-wa` (dipilih).** Tambah
   `nsfw: Option<bool>` ke `GroupState`, parse `groups[chat].nsfw`, tambah
   `DenyReason::NsfwDisabled` + pesan konfigurasi, dan aturan: untuk
   `category == "nsfw"`, lewati deny premium di grup yang flag-nya `on`;
@@ -98,7 +98,7 @@ Dua masalah yang saling lepas tapi rilis bareng:
    minimal tanpa atribut dan tanpa `quality_control`; `infer_biz_node`
    tetap memanggilnya untuk kategori `Mixed`. Biarkan validasi duplikat
    apa adanya.
-3. Tidak ada perubahan di `lib/oktz-wa/cards.rs` maupun `pipeline.rs` —
+3. Tidak ada perubahan di `lib/akzz-wa/cards.rs` maupun `pipeline.rs` —
    `extra_nodes` tetap kosong, `biz_node()` tetap helper CLI/probe.
 4. Test integrasi `tests/menu_card.rs` tetap mengharapkan kartu native-flow;
    tambah test yang memeriksa node `<biz>` hasil inferensi tidak punya
@@ -122,12 +122,12 @@ Dua masalah yang saling lepas tapi rilis bareng:
      bukan `ctx.is_premium` (owner auto-premium);
    - tulis `Mutation::SetGroup { jid: ctx.chat, data: {"nsfw": bool} }`
      dengan clone `ctx.group_data` seperti pola `antiremove`/`fisch`.
-3. `lib/oktz-wa/pipeline.rs::group_state_from` juga membaca
+3. `lib/akzz-wa/pipeline.rs::group_state_from` juga membaca
    `g.get("nsfw").and_then(Value::as_bool)`.
-4. `lib/oktz-router/permission.rs`:
+4. `lib/akzz-router/permission.rs`:
    - `GroupState` dapat field `nsfw: Option<bool>`;
    - `DenyReason` dapat `NsfwDisabled` dan pesan default di
-     `lib/oktz-core/config.rs`;
+     `lib/akzz-core/config.rs`;
    - sebelum deny premium, kalau `category == "nsfw"`, `caller.is_group`,
      dan `input.group` bermakna `nsfw == Some(true)`, lewati deny premium;
    - untuk `category == "nsfw"` di grup, kembalikan `NsfwDisabled` hanya
@@ -164,4 +164,4 @@ Dua masalah yang saling lepas tapi rilis bareng:
 - Menyesuaikan unit test menu yang mengharapkan jumlah command kategori
   NSFW.
 - Memilih apakah test inferensi `<biz>` ditempatkan di vendored crate atau
-  di test `oktz-wa` (builder yang memutuskan yang paling murah).
+  di test `akzz-wa` (builder yang memutuskan yang paling murah).

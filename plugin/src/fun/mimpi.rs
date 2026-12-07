@@ -4,7 +4,7 @@
 //! pengirim (`m.sender.split('@')[0]`), sama seperti cabang yang tidak punya args di versi
 //! awal.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 use crate::common::jid_number;
 
@@ -173,7 +173,7 @@ pub fn mimpi(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::all_plugins;
+    use akzz_plugin_api::all_plugins;
 
     fn ctx_of(args: &[&str]) -> Ctx {
         Ctx {
@@ -185,8 +185,8 @@ mod tests {
         }
     }
 
-    fn meta() -> &'static oktz_plugin_api::PluginMeta {
-        &oktz_plugin_api::find("mimpi").unwrap().meta
+    fn meta() -> &'static akzz_plugin_api::PluginMeta {
+        &akzz_plugin_api::find("mimpi").unwrap().meta
     }
 
     /// Jumlah baris `│ ├ ` milik satu bagian, dihitung dari header sampai
@@ -220,7 +220,7 @@ mod tests {
     fn every_alias_resolves_and_nothing_collides() {
         for key in ["mimpi", "dream", "dreamworld"] {
             assert_eq!(
-                oktz_plugin_api::find(key).map(|p| p.meta.name.clone()),
+                akzz_plugin_api::find(key).map(|p| p.meta.name.clone()),
                 Some("mimpi".to_string()),
                 "alias {key} tidak resolve"
             );
@@ -250,7 +250,7 @@ mod tests {
     /// lalu kartu dreamworld, dengan reaksi `🌙` di awal.
     #[test]
     fn output_sama_dengan_js() {
-        let r = (oktz_plugin_api::find("mimpi").unwrap().handler)(ctx_of(&["Keisya"]));
+        let r = (akzz_plugin_api::find("mimpi").unwrap().handler)(ctx_of(&["Keisya"]));
         match r.without_mutations() {
             Reply::Reaction { emoji, reply } => {
                 assert_eq!(emoji, "🌙");

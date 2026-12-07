@@ -5,7 +5,7 @@
 //! tidak bisa disalin; kunci dipakai berawalan `ai:gemini:` supaya tidak bentrok dengan
 //! plugin lain.
 
-use oktz_plugin_api::{Ctx, HttpGet, Reply, RichAi, plugin};
+use akzz_plugin_api::{Ctx, HttpGet, Reply, RichAi, plugin};
 use serde_json::{Value, json};
 
 /// `systemPrompt`.
@@ -199,14 +199,14 @@ fn blocks_ke_reply(blocks: Vec<Blok>) -> Reply {
 /// polos, jadi aturan markdown Gemini tak berlaku — cukup ambil `answer`.
 fn jawaban_cadangan(http: &dyn HttpGet, text: &str, instruction: &str) -> Option<String> {
     let prompt = format!("{instruction}\n\n{text}");
-    if let Ok(v) = oktz_scraper::unlimitedai::unlimited_ai(http, &prompt, Some("ai-assistant"))
+    if let Ok(v) = akzz_scraper::unlimitedai::unlimited_ai(http, &prompt, Some("ai-assistant"))
         && v.get("status").and_then(Value::as_bool) == Some(true)
         && let Some(a) = v.get("answer").and_then(Value::as_str)
         && !a.trim().is_empty()
     {
         return Some(a.to_string());
     }
-    if let Ok(v) = oktz_scraper::qwen3::qwen3(http, &prompt, &json!({}))
+    if let Ok(v) = akzz_scraper::qwen3::qwen3(http, &prompt, &json!({}))
         && let Some(a) = v.get("answer").and_then(Value::as_str)
         && !a.trim().is_empty()
     {
@@ -249,7 +249,7 @@ pub fn ai(ctx: Ctx) -> Reply {
         "sessionId": session_id.clone(),
     });
 
-    let hasil = match oktz_scraper::gemini::chat(ctx.http.as_ref(), &input) {
+    let hasil = match akzz_scraper::gemini::chat(ctx.http.as_ref(), &input) {
         Ok(v) => Some(v),
         Err(_) => {
             // Sesi basi (cookie Gemini kedaluwarsa) bikin 400: buang lalu coba
@@ -261,7 +261,7 @@ pub fn ai(ctx: Ctx) -> Reply {
                     "instruction": SYSTEM_PROMPT,
                     "sessionId": Value::Null,
                 });
-                oktz_scraper::gemini::chat(ctx.http.as_ref(), &tanpa_sesi).ok()
+                akzz_scraper::gemini::chat(ctx.http.as_ref(), &tanpa_sesi).ok()
             } else {
                 None
             }
@@ -292,7 +292,7 @@ pub fn ai(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{
+    use akzz_plugin_api::{
         AiSubMessage, Highlight, HttpBody, HttpCall, HttpError, HttpGet, HttpResponse, KodeToken,
     };
     use std::sync::{Arc, Mutex};
@@ -371,7 +371,7 @@ mod tests {
         format!("5\n{}\n", json!([["wrb.fr", null, parsed.to_string()]]))
     }
 
-    fn run(http: Arc<Stub>, sessions: oktz_plugin_api::SessionStore, text: &str) -> Reply {
+    fn run(http: Arc<Stub>, sessions: akzz_plugin_api::SessionStore, text: &str) -> Reply {
         let ctx = Ctx {
             prefix: ".".into(),
             command: "ai".into(),
@@ -383,7 +383,7 @@ mod tests {
             sessions,
             ..Default::default()
         };
-        (oktz_plugin_api::find("ai").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("ai").unwrap().handler)(ctx)
     }
 
     /// Teks submessage `Reply::TabelAi` (AIRich) — teks polos fallback
@@ -450,7 +450,7 @@ mod tests {
 
     #[test]
     fn terdaftar_dengan_meta_js() {
-        let p = oktz_plugin_api::find("ai").unwrap();
+        let p = akzz_plugin_api::find("ai").unwrap();
         assert_eq!(p.meta.name, "ai");
         assert_eq!(p.meta.alias, ["ai4chat", "gemini"]);
         assert_eq!(p.meta.category, "ai");
@@ -468,14 +468,14 @@ mod tests {
         assert!(!p.meta.is_group && !p.meta.is_private);
         assert!(!p.meta.is_owner && !p.meta.is_premium && !p.meta.is_admin);
         for a in ["ai", "ai4chat", "gemini"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "ai");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "ai");
         }
     }
 
     #[test]
     fn pertanyaan_kosong_menampilkan_kartu_pakai() {
         let http = Stub::ok("");
-        let r = run(http.clone(), oktz_plugin_api::new_session_store(), "   ");
+        let r = run(http.clone(), akzz_plugin_api::new_session_store(), "   ");
         assert_eq!(
             blok_teks(&r),
             vec![
@@ -488,7 +488,7 @@ mod tests {
     #[test]
     fn teks_polos_dikirim_apa_adanya() {
         let http = Stub::ok(&blok_stream("Halo dunia"));
-        let r = run(http.clone(), oktz_plugin_api::new_session_store(), "halo");
+        let r = run(http.clone(), akzz_plugin_api::new_session_store(), "halo");
         assert_eq!(blok_teks(&r), vec!["Halo dunia"]);
         assert!(matches!(
             r.without_mutations(),
@@ -504,7 +504,7 @@ mod tests {
 
     #[test]
     fn session_id_disimpan_dan_dikirim_ulang() {
-        let store = oktz_plugin_api::new_session_store();
+        let store = akzz_plugin_api::new_session_store();
         let http = Stub::ok(&blok_stream("ok"));
         let _ = run(http.clone(), store.clone(), "halo");
         let tersimpan = store
@@ -745,7 +745,7 @@ Penutup."##;
     fn gagal_scraper_menampilkan_template_error() {
         let r = run(
             Stub::offline(),
-            oktz_plugin_api::new_session_store(),
+            akzz_plugin_api::new_session_store(),
             "halo",
         );
         assert_eq!(
@@ -781,7 +781,7 @@ Penutup."##;
             permintaan: Mutex::new(Vec::new()),
             hitung: Mutex::new(0),
         });
-        let r = run(http.clone(), oktz_plugin_api::new_session_store(), "halo");
+        let r = run(http.clone(), akzz_plugin_api::new_session_store(), "halo");
         assert_eq!(blok_teks(&r), vec!["Halo dari cadangan"]);
         assert!(matches!(
             r.without_mutations(),

@@ -15,7 +15,7 @@
 //! awal (`🕕`, `:100` dan `:150`) hilang — `Reply` hanya mengirim reaksi sebagai pembungkus
 //! level atas (`pipeline.rs:2999`), tidak ada dua reaksi berurutan.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 use serde_json::Value;
 
 /// Key global tempat `db.db.data.sewa` dipetakan.
@@ -276,7 +276,7 @@ pub fn sewabot(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{SessionStore, find, new_session_store};
+    use akzz_plugin_api::{SessionStore, find, new_session_store};
 
     const ME: &str = "628111@s.whatsapp.net";
     const CHAT: &str = "628111@s.whatsapp.net";

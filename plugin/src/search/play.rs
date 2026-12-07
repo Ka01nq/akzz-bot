@@ -6,7 +6,7 @@
 
 #![allow(clippy::too_many_arguments)]
 
-use oktz_plugin_api::{Ctx, MediaSource as Ms, Reply, plugin};
+use akzz_plugin_api::{Ctx, MediaSource as Ms, Reply, plugin};
 
 use crate::download::ytmp3::{AudioDownload, mimetype_for, unduh_audio_nexray};
 
@@ -80,7 +80,7 @@ pub(crate) fn now_playing(
     info
 }
 
-/// Jalur utama: sistem baru (`oktz_scraper::playytmp3`) —
+/// Jalur utama: sistem baru (`akzz_scraper::playytmp3`) —
 /// pencarian `results` + savetube → ytmp3ing. Gagal semua → fallback
 /// Fallback: `yt-search` + nexray.
 ///
@@ -90,7 +90,7 @@ fn cari_dan_unduh(
     ctx: &Ctx,
     query: &str,
 ) -> Result<((String, String, String, String), AudioDownload), ()> {
-    if let Ok(hasil) = oktz_scraper::playytmp3::ytmp3(ctx.http.as_ref(), query, "128") {
+    if let Ok(hasil) = akzz_scraper::playytmp3::ytmp3(ctx.http.as_ref(), query, "128") {
         let video = &hasil.video;
         let info = now_playing(
             &video.title,
@@ -193,7 +193,7 @@ pub fn play(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
     use serde_json::Value;
     use std::sync::{Arc, Mutex};
 
@@ -258,7 +258,7 @@ mod tests {
         ) -> Result<HttpResponse, HttpError> {
             unimplemented!("cuma GET/POST JSON")
         }
-        fn call(&self, req: &oktz_plugin_api::HttpCall) -> Result<HttpResponse, HttpError> {
+        fn call(&self, req: &akzz_plugin_api::HttpCall) -> Result<HttpResponse, HttpError> {
             self.seen.lock().unwrap().push(req.url.clone());
             self.jawab(&req.url)
         }
@@ -275,7 +275,7 @@ mod tests {
             http,
             ..Default::default()
         };
-        (oktz_plugin_api::find("play").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("play").unwrap().handler)(ctx)
     }
 
     fn run(text: &str) -> Reply {
@@ -339,7 +339,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("play").unwrap();
+        let p = akzz_plugin_api::find("play").unwrap();
         assert_eq!(p.meta.name, "play");
         assert_eq!(p.meta.alias, ["playaudio"]);
         assert_eq!(p.meta.category, "search");
@@ -357,7 +357,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         assert_eq!(
-            oktz_plugin_api::find("playaudio").unwrap().meta.name,
+            akzz_plugin_api::find("playaudio").unwrap().meta.name,
             "play"
         );
     }

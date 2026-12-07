@@ -5,7 +5,7 @@
 //! yang berhasil dikirimi; jumlahnya dilaporkan apa adanya (Sukses 0, Gagal = jumlah grup),
 //! dan alasannya dijelaskan di doc-comment modul ini.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 /// Teks bantuan.
 fn bantuan(prefix: &str) -> String {
@@ -34,15 +34,15 @@ fn jumlah_grup(ctx: &Ctx) -> usize {
 /// media pesan) yang setara untuk keperluan upload.
 fn mime_dari(ctx: &Ctx) -> &'static str {
     if ctx.quoted().is_some_and(|q| q.kind.is_image())
-        || ctx.is_media_kind(oktz_plugin_api::IncomingKind::Image)
+        || ctx.is_media_kind(akzz_plugin_api::IncomingKind::Image)
     {
         "image/jpeg"
     } else if ctx.quoted().is_some_and(|q| q.kind.is_video())
-        || ctx.is_media_kind(oktz_plugin_api::IncomingKind::Video)
+        || ctx.is_media_kind(akzz_plugin_api::IncomingKind::Video)
     {
         "video/mp4"
     } else if ctx.quoted().is_some_and(|q| q.kind.is_audio())
-        || ctx.is_media_kind(oktz_plugin_api::IncomingKind::Audio)
+        || ctx.is_media_kind(akzz_plugin_api::IncomingKind::Audio)
     {
         "audio/mpeg"
     } else {
@@ -123,8 +123,8 @@ fn ringkasan(total: usize, sukses: usize, gagal: usize) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::find;
-    use oktz_plugin_api::sock::{AdaWhatsapp, Sock, SockError};
+    use akzz_plugin_api::find;
+    use akzz_plugin_api::sock::{AdaWhatsapp, Sock, SockError};
     use serde_json::Value;
     use std::sync::Arc;
 
@@ -152,7 +152,7 @@ mod tests {
             &self,
             _: &str,
             _: &[String],
-            _: oktz_plugin_api::sock::AksiPeserta,
+            _: akzz_plugin_api::sock::AksiPeserta,
         ) -> Result<(), SockError> {
             Err(SockError::baru("tidak dipakai"))
         }

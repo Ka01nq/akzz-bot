@@ -1,6 +1,6 @@
 //! Toggle `setting('botAfk')`.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 
 use crate::common::{format_duration, now_ms};
 
@@ -130,7 +130,7 @@ mod tests {
             settings,
             ..Default::default()
         };
-        (oktz_plugin_api::find("botafk").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("botafk").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -150,7 +150,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("botafk").unwrap();
+        let p = akzz_plugin_api::find("botafk").unwrap();
         assert_eq!(p.meta.name, "botafk");
         assert_eq!(p.meta.alias, ["afkbot", "afkmode"]);
         assert_eq!(p.meta.category, "owner");
@@ -169,7 +169,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["afkbot", "afkmode"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "botafk");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "botafk");
         }
     }
 

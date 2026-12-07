@@ -9,7 +9,7 @@
 //! `database/lid-cache.json` plus `jidDecode` dari `onigis`. JID `@lid` karena itu diproses
 //! apa adanya: angka device-nya yang dipakai.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 
 /// `VALID_SERVERS`.
 pub(crate) const SERVERS: [&str; 5] = ["v1", "v2", "v3", "v4", "v5"];
@@ -271,7 +271,7 @@ mod tests {
     }
 
     fn run(command: &str, settings: Value, sender: &str, is_owner: bool) -> Reply {
-        (oktz_plugin_api::find(command).unwrap().handler)(ctx_of(
+        (akzz_plugin_api::find(command).unwrap().handler)(ctx_of(
             command, settings, sender, is_owner,
         ))
     }
@@ -293,7 +293,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("addownerv1").unwrap();
+        let p = akzz_plugin_api::find("addownerv1").unwrap();
         assert_eq!(p.meta.name, "addownerv1");
         assert_eq!(p.meta.category, "panel");
         assert_eq!(p.meta.description, "Kelola owner/ceo/reseller per server");
@@ -320,7 +320,7 @@ mod tests {
                         "{cmd} harus bisa diparse"
                     );
                     assert!(
-                        oktz_plugin_api::find(&cmd).is_some(),
+                        akzz_plugin_api::find(&cmd).is_some(),
                         "{cmd} tidak terdaftar"
                     );
                     seen += 1;
@@ -393,7 +393,7 @@ mod tests {
             true,
         );
         ctx.text = "628555".into();
-        let r = (oktz_plugin_api::find("addownerv1").unwrap().handler)(ctx);
+        let r = (akzz_plugin_api::find("addownerv1").unwrap().handler)(ctx);
         let t = body(&r);
         assert!(t.starts_with("✅ *OWNER ᴅɪᴛᴀᴍʙᴀʜᴋᴀɴ*"), "{t}");
         assert!(t.contains("┃ 📱 ɴᴏᴍᴏʀ: `628555`"), "{t}");
@@ -418,7 +418,7 @@ mod tests {
             true,
         );
         ctx.mentioned = vec!["628777@s.whatsapp.net".into()];
-        let r = (oktz_plugin_api::find("addceov2").unwrap().handler)(ctx);
+        let r = (akzz_plugin_api::find("addceov2").unwrap().handler)(ctx);
         assert!(body(&r).contains("ɴᴏᴍᴏʀ: `628777`"), "{}", body(&r));
     }
 
@@ -469,7 +469,7 @@ mod tests {
         for cmd in ["addresellerv1", "addceov1"] {
             let mut ctx = ctx_of(cmd, settings.clone(), "628111@s.whatsapp.net", false);
             ctx.text = "628555".into();
-            let r = (oktz_plugin_api::find(cmd).unwrap().handler)(ctx);
+            let r = (akzz_plugin_api::find(cmd).unwrap().handler)(ctx);
             assert!(body(&r).starts_with("✅"), "{cmd}: {}", body(&r));
             assert!(body(&r).contains("ɴᴏᴍᴏʀ: `628555`"), "{cmd}: {}", body(&r));
         }
@@ -484,7 +484,7 @@ mod tests {
             true,
         );
         ctx.text = "628111".into();
-        let r = (oktz_plugin_api::find("addceov2").unwrap().handler)(ctx);
+        let r = (akzz_plugin_api::find("addceov2").unwrap().handler)(ctx);
         let t = body(&r);
         assert!(t.starts_with("❌ *ɢᴀɢᴀʟ*"), "{t}");
         assert!(t.contains("Sudah memiliki role owner di V2"), "{t}");
@@ -496,7 +496,7 @@ mod tests {
         let settings = serde_json::json!({"cpanelRoles": {"ceo_v2": ["628111", "628222"]}});
         let mut ctx = ctx_of("delceov2", settings, "628111@s.whatsapp.net", true);
         ctx.text = "628111".into();
-        let r = (oktz_plugin_api::find("delceov2").unwrap().handler)(ctx);
+        let r = (akzz_plugin_api::find("delceov2").unwrap().handler)(ctx);
         let t = body(&r);
         assert!(t.starts_with("✅ *CEO ᴅɪʜᴀᴘᴜs*"), "{t}");
         assert!(t.contains("> Nomor: `628111`"), "{t}");
@@ -513,7 +513,7 @@ mod tests {
             true,
         );
         ctx.text = "628999".into();
-        let r = (oktz_plugin_api::find("delceov2").unwrap().handler)(ctx);
+        let r = (akzz_plugin_api::find("delceov2").unwrap().handler)(ctx);
         assert_eq!(body(&r), "❌ *ɢᴀɢᴀʟ*\n\n> Tidak terdaftar");
         assert!(r.mutations().is_empty());
     }

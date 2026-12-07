@@ -1,6 +1,6 @@
 //! Berburu enam hewan, hasilnya langsung dijual jadi
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 use serde_json::{Map, Value};
 
 use crate::rpg::heal::{
@@ -126,8 +126,8 @@ mod tests {
 
     /// `alias` plugin juga memuat "berburu", jadi `find("berburu")`
     /// bisa mengembalikan plugin yang salah — cari lewat `meta.name`.
-    fn plugin() -> &'static oktz_plugin_api::registry::PluginEntry {
-        oktz_plugin_api::all_plugins()
+    fn plugin() -> &'static akzz_plugin_api::registry::PluginEntry {
+        akzz_plugin_api::all_plugins()
             .iter()
             .copied()
             .find(|e| e.meta.name == "berburu")
@@ -181,7 +181,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["huntanimal", "buru"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "berburu");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "berburu");
         }
     }
 

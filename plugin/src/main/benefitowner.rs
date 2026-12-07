@@ -1,5 +1,5 @@
 use crate::common::{CONFIG_PREFIX, registry_command_lines};
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 /// Badan pesan `benefitowner` — dipisah dari handler supaya cabang daftar
 /// kosong / terisi bisa diuji tanpa mengubah registry.

@@ -5,7 +5,7 @@
 //! diimplementasikan: keduanya butuh V8/heap dan tidak ada di `Ctx`. Yang dipindah:
 //! konstanta ceiling, `formatMB`, dan parsing label — semua murni.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 /// `HEAP_SNAP_RSS_CEILING = 400 * 1024 * 1024`.
 pub(crate) const RSS_CEILING: f64 = 400.0 * 1024.0 * 1024.0;
@@ -78,7 +78,7 @@ pub fn heapsnap(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::find;
+    use akzz_plugin_api::find;
 
     fn run(args: &[&str]) -> String {
         (find("heapsnap").unwrap().handler)(Ctx {

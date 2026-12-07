@@ -7,7 +7,7 @@
 //! karena `Reply::with_reaction` hanya membawa satu emoji — hanya reaksi penutup (`✅`/`❌`)
 //! yang dikirim.
 
-use oktz_plugin_api::{AksiPeserta, Ctx, Reply, plugin};
+use akzz_plugin_api::{AksiPeserta, Ctx, Reply, plugin};
 
 /// Kartu pakai saat tidak ada argumen — salinan.
 fn help(prefix: &str) -> String {
@@ -202,7 +202,7 @@ pub fn add(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{Participant, Sock, SockError};
+    use akzz_plugin_api::{Participant, Sock, SockError};
     use std::sync::{Arc, Mutex};
 
     const ME: &str = "628111@s.whatsapp.net";
@@ -251,7 +251,7 @@ mod tests {
         fn ada_whatsapp(
             &self,
             _: &[String],
-        ) -> Result<Vec<oktz_plugin_api::AdaWhatsapp>, SockError> {
+        ) -> Result<Vec<akzz_plugin_api::AdaWhatsapp>, SockError> {
             Err(SockError::baru("x"))
         }
         fn foto_profil(&self, _: &str, _: &str) -> Result<Option<String>, SockError> {
@@ -324,7 +324,7 @@ mod tests {
             command: "add".into(),
             is_group,
             sock,
-            roster: oktz_plugin_api::registry::GroupRoster {
+            roster: akzz_plugin_api::registry::GroupRoster {
                 participants: roster,
                 is_bot_admin: true,
             },
@@ -370,7 +370,7 @@ mod tests {
 
     #[test]
     fn cooldown_naik_untuk_membatasi_burst() {
-        assert_eq!(oktz_plugin_api::find("add").unwrap().meta.cooldown, 20);
+        assert_eq!(akzz_plugin_api::find("add").unwrap().meta.cooldown, 20);
     }
 
     #[test]
@@ -461,7 +461,7 @@ mod tests {
             command: "add".into(),
             is_group: true,
             sock,
-            roster: oktz_plugin_api::registry::GroupRoster {
+            roster: akzz_plugin_api::registry::GroupRoster {
                 participants: vec![],
                 is_bot_admin: false,
             },

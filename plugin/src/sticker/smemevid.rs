@@ -6,8 +6,8 @@
 //! dikirim `Reply::video`. Kalau ffmpeg tidak ada atau gagal, video asli dikirim apa
 //! adanya.
 
-use oktz_plugin_api::registry::IncomingKind;
-use oktz_plugin_api::{Ctx, MediaSource, Reply, plugin};
+use akzz_plugin_api::registry::IncomingKind;
+use akzz_plugin_api::{Ctx, MediaSource, Reply, plugin};
 
 /// Harus video.
 pub(crate) fn tanpa_video(prefix: &str, command: &str) -> String {
@@ -36,7 +36,7 @@ const FILTER: &str = "crop='min(iw,ih)':'min(iw,ih)',scale=512:512,fps=8";
 
 /// Potong + skala video jadi 512x512 @8fps, durasi 4 detik, tanpa audio.
 fn proses_video(video: &[u8]) -> Option<Vec<u8>> {
-    oktz_plugin_api::ffmpeg::jalankan_dengan_masukan(
+    akzz_plugin_api::ffmpeg::jalankan_dengan_masukan(
         &[
             "-hide_banner",
             "-loglevel",
@@ -119,7 +119,7 @@ pub fn smemevid(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::IncomingMedia;
+    use akzz_plugin_api::IncomingMedia;
 
     const ME: &str = "628111@s.whatsapp.net";
 
@@ -171,7 +171,7 @@ mod tests {
 
     #[test]
     fn meta_sama_dengan_js() {
-        let p = oktz_plugin_api::find("smemevid").unwrap();
+        let p = akzz_plugin_api::find("smemevid").unwrap();
         assert_eq!(p.meta.name, "smemevid");
         assert_eq!(p.meta.alias, ["smemevideo", "memevid"]);
         assert_eq!(p.meta.category, "sticker");
@@ -187,7 +187,7 @@ mod tests {
     #[test]
     fn setiap_alias_menunjuk_plugin_ini() {
         for a in ["smemevideo", "memevid"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "smemevid");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "smemevid");
         }
     }
 

@@ -6,8 +6,8 @@
 
 #![allow(dead_code)] // `GAGAL_MENYIAPKAN` cuma dipakai test (tak ada prepare media)
 
-use oktz_plugin_api::{Ctx, HttpCall, HttpGet, MediaSource, Reply, plugin};
-use oktz_scraper::rinn;
+use akzz_plugin_api::{Ctx, HttpCall, HttpGet, MediaSource, Reply, plugin};
+use akzz_scraper::rinn;
 
 /// `QUERIES` — urutan query per tipe; yang pertama
 /// menjawab dengan pin dipakai.
@@ -189,7 +189,7 @@ pub fn pap(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpResponse};
     use std::sync::{Arc, Mutex};
 
     fn run(text: &str) -> Reply {
@@ -202,7 +202,7 @@ mod tests {
             args: text.split_whitespace().map(str::to_string).collect(),
             ..Default::default()
         };
-        (oktz_plugin_api::find("pap").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("pap").unwrap().handler)(ctx)
     }
 
     /// Stub `call` berurutan; habis = offline.
@@ -275,7 +275,7 @@ mod tests {
             http,
             ..Default::default()
         };
-        (oktz_plugin_api::find("pap").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("pap").unwrap().handler)(ctx)
     }
 
     /// JPEG > [`MIN_BYTES`] — lolos `buffer_terima`.
@@ -309,7 +309,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("pap").unwrap();
+        let p = akzz_plugin_api::find("pap").unwrap();
         assert_eq!(p.meta.name, "pap");
         assert_eq!(p.meta.alias, ["papcewe", "papcowo", "papfemboy"]);
         assert_eq!(p.meta.category, "search");
@@ -329,7 +329,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["papcewe", "papcowo", "papfemboy"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "pap");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "pap");
         }
     }
 
@@ -534,7 +534,7 @@ mod tests {
     #[test]
     fn the_pinterest_request_carries_the_referer_header() {
         let call = download_request("https://i.pinimg.com/originals/x.jpg");
-        assert_eq!(call.method, oktz_plugin_api::HttpMethod::Get);
+        assert_eq!(call.method, akzz_plugin_api::HttpMethod::Get);
         assert!(
             call.headers
                 .iter()

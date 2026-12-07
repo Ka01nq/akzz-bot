@@ -5,7 +5,7 @@
 //! dicerminkan; handler di bawah hanya menangani parsing argumen dan kasus "tidak ada grup
 //! yang ditargetkan", lalu jatuh ke error saat operasi grup harus dieksekusi.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 /// Ekstrak kode undangan dari teks, sama urutan pola dengan versi awal.
 fn extract_invite_code(text: &str) -> Option<String> {

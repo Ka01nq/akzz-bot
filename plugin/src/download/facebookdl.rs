@@ -1,6 +1,6 @@
 //! Unduh video Facebook.
 
-use oktz_plugin_api::{Ctx, HttpGet, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, HttpGet, MediaSource, Reply, plugin};
 use serde_json::Value;
 
 /// Agregator `nexrayWeb`.
@@ -195,7 +195,7 @@ pub fn facebookdl(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpResponse};
     use std::sync::{Arc, Mutex};
 
     #[derive(Debug)]
@@ -222,7 +222,7 @@ mod tests {
     impl HttpGet for Stub {
         fn get(&self, url: &str) -> Result<HttpResponse, HttpError> {
             self.seen.lock().unwrap().push(url.to_string());
-            let text = self.body.clone().map_err(|()| oktz_plugin_api::HttpError {
+            let text = self.body.clone().map_err(|()| akzz_plugin_api::HttpError {
                 message: "offline".into(),
             })?;
             Ok(HttpResponse {
@@ -260,7 +260,7 @@ mod tests {
             http,
             ..Default::default()
         };
-        (oktz_plugin_api::find("facebookdl").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("facebookdl").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -280,7 +280,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("facebookdl").unwrap();
+        let p = akzz_plugin_api::find("facebookdl").unwrap();
         assert_eq!(p.meta.name, "facebookdl");
         assert_eq!(p.meta.alias, ["fbdown", "fb", "facebook", "fbdl"]);
         assert_eq!(p.meta.category, "download");
@@ -300,7 +300,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["fbdown", "fb", "facebook", "fbdl"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "facebookdl");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "facebookdl");
         }
     }
 
@@ -498,14 +498,14 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "uji jaringan Facebook; set OKTZ_TEST_FACEBOOK_URL"]
+    #[ignore = "uji jaringan Facebook; set AKZZ_TEST_FACEBOOK_URL"]
     fn live_facebookdl_mengambil_video() {
         // Uji live padanan.
         use crate::download::live_test::{assert_media, env_required, live_ctx};
 
-        let url = env_required("OKTZ_TEST_FACEBOOK_URL");
+        let url = env_required("AKZZ_TEST_FACEBOOK_URL");
         let (http, ctx) = live_ctx("facebookdl", &url, vec![url.clone()]);
-        let reply = (oktz_plugin_api::find("facebookdl").unwrap().handler)(ctx);
+        let reply = (akzz_plugin_api::find("facebookdl").unwrap().handler)(ctx);
         assert_media(&reply, &["video"], &http);
     }
 }

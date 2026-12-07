@@ -5,7 +5,7 @@
 //! ada padanannya karena `Ctx::config()` read-only dan tanpa field pterodactyl — tidak
 //! berpengaruh pada balasan.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 use serde_json::{Map, Value};
 
 /// `getLegacyData()` — jalur berkas + bentuk default.
@@ -254,8 +254,8 @@ fn cmd_del(ctx: &Ctx, data: &Value, target: &str) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::berkas::{Berkas, BerkasPalsu};
-    use oktz_plugin_api::find;
+    use akzz_plugin_api::berkas::{Berkas, BerkasPalsu};
+    use akzz_plugin_api::find;
     use std::sync::Arc;
 
     fn ctx(command: &str, sender: &str, is_owner: bool) -> Ctx {
@@ -447,12 +447,12 @@ mod tests {
         assert!(t.contains("ɴᴏᴍᴏʀ: `628555:3`"), "{t}");
 
         let mut c = ctx("addseller", OWNER, true);
-        c.quoted = Some(oktz_plugin_api::QuotedMessage {
+        c.quoted = Some(akzz_plugin_api::QuotedMessage {
             id: "abc".into(),
             sender: "628444@s.whatsapp.net".into(),
             chat: OWNER.into(),
             text: String::new(),
-            kind: oktz_plugin_api::QuotedKind::Text,
+            kind: akzz_plugin_api::QuotedKind::Text,
             mimetype: None,
             file_name: None,
             from_me: false,

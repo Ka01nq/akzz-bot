@@ -1,6 +1,6 @@
 //! Pertunjukan sulap: admin "menghilangkan" member.
 
-use oktz_plugin_api::{AksiPeserta, Ctx, Reply, plugin};
+use akzz_plugin_api::{AksiPeserta, Ctx, Reply, plugin};
 use serde_json::json;
 
 use crate::common::{jid_number, now_ms, random_index};
@@ -74,7 +74,7 @@ pub fn sulap(ctx: Ctx) -> Reply {
 
 /// Padanan `replyHandler` — dijalankan untuk pesan
 /// non-command yang me-quote prompt sulap.
-#[oktz_plugin_api::answer_handler]
+#[akzz_plugin_api::answer_handler]
 pub fn sulap_reply(ctx: &Ctx) -> Option<Reply> {
     let quoted = ctx.quoted()?;
 
@@ -161,7 +161,7 @@ pub fn sulap_reply(ctx: &Ctx) -> Option<Reply> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::registry::{GroupRoster, Participant};
+    use akzz_plugin_api::registry::{GroupRoster, Participant};
     use std::sync::Arc;
 
     const ME: &str = "628111@s.whatsapp.net";
@@ -192,94 +192,94 @@ mod tests {
     struct SockSulap {
         gagal: bool,
     }
-    impl oktz_plugin_api::Sock for SockSulap {
+    impl akzz_plugin_api::Sock for SockSulap {
         fn ada_whatsapp(
             &self,
             _: &[String],
-        ) -> Result<Vec<oktz_plugin_api::AdaWhatsapp>, oktz_plugin_api::SockError> {
-            Err(oktz_plugin_api::SockError::baru("x"))
+        ) -> Result<Vec<akzz_plugin_api::AdaWhatsapp>, akzz_plugin_api::SockError> {
+            Err(akzz_plugin_api::SockError::baru("x"))
         }
         fn foto_profil(
             &self,
             _: &str,
             _: &str,
-        ) -> Result<Option<String>, oktz_plugin_api::SockError> {
-            Err(oktz_plugin_api::SockError::baru("x"))
+        ) -> Result<Option<String>, akzz_plugin_api::SockError> {
+            Err(akzz_plugin_api::SockError::baru("x"))
         }
-        fn metadata_grup(&self, _: &str) -> Result<serde_json::Value, oktz_plugin_api::SockError> {
-            Err(oktz_plugin_api::SockError::baru("x"))
+        fn metadata_grup(&self, _: &str) -> Result<serde_json::Value, akzz_plugin_api::SockError> {
+            Err(akzz_plugin_api::SockError::baru("x"))
         }
-        fn semua_grup(&self) -> Result<serde_json::Value, oktz_plugin_api::SockError> {
-            Err(oktz_plugin_api::SockError::baru("x"))
+        fn semua_grup(&self) -> Result<serde_json::Value, akzz_plugin_api::SockError> {
+            Err(akzz_plugin_api::SockError::baru("x"))
         }
         fn ubah_peserta(
             &self,
             _: &str,
             _: &[String],
             _: AksiPeserta,
-        ) -> Result<(), oktz_plugin_api::SockError> {
+        ) -> Result<(), akzz_plugin_api::SockError> {
             if self.gagal {
-                Err(oktz_plugin_api::SockError::baru("not admin"))
+                Err(akzz_plugin_api::SockError::baru("not admin"))
             } else {
                 Ok(())
             }
         }
-        fn set_foto_profil(&self, _: &str, _: &[u8]) -> Result<(), oktz_plugin_api::SockError> {
-            Err(oktz_plugin_api::SockError::baru("x"))
+        fn set_foto_profil(&self, _: &str, _: &[u8]) -> Result<(), akzz_plugin_api::SockError> {
+            Err(akzz_plugin_api::SockError::baru("x"))
         }
-        fn keluar_grup(&self, _: &str) -> Result<(), oktz_plugin_api::SockError> {
-            Err(oktz_plugin_api::SockError::baru("x"))
+        fn keluar_grup(&self, _: &str) -> Result<(), akzz_plugin_api::SockError> {
+            Err(akzz_plugin_api::SockError::baru("x"))
         }
-        fn kode_undangan(&self, _: &str) -> Result<String, oktz_plugin_api::SockError> {
-            Err(oktz_plugin_api::SockError::baru("x"))
+        fn kode_undangan(&self, _: &str) -> Result<String, akzz_plugin_api::SockError> {
+            Err(akzz_plugin_api::SockError::baru("x"))
         }
-        fn info_undangan(&self, _: &str) -> Result<serde_json::Value, oktz_plugin_api::SockError> {
-            Err(oktz_plugin_api::SockError::baru("x"))
+        fn info_undangan(&self, _: &str) -> Result<serde_json::Value, akzz_plugin_api::SockError> {
+            Err(akzz_plugin_api::SockError::baru("x"))
         }
         fn buat_grup(
             &self,
             _: &str,
             _: &[String],
-        ) -> Result<serde_json::Value, oktz_plugin_api::SockError> {
-            Err(oktz_plugin_api::SockError::baru("x"))
+        ) -> Result<serde_json::Value, akzz_plugin_api::SockError> {
+            Err(akzz_plugin_api::SockError::baru("x"))
         }
-        fn terima_undangan(&self, _: &str) -> Result<String, oktz_plugin_api::SockError> {
-            Err(oktz_plugin_api::SockError::baru("x"))
+        fn terima_undangan(&self, _: &str) -> Result<String, akzz_plugin_api::SockError> {
+            Err(akzz_plugin_api::SockError::baru("x"))
         }
-        fn tandai_dibaca(&self, _: &[serde_json::Value]) -> Result<(), oktz_plugin_api::SockError> {
-            Err(oktz_plugin_api::SockError::baru("x"))
+        fn tandai_dibaca(&self, _: &[serde_json::Value]) -> Result<(), akzz_plugin_api::SockError> {
+            Err(akzz_plugin_api::SockError::baru("x"))
         }
-        fn presence(&self, _: &str, _: &str) -> Result<(), oktz_plugin_api::SockError> {
-            Err(oktz_plugin_api::SockError::baru("x"))
+        fn presence(&self, _: &str, _: &str) -> Result<(), akzz_plugin_api::SockError> {
+            Err(akzz_plugin_api::SockError::baru("x"))
         }
-        fn status_teks(&self, _: &str) -> Result<serde_json::Value, oktz_plugin_api::SockError> {
-            Err(oktz_plugin_api::SockError::baru("x"))
+        fn status_teks(&self, _: &str) -> Result<serde_json::Value, akzz_plugin_api::SockError> {
+            Err(akzz_plugin_api::SockError::baru("x"))
         }
-        fn nama_kontak(&self, _: &str) -> Result<String, oktz_plugin_api::SockError> {
-            Err(oktz_plugin_api::SockError::baru("x"))
+        fn nama_kontak(&self, _: &str) -> Result<String, akzz_plugin_api::SockError> {
+            Err(akzz_plugin_api::SockError::baru("x"))
         }
         fn profil_bisnis(
             &self,
             _: &str,
-        ) -> Result<Option<serde_json::Value>, oktz_plugin_api::SockError> {
-            Err(oktz_plugin_api::SockError::baru("x"))
+        ) -> Result<Option<serde_json::Value>, akzz_plugin_api::SockError> {
+            Err(akzz_plugin_api::SockError::baru("x"))
         }
 
-        fn set_bio(&self, _: &str) -> Result<(), oktz_plugin_api::SockError> {
-            Err(oktz_plugin_api::SockError::baru("x"))
+        fn set_bio(&self, _: &str) -> Result<(), akzz_plugin_api::SockError> {
+            Err(akzz_plugin_api::SockError::baru("x"))
         }
-        fn set_nama(&self, _: &str) -> Result<(), oktz_plugin_api::SockError> {
-            Err(oktz_plugin_api::SockError::baru("x"))
+        fn set_nama(&self, _: &str) -> Result<(), akzz_plugin_api::SockError> {
+            Err(akzz_plugin_api::SockError::baru("x"))
         }
-        fn hapus_foto_bot(&self) -> Result<(), oktz_plugin_api::SockError> {
-            Err(oktz_plugin_api::SockError::baru("x"))
+        fn hapus_foto_bot(&self) -> Result<(), akzz_plugin_api::SockError> {
+            Err(akzz_plugin_api::SockError::baru("x"))
         }
-        fn blokir(&self, _: &str, _: bool) -> Result<(), oktz_plugin_api::SockError> {
-            Err(oktz_plugin_api::SockError::baru("x"))
+        fn blokir(&self, _: &str, _: bool) -> Result<(), akzz_plugin_api::SockError> {
+            Err(akzz_plugin_api::SockError::baru("x"))
         }
     }
 
-    fn ctx_prompt(sessions: oktz_plugin_api::SessionStore) -> Ctx {
+    fn ctx_prompt(sessions: akzz_plugin_api::SessionStore) -> Ctx {
         Ctx {
             prefix: ".".into(),
             command: "sulap".into(),
@@ -293,7 +293,7 @@ mod tests {
         }
     }
 
-    fn reply_ctx(sessions: oktz_plugin_api::SessionStore, quoted_sender: &str) -> Ctx {
+    fn reply_ctx(sessions: akzz_plugin_api::SessionStore, quoted_sender: &str) -> Ctx {
         Ctx {
             prefix: ".".into(),
             command: String::new(),
@@ -301,12 +301,12 @@ mod tests {
             chat: "120363@g.us".into(),
             is_group: true,
             mentioned: vec![TARGET.into()],
-            quoted: Some(oktz_plugin_api::QuotedMessage {
+            quoted: Some(akzz_plugin_api::QuotedMessage {
                 id: "PROMPTID".into(),
                 sender: quoted_sender.into(),
                 chat: "120363@g.us".into(),
                 text: String::new(),
-                kind: oktz_plugin_api::QuotedKind::Text,
+                kind: akzz_plugin_api::QuotedKind::Text,
                 mimetype: None,
                 file_name: None,
                 from_me: true,
@@ -321,7 +321,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("sulap").unwrap();
+        let p = akzz_plugin_api::find("sulap").unwrap();
         assert_eq!(p.meta.name, "sulap");
         assert_eq!(p.meta.alias, ["magic", "magictrick"]);
         assert_eq!(p.meta.category, "fun");
@@ -338,13 +338,13 @@ mod tests {
         assert!(p.meta.is_enabled);
         assert!(!p.meta.is_owner && !p.meta.is_premium);
         for a in ["magic", "magictrick"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "sulap");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "sulap");
         }
     }
 
     #[test]
     fn prompt_menyimpan_sesi_dan_mereaksi_topi() {
-        let sessions = oktz_plugin_api::new_session_store();
+        let sessions = akzz_plugin_api::new_session_store();
         let r = sulap(ctx_prompt(sessions.clone()));
         match r.without_mutations() {
             Reply::Reaction { emoji, reply } => {
@@ -367,10 +367,10 @@ mod tests {
     #[test]
     fn tanpa_sesi_atau_bukan_quoted_alur_reply_menolak() {
         // Tidak ada sesi → None.
-        let r = sulap_reply(&reply_ctx(oktz_plugin_api::new_session_store(), "bot@x"));
+        let r = sulap_reply(&reply_ctx(akzz_plugin_api::new_session_store(), "bot@x"));
         assert!(r.is_none());
         // Tidak me-reply apa pun → None.
-        let sessions = oktz_plugin_api::new_session_store();
+        let sessions = akzz_plugin_api::new_session_store();
         sulap(ctx_prompt(sessions.clone()));
         let mut c = reply_ctx(sessions, "bot@x");
         c.quoted = None;
@@ -379,7 +379,7 @@ mod tests {
 
     #[test]
     fn alur_lengkap_menghapus_sesi_lalu_kick_dengan_dua_pesan() {
-        let sessions = oktz_plugin_api::new_session_store();
+        let sessions = akzz_plugin_api::new_session_store();
         sulap(ctx_prompt(sessions.clone()));
         let r = sulap_reply(&reply_ctx(sessions.clone(), "bot@x")).expect("harus menangani");
         // Sesi habis setelah dipakai.
@@ -429,7 +429,7 @@ mod tests {
     #[test]
     fn admin_dan_target_diri_sendiri_ditolak() {
         // Target = pengirim.
-        let sessions = oktz_plugin_api::new_session_store();
+        let sessions = akzz_plugin_api::new_session_store();
         sulap(ctx_prompt(sessions.clone()));
         let mut c = reply_ctx(sessions, "bot@x");
         c.mentioned = vec![ME.into()];
@@ -439,7 +439,7 @@ mod tests {
         );
 
         // Target admin di roster.
-        let sessions = oktz_plugin_api::new_session_store();
+        let sessions = akzz_plugin_api::new_session_store();
         sulap(ctx_prompt(sessions.clone()));
         let mut c = reply_ctx(sessions, "bot@x");
         let mut roster = roster();
@@ -453,7 +453,7 @@ mod tests {
 
     #[test]
     fn target_tidak_di_grup_ditolak() {
-        let sessions = oktz_plugin_api::new_session_store();
+        let sessions = akzz_plugin_api::new_session_store();
         sulap(ctx_prompt(sessions.clone()));
         let mut c = reply_ctx(sessions, "bot@x");
         c.mentioned = vec!["628999@s.whatsapp.net".into()];
@@ -465,7 +465,7 @@ mod tests {
 
     #[test]
     fn kick_gagal_jatuh_ke_pesan_catch_js() {
-        let sessions = oktz_plugin_api::new_session_store();
+        let sessions = akzz_plugin_api::new_session_store();
         sulap(ctx_prompt(sessions.clone()));
         let mut c = reply_ctx(sessions, "bot@x");
         c.sock = Arc::new(SockSulap { gagal: true });
@@ -475,7 +475,7 @@ mod tests {
 
     #[test]
     fn tanpa_mention_tanpa_sender_quoted_meminta_mention() {
-        let sessions = oktz_plugin_api::new_session_store();
+        let sessions = akzz_plugin_api::new_session_store();
         sulap(ctx_prompt(sessions.clone()));
         let mut c = reply_ctx(sessions, "");
         c.mentioned = vec![];
@@ -485,7 +485,7 @@ mod tests {
         );
 
         // Quoted punya sender (orang lain) → versi awal `return false`.
-        let sessions = oktz_plugin_api::new_session_store();
+        let sessions = akzz_plugin_api::new_session_store();
         sulap(ctx_prompt(sessions.clone()));
         let mut c = reply_ctx(sessions, "628333@s.whatsapp.net");
         c.mentioned = vec![];
@@ -494,7 +494,7 @@ mod tests {
 
     #[test]
     fn sesi_kedaluwarsa_dibuang_dan_alur_menolak() {
-        let sessions = oktz_plugin_api::new_session_store();
+        let sessions = akzz_plugin_api::new_session_store();
         ctx_prompt(sessions.clone());
         sessions.lock().unwrap().insert(
             session_key("120363@g.us", ME),
@@ -515,7 +515,7 @@ mod tests {
     #[test]
     fn sesi_admin_lain_tidak_mengganggu() {
         // Admin lain men-quote prompt milik ME → ditolak.
-        let sessions = oktz_plugin_api::new_session_store();
+        let sessions = akzz_plugin_api::new_session_store();
         ctx_prompt(sessions.clone());
         let mut c = reply_ctx(sessions, "bot@x");
         c.sender = "628444@s.whatsapp.net".into();

@@ -4,7 +4,7 @@
 //! melihat anggota grup. Di private chat pasangan yang sudah punya `rpg.spouse` bisa
 //! terlewat — lihat catatan helper itu.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 use serde_json::Value;
 
 use crate::common::int_field;
@@ -133,7 +133,7 @@ pub fn marry(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{Participant, QuotedKind, QuotedMessage};
+    use akzz_plugin_api::{Participant, QuotedKind, QuotedMessage};
 
     const SENDER: &str = "628111@s.whatsapp.net";
     const TARGET: &str = "628999@s.whatsapp.net";
@@ -147,7 +147,7 @@ mod tests {
             is_group: true,
             mentioned: target.into_iter().map(String::from).collect(),
             user_data: user,
-            roster: oktz_plugin_api::registry::GroupRoster {
+            roster: akzz_plugin_api::registry::GroupRoster {
                 participants: vec![Participant {
                     jid: TARGET.into(),
                     is_admin: false,
@@ -158,7 +158,7 @@ mod tests {
             },
             ..Default::default()
         };
-        (oktz_plugin_api::find("marry").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("marry").unwrap().handler)(ctx)
     }
 
     fn run_quoted(user: Value, partner: Value) -> Reply {
@@ -180,7 +180,7 @@ mod tests {
                 timestamp: 0,
             }),
             user_data: user,
-            roster: oktz_plugin_api::registry::GroupRoster {
+            roster: akzz_plugin_api::registry::GroupRoster {
                 participants: vec![Participant {
                     jid: TARGET.into(),
                     is_admin: false,
@@ -191,7 +191,7 @@ mod tests {
             },
             ..Default::default()
         };
-        (oktz_plugin_api::find("marry").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("marry").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -210,7 +210,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("marry").unwrap();
+        let p = akzz_plugin_api::find("marry").unwrap();
         assert_eq!(p.meta.name, "marry");
         assert_eq!(p.meta.alias, ["nikah", "wedding", "propose"]);
         assert_eq!(p.meta.category, "rpg");
@@ -226,7 +226,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["nikah", "wedding", "propose"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "marry");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "marry");
         }
     }
 

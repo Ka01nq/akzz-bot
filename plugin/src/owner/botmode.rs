@@ -1,6 +1,6 @@
 //! Mode bot global atau per grup.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 
 use crate::common::js_truthy;
 
@@ -175,7 +175,7 @@ mod tests {
             settings,
             ..Default::default()
         };
-        (oktz_plugin_api::find("botmode").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("botmode").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -206,7 +206,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("botmode").unwrap();
+        let p = akzz_plugin_api::find("botmode").unwrap();
         assert_eq!(p.meta.name, "botmode");
         assert_eq!(p.meta.alias, ["setmode", "mode"]);
         assert_eq!(p.meta.category, "owner");
@@ -225,7 +225,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["setmode", "mode"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "botmode");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "botmode");
         }
     }
 

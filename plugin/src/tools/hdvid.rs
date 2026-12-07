@@ -5,8 +5,8 @@
 //! `Reply::Sequence` kalau balasan progres dibutuhkan). `fileName: HDVID-<ms>.mp4` tidak
 //! ada di `Reply::video`; `mimetype` sudah dipasang.
 
-use oktz_plugin_api::ffmpeg;
-use oktz_plugin_api::{Ctx, IncomingKind, MediaSource, QuotedKind, Reply, plugin};
+use akzz_plugin_api::ffmpeg;
+use akzz_plugin_api::{Ctx, IncomingKind, MediaSource, QuotedKind, Reply, plugin};
 
 const MAX_SIZE: u64 = 50 * 1024 * 1024;
 
@@ -158,7 +158,7 @@ mod tests {
 
     fn ctx_media(kind: IncomingKind, mime: Option<&str>) -> Ctx {
         Ctx {
-            media: Some(oktz_plugin_api::IncomingMedia {
+            media: Some(akzz_plugin_api::IncomingMedia {
                 kind,
                 mimetype: mime.map(str::to_string),
                 file_name: None,

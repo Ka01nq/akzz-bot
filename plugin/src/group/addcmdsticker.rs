@@ -2,7 +2,7 @@
 //!
 //! `Keterbatasan:` dua hal tidak ikut.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 /// `database/stickerCommands.json` → `setting("stickerCommands")`.
 pub(crate) const STORE: &str = "stickerCommands";
@@ -91,7 +91,7 @@ pub fn addcmdsticker(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{QuotedKind, QuotedMessage};
+    use akzz_plugin_api::{QuotedKind, QuotedMessage};
 
     fn quoted(kind: QuotedKind) -> Option<QuotedMessage> {
         Some(QuotedMessage {
@@ -119,7 +119,7 @@ mod tests {
             settings,
             ..Default::default()
         };
-        (oktz_plugin_api::find("addcmdsticker").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("addcmdsticker").unwrap().handler)(ctx)
     }
 
     fn body(r: &Reply) -> String {
@@ -138,7 +138,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("addcmdsticker").unwrap();
+        let p = akzz_plugin_api::find("addcmdsticker").unwrap();
         assert_eq!(p.meta.name, "addcmdsticker");
         assert_eq!(p.meta.alias, ["addstickercmd", "setsticker", "stickeradd"]);
         assert_eq!(p.meta.category, "group");
@@ -162,7 +162,7 @@ mod tests {
     fn every_alias_resolves_back_to_this_plugin() {
         for a in ["addstickercmd", "setsticker", "stickeradd"] {
             assert_eq!(
-                oktz_plugin_api::find(a).map(|p| p.meta.name.as_str()),
+                akzz_plugin_api::find(a).map(|p| p.meta.name.as_str()),
                 Some("addcmdsticker")
             );
         }

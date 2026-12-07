@@ -3,7 +3,7 @@
 //! `Keterbatasan:` blok SALINAN sama persis dengan `ai/tofigurev2.rs`; angkat ke
 //! `crate::common` kalau plugin di luar ai/canvas turut memakainya.
 
-use oktz_plugin_api::{
+use akzz_plugin_api::{
     Ctx, HttpCall, HttpGet, HttpResponse, IncomingKind, MediaSource, MultipartPart, Reply, plugin,
 };
 use serde_json::Value;
@@ -540,8 +540,8 @@ pub fn profileig(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::sock::{AdaWhatsapp, AksiPeserta, Sock, SockError};
-    use oktz_plugin_api::{
+    use akzz_plugin_api::sock::{AdaWhatsapp, AksiPeserta, Sock, SockError};
+    use akzz_plugin_api::{
         HttpBody, HttpError, IncomingMedia, MediaError, MediaFetch, MediaOrigin, QuotedKind,
         QuotedMessage,
     };
@@ -781,7 +781,7 @@ mod tests {
 
     #[test]
     fn meta_sesuai_config_js() {
-        let p = oktz_plugin_api::find("profileig").unwrap();
+        let p = akzz_plugin_api::find("profileig").unwrap();
         assert_eq!(p.meta.name, "profileig");
         assert_eq!(p.meta.alias, ["profileig", "igprofile"]);
         assert_eq!(p.meta.category, "canvas");
@@ -798,7 +798,7 @@ mod tests {
         assert_eq!(p.meta.energi, 2);
         assert!(!p.meta.is_group && !p.meta.is_private);
         for a in ["profileig", "igprofile"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "profileig");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "profileig");
         }
     }
 

@@ -6,7 +6,7 @@
 //! `session_take("stopBcpc")`, kalau tidak kedua plugin tidak pernah melihat satu sama
 //! lain.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 use serde_json::Value;
 
 pub(crate) const STATUS_KEY: &str = "statusBcpc";
@@ -61,12 +61,12 @@ mod tests {
             sessions: std::sync::Arc::new(std::sync::Mutex::new(map)),
             ..Default::default()
         };
-        (oktz_plugin_api::find("stopbcpc").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("stopbcpc").unwrap().handler)(ctx)
     }
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("stopbcpc").unwrap();
+        let p = akzz_plugin_api::find("stopbcpc").unwrap();
         assert_eq!(p.meta.name, "stopbcpc");
         assert_eq!(p.meta.alias, ["stopbroadcastpc"]);
         assert_eq!(p.meta.category, "owner");
@@ -85,7 +85,7 @@ mod tests {
     #[test]
     fn the_alias_resolves_back_to_this_plugin() {
         assert_eq!(
-            oktz_plugin_api::find("stopbroadcastpc").unwrap().meta.name,
+            akzz_plugin_api::find("stopbroadcastpc").unwrap().meta.name,
             "stopbcpc"
         );
     }
@@ -94,11 +94,11 @@ mod tests {
     fn a_running_broadcast_gets_the_stop_flag_set() {
         let ctx = Ctx {
             command: "stopbcpc".into(),
-            sessions: oktz_plugin_api::new_session_store(),
+            sessions: akzz_plugin_api::new_session_store(),
             ..Default::default()
         };
         ctx.session_set(STATUS_KEY, serde_json::json!(true));
-        let r = (oktz_plugin_api::find("stopbcpc").unwrap().handler)(ctx.clone());
+        let r = (akzz_plugin_api::find("stopbcpc").unwrap().handler)(ctx.clone());
         assert_eq!(r.text_body(), Some(STOPPING));
         assert_eq!(
             ctx.session_get(STOP_KEY),
@@ -111,10 +111,10 @@ mod tests {
     fn nothing_running_reports_the_short_message_and_sets_nothing() {
         let ctx = Ctx {
             command: "stopbcpc".into(),
-            sessions: oktz_plugin_api::new_session_store(),
+            sessions: akzz_plugin_api::new_session_store(),
             ..Default::default()
         };
-        let r = (oktz_plugin_api::find("stopbcpc").unwrap().handler)(ctx.clone());
+        let r = (akzz_plugin_api::find("stopbcpc").unwrap().handler)(ctx.clone());
         assert_eq!(r.text_body(), Some(NOT_RUNNING));
         assert_eq!(ctx.session_get(STOP_KEY), None);
     }
@@ -131,7 +131,7 @@ mod tests {
         ] {
             let ctx = Ctx {
                 command: "stopbcpc".into(),
-                sessions: oktz_plugin_api::new_session_store(),
+                sessions: akzz_plugin_api::new_session_store(),
                 ..Default::default()
             };
             ctx.session_set(STATUS_KEY, stored.clone());

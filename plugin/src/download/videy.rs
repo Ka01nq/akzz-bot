@@ -1,6 +1,6 @@
 //! Unduh video dari videy.co.
 
-use oktz_plugin_api::{Ctx, HttpCall, MediaSource as Ms, Reply, plugin};
+use akzz_plugin_api::{Ctx, HttpCall, MediaSource as Ms, Reply, plugin};
 use serde_json::Value;
 
 use crate::common::host_dari;
@@ -56,12 +56,12 @@ enum ResolveFailure {
 /// `neoxr`. `aggregator.hit` melewati
 /// aggregator tanpa request bila key kosong.
 fn resolve_videy(
-    http: &dyn oktz_plugin_api::HttpGet,
+    http: &dyn akzz_plugin_api::HttpGet,
     url: &str,
     apikey: &str,
 ) -> Result<String, ResolveFailure> {
     // 1. `lewatCdnVidey` — `videyShare` mengembalikan `{id, ext, url}` rata.
-    if let Ok(value) = oktz_scraper::videy::videy_share(http, url)
+    if let Ok(value) = akzz_scraper::videy::videy_share(http, url)
         && let Some(video) = url_video(&value)
     {
         return Ok(video);
@@ -120,14 +120,14 @@ fn normalize_videy(raw: &Value) -> Result<String, ()> {
 /// `MediaSource::Url` tidak membawa header per-media, jadi URL final harus
 /// ditarik byte di scope plugin; pipeline hanya akan memakai UA generik.
 fn unduh_media_videy(
-    http: &dyn oktz_plugin_api::HttpGet,
+    http: &dyn akzz_plugin_api::HttpGet,
     url: &str,
 ) -> Result<Vec<u8>, ResolveFailure> {
     let response = http
         .call(
             &HttpCall::get(url)
-                .header("user-agent", oktz_scraper::videy::UA)
-                .header("referer", oktz_scraper::videy::REFERER)
+                .header("user-agent", akzz_scraper::videy::UA)
+                .header("referer", akzz_scraper::videy::REFERER)
                 .header("accept", "video/mp4,video/quicktime,*/*"),
         )
         .map_err(|_| ResolveFailure::Process)?;
@@ -197,8 +197,8 @@ pub fn videy(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::find;
-    use oktz_plugin_api::{HttpBody, HttpCall, HttpError, HttpResponse, MediaSource};
+    use akzz_plugin_api::find;
+    use akzz_plugin_api::{HttpBody, HttpCall, HttpError, HttpResponse, MediaSource};
     use std::sync::{Arc, Mutex};
 
     const SENDER: &str = "628111@s.whatsapp.net";
@@ -357,7 +357,7 @@ mod tests {
         }
     }
 
-    impl oktz_plugin_api::HttpGet for Stub {
+    impl akzz_plugin_api::HttpGet for Stub {
         fn get(&self, url: &str) -> Result<HttpResponse, HttpError> {
             self.call(&HttpCall::get(url))
         }
@@ -374,7 +374,7 @@ mod tests {
         fn post_multipart(
             &self,
             _: &str,
-            _: &[(&str, oktz_plugin_api::HttpBody)],
+            _: &[(&str, akzz_plugin_api::HttpBody)],
         ) -> Result<HttpResponse, HttpError> {
             Err(HttpError {
                 message: "stub tidak melayani multipart".into(),
@@ -423,7 +423,7 @@ mod tests {
         seen: Mutex<Vec<HttpCall>>,
     }
 
-    impl oktz_plugin_api::HttpGet for MediaStub {
+    impl akzz_plugin_api::HttpGet for MediaStub {
         fn get(&self, url: &str) -> Result<HttpResponse, HttpError> {
             self.call(&HttpCall::get(url))
         }
@@ -468,7 +468,7 @@ mod tests {
         }
     }
 
-    fn run_dengan(http: Arc<dyn oktz_plugin_api::HttpGet>, text: &str) -> Reply {
+    fn run_dengan(http: Arc<dyn akzz_plugin_api::HttpGet>, text: &str) -> Reply {
         let ctx = Ctx {
             prefix: ".".into(),
             command: "videy".into(),
@@ -657,14 +657,14 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "uji jaringan Videy; set OKTZ_TEST_VIDEY_URL dan APIKEY_NEOXR bila perlu"]
+    #[ignore = "uji jaringan Videy; set AKZZ_TEST_VIDEY_URL dan APIKEY_NEOXR bila perlu"]
     fn live_videy_mengambil_video() {
         // Uji live padanan.
         use crate::download::live_test::{assert_media, env_required, live_ctx};
 
-        let url = env_required("OKTZ_TEST_VIDEY_URL");
+        let url = env_required("AKZZ_TEST_VIDEY_URL");
         let (http, ctx) = live_ctx("videy", &url, vec![url.clone()]);
-        let reply = (oktz_plugin_api::find("videy").unwrap().handler)(ctx);
+        let reply = (akzz_plugin_api::find("videy").unwrap().handler)(ctx);
         assert_media(&reply, &["video"], &http);
     }
 }

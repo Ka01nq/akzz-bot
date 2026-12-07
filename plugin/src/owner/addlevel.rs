@@ -1,6 +1,6 @@
 //! Tambah level user lewat exp.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 
 use crate::common::{jid_number, parse_int};
 use crate::tools::kalkulatormbg::thousands_id;
@@ -131,7 +131,7 @@ mod tests {
             user_data: user,
             ..Default::default()
         };
-        (oktz_plugin_api::find("addlevel").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("addlevel").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -151,7 +151,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("addlevel").unwrap();
+        let p = akzz_plugin_api::find("addlevel").unwrap();
         assert_eq!(p.meta.name, "addlevel");
         assert_eq!(p.meta.alias, ["tambahlevel", "givelevel", "addlvl"]);
         assert_eq!(p.meta.category, "owner");
@@ -167,7 +167,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["tambahlevel", "givelevel", "addlvl"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "addlevel");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "addlevel");
         }
     }
 

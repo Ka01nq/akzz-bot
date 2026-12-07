@@ -8,7 +8,7 @@
 //! di `setting("stickerCommands")` dengan bentuk yang sama (hash → `{command, addedBy,
 //! addedAt}`). Plugin yang menambah entri (`addcmdsticker`) harus menulis ke key yang sama.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 
 /// `database/stickerCommands.json` → `setting("stickerCommands")`.
 const STORE: &str = "stickerCommands";
@@ -132,7 +132,7 @@ mod tests {
             settings,
             ..Default::default()
         };
-        (oktz_plugin_api::find("delstickercmd").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("delstickercmd").unwrap().handler)(ctx)
     }
 
     fn body(r: &Reply) -> String {
@@ -163,7 +163,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("delstickercmd").unwrap();
+        let p = akzz_plugin_api::find("delstickercmd").unwrap();
         assert_eq!(p.meta.name, "delstickercmd");
         assert_eq!(
             p.meta.alias,
@@ -183,7 +183,7 @@ mod tests {
     fn every_alias_resolves_back_to_this_plugin() {
         for a in ["delcmdsticker", "removesticker", "unsticker"] {
             assert_eq!(
-                oktz_plugin_api::find(a).map(|p| p.meta.name.as_str()),
+                akzz_plugin_api::find(a).map(|p| p.meta.name.as_str()),
                 Some("delstickercmd")
             );
         }

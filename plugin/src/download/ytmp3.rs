@@ -1,6 +1,6 @@
 //! Unduh audio YouTube.
 
-use oktz_plugin_api::{Ctx, HttpGet, MediaSource as Ms, Reply, plugin};
+use akzz_plugin_api::{Ctx, HttpGet, MediaSource as Ms, Reply, plugin};
 use serde_json::Value;
 
 use super::douyindl::query_encode;
@@ -432,7 +432,7 @@ fn unduh_nexray(http: &dyn HttpGet, kanonik: &str) -> Result<AudioDownload, ()> 
 /// `ytdl` tidak pernah `Err` (catch di scraper), gagalnya jadi
 /// `{status:false}` yang ditolak [`normalize`].
 fn unduh_ytdl(http: &dyn HttpGet, kanonik: &str) -> Result<AudioDownload, ()> {
-    let v = oktz_scraper::ytdl::ytdl(http, kanonik, Some("mp3")).map_err(|_| ())?;
+    let v = akzz_scraper::ytdl::ytdl(http, kanonik, Some("mp3")).map_err(|_| ())?;
     normalize(&v)
 }
 
@@ -440,7 +440,7 @@ fn unduh_ytdl(http: &dyn HttpGet, kanonik: &str) -> Result<AudioDownload, ()> {
 /// Bentuknya `{title, format, url}` tanpa `status`, jadi [`normalize`]
 /// membukanya langsung lewat cabang `url` polos.
 fn unduh_savetube(http: &dyn HttpGet, kanonik: &str) -> Result<AudioDownload, ()> {
-    let v = oktz_scraper::youtube::get_youtube_direct_url(http, kanonik, Some("mp3"))
+    let v = akzz_scraper::youtube::get_youtube_direct_url(http, kanonik, Some("mp3"))
         .map_err(|_| ())?;
     normalize(&v)
 }
@@ -636,7 +636,7 @@ pub fn ytmp3(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
     use std::sync::{Arc, Mutex};
 
     #[derive(Debug)]
@@ -671,12 +671,12 @@ mod tests {
                 .per_backend
                 .iter()
                 .find(|(penanda, _)| url.contains(penanda))
-                .ok_or(oktz_plugin_api::HttpError {
+                .ok_or(akzz_plugin_api::HttpError {
                     message: format!("URL tak dikenal stub: {url}"),
                 })?;
             let text = nilai
                 .clone()
-                .ok_or(oktz_plugin_api::HttpError {
+                .ok_or(akzz_plugin_api::HttpError {
                     message: "offline".into(),
                 })?
                 .to_string();
@@ -691,7 +691,7 @@ mod tests {
         }
         fn post_json(&self, _: &str, _: &Value) -> Result<HttpResponse, HttpError> {
             // Rantai mp3 hanya GET; POST tidak pernah ditunggu di sini.
-            Err(oktz_plugin_api::HttpError {
+            Err(akzz_plugin_api::HttpError {
                 message: "stub tidak melayani POST".into(),
             })
         }
@@ -718,7 +718,7 @@ mod tests {
             http,
             ..Default::default()
         };
-        (oktz_plugin_api::find("ytmp3").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("ytmp3").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -800,7 +800,7 @@ mod tests {
         // Bentuk sukses `ytdl` (`{status:true, title, dl}`) dibaca `normalize`
         // Dipanggil langsung karena menjalankan scraper ytdl di stub butuh
         // tiga balasan berantai (init → convert → progress); itu sudah ditutup
-        // test scraper `oktz-scraper/ytdl.rs`.
+        // test scraper `akzz-scraper/ytdl.rs`.
         let audio = normalize(&ytdl_ok()).unwrap();
         assert_eq!(audio.url, "https://cdn.example/lokal.mp3");
         assert_eq!(audio.title, "Lagu ytdl");
@@ -860,7 +860,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("ytmp3").unwrap();
+        let p = akzz_plugin_api::find("ytmp3").unwrap();
         assert_eq!(p.meta.name, "ytmp3");
         assert_eq!(p.meta.alias, ["youtubemp3", "ytaudio"]);
         assert_eq!(p.meta.category, "download");
@@ -879,7 +879,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["youtubemp3", "ytaudio"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "ytmp3");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "ytmp3");
         }
     }
 
@@ -1002,14 +1002,14 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "uji jaringan YouTube MP3; set OKTZ_TEST_YTMP3_URL"]
+    #[ignore = "uji jaringan YouTube MP3; set AKZZ_TEST_YTMP3_URL"]
     fn live_ytmp3_mengambil_audio() {
         // Uji live padanan.
         use crate::download::live_test::{assert_media, env_required, live_ctx};
 
-        let url = env_required("OKTZ_TEST_YTMP3_URL");
+        let url = env_required("AKZZ_TEST_YTMP3_URL");
         let (http, ctx) = live_ctx("ytmp3", &url, vec![url.clone()]);
-        let reply = (oktz_plugin_api::find("ytmp3").unwrap().handler)(ctx);
+        let reply = (akzz_plugin_api::find("ytmp3").unwrap().handler)(ctx);
         assert_media(&reply, &["audio"], &http);
     }
 }

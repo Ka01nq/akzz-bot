@@ -4,7 +4,7 @@
 //! `db.setting('bannedUsers')` kalau cache itu kosong. `config.bannedUsers` adalah cache
 //! in-memory milik, tidak ada di `Ctx`, jadi yang dipakai selalu setting.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 use crate::common::joined_strings;
 
@@ -70,13 +70,13 @@ mod tests {
             settings,
             ..Default::default()
         };
-        let r = (oktz_plugin_api::find("listban").unwrap().handler)(ctx);
+        let r = (akzz_plugin_api::find("listban").unwrap().handler)(ctx);
         r.text_body().expect("harus ada teks").to_string()
     }
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("listban").unwrap();
+        let p = akzz_plugin_api::find("listban").unwrap();
         assert_eq!(p.meta.name, "listban");
         assert_eq!(p.meta.alias, ["listbanned", "banlist"]);
         assert_eq!(p.meta.category, "owner");
@@ -92,7 +92,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["listbanned", "banlist"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "listban");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "listban");
         }
     }
 
@@ -135,7 +135,7 @@ mod tests {
             settings: serde_json::json!({"bannedUsers": ["6281"]}),
             ..Default::default()
         };
-        let r = (oktz_plugin_api::find("listban").unwrap().handler)(ctx);
+        let r = (akzz_plugin_api::find("listban").unwrap().handler)(ctx);
         assert!(r.mutations().is_empty());
     }
 }

@@ -4,7 +4,7 @@
 
 **Goal:** Add an owner plugin that deletes invalid `users`/`groups` entries and extend `clearsessiondb` to prune expired local SQLite rows and stale Turso session data.
 
-**Architecture:** Deletions go through two new `Mutation` variants applied by the existing pipeline store, so disk and Turso stay in sync. Local session pruning lives in `oktz-store` and uses raw SQL through the already-installed `libsql` local backend. Live Signal state (prekeys, sessions, identities, sender keys) is never deleted.
+**Architecture:** Deletions go through two new `Mutation` variants applied by the existing pipeline store, so disk and Turso stay in sync. Local session pruning lives in `akzz-store` and uses raw SQL through the already-installed `libsql` local backend. Live Signal state (prekeys, sessions, identities, sender keys) is never deleted.
 
 **Tech Stack:** Rust, serde_json, libsql, tokio, existing plugin/store patterns.
 
@@ -32,11 +32,11 @@
 ### Task 1: Store view grup + mutasi hapus
 
 **Files:**
-- Modify: `lib/oktz-plugin-api/store.rs`
-- Modify: `lib/oktz-plugin-api/registry.rs:114`
-- Modify: `lib/oktz-wa/pipeline.rs:508` (`apply_mutation`)
-- Modify: `lib/oktz-wa/pipeline.rs:1039` (`impl StoreView for StoreSnapshot`)
-- Test: `lib/oktz-wa/pipeline.rs` test module
+- Modify: `lib/akzz-plugin-api/store.rs`
+- Modify: `lib/akzz-plugin-api/registry.rs:114`
+- Modify: `lib/akzz-wa/pipeline.rs:508` (`apply_mutation`)
+- Modify: `lib/akzz-wa/pipeline.rs:1039` (`impl StoreView for StoreSnapshot`)
+- Test: `lib/akzz-wa/pipeline.rs` test module
 
 **Interfaces:**
 - Produces:
@@ -45,13 +45,13 @@
   - `Mutation::DeleteUser { key: String }`
   - `Mutation::DeleteGroup { key: String }`
 
-- [ ] **Step 1: Write failing tests in `lib/oktz-wa/pipeline.rs` tests module**
+- [ ] **Step 1: Write failing tests in `lib/akzz-wa/pipeline.rs` tests module**
 
 ```rust
 #[test]
 fn delete_user_menghapus_key_persis() {
     let path = std::env::temp_dir().join(format!(
-        "oktz-deluser-{}.json",
+        "akzz-deluser-{}.json",
         SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
     ));
     std::fs::write(
@@ -78,7 +78,7 @@ fn delete_user_menghapus_key_persis() {
 #[test]
 fn delete_group_menghapus_key_persis() {
     let path = std::env::temp_dir().join(format!(
-        "oktz-delgroup-{}.json",
+        "akzz-delgroup-{}.json",
         SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
     ));
     std::fs::write(
@@ -105,12 +105,12 @@ fn delete_group_menghapus_key_persis() {
 
 - [ ] **Step 2: Run tests to verify they fail**
 
-Run: `cargo test -p oktz-wa --lib delete_ --no-run`
+Run: `cargo test -p akzz-wa --lib delete_ --no-run`
 Expected: compile error because the variants do not exist.
 
 - [ ] **Step 3: Implement**
 
-In `lib/oktz-plugin-api/registry.rs`, add to `Mutation`:
+In `lib/akzz-plugin-api/registry.rs`, add to `Mutation`:
 
 ```rust
 /// Hapus satu key `users` apa adanya (tanpa normalisasi).
@@ -119,7 +119,7 @@ DeleteUser { key: String },
 DeleteGroup { key: String },
 ```
 
-In `lib/oktz-wa/pipeline.rs::apply_mutation`, add:
+In `lib/akzz-wa/pipeline.rs::apply_mutation`, add:
 
 ```rust
 Mutation::DeleteUser { key } => {
@@ -136,7 +136,7 @@ Mutation::DeleteGroup { key } => {
 
 Use `JsonStore::get_mut` only if the collection exists; a missing collection is a no-op, not an error.
 
-In `lib/oktz-plugin-api/store.rs`, add default methods:
+In `lib/akzz-plugin-api/store.rs`, add default methods:
 
 ```rust
 fn group_count(&self) -> usize {
@@ -146,17 +146,17 @@ fn group_count(&self) -> usize {
 fn for_each_group(&self, _f: &mut dyn FnMut(&str, &Value)) {}
 ```
 
-In `impl oktz_plugin_api::StoreView for StoreSnapshot`, implement both by reading `"groups"` the same way `user_count`/`for_each_user` read `"users"`.
+In `impl akzz_plugin_api::StoreView for StoreSnapshot`, implement both by reading `"groups"` the same way `user_count`/`for_each_user` read `"users"`.
 
 - [ ] **Step 4: Run tests to verify they pass**
 
-Run: `cargo test -p oktz-wa --lib delete_`
+Run: `cargo test -p akzz-wa --lib delete_`
 Expected: 2 passed.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add lib/oktz-plugin-api/store.rs lib/oktz-plugin-api/registry.rs lib/oktz-wa/pipeline.rs
+git add lib/akzz-plugin-api/store.rs lib/akzz-plugin-api/registry.rs lib/akzz-wa/pipeline.rs
 git commit -m "feat(store): mutasi hapus user/grup dan akses grup di StoreView"
 ```
 
@@ -179,7 +179,7 @@ git commit -m "feat(store): mutasi hapus user/grup dan akses grup di StoreView"
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::find;
+    use akzz_plugin_api::find;
 
     #[test]
     fn kunci_user_valid_hanya_nomor_dan_lid() {
@@ -218,7 +218,7 @@ mod tests {
 
 - [ ] **Step 2: Run tests to verify they fail**
 
-Run: `cargo test -p oktz-plugins cleanuser`
+Run: `cargo test -p akzz-plugins cleanuser`
 Expected: compile error, module missing.
 
 - [ ] **Step 3: Implement `plugin/src/owner/cleanuser.rs`**
@@ -322,7 +322,7 @@ Add `pub mod cleanuser;` in `plugin/src/owner/mod.rs`.
 
 - [ ] **Step 4: Run tests to verify they pass**
 
-Run: `cargo test -p oktz-plugins cleanuser`
+Run: `cargo test -p akzz-plugins cleanuser`
 Expected: 3 passed.
 
 - [ ] **Step 5: Commit**
@@ -337,9 +337,9 @@ git commit -m "feat(plugin): cleanuser hapus entri user/grup invalid"
 ### Task 3: Prune SQLite lokal
 
 **Files:**
-- Create: `lib/oktz-store/session_db.rs`
-- Modify: `lib/oktz-store/lib.rs`
-- Test: `lib/oktz-store/session_db.rs` test module
+- Create: `lib/akzz-store/session_db.rs`
+- Modify: `lib/akzz-store/lib.rs`
+- Test: `lib/akzz-store/session_db.rs` test module
 
 **Interfaces:**
 - Produces:
@@ -355,7 +355,7 @@ pub struct PruneReport {
 pub async fn prune_expired(
     db_path: &str,
     now_secs: i64,
-) -> oktz_core::error::Result<Option<PruneReport>>;
+) -> akzz_core::error::Result<Option<PruneReport>>;
 ```
 
 `Ok(None)` means the file does not exist.
@@ -366,7 +366,7 @@ pub async fn prune_expired(
 #[tokio::test]
 async fn prune_hanya_baris_kedaluwarsa() {
     let path = std::env::temp_dir().join(format!(
-        "oktz-session-prune-{}.db",
+        "akzz-session-prune-{}.db",
         std::process::id()
     ));
     let _ = std::fs::remove_file(&path);
@@ -415,7 +415,7 @@ async fn prune_hanya_baris_kedaluwarsa() {
 
 #[tokio::test]
 async fn prune_file_tidak_ada_mengembalikan_none() {
-    let r = prune_expired("/tmp/oktz-tidak-ada-session.db", 1)
+    let r = prune_expired("/tmp/akzz-tidak-ada-session.db", 1)
         .await
         .unwrap();
     assert!(r.is_none());
@@ -424,10 +424,10 @@ async fn prune_file_tidak_ada_mengembalikan_none() {
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `cargo test -p oktz-store session_db`
+Run: `cargo test -p akzz-store session_db`
 Expected: compile error, module missing.
 
-- [ ] **Step 3: Implement `lib/oktz-store/session_db.rs`**
+- [ ] **Step 3: Implement `lib/akzz-store/session_db.rs`**
 
 Use `libsql::Builder::new_local(db_path)`, `db.connect()`, then:
 
@@ -440,19 +440,19 @@ DELETE FROM pending_inbound_messages WHERE inserted_at < ?2
 
 with `?1 = now_secs`, `?2 = now_secs - 30 * 86_400`, `?3 = now_secs - 7 * 86_400`.
 
-Map every libsql error to `oktz_core::error::Error::Config(format!("session_db ...: {e}"))`. Use `conn.execute(sql, [param])` and take the returned affected-row count as `u64`.
+Map every libsql error to `akzz_core::error::Error::Config(format!("session_db ...: {e}"))`. Use `conn.execute(sql, [param])` and take the returned affected-row count as `u64`.
 
-Add `pub mod session_db;` to `lib/oktz-store/lib.rs`.
+Add `pub mod session_db;` to `lib/akzz-store/lib.rs`.
 
 - [ ] **Step 4: Run tests to verify they pass**
 
-Run: `cargo test -p oktz-store session_db`
+Run: `cargo test -p akzz-store session_db`
 Expected: 2 passed.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add lib/oktz-store/session_db.rs lib/oktz-store/lib.rs
+git add lib/akzz-store/session_db.rs lib/akzz-store/lib.rs
 git commit -m "feat(store): prune baris session SQLite yang kedaluwarsa"
 ```
 
@@ -465,7 +465,7 @@ git commit -m "feat(store): prune baris session SQLite yang kedaluwarsa"
 - Test: `plugin/src/owner/clearsessiondb.rs` test module
 
 **Interfaces:**
-- Consumes: `oktz_store::session_db::prune_expired(db_path: &str, now_secs: i64)`.
+- Consumes: `akzz_store::session_db::prune_expired(db_path: &str, now_secs: i64)`.
 
 - [ ] **Step 1: Write failing test**
 
@@ -476,8 +476,8 @@ Add to the existing tests module:
 fn prune_lokal_dipanggil_untuk_db_yang_ada() {
     let _g = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let d = scratch("prune-lokal");
-    unsafe { std::env::set_var("OKTZ_DB_DIR", &d) };
-    let path = d.join("oktz-run.db");
+    unsafe { std::env::set_var("AKZZ_DB_DIR", &d) };
+    let path = d.join("akzz-bot-run.db");
     let _ = std::fs::remove_file(&path);
     let rt = tokio::runtime::Builder::new_current_thread()
         .enable_all()
@@ -502,8 +502,8 @@ fn prune_lokal_dipanggil_untuk_db_yang_ada() {
     drop(conn);
     drop(db);
 
-    let (lokal, gagal, prune) = bersih_lokal(&d.to_string_lossy(), "oktz-run.db");
-    unsafe { std::env::remove_var("OKTZ_DB_DIR") };
+    let (lokal, gagal, prune) = bersih_lokal(&d.to_string_lossy(), "akzz-bot-run.db");
+    unsafe { std::env::remove_var("AKZZ_DB_DIR") };
     assert!(gagal.is_empty(), "{gagal:?}");
     assert_eq!(lokal, 0);
     assert_eq!(prune.unwrap().msg_secrets, 1);
@@ -513,7 +513,7 @@ fn prune_lokal_dipanggil_untuk_db_yang_ada() {
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `cargo test -p oktz-plugins prune_lokal_dipanggil`
+Run: `cargo test -p akzz-plugins prune_lokal_dipanggil`
 Expected: compile error, `bersih_lokal` missing.
 
 - [ ] **Step 3: Implement**
@@ -524,7 +524,7 @@ Refactor the local section into:
 fn bersih_lokal(
     db_dir: &str,
     base: &str,
-) -> (usize, Vec<String>, Result<oktz_store::session_db::PruneReport, String>)
+) -> (usize, Vec<String>, Result<akzz_store::session_db::PruneReport, String>)
 ```
 
 It calls `bersih_karantina`, then runs `prune_expired` on `<db_dir>/<base>` using a dedicated current-thread runtime in a scoped thread, mirroring `turso_bersih` so `block_in_place` is never used. Missing DB returns `PruneReport::default()`.
@@ -541,7 +541,7 @@ On error, append `┃ ⚠️ Prune lokal: {e}` but still finish. Update `help` t
 
 - [ ] **Step 4: Run tests to verify they pass**
 
-Run: `cargo test -p oktz-plugins clearsessiondb`
+Run: `cargo test -p akzz-plugins clearsessiondb`
 Expected: existing tests + new test pass.
 
 - [ ] **Step 5: Commit**
@@ -564,8 +564,8 @@ Run:
 ```bash
 cargo fmt --all
 git checkout -- plugin/src/common.rs
-cargo clippy -p oktz-store -p oktz-wa -p oktz-plugins --all-targets
-cargo check -p oktz-wa -p oktz-plugins --all-targets
+cargo clippy -p akzz-store -p akzz-wa -p akzz-plugins --all-targets
+cargo check -p akzz-wa -p akzz-plugins --all-targets
 ```
 Expected: no new warnings/errors from these changes.
 
@@ -573,10 +573,10 @@ Expected: no new warnings/errors from these changes.
 
 Run:
 ```bash
-cargo test -p oktz-store session_db
-cargo test -p oktz-wa --lib delete_
-cargo test -p oktz-plugins cleanuser
-cargo test -p oktz-plugins clearsessiondb
+cargo test -p akzz-store session_db
+cargo test -p akzz-wa --lib delete_
+cargo test -p akzz-plugins cleanuser
+cargo test -p akzz-plugins clearsessiondb
 ```
 Expected: all pass.
 
@@ -596,4 +596,4 @@ gh run list --limit 4
 gh release view vX.Y.Z --json assets
 ```
 
-Expected: `ci` and `release` success; assets `oktz-linux-x64`, `oktz-linux-x64-static`, `ffmpeg-linux-x64-static.gz`, `ffmpeg-linux-x64-static.sha256` present.
+Expected: `ci` and `release` success; assets `akzz-bot-linux-x64`, `akzz-bot-linux-x64-static`, `ffmpeg-linux-x64-static.gz`, `ffmpeg-linux-x64-static.sha256` present.

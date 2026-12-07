@@ -7,7 +7,7 @@
 //! diambil dari blok flashvars, dan URL-nya dikirim langsung — bot tidak
 //! mengunduh video; pipeline yang mengambil saat kirim.
 
-use oktz_plugin_api::{Ctx, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, MediaSource, Reply, plugin};
 
 use super::safety::{aman, host_diizinkan};
 
@@ -148,7 +148,7 @@ fn galat(ctx: &Ctx, detail: &str) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
     use std::sync::{Arc, Mutex};
 
     #[derive(Debug)]
@@ -267,7 +267,7 @@ var flashvars = {
     fn tag_terlarang_ditolak_sebelum_kirim() {
         let html = HTML.replace("ahegao", "loli");
         let http = Arc::new(Stub::teks(200, &html));
-        let r = (oktz_plugin_api::find("r34vid").unwrap().handler)(ctx(
+        let r = (akzz_plugin_api::find("r34vid").unwrap().handler)(ctx(
             http,
             "https://rule34video.com/video/3065157/x/",
         ));
@@ -286,7 +286,7 @@ var flashvars = {
     #[test]
     fn sukses_kirim_media_url_tanpa_unduh() {
         let http = Arc::new(Stub::teks(200, HTML));
-        let r = (oktz_plugin_api::find("r34vid").unwrap().handler)(ctx(
+        let r = (akzz_plugin_api::find("r34vid").unwrap().handler)(ctx(
             http.clone(),
             "https://rule34video.com/video/3065157/shot-it/",
         ));
@@ -305,7 +305,7 @@ var flashvars = {
 
     #[test]
     fn metadata_premium_dan_aktif() {
-        let p = oktz_plugin_api::find("r34vid").unwrap();
+        let p = akzz_plugin_api::find("r34vid").unwrap();
         assert!(p.meta.is_premium && p.meta.is_enabled);
     }
 }

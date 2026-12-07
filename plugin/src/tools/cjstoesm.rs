@@ -4,7 +4,7 @@
 //! sebagai teks biasa. Cabang `catch` versi awal tidak diport — konversi string di Rust
 //! tidak bisa gagal di tengah jalan seperti `replace` versi awal.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 // --------- primitif pemindai (pengganti regex) ----------
 
@@ -585,7 +585,7 @@ pub fn cjstoesm(ctx: Ctx) -> Reply {
 mod tests {
     use super::*;
 
-    use oktz_plugin_api::QuotedMessage;
+    use akzz_plugin_api::QuotedMessage;
 
     fn quoted(text: &str) -> QuotedMessage {
         QuotedMessage {
@@ -593,7 +593,7 @@ mod tests {
             sender: "628999@s.whatsapp.net".into(),
             chat: "628111@s.whatsapp.net".into(),
             text: text.into(),
-            kind: oktz_plugin_api::QuotedKind::Text,
+            kind: akzz_plugin_api::QuotedKind::Text,
             mimetype: None,
             file_name: None,
             from_me: false,
@@ -612,7 +612,7 @@ mod tests {
             quoted,
             ..Default::default()
         };
-        (oktz_plugin_api::find("cjstoesm").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("cjstoesm").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -621,7 +621,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("cjstoesm").unwrap();
+        let p = akzz_plugin_api::find("cjstoesm").unwrap();
         assert_eq!(p.meta.name, "cjstoesm");
         assert_eq!(p.meta.alias, ["cjs2esm", "cjsconvert"]);
         assert_eq!(p.meta.category, "tools");
@@ -636,7 +636,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["cjs2esm", "cjsconvert"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "cjstoesm");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "cjstoesm");
         }
     }
 

@@ -1,6 +1,6 @@
 //! Restart proses bot.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 /// `new Date().toLocaleTimeString('id-ID')` — `HH.mm.ss` (locale Indonesia
 /// memakai titik sebagai pemisah waktu).
@@ -80,7 +80,7 @@ mod tests {
 
     #[test]
     fn meta_dan_alias_sama_dengan_js() {
-        let p = oktz_plugin_api::find("restart").unwrap();
+        let p = akzz_plugin_api::find("restart").unwrap();
         assert_eq!(p.meta.name, "restart");
         assert_eq!(p.meta.alias, ["reset", "reboot", "restartbot"]);
         assert_eq!(p.meta.category, "owner");

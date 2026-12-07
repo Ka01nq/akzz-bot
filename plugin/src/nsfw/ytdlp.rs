@@ -8,7 +8,7 @@
 //! bisa puluhan KB dan memenuhi buffer pipe (64 KiB) sebelum kita membacanya
 //! — proses akan menunggu selamanya, dan batas waktu salah menghukumnya.
 
-use oktz_plugin_api::{Ctx, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, MediaSource, Reply, plugin};
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 use std::time::{Duration, Instant};
@@ -22,7 +22,7 @@ const TIMEOUT_METADATA: Duration = Duration::from_secs(45);
 const TIMEOUT_UNDUH: Duration = Duration::from_secs(240);
 
 pub(crate) fn jalur_ytdlp() -> Option<PathBuf> {
-    for kunci in ["OTKZ_YTDLP_PATH", "YTDLP_PATH"] {
+    for kunci in ["AKZZ_YTDLP_PATH", "YTDLP_PATH"] {
         if let Ok(nama) = std::env::var(kunci) {
             let calon = PathBuf::from(nama);
             if calon.is_file() {
@@ -105,7 +105,7 @@ pub(crate) fn argumen_cari(url: &str) -> Vec<String> {
 pub(crate) fn jalankan(biner: &Path, arg: &[String], batas: Duration) -> Result<String, String> {
     let _kunci = kunci().lock().unwrap_or_else(|e| e.into_inner());
     let unik = format!(
-        "oktz-yt-run-{}-{}-{}",
+        "akzz-yt-run-{}-{}-{}",
         std::process::id(),
         SystemNanos::get(),
         URUT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
@@ -286,7 +286,7 @@ fn unduh_dengan(biner: &Path, url: &str, dir: &Path) -> Result<(Vec<u8>, String)
     let judul = batasi_judul(cek_metadata(&meta)?);
 
     let tujuan = dir.join(format!(
-        "oktz-nsfw-{}-{}-{}.mp4",
+        "akzz-nsfw-{}-{}-{}.mp4",
         std::process::id(),
         SystemNanos::get(),
         URUT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
@@ -419,7 +419,7 @@ pub fn nsfwdload(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
     use std::path::Path;
     use std::sync::{Arc, Mutex};
 
@@ -471,10 +471,10 @@ mod tests {
     fn argumen_unduh_memuat_batas_dan_pemisah_cek() {
         let a = argumen_unduh(
             "https://www.xnxx.com/video-1/",
-            Path::new("/tmp/oktz-x.mp4"),
+            Path::new("/tmp/akzz-x.mp4"),
         );
         assert!(a.contains(&"25M".to_string()));
-        assert!(a.contains(&"/tmp/oktz-x.mp4".to_string()));
+        assert!(a.contains(&"/tmp/akzz-x.mp4".to_string()));
         assert_eq!(a[a.len() - 2], "--");
         assert_eq!(a[a.len() - 1], "https://www.xnxx.com/video-1/");
     }
@@ -542,7 +542,7 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn timeout_membunuh_seluruh_grup_proses() {
-        let jalur = temp_uji("oktz-yt-grup");
+        let jalur = temp_uji("akzz-yt-grup");
         let skrip = format!("(sleep 1; printf x > '{}') & wait", jalur.display());
         let e = jalankan(
             Path::new("/bin/sh"),
@@ -562,7 +562,7 @@ mod tests {
     #[test]
     fn jalankan_menunggu_kunci_global() {
         let kunci_uji = kunci().lock().unwrap_or_else(|e| e.into_inner());
-        let jalur = temp_uji("oktz-yt-lock");
+        let jalur = temp_uji("akzz-yt-lock");
         let jalur_thread = jalur.clone();
         let handle = std::thread::spawn(move || {
             jalankan(
@@ -588,7 +588,7 @@ mod tests {
     fn unduh_gagal_tidak_meninggalkan_mp4() {
         use std::os::unix::fs::PermissionsExt;
 
-        let dir = temp_uji("oktz-yt-unduh");
+        let dir = temp_uji("akzz-yt-unduh");
         std::fs::create_dir_all(&dir).unwrap();
         let biner = dir.join("yt-dlp");
         std::fs::write(
@@ -633,13 +633,13 @@ mod tests {
 
     #[test]
     fn jalur_ytdlp_hormati_env() {
-        let dir = std::env::temp_dir().join(format!("oktz-yt-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("akzz-yt-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let b = dir.join("yt-dlp");
         std::fs::write(&b, b"x").unwrap();
-        unsafe { std::env::set_var("OTKZ_YTDLP_PATH", &b) };
+        unsafe { std::env::set_var("AKZZ_YTDLP_PATH", &b) };
         assert_eq!(jalur_ytdlp().as_deref(), Some(b.as_path()));
-        unsafe { std::env::remove_var("OTKZ_YTDLP_PATH") };
+        unsafe { std::env::remove_var("AKZZ_YTDLP_PATH") };
         let _ = std::fs::remove_dir_all(dir);
     }
 
@@ -673,7 +673,7 @@ mod tests {
             ("pornhub", "https://evil.com/view_video.php?viewkey=1"),
         ] {
             let http = Arc::new(Stub::teks(200, ""));
-            let r = (oktz_plugin_api::find(c).unwrap().handler)(ctx_args(http, c, u));
+            let r = (akzz_plugin_api::find(c).unwrap().handler)(ctx_args(http, c, u));
             assert!(r.without_mutations().media_source().is_none());
             assert!(
                 !r.without_mutations()
@@ -687,7 +687,7 @@ mod tests {
     #[test]
     fn tanpa_argumen_balas_usage() {
         let http = Arc::new(Stub::teks(200, ""));
-        let r = (oktz_plugin_api::find("pornhub").unwrap().handler)(ctx_args(http, "pornhub", ""));
+        let r = (akzz_plugin_api::find("pornhub").unwrap().handler)(ctx_args(http, "pornhub", ""));
         assert!(r.without_mutations().media_source().is_none());
         assert!(
             r.without_mutations()
@@ -700,7 +700,7 @@ mod tests {
     #[test]
     fn semua_command_video_premium_dan_aktif() {
         for c in ["pornhub", "xnxx", "eporner"] {
-            let p = oktz_plugin_api::find(c).unwrap();
+            let p = akzz_plugin_api::find(c).unwrap();
             assert!(p.meta.is_premium && p.meta.is_enabled, "{c}");
         }
     }

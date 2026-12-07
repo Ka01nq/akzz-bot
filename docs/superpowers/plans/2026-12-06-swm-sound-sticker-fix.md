@@ -6,7 +6,7 @@
 
 **Architecture:** Perbaiki penulisan EXIF agar mempertahankan payload `VP8X` asli (seperti `writeExif` JS), lalu tambahkan jalur unduh audio kutipan di `MediaFetch` dan pakai di handler `.swm`.
 
-**Tech Stack:** Rust, `oktz-plugin-api`, `oktz-wa`, protobuf `waproto`, `image`.
+**Tech Stack:** Rust, `akzz-plugin-api`, `akzz-wa`, protobuf `waproto`, `image`.
 
 **Spec:** `docs/superpowers/specs/` tidak ada; desain disetujui di percakapan 2026-12-06.
 
@@ -15,7 +15,7 @@
 - Jangan menambah dependency baru.
 - Perubahan kecil dan fokus; jangan refactor di luar kebutuhan.
 - Jalankan `cargo fmt` dan `cargo clippy --release --all-targets` sebelum commit.
-- Identitas commit `OktzO <oktznih@outlook.com>`.
+- Identitas commit `ka01nq <ka01nq@users.noreply.github.com>`.
 - Jangan commit secret.
 
 ## Review Focus
@@ -31,8 +31,8 @@
 ### Task 1: Pertahankan `VP8X` asli di `tempel_metadata_stiker`
 
 **Files:**
-- Modify: `lib/oktz-plugin-api/sticker.rs:455-572`
-- Test: `lib/oktz-plugin-api/sticker.rs`
+- Modify: `lib/akzz-plugin-api/sticker.rs:455-572`
+- Test: `lib/akzz-plugin-api/sticker.rs`
 
 **Interfaces:**
 - Produces: `pub fn tempel_metadata_stiker(webp: &[u8], packname: &str, author: &str, emojis: &[&str]) -> Result<Vec<u8>, String>` tetap sama.
@@ -48,7 +48,7 @@ Test `vp8x_asli_dipertahankan_walau_riff_size_nol`:
 
 - [ ] **Step 2: Jalankan test, pastikan gagal**
 
-Run: `cargo test -p oktz-plugin-api vp8x_asli_dipertahankan -- --nocapture`
+Run: `cargo test -p akzz-plugin-api vp8x_asli_dipertahankan -- --nocapture`
 Expected: FAIL (`VP8X` hilang atau dimensi berubah).
 
 - [ ] **Step 3: Implementasi**
@@ -61,22 +61,22 @@ Di `tempel_metadata_stiker`:
 
 - [ ] **Step 4: Jalankan test**
 
-Run: `cargo test -p oktz-plugin-api vp8x -- --nocapture`
+Run: `cargo test -p akzz-plugin-api vp8x -- --nocapture`
 Expected: PASS, termasuk test lama `animated_sticker_keeps_animation_bit` dan `alpha_sticker_without_vp8x_sets_rfc_flag_bits`.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add lib/oktz-plugin-api/sticker.rs
+git add lib/akzz-plugin-api/sticker.rs
 git commit -m "fix(sticker): pertahankan VP8X asli saat tempel EXIF"
 ```
 
 ### Task 2: MediaFetch bisa unduh audio sticker kutipan
 
 **Files:**
-- Modify: `lib/oktz-plugin-api/registry.rs:2167-2193`
-- Modify: `lib/oktz-wa/media_fetch.rs:194-319`
-- Test: `lib/oktz-wa/media_fetch.rs`
+- Modify: `lib/akzz-plugin-api/registry.rs:2167-2193`
+- Modify: `lib/akzz-wa/media_fetch.rs:194-319`
+- Test: `lib/akzz-wa/media_fetch.rs`
 
 **Interfaces:**
 - Produces: `fn MediaFetch::download_quoted_audio(&self) -> Result<Vec<u8>, MediaError>` dengan default `Err`.
@@ -92,7 +92,7 @@ Test `kutipan_sound_sticker_menyimpan_audio`:
 
 - [ ] **Step 2: Jalankan test, pastikan gagal**
 
-Run: `cargo test -p oktz-wa kutipan_sound_sticker -- --nocapture`
+Run: `cargo test -p akzz-wa kutipan_sound_sticker -- --nocapture`
 Expected: FAIL (`quoted_audio_of` belum ada).
 
 - [ ] **Step 3: Implementasi**
@@ -105,13 +105,13 @@ Expected: FAIL (`quoted_audio_of` belum ada).
 
 - [ ] **Step 4: Jalankan test**
 
-Run: `cargo test -p oktz-wa media_fetch -- --nocapture`
+Run: `cargo test -p akzz-wa media_fetch -- --nocapture`
 Expected: PASS.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add lib/oktz-plugin-api/registry.rs lib/oktz-wa/media_fetch.rs
+git add lib/akzz-plugin-api/registry.rs lib/akzz-wa/media_fetch.rs
 git commit -m "feat(media): unduh audio sticker dari kutipan"
 ```
 
@@ -136,7 +136,7 @@ Di `plugin/src/sticker/swm.rs`:
 
 - [ ] **Step 2: Jalankan test, pastikan gagal**
 
-Run: `cargo test -p oktz-plugins swm -- --nocapture`
+Run: `cargo test -p akzz-plugins swm -- --nocapture`
 Expected: FAIL (audio `None`, animated `false`).
 
 - [ ] **Step 3: Implementasi**
@@ -148,7 +148,7 @@ Expected: FAIL (audio `None`, animated `false`).
 
 - [ ] **Step 4: Jalankan test**
 
-Run: `cargo test -p oktz-plugins swm -- --nocapture`
+Run: `cargo test -p akzz-plugins swm -- --nocapture`
 Expected: PASS.
 
 - [ ] **Step 5: Commit**
@@ -161,8 +161,8 @@ git commit -m "fix(swm): sticker valid dan audio sound sticker ikut dipertahanka
 ## Verifikasi Akhir
 
 - [ ] `cargo fmt --all`
-- [ ] `cargo test -p oktz-plugin-api sticker`
-- [ ] `cargo test -p oktz-wa media_fetch`
-- [ ] `cargo test -p oktz-plugins swm`
+- [ ] `cargo test -p akzz-plugin-api sticker`
+- [ ] `cargo test -p akzz-wa media_fetch`
+- [ ] `cargo test -p akzz-plugins swm`
 - [ ] `cargo clippy --release --all-targets`
 - [ ] Push dan pastikan CI + release aset terbaru.

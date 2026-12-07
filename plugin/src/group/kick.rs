@@ -3,7 +3,7 @@
 //! `Keterbatasan:` dua gerbang "tidak bisa kick bot sendiri" membandingkan target dengan
 //! `sock.user?.id` dan `sock.user?.lid`; `Ctx` tidak punya JID bot, jadi keduanya dilewati.
 
-use oktz_plugin_api::{AksiPeserta, Ctx, Participant, Reply, plugin};
+use akzz_plugin_api::{AksiPeserta, Ctx, Participant, Reply, plugin};
 
 use crate::group::delete::{is_same_group_member, is_same_participant};
 
@@ -13,11 +13,11 @@ pub(crate) fn find_participant<'a>(
     roster: &'a [Participant],
     target: &str,
 ) -> Option<&'a Participant> {
-    let want = oktz_plugin_api::registry::jid_user(target);
+    let want = akzz_plugin_api::registry::jid_user(target);
     roster.iter().find(|p| {
-        oktz_plugin_api::registry::jid_user(&p.jid) == want
+        akzz_plugin_api::registry::jid_user(&p.jid) == want
             || p.phone_number()
-                .is_some_and(|pn| oktz_plugin_api::registry::jid_user(pn) == want)
+                .is_some_and(|pn| akzz_plugin_api::registry::jid_user(pn) == want)
     })
 }
 
@@ -103,9 +103,9 @@ pub fn kick(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::find;
-    use oktz_plugin_api::registry::GroupRoster;
-    use oktz_plugin_api::{QuotedKind, QuotedMessage, Sock, SockError};
+    use akzz_plugin_api::find;
+    use akzz_plugin_api::registry::GroupRoster;
+    use akzz_plugin_api::{QuotedKind, QuotedMessage, Sock, SockError};
     use serde_json::Value;
     use std::sync::{Arc, Mutex};
 
@@ -135,7 +135,7 @@ mod tests {
         fn ada_whatsapp(
             &self,
             _: &[String],
-        ) -> Result<Vec<oktz_plugin_api::AdaWhatsapp>, SockError> {
+        ) -> Result<Vec<akzz_plugin_api::AdaWhatsapp>, SockError> {
             Err(SockError::baru("x"))
         }
         fn foto_profil(&self, _: &str, _: &str) -> Result<Option<String>, SockError> {

@@ -4,7 +4,7 @@
 //! sinkron ini (tidak ada timer). `UreqHttp` sudah memasang timeout global 20 detik
 //! (`ureq_http.rs:24`), kebetulan sama dengan `PROVIDER_TIMEOUT_MS` di versi awal.
 
-use oktz_plugin_api::{HttpCall, HttpGet, HttpResponse, MultipartPart};
+use akzz_plugin_api::{HttpCall, HttpGet, HttpResponse, MultipartPart};
 use serde_json::Value;
 
 use crate::tools::phisingataubukan::encode_uri_component;
@@ -414,7 +414,7 @@ pub(crate) fn looks_like_image(buf: &[u8]) -> bool {
 }
 
 /// `applyImageEffect(effect, imageUrl)` — daftar provider
-/// `config.effectApi.providers` tidak ada di `oktz_core::config::Runtime`, jadi
+/// `config.effectApi.providers` tidak ada di `akzz_core::config::Runtime`, jadi
 /// hanya host fallback `faa` yang dipakai.
 ///
 /// `Keterbatasan:` `withTimeout(..., 45000)` dan loop provider

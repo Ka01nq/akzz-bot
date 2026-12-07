@@ -9,7 +9,7 @@
 //! `koin`/`exp`/`energi`-nya tidak diketahui. Jumlah yang terlewat disebut di balasan
 //! supaya hadiah hilang tidak senyap.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 use serde_json::{Map, Value};
 
 use crate::clan::clancreate::{
@@ -363,9 +363,9 @@ pub fn clanwar(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::Participant;
-    use oktz_plugin_api::find;
-    use oktz_plugin_api::registry::GroupRoster;
+    use akzz_plugin_api::Participant;
+    use akzz_plugin_api::find;
+    use akzz_plugin_api::registry::GroupRoster;
 
     /// Counter ditulis sebagai integer JSON, sama seperti yang ditulis
     /// `clancreate` — kalau di sini dipakai `f64`, `serde_json::json!(0.0)` ikut menguji

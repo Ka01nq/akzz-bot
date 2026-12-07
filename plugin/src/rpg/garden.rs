@@ -1,6 +1,6 @@
 //! Beli bibit, tanam, panen. Waktu tumbuh memakai
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 use serde_json::{Map, Value};
 
 use crate::rpg::heal::{apply_exp, inventory_map, or_default, rpg_map};
@@ -332,7 +332,7 @@ mod tests {
             user_data: user,
             ..Default::default()
         };
-        (oktz_plugin_api::find("garden").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("garden").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -356,7 +356,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("garden").unwrap();
+        let p = akzz_plugin_api::find("garden").unwrap();
         assert_eq!(p.meta.name, "garden");
         assert_eq!(p.meta.alias, ["kebun", "farm", "tanam"]);
         assert_eq!(p.meta.category, "rpg");
@@ -371,7 +371,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["kebun", "farm", "tanam"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "garden");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "garden");
         }
     }
 

@@ -1,4 +1,4 @@
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 pub(crate) fn help(prefix: &str) -> String {
     format!(
@@ -58,7 +58,7 @@ pub fn stop_dan_delete_jadibot(ctx: Ctx) -> Reply {
 mod tests {
     use super::*;
     use crate::test_jadibot::StubJadibot;
-    use oktz_plugin_api::{QuotedKind, QuotedMessage};
+    use akzz_plugin_api::{QuotedKind, QuotedMessage};
     use std::sync::Arc;
 
     fn ctx(

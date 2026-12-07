@@ -6,7 +6,7 @@
 //! `PET_NAMES[type]` juga bisa `undefined` untuk tipe tak dikenal; `?.split(" ")[1] ||
 //! "Baby"` menutupnya di `nama` bayi.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 use serde_json::Value;
 
 use crate::rpg::heal::{apply_exp, or_default, other_user, rpg_map, thousands_en};
@@ -231,7 +231,7 @@ pub fn breeding(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::registry::{GroupRoster, Participant};
+    use akzz_plugin_api::registry::{GroupRoster, Participant};
 
     fn ctx_for(mentioned: &[&str], partner: Option<Value>, user: Value) -> Ctx {
         Ctx {
@@ -258,7 +258,7 @@ mod tests {
     }
 
     fn run(ctx: Ctx) -> Reply {
-        (oktz_plugin_api::find("breeding").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("breeding").unwrap().handler)(ctx)
     }
 
     /// Teks balasan TERAKHIR — pesan hasil. mengirim satu
@@ -285,7 +285,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("breeding").unwrap();
+        let p = akzz_plugin_api::find("breeding").unwrap();
         assert_eq!(p.meta.name, "breeding");
         assert_eq!(p.meta.alias, ["breed", "kawin", "petbreed"]);
         assert_eq!(p.meta.category, "rpg");
@@ -300,7 +300,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["breed", "kawin", "petbreed"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "breeding");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "breeding");
         }
     }
 

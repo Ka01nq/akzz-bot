@@ -7,7 +7,7 @@
 //! user". Karena itu jumlah user/group/clan yang dilaporkan selalu `0` dan hanya key
 //! `settings`/`sewa` yang bisa disetel ulang ke default versi awal.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 use serde_json::Value;
 
 /// Prefix key session penunggu konfirmasi.
@@ -123,7 +123,7 @@ pub fn resetdb(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::find;
+    use akzz_plugin_api::find;
 
     const ME: &str = "628111@s.whatsapp.net";
 
@@ -136,7 +136,7 @@ mod tests {
             is_owner: owner,
             prefix: ".".into(),
             command: "resetdb".into(),
-            sessions: oktz_plugin_api::new_session_store(),
+            sessions: akzz_plugin_api::new_session_store(),
             ..Ctx::default()
         })
     }
@@ -217,7 +217,7 @@ mod tests {
             is_owner: true,
             prefix: ".".into(),
             command: "resetdb".into(),
-            sessions: oktz_plugin_api::new_session_store(),
+            sessions: akzz_plugin_api::new_session_store(),
             ..Ctx::default()
         };
         let _ = resetdb(ctx.clone());

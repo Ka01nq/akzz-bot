@@ -1,6 +1,6 @@
 //! Unduh file dari Pixeldrain.
 
-use oktz_plugin_api::{Ctx, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, MediaSource, Reply, plugin};
 use serde_json::Value;
 
 use crate::common::js_falsy;
@@ -294,7 +294,7 @@ pub fn pixeldraindl(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse, find};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse, find};
     use std::sync::{Arc, Mutex};
 
     const SENDER: &str = "628111@s.whatsapp.net";
@@ -325,7 +325,7 @@ mod tests {
         fn get(&self, url: &str) -> Result<HttpResponse, HttpError> {
             self.seen.lock().unwrap().push(url.to_string());
             let Some(v) = &self.body else {
-                return Err(oktz_plugin_api::HttpError {
+                return Err(akzz_plugin_api::HttpError {
                     message: "transport".into(),
                 });
             };
@@ -698,14 +698,14 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "uji jaringan Pixeldrain; set OKTZ_TEST_PIXELDRAIN_URL dan APIKEY_NEOXR bila perlu"]
+    #[ignore = "uji jaringan Pixeldrain; set AKZZ_TEST_PIXELDRAIN_URL dan APIKEY_NEOXR bila perlu"]
     fn live_pixeldraindl_mengambil_dokumen() {
         // Uji live padanan.
         use crate::download::live_test::{assert_media, env_required, live_ctx};
 
-        let url = env_required("OKTZ_TEST_PIXELDRAIN_URL");
+        let url = env_required("AKZZ_TEST_PIXELDRAIN_URL");
         let (http, ctx) = live_ctx("pixeldraindl", &url, vec![url.clone()]);
-        let reply = (oktz_plugin_api::find("pixeldraindl").unwrap().handler)(ctx);
+        let reply = (akzz_plugin_api::find("pixeldraindl").unwrap().handler)(ctx);
         assert_media(&reply, &["document"], &http);
     }
 }

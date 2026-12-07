@@ -6,7 +6,7 @@
 //! tidak ada media), bukan diam-diam menyatakan berhasil. Kalau `Ctx` nanti membawa
 //! `quoted`, tinggal isi dua cabang itu.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 use serde_json::Value;
 
 const NO_MEDIA: &str =
@@ -171,7 +171,7 @@ mod tests {
             settings,
             ..Default::default()
         };
-        (oktz_plugin_api::find("editlist").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("editlist").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -191,7 +191,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("editlist").unwrap();
+        let p = akzz_plugin_api::find("editlist").unwrap();
         assert_eq!(p.meta.name, "editlist");
         assert_eq!(p.meta.alias, ["editinfo"]);
         assert_eq!(p.meta.category, "store");
@@ -208,7 +208,7 @@ mod tests {
     #[test]
     fn aliases_resolve() {
         assert_eq!(
-            oktz_plugin_api::find("editinfo").unwrap().meta.name,
+            akzz_plugin_api::find("editinfo").unwrap().meta.name,
             "editlist"
         );
     }

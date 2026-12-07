@@ -1,6 +1,6 @@
 //! Arsipkan/buka arsip chat.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 
 /// Membuang karakter non-digit dari nomor telepon,
 /// `num.replace(/[^0-9]/g, "")` di versi awal.
@@ -17,7 +17,7 @@ fn jid_dari_nomor(nomor: &str) -> Option<String> {
     }
 }
 
-fn target_jid_dari_quoted(q: &oktz_plugin_api::QuotedMessage) -> Option<String> {
+fn target_jid_dari_quoted(q: &akzz_plugin_api::QuotedMessage) -> Option<String> {
     if !q.sender.is_empty() {
         Some(q.sender.clone())
     } else if !q.chat.is_empty() {
@@ -156,7 +156,7 @@ mod tests {
 
     #[test]
     fn arsip_daftar_alias_dan_meta() {
-        let p = oktz_plugin_api::find("arsip").unwrap();
+        let p = akzz_plugin_api::find("arsip").unwrap();
         assert_eq!(p.meta.name, "arsip");
         assert_eq!(p.meta.commands, ["archive"]);
         assert!(p.meta.alias.is_empty(), "alias JS: []");

@@ -3,7 +3,7 @@
 //! `Keterbatasan:` header `cookie`/`sec-ch-ua*`/`origin`/`referer` tidak bisa dikirim, dan
 //! status >= 400 jadi `Err` di `UreqHttp` — lihat `aiassist.rs`.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 use super::aiassist::{AiFailure, clip, failed, unlimited_ai};
 
@@ -54,7 +54,7 @@ pub fn kobo_ai(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
     use serde_json::Value;
     use std::sync::{Arc, Mutex};
 
@@ -79,7 +79,7 @@ mod tests {
         }
         fn respond(&self) -> Result<HttpResponse, HttpError> {
             let Some(text) = &self.resp else {
-                return Err(oktz_plugin_api::HttpError {
+                return Err(akzz_plugin_api::HttpError {
                     message: "offline".into(),
                 });
             };
@@ -129,7 +129,7 @@ mod tests {
             http,
             ..Default::default()
         };
-        (oktz_plugin_api::find("kobo-ai").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("kobo-ai").unwrap().handler)(ctx)
     }
 
     fn body(r: &Reply) -> &str {
@@ -138,7 +138,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("kobo-ai").unwrap();
+        let p = akzz_plugin_api::find("kobo-ai").unwrap();
         assert_eq!(p.meta.name, "kobo-ai");
         assert_eq!(p.meta.alias, ["koboai", "kobo"]);
         assert_eq!(p.meta.category, "ai");
@@ -158,7 +158,7 @@ mod tests {
     fn every_alias_resolves_to_this_plugin() {
         for k in ["kobo-ai", "koboai", "kobo"] {
             assert_eq!(
-                oktz_plugin_api::find(k).map(|p| p.meta.name.as_str()),
+                akzz_plugin_api::find(k).map(|p| p.meta.name.as_str()),
                 Some("kobo-ai"),
                 "key {k} salah resolve"
             );

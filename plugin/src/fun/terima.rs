@@ -4,7 +4,7 @@
 //! target tembakan, tulis `pasangan`/`jadiPacar`/`terimaCount` ke dua user, hapus session,
 //! reaksi `💕`).
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 #[plugin(
     name = "terima",
@@ -30,7 +30,7 @@ pub fn terima(_ctx: Ctx) -> Reply {
 mod tests {
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("terima").unwrap();
+        let p = akzz_plugin_api::find("terima").unwrap();
         assert_eq!(p.meta.name, "terima");
         assert_eq!(p.meta.alias, ["accept", "yes"]);
         assert_eq!(p.meta.category, "fun");

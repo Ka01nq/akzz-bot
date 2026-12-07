@@ -6,7 +6,7 @@
 //! tahu host mana yang tidak bisa disentuh. `parse_input` dipakai juga oleh
 //! `uninstalltema.rs` (lihat laporan batch).
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 pub(crate) const USAGE: &str = "╭┈┈⬡「 🎨 *ɪɴsᴛᴀʟʟ ᴛᴇᴍᴀ ʙɪʟʟɪɴɢ* 」\n\
      ┃ ㊗ ᴜsᴀɢᴇ: `{prefix}installtemabilling <ip>|<password>`\n\
@@ -65,7 +65,7 @@ pub fn installtemabilling(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::find;
+    use akzz_plugin_api::find;
 
     const SENDER: &str = "628111@s.whatsapp.net";
 

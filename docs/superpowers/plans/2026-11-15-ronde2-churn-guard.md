@@ -19,7 +19,7 @@
 - Paritas byte-per-byte balasan tidak berubah; jangan sentuh teks render.
 - `cargo update` TERLARANG; tidak ada dep baru.
 - Komentar Bahasa Indonesia, hanya alasan non-obvious.
-- Semua perintah cargo wajib: `export PATH="/nix/store/0554jm1l1qw1pcfqsliw91hnifn11w8m-gnumake-4.4.1/bin:/nix/store/061ybr50r1m2jnvih4vvpgmgwb37df3r-gcc-wrapper-12.2.0/bin:$PATH" CARGO_TARGET_DIR=/tmp/opencode/oktz-target`.
+- Semua perintah cargo wajib: `export PATH="/nix/store/0554jm1l1qw1pcfqsliw91hnifn11w8m-gnumake-4.4.1/bin:/nix/store/061ybr50r1m2jnvih4vvpgmgwb37df3r-gcc-wrapper-12.2.0/bin:$PATH" CARGO_TARGET_DIR=/tmp/opencode/akzz-target`.
 - Jangan sentuh: `vendor/`, `throttle_send` 300ms, ffmpeg params, `brat.rs` decode self-render, path `.topixel`.
 
 ## Review Focus
@@ -35,8 +35,8 @@
 ### Task 1: Serialisasi store sekali per batch (`write_bytes`)
 
 **Files:**
-- Modify: `lib/oktz-store/json_store.rs` (tambah `write_bytes`, refactor `write()`)
-- Modify: `lib/oktz-wa/pipeline.rs:384-431` (`apply()`)
+- Modify: `lib/akzz-store/json_store.rs` (tambah `write_bytes`, refactor `write()`)
+- Modify: `lib/akzz-wa/pipeline.rs:384-431` (`apply()`)
 
 **Interfaces:**
 - Consumes: `JsonStore::all() -> &Value` (`json_store.rs:79`), TMP_SEQ + tmp/rename pattern `write()` (`json_store.rs:100-114`).
@@ -64,7 +64,7 @@ fn write_bytes_tulis_persis_dan_tanpa_tmp_sisa() {
 
 - [ ] **Step 2: Jalankan, pastikan gagal**
 
-Run: `cargo test --release -p oktz-store --lib write_bytes` → compile error `no method named write_bytes` (RED).
+Run: `cargo test --release -p akzz-store --lib write_bytes` → compile error `no method named write_bytes` (RED).
 
 - [ ] **Step 3: Implementasi `write_bytes` + refactor `write()` di `json_store.rs`**
 
@@ -88,9 +88,9 @@ pub fn write_bytes(&self, body: &[u8]) -> Result<()> {
 ```
 `write()` jadi: serialize `to_string(&self.data)` → `self.write_bytes(body.as_bytes())`.
 
-- [ ] **Step 4: Jalankan test oktz-store semua**
+- [ ] **Step 4: Jalankan test akzz-store semua**
 
-Run: `cargo test --release -p oktz-store --lib` → PASS semua.
+Run: `cargo test --release -p akzz-store --lib` → PASS semua.
 
 - [ ] **Step 5: Rework `apply()` di `pipeline.rs:408-429` (clone-on-write)**
 
@@ -98,22 +98,22 @@ Mutasi dikerjakan pada salinan: `let mut kerja = inner.clone();` → `apply_muta
 
 - [ ] **Step 6: Test pipeline**
 
-Run: `cargo test --release -p oktz-wa --lib` (termasuk test rollback `5589-5648`) → PASS 357+.
+Run: `cargo test --release -p akzz-wa --lib` (termasuk test rollback `5589-5648`) → PASS 357+.
 
 Kalau tidak ada test yang membaca FILE hasil `apply` (bukan hanya baca store), tambahkan satu test: apply satu mutasi sukses → `std::fs::read(path)` di-parse `serde_json::from_str::<Value>` → berisi mutasi (bukan kondisi lama) — pin bahwa byte yang ditulis adalah hasil mutasi terkini, bukan backup stale.
 
 - [ ] **Step 7: Commit**
 
 ```bash
-git add lib/oktz-store/json_store.rs lib/oktz-wa/pipeline.rs
+git add lib/akzz-store/json_store.rs lib/akzz-wa/pipeline.rs
 git commit -m "perf(store): serialisasi store sekali per batch mutasi (write_bytes)"
 ```
 
 ### Task 2: Guard decode media (batas piksel sebelum decode)
 
 **Files:**
-- Modify: `lib/oktz-plugin-api/gambar.rs` (BATAS_PX, lewat_batas_px, dekode_dgn_batas, `sharp()` pakai helper)
-- Modify: `lib/oktz-plugin-api/sticker.rs:111-114` (`to_rgba` pakai helper)
+- Modify: `lib/akzz-plugin-api/gambar.rs` (BATAS_PX, lewat_batas_px, dekode_dgn_batas, `sharp()` pakai helper)
+- Modify: `lib/akzz-plugin-api/sticker.rs:111-114` (`to_rgba` pakai helper)
 
 **Interfaces:**
 - Consumes: `image::io::Reader::into_dimensions()` (baca header saja, image 0.24.9), `image::load_from_memory`.
@@ -138,7 +138,7 @@ fn dimensi_persis_batas_lolos() {
 
 - [ ] **Step 2: Jalankan, pastikan gagal**
 
-Run: `cargo test --release -p oktz-plugin-api --lib dimensi_` → compile error (RED).
+Run: `cargo test --release -p akzz-plugin-api --lib dimensi_` → compile error (RED).
 
 - [ ] **Step 3: Implementasi const + fn + wiring `sharp()` & `to_rgba`**
 
@@ -146,12 +146,12 @@ Run: `cargo test --release -p oktz-plugin-api --lib dimensi_` → compile error 
 
 - [ ] **Step 4: Test plugin-api + suite sticker/brat/kanvas**
 
-Run: `cargo test --release -p oktz-plugin-api --lib && cargo test --release -p oktz-plugins --lib sticker: && cargo test --release -p oktz-plugins --lib brat: && cargo test --release -p oktz-plugins --lib canvas:` → PASS semua (test decode nyata membuktikan guard tidak menolak gambar normal).
+Run: `cargo test --release -p akzz-plugin-api --lib && cargo test --release -p akzz-plugins --lib sticker: && cargo test --release -p akzz-plugins --lib brat: && cargo test --release -p akzz-plugins --lib canvas:` → PASS semua (test decode nyata membuktikan guard tidak menolak gambar normal).
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add lib/oktz-plugin-api/gambar.rs lib/oktz-plugin-api/sticker.rs
+git add lib/akzz-plugin-api/gambar.rs lib/akzz-plugin-api/sticker.rs
 git commit -m "perf(media): tolak decode gambar di atas batas piksel sharp (header check)"
 ```
 
@@ -162,6 +162,6 @@ git commit -m "perf(media): tolak decode gambar di atas batas piksel sharp (head
 - [ ] **Step 1:** `cargo test --release` → PASS semua, 0 fail.
 - [ ] **Step 2:** `cargo clippy --release --all-targets` → tidak ada warning baru di file yang disentuh.
 - [ ] **Step 3:** `node --test launcher.test.js` → PASS 17.
-- [ ] **Step 4:** build release + `oktz plugins` → 788, exit 0.
+- [ ] **Step 4:** build release + `akzz-bot plugins` → 788, exit 0.
 - [ ] **Step 5:** `git diff` audit: hanya `json_store.rs`, `pipeline.rs` (apply), `gambar.rs`, `sticker.rs` — nol perubahan teks render.
 - [ ] **Step 6:** commit docs (spec+plan) + ledger; lapor hasil.

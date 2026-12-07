@@ -1,6 +1,6 @@
 //! Buang satu JID
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 use serde_json::Value;
 
 use crate::common::jid_number;
@@ -126,7 +126,7 @@ mod tests {
             group_data: group,
             ..Default::default()
         };
-        (oktz_plugin_api::find("unmutemember").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("unmutemember").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -158,7 +158,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("unmutemember").unwrap();
+        let p = akzz_plugin_api::find("unmutemember").unwrap();
         assert_eq!(p.meta.name, "unmutemember");
         assert_eq!(
             p.meta.alias,
@@ -188,7 +188,7 @@ mod tests {
             "listmutemember",
             "listmute",
         ] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "unmutemember");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "unmutemember");
         }
     }
 

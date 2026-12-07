@@ -6,7 +6,7 @@
 //! jadi jawabannya "tidak punya pasangan". Akibatnya `isMutual` hanya bisa `true` untuk
 //! pasangan yang ada di roster.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 use crate::common::jid_number;
 
@@ -106,8 +106,8 @@ pub fn cekpacar(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::QuotedKind;
-    use oktz_plugin_api::registry::{GroupRoster, Participant};
+    use akzz_plugin_api::QuotedKind;
+    use akzz_plugin_api::registry::{GroupRoster, Participant};
     use serde_json::Value;
 
     const ME: &str = "628111@s.whatsapp.net";
@@ -129,7 +129,7 @@ mod tests {
     }
 
     fn run(ctx: Ctx) -> Reply {
-        (oktz_plugin_api::find("cekpacar").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("cekpacar").unwrap().handler)(ctx)
     }
 
     fn base() -> Ctx {
@@ -159,7 +159,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("cekpacar").unwrap();
+        let p = akzz_plugin_api::find("cekpacar").unwrap();
         assert_eq!(p.meta.name, "cekpacar");
         assert_eq!(p.meta.alias, ["pacar", "pasangan", "gebetan"]);
         assert_eq!(p.meta.category, "fun");
@@ -177,7 +177,7 @@ mod tests {
     fn every_alias_resolves_to_this_plugin() {
         for key in ["cekpacar", "pacar", "pasangan", "gebetan"] {
             assert_eq!(
-                oktz_plugin_api::find(key).map(|p| p.meta.name.as_str()),
+                akzz_plugin_api::find(key).map(|p| p.meta.name.as_str()),
                 Some("cekpacar"),
                 "key {key} salah resolve"
             );
@@ -189,7 +189,7 @@ mod tests {
         let mut ctx = base();
         assert_eq!(resolve_target(&ctx), (ME.to_string(), false));
 
-        ctx.quoted = Some(oktz_plugin_api::QuotedMessage {
+        ctx.quoted = Some(akzz_plugin_api::QuotedMessage {
             id: "x".into(),
             sender: THEM.into(),
             chat: "120363@g.us".into(),

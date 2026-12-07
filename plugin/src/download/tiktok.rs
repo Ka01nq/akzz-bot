@@ -6,7 +6,7 @@
 //! redirect secara internal tapi tidak参加会议 URL akhir, jadi short link
 //! diteruskan apa adanya — Savett dan TikWM sama-sama menerimanya.
 //! - Urutan provider: versi awal mencoba TikWM lalu Savett.
-//! `oktz_scraper::tiktok::ttdown` sudah merantai TikWM → Savett → YuuLabs →
+//! `akzz_scraper::tiktok::ttdown` sudah merantai TikWM → Savett → YuuLabs →
 //! MusicalDown, jadi rantai yang lebih panjang itu yang dipakai di sini.
 //! - `formatDate` memakai `toLocaleDateString`
 //! locale Inggris; tanpa ICU di Rust, scraper memakai format ISO-like.
@@ -14,8 +14,8 @@
 //! ; kontrak `Reply` cuma satu media per pesan, jadi
 //! cabang foto mengirim foto pertama saja.
 
-use oktz_plugin_api::registry::{CardHeader, InteractiveButton};
-use oktz_plugin_api::{Ctx, HttpCall, MediaSource as Ms, Reply, plugin};
+use akzz_plugin_api::registry::{CardHeader, InteractiveButton};
+use akzz_plugin_api::{Ctx, HttpCall, MediaSource as Ms, Reply, plugin};
 use serde_json::Value;
 
 /// Regex `/tiktok\.com|vt\.tiktok|vm\.tiktok/i`.
@@ -211,7 +211,7 @@ pub fn tiktok(ctx: Ctx) -> Reply {
 
     let gagal_reply = |detail: &str| Reply::text(gagal(&ctx.prefix, detail)).with_reaction("❌");
 
-    let Ok(hasil) = oktz_scraper::tiktok::ttdown(&*ctx.http, teks) else {
+    let Ok(hasil) = akzz_scraper::tiktok::ttdown(&*ctx.http, teks) else {
         return gagal_reply("Semua provider TikTok gagal");
     };
 
@@ -324,7 +324,7 @@ mod tests {
 
     #[test]
     fn meta_sama_dengan_js() {
-        let p = oktz_plugin_api::find("tiktok").unwrap();
+        let p = akzz_plugin_api::find("tiktok").unwrap();
         assert_eq!(p.meta.name, "tiktok");
         // versi awal `name: ["tiktok", "tt", "ttmp4"]` + `alias: ["tiktokdl", "ttdown"]`.
         assert_eq!(p.meta.alias, ["tt", "ttmp4", "tiktokdl", "ttdown"]);
@@ -341,7 +341,7 @@ mod tests {
     #[test]
     fn semua_alias_menunjuk_plugin_ini() {
         for alias in ["tt", "ttmp4", "tiktokdl", "ttdown"] {
-            let p = oktz_plugin_api::find(alias).expect(alias);
+            let p = akzz_plugin_api::find(alias).expect(alias);
             assert_eq!(p.meta.name, "tiktok", "alias {alias} salah plugin");
         }
     }
@@ -420,7 +420,7 @@ mod tests {
     fn post_foto_tidak_masuk_cabang_video() {
         // Photo post: `durations` 0 + unduhan photo — walau unduhan video
         // (mp4 slideshow) ada, foto yang dikirim dulu.
-        use oktz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
+        use akzz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
         use std::sync::Arc;
 
         #[derive(Debug)]

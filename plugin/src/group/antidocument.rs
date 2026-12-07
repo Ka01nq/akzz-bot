@@ -5,7 +5,7 @@
 //! punya itu. `gpMsg` yang membaca `config.groupProtection` ikut tidak dipindah karena
 //! hanya dipakai `checkAntidocument`.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 
 pub(crate) const ON: &str = "✅ *AntiDocument diaktifkan*";
 pub(crate) const OFF: &str = "❌ *AntiDocument dinonaktifkan*";
@@ -73,7 +73,7 @@ mod tests {
             group_data: group,
             ..Default::default()
         };
-        (oktz_plugin_api::find("antidocument").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("antidocument").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -93,7 +93,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("antidocument").unwrap();
+        let p = akzz_plugin_api::find("antidocument").unwrap();
         assert_eq!(p.meta.name, "antidocument");
         assert_eq!(p.meta.alias, ["antidoc", "nodocument", "nodoc"]);
         assert_eq!(p.meta.description, "Mengatur antidocument di grup");
@@ -108,7 +108,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["antidoc", "nodocument", "nodoc"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "antidocument");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "antidocument");
         }
     }
 

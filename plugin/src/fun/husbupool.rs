@@ -1,6 +1,6 @@
 //! Jelajahi pool husbu — cari nama/franchise/tier.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 pub(crate) fn help(prefix: &str) -> String {
     format!(

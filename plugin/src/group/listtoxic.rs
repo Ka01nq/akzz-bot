@@ -1,6 +1,6 @@
 //! `groups[chat].toxicWords` + tabel default
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 use crate::common::joined_strings;
 
@@ -72,7 +72,7 @@ mod tests {
             group_data: group,
             ..Default::default()
         };
-        (oktz_plugin_api::find("listtoxic").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("listtoxic").unwrap().handler)(ctx)
             .text_body()
             .expect("harus ada teks")
             .to_string()
@@ -80,7 +80,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("listtoxic").unwrap();
+        let p = akzz_plugin_api::find("listtoxic").unwrap();
         assert_eq!(p.meta.name, "listtoxic");
         assert_eq!(p.meta.alias, ["toxiclist", "katatoxic", "lihatkata"]);
         assert_eq!(p.meta.category, "group");
@@ -94,7 +94,7 @@ mod tests {
     #[test]
     fn aliases_resolve() {
         for a in ["toxiclist", "katatoxic", "lihatkata"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "listtoxic");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "listtoxic");
         }
     }
 

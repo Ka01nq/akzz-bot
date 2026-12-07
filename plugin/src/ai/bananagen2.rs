@@ -5,7 +5,7 @@
 //! `error.message`, persis seperti `src/lib/axios`/`UreqHttp` sudah dipakai plugin lain di
 //! folder ini.
 
-use oktz_plugin_api::{Ctx, HttpGet, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, HttpGet, MediaSource, Reply, plugin};
 use serde_json::Value;
 
 use crate::common::js_truthy;
@@ -82,7 +82,7 @@ pub fn bananagen2(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpResponse};
     use std::sync::{Arc, Mutex};
 
     #[derive(Debug)]
@@ -106,7 +106,7 @@ mod tests {
         }
         fn respond(&self) -> Result<HttpResponse, HttpError> {
             let Some(text) = &self.resp else {
-                return Err(oktz_plugin_api::HttpError {
+                return Err(akzz_plugin_api::HttpError {
                     message: "offline".into(),
                 });
             };
@@ -155,7 +155,7 @@ mod tests {
             http,
             ..Default::default()
         };
-        (oktz_plugin_api::find("bananagen2").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("bananagen2").unwrap().handler)(ctx)
     }
 
     fn body(r: &Reply) -> &str {
@@ -164,7 +164,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("bananagen2").unwrap();
+        let p = akzz_plugin_api::find("bananagen2").unwrap();
         assert_eq!(p.meta.name, "bananagen2");
         assert!(p.meta.alias.is_empty(), "alias di JS kosong");
         assert_eq!(p.meta.category, "ai");

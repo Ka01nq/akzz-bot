@@ -6,7 +6,7 @@
 //! user dengan `clanId` menunjuk clan yang sudah dihapus lolos di Rust, sedangkan versi
 //! awal menolaknya.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 use serde_json::Value;
 
 use crate::clan::clancreate::{
@@ -115,7 +115,7 @@ pub fn claninvite(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{Ctx, QuotedKind, QuotedMessage};
+    use akzz_plugin_api::{Ctx, QuotedKind, QuotedMessage};
     use serde_json::Value;
 
     fn ctx_of(user: Value, mention: Option<&str>, quoted: Option<&str>, clans: Value) -> Ctx {
@@ -155,7 +155,7 @@ mod tests {
     }
 
     fn run(c: Ctx) -> Reply {
-        (oktz_plugin_api::find("claninvite").unwrap().handler)(c)
+        (akzz_plugin_api::find("claninvite").unwrap().handler)(c)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -184,7 +184,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("claninvite").unwrap();
+        let p = akzz_plugin_api::find("claninvite").unwrap();
         assert_eq!(p.meta.name, "claninvite");
         assert_eq!(p.meta.alias, ["inviteclan"]);
         assert_eq!(p.meta.category, "clan");

@@ -10,7 +10,7 @@
 //! `User-Agent` bawaan dan parameter query; URL-nya ditulis langsung di sini dengan bentuk
 //! yang sama.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 use serde_json::Value;
 
 use crate::tools::phisingataubukan::encode_uri_component;
@@ -102,7 +102,7 @@ pub fn bingimage(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
     use std::sync::{Arc, Mutex};
 
     /// Stub dengan dua tahap: endpoint pencarian (prefix penuh) dan host gambar
@@ -148,7 +148,7 @@ mod tests {
             } else {
                 None
             };
-            let body = body.ok_or_else(|| oktz_plugin_api::HttpError {
+            let body = body.ok_or_else(|| akzz_plugin_api::HttpError {
                 message: "offline".into(),
             })?;
             Ok(HttpResponse {
@@ -186,7 +186,7 @@ mod tests {
             http,
             ..Default::default()
         };
-        (oktz_plugin_api::find("bingimage").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("bingimage").unwrap().handler)(ctx)
     }
 
     fn body_of(r: &Reply) -> String {
@@ -217,7 +217,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("bingimage").unwrap();
+        let p = akzz_plugin_api::find("bingimage").unwrap();
         assert_eq!(p.meta.name, "bingimage");
         assert_eq!(p.meta.alias, ["imagesearch", "carigambar", "bingimg"]);
         assert_eq!(p.meta.category, "search");
@@ -235,7 +235,7 @@ mod tests {
     fn every_alias_resolves_to_this_plugin() {
         for a in ["imagesearch", "carigambar", "bingimg"] {
             assert_eq!(
-                oktz_plugin_api::find(a).unwrap().meta.name,
+                akzz_plugin_api::find(a).unwrap().meta.name,
                 "bingimage",
                 "alias {a}"
             );

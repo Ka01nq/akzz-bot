@@ -10,7 +10,7 @@
 
 #![allow(dead_code)] // jalur unduh/ffmpeg tidak ada padanannya
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 use serde_json::Value;
 
 use crate::tools::phisingataubukan::encode_uri_component;
@@ -122,7 +122,7 @@ pub fn pinvid(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
     use std::sync::{Arc, Mutex};
 
     const ME: &str = "628111@s.whatsapp.net";
@@ -154,7 +154,7 @@ mod tests {
             let v = self
                 .body
                 .clone()
-                .ok_or_else(|| oktz_plugin_api::HttpError {
+                .ok_or_else(|| akzz_plugin_api::HttpError {
                     message: "offline".into(),
                 })?;
             Ok(HttpResponse {
@@ -192,7 +192,7 @@ mod tests {
             http,
             ..Default::default()
         };
-        (oktz_plugin_api::find("pinvid").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("pinvid").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> String {
@@ -215,7 +215,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("pinvid").unwrap();
+        let p = akzz_plugin_api::find("pinvid").unwrap();
         assert_eq!(p.meta.name, "pinvid");
         assert_eq!(p.meta.alias, ["pinvideo", "pinterestv", "pinv"]);
         assert_eq!(p.meta.category, "search");
@@ -232,7 +232,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["pinvideo", "pinterestv", "pinv"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "pinvid");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "pinvid");
         }
     }
 

@@ -1,6 +1,6 @@
 //! Aksi malam Werewolf: cek apakah target Seer.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 use crate::game::wwkill::night_action;
 
@@ -49,7 +49,7 @@ mod tests {
             games.insert("120363@g.us".into(), g);
         }
         let ctx = night_ctx(SORC, "wwsorcerer", arg, games);
-        (oktz_plugin_api::find("wwsorcerer").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("wwsorcerer").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -63,7 +63,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("wwsorcerer").unwrap();
+        let p = akzz_plugin_api::find("wwsorcerer").unwrap();
         assert_eq!(p.meta.name, "wwsorcerer");
         assert_eq!(p.meta.alias, ["sorcerer", "wws"]);
         assert_eq!(p.meta.category, "game");
@@ -81,7 +81,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["sorcerer", "wws"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "wwsorcerer");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "wwsorcerer");
         }
     }
 
@@ -117,7 +117,7 @@ mod tests {
             .into_iter()
             .collect();
         let ctx = night_ctx(SORC, "wwsorcerer", "3", games);
-        let r = (oktz_plugin_api::find("wwsorcerer").unwrap().handler)(ctx.clone());
+        let r = (akzz_plugin_api::find("wwsorcerer").unwrap().handler)(ctx.clone());
         assert!(text_of(&r).contains("adalah SEER"));
         let g = ctx.session_get(GAMES_KEY).unwrap_or_default();
         assert!(

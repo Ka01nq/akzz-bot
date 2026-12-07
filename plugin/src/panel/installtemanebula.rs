@@ -4,7 +4,7 @@
 //! `execSSH` (Node 22, Blueprint, `blueprint -install nebula`) tidak bisa jalan tanpa klien
 //! SSH yang tidak ada di `Ctx`.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 use crate::panel::installtemabilling::{BAD_FORMAT, parse_input, ssh_unavailable};
 
@@ -43,7 +43,7 @@ pub fn installtemanebula(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::find;
+    use akzz_plugin_api::find;
 
     const SENDER: &str = "628111@s.whatsapp.net";
 

@@ -26,8 +26,8 @@ Upload: `uguu.se` (litterbox mati — `Invalid uploader`).
 
 ## Perubahan
 
-1. `lib/oktz-scraper/rinn.rs` + `unggah.rs` (baru) — satu pintu provider.
-2. `lib/oktz-scraper/tiktok.rs` — rinn jadi provider pertama di `ttdown`.
+1. `lib/akzz-scraper/rinn.rs` + `unggah.rs` (baru) — satu pintu provider.
+2. `lib/akzz-scraper/tiktok.rs` — rinn jadi provider pertama di `ttdown`.
 3. `plugin/src/download/ttmp3.rs`, `tiktok.rs` — tipe media dari `medias[].type`, bukan `durations`.
 4. `plugin/src/ai/bananagen.rs` → rinn; `plugin/src/ai/nanobanana.rs` (baru).
 5. `plugin/src/tools/hd.rs` — dari stub jadi implementasi.
@@ -39,9 +39,9 @@ Upload: `uguu.se` (litterbox mati — `Invalid uploader`).
 
 ## Verifikasi
 
-`cargo test -p oktz-plugins --lib` (per kategori) → `cargo clippy` → CI `cargo test --workspace` saat push.
+`cargo test -p akzz-plugins --lib` (per kategori) → `cargo clippy` → CI `cargo test --workspace` saat push.
 Disk: `/home` cuma ~880MB; toolchain gcc diambil dari `/nix/store/...-gcc-wrapper-14.3.0/bin`.
 
 ## Rilis
 
-Commit per grup → bump `launcher.js` `VERSI_BIN` → push `main` → tag `v0.2.52` (`.github/workflows/release.yml` bangun `oktz-linux-x64-static` + ffmpeg).
+Commit per grup → bump `launcher.js` `VERSI_BIN` → push `main` → tag `v0.2.52` (`.github/workflows/release.yml` bangun `akzz-bot-linux-x64-static` + ffmpeg).

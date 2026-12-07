@@ -1,6 +1,6 @@
 //! Set jeda global untuk semua panel create.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 use serde_json::Value;
 
 pub(crate) const JEDA_KEY: &str = "panelCreateJeda";
@@ -155,7 +155,7 @@ mod tests {
             settings,
             ..Default::default()
         };
-        (oktz_plugin_api::find("jedacreate").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("jedacreate").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -179,7 +179,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("jedacreate").unwrap();
+        let p = akzz_plugin_api::find("jedacreate").unwrap();
         assert_eq!(p.meta.name, "jedacreate");
         assert_eq!(p.meta.alias, ["setjeda", "paneljeda", "jedapanel"]);
         assert_eq!(p.meta.category, "panel");
@@ -199,7 +199,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["setjeda", "paneljeda", "jedapanel"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "jedacreate");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "jedacreate");
         }
     }
 

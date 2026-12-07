@@ -1,7 +1,7 @@
 //! Berita terkini dari RSS berbagai sumber.
 //!
 //! `Keterbatasan:` versi awal memakai `cheerio` dengan `{ xmlMode: true }` untuk parsing
-//! RSS. `oktz-plugins` tidak punya parser HTML/XML dan menambah dependency baru dilarang,
+//! RSS. `akzz-plugins` tidak punya parser HTML/XML dan menambah dependency baru dilarang,
 //! jadi markup RSS — `<item>`, `<title>`, `<link>`, `<pubDate>`, `<description>` — dipakai
 //! manual di bawah.
 //!
@@ -10,7 +10,7 @@
 //! di-parse dikembalikan apa adanya (cabang `catch` di versi awal). Format yang dihasilkan
 //! hanya pendekatan.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 /// `NEWS_SOURCES` — kunci command, URL RSS, nama, emoji.
 #[derive(Clone)]
@@ -77,7 +77,7 @@ fn daftar_sumber(prefix: &str) -> String {
 }
 
 /// `fetchRSS` — ambil RSS dan parse `<item>` (maksimal 10).
-fn fetch_rss(http: &dyn oktz_plugin_api::HttpGet, url: &str) -> Result<Vec<Article>, String> {
+fn fetch_rss(http: &dyn akzz_plugin_api::HttpGet, url: &str) -> Result<Vec<Article>, String> {
     let res = http
         .get(url)
         .map_err(|e| format!("Gagal mengambil RSS: {}", e.message))?;
@@ -355,7 +355,7 @@ pub fn berita(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
     use serde_json::Value;
     use std::sync::{Arc, Mutex};
 
@@ -394,7 +394,7 @@ mod tests {
                     },
                     headers: Vec::new(),
                 }),
-                None => Err(oktz_plugin_api::HttpError {
+                None => Err(akzz_plugin_api::HttpError {
                     message: "offline".into(),
                 }),
             }

@@ -1,6 +1,6 @@
 //! Cari dan download font dari DaFont.
 
-use oktz_plugin_api::{Ctx, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, MediaSource, Reply, plugin};
 use serde_json::{Value, json};
 
 /// `SESSION_TIMEOUT`.
@@ -82,7 +82,7 @@ pub fn dafont(ctx: Ctx) -> Reply {
         return Reply::text(help(&ctx.prefix)).with_reaction("❌");
     }
 
-    let hasil = match oktz_scraper::dafont::dafont(&*ctx.http, &text) {
+    let hasil = match akzz_scraper::dafont::dafont(&*ctx.http, &text) {
         Ok(v) => v,
         Err(e) => {
             return Reply::text(format!("❌ *DaFont Gagal*\n\n> {}", e.message)).with_reaction("☢");
@@ -133,7 +133,7 @@ pub fn dafont(ctx: Ctx) -> Reply {
 ///
 /// `None` = `return false` di versi awal: bukan balasan angka yang sah, jadi rantai
 /// answer handler lain lanjut.
-#[oktz_plugin_api::answer_handler]
+#[akzz_plugin_api::answer_handler]
 pub fn dafont_answer(ctx: &Ctx) -> Option<Reply> {
     let sesi = sesi_aktif(ctx, &ctx.sender)?;
     // `if (m.chat !== session.chat) return false;`.
@@ -188,7 +188,7 @@ pub fn dafont_answer(ctx: &Ctx) -> Option<Reply> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse, SessionStore, find};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse, SessionStore, find};
     use std::sync::Arc;
 
     const ME: &str = "628111@s.whatsapp.net";
@@ -305,7 +305,7 @@ mod tests {
 
     #[test]
     fn tanpa_argumen_mengembalikan_bantuan_dengan_reaksi_silang() {
-        let sesi = oktz_plugin_api::new_session_store();
+        let sesi = akzz_plugin_api::new_session_store();
         let r = dafont(ctx_of(&sesi, "", StubHttp::baru(HALAMAN)));
         assert_eq!(r.text_body().unwrap(), help("."));
         assert_eq!(reaksi(&r), Some("❌"));
@@ -314,7 +314,7 @@ mod tests {
 
     #[test]
     fn hasil_pencarian_diformat_persis_seperti_js() {
-        let sesi = oktz_plugin_api::new_session_store();
+        let sesi = akzz_plugin_api::new_session_store();
         let http = StubHttp::baru(HALAMAN);
         let r = dafont(ctx_of(&sesi, "bebas neue", http));
 
@@ -348,7 +348,7 @@ mod tests {
         }
         halaman.push_str("</body></html>");
 
-        let sesi = oktz_plugin_api::new_session_store();
+        let sesi = akzz_plugin_api::new_session_store();
         let r = dafont(ctx_of(&sesi, "font", StubHttp::baru(&halaman)));
         assert!(
             r.text_body()
@@ -367,7 +367,7 @@ mod tests {
 
     #[test]
     fn pencarian_gagal_membalas_pesan_galat_dan_tidak_membuat_sesi() {
-        let sesi = oktz_plugin_api::new_session_store();
+        let sesi = akzz_plugin_api::new_session_store();
         let r = dafont(ctx_of(
             &sesi,
             "zzz",
@@ -385,8 +385,8 @@ mod tests {
     fn galat_jaringan_memakai_kartu_gagal_yang_sama() {
         // `Ctx` default memakai `NoHttp` (selalu `Err`) — di versi awal jalur ini
         // `{status:false, error: e.message}` dari `DaFont`.
-        let sesi = oktz_plugin_api::new_session_store();
-        let r = dafont(ctx_of(&sesi, "arial", Arc::new(oktz_plugin_api::NoHttp)));
+        let sesi = akzz_plugin_api::new_session_store();
+        let r = dafont(ctx_of(&sesi, "arial", Arc::new(akzz_plugin_api::NoHttp)));
         assert!(
             r.text_body()
                 .unwrap()
@@ -408,7 +408,7 @@ mod tests {
 
     #[test]
     fn balasan_nomor_mengirim_detail_lalu_dokumen_zip() {
-        let sesi = oktz_plugin_api::new_session_store();
+        let sesi = akzz_plugin_api::new_session_store();
         dafont(ctx_of(&sesi, "bebas neue", StubHttp::baru(HALAMAN)));
 
         let r = dafont_answer(&balasan_dari(&sesi, " 1 ")).expect("nomor 1 harus ditangani");
@@ -453,7 +453,7 @@ mod tests {
 
     #[test]
     fn nomor_di_luar_rentang_atau_bukan_angka_tidak_ditangani() {
-        let sesi = oktz_plugin_api::new_session_store();
+        let sesi = akzz_plugin_api::new_session_store();
         dafont(ctx_of(&sesi, "bebas neue", StubHttp::baru(HALAMAN)));
 
         for body in ["0", "3", "9999", "abc", "", "-2"] {
@@ -470,7 +470,7 @@ mod tests {
     fn parse_int_berhenti_di_karakter_pertama_yang_bukan_angka() {
         // `parseInt` versi awal: "1.5" dan "1xyz" sama-sama jadi 1.
         for body in ["1.5", "1xyz"] {
-            let sesi = oktz_plugin_api::new_session_store();
+            let sesi = akzz_plugin_api::new_session_store();
             dafont(ctx_of(&sesi, "bebas neue", StubHttp::baru(HALAMAN)));
             assert!(
                 dafont_answer(&balasan_dari(&sesi, body)).is_some(),
@@ -481,7 +481,7 @@ mod tests {
 
     #[test]
     fn chat_berbeda_tidak_ditangani() {
-        let sesi = oktz_plugin_api::new_session_store();
+        let sesi = akzz_plugin_api::new_session_store();
         dafont(ctx_of(&sesi, "bebas neue", StubHttp::baru(HALAMAN)));
 
         let mut ctx = balasan_dari(&sesi, "1");
@@ -495,13 +495,13 @@ mod tests {
 
     #[test]
     fn tanpa_sesi_tidak_ditangani() {
-        let sesi = oktz_plugin_api::new_session_store();
+        let sesi = akzz_plugin_api::new_session_store();
         assert!(dafont_answer(&balasan_dari(&sesi, "1")).is_none());
     }
 
     #[test]
     fn sesi_kedaluwarsa_pada_120_detik_tidak_ditangani_dan_dihapus() {
-        let sesi = oktz_plugin_api::new_session_store();
+        let sesi = akzz_plugin_api::new_session_store();
         dafont(ctx_of(&sesi, "bebas neue", StubHttp::baru(HALAMAN)));
 
         // Mundurkan `startedAt` sampai tepat TTL; `setTimeout` versi awal sudah
@@ -519,7 +519,7 @@ mod tests {
 
     #[test]
     fn pencarian_baru_mengganti_sesi_lama() {
-        let sesi = oktz_plugin_api::new_session_store();
+        let sesi = akzz_plugin_api::new_session_store();
         dafont(ctx_of(&sesi, "bebas neue", StubHttp::baru(HALAMAN)));
         sesi.lock()
             .unwrap()
@@ -541,7 +541,7 @@ mod tests {
     #[test]
     fn tanpa_preview_dibalas_teks_dan_tanpa_download_tanpa_dokumen() {
         let halaman = r#"<div class="lv1left dfbg">Polos</div>"#;
-        let sesi = oktz_plugin_api::new_session_store();
+        let sesi = akzz_plugin_api::new_session_store();
         dafont(ctx_of(&sesi, "polos", StubHttp::baru(halaman)));
 
         let r = dafont_answer(&balasan_dari(&sesi, "1")).unwrap();

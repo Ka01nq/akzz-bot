@@ -15,10 +15,10 @@
 //! kedua cabangnya memakai kartu yang sama, supaya satu setting
 //! `menucatVariant` berperilaku sama di mana pun.
 
-use oktz_plugin_api::registry::{
+use akzz_plugin_api::registry::{
     CardContext, CardHeader, CardLocation, CardQuote, InteractiveButton, MediaSource,
 };
-use oktz_plugin_api::{Ctx, PluginMeta, Reply, all_plugins, plugin};
+use akzz_plugin_api::{Ctx, PluginMeta, Reply, all_plugins, plugin};
 
 // --------------------------------------------------------------------------
 // Konstanta dari versi awal
@@ -422,7 +422,7 @@ fn geocode(ctx: &Ctx) -> Option<(f64, f64, String)> {
 fn thumbnail(ctx: &Ctx) -> Option<Vec<u8>> {
     let aset = ctx.config().assets.get("foto")?;
     let byte = ctx.berkas().baca(aset).ok()?;
-    oktz_plugin_api::gambar::sharp(&byte)
+    akzz_plugin_api::gambar::sharp(&byte)
         .ok()?
         .ubah_ukuran(300, 300)
         .ke_jpeg(80)
@@ -748,8 +748,8 @@ pub fn menucat(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::berkas::{Berkas, BerkasPalsu};
-    use oktz_plugin_api::config::{Assets, BotInfo, Runtime, Saluran};
+    use akzz_plugin_api::berkas::{Berkas, BerkasPalsu};
+    use akzz_plugin_api::config::{Assets, BotInfo, Runtime, Saluran};
     use std::collections::BTreeMap;
     use std::sync::Arc;
 
@@ -766,7 +766,7 @@ mod tests {
     fn runtime() -> Runtime {
         Runtime {
             bot: BotInfo {
-                name: "Oktz Bot".into(),
+                name: "FazzProject Bot".into(),
                 version: "3.3.1".into(),
                 developer: "Zann".into(),
                 website: String::new(),
@@ -774,7 +774,7 @@ mod tests {
             assets: assets(),
             saluran: Saluran {
                 id: "120363411617217441@newsletter".into(),
-                name: "Join saluran resmi Oktz".into(),
+                name: "Join saluran resmi FazzProject".into(),
                 link: String::new(),
             },
             ..Runtime::default()
@@ -820,7 +820,7 @@ mod tests {
             .to_string()
     }
 
-    fn kartu(r: &Reply) -> (&str, Option<&str>, &[oktz_plugin_api::kartu::Tombol]) {
+    fn kartu(r: &Reply) -> (&str, Option<&str>, &[akzz_plugin_api::kartu::Tombol]) {
         match r.without_mutations() {
             Reply::Interactive { kartu } => (
                 kartu.body.as_str(),
@@ -992,7 +992,7 @@ mod tests {
         };
         let header = kartu.header_card.as_ref().expect("header wajib ada");
         match header.media.as_ref().expect("media wajib ada") {
-            oktz_plugin_api::registry::CardMedia::Image { source } => {
+            akzz_plugin_api::registry::CardMedia::Image { source } => {
                 assert_eq!(source.label(), "path");
             }
             other => panic!("harus gambar, dapat {other:?}"),
@@ -1028,7 +1028,7 @@ mod tests {
         let header = kartu.header_card.as_ref().expect("header wajib ada");
         assert!(matches!(
             header.media.as_ref(),
-            Some(oktz_plugin_api::registry::CardMedia::Video { .. })
+            Some(akzz_plugin_api::registry::CardMedia::Video { .. })
         ));
         let params = kartu.params.as_ref().expect("message params wajib ada");
         assert!(params["bottom_sheet"]["list_title"] == "Please select the menu");
@@ -1046,7 +1046,7 @@ mod tests {
         assert_eq!(newsletter.jid, "120363411617217441@newsletter");
         assert_eq!(newsletter.server_message_id, 127);
         match context.quote.as_deref() {
-            Some(oktz_plugin_api::registry::CardQuote::Location { name, .. }) => {
+            Some(akzz_plugin_api::registry::CardQuote::Location { name, .. }) => {
                 assert!(!name.is_empty());
             }
             other => panic!("harus quote lokasi, dapat {other:?}"),
@@ -1066,8 +1066,8 @@ mod tests {
         };
         let header = kartu.header_card.as_ref().expect("header wajib ada");
         match header.media.as_ref().expect("media wajib ada") {
-            oktz_plugin_api::registry::CardMedia::Location(loc) => {
-                assert_eq!(loc.name, "Oktz Bot");
+            akzz_plugin_api::registry::CardMedia::Location(loc) => {
+                assert_eq!(loc.name, "FazzProject Bot");
                 assert_eq!(loc.latitude, 0.0);
                 assert_eq!(loc.longitude, 0.0);
                 assert!(loc.address.is_some());
@@ -1101,7 +1101,7 @@ mod tests {
 
     #[test]
     fn meta_sama_dengan_js() {
-        let p = oktz_plugin_api::find("menucat").unwrap();
+        let p = akzz_plugin_api::find("menucat").unwrap();
         assert_eq!(p.meta.name, "menucat");
         assert_eq!(
             p.meta.alias.iter().map(String::as_str).collect::<Vec<_>>(),
@@ -1123,7 +1123,7 @@ mod tests {
     fn setiap_alias_menunjuk_ke_menucat() {
         for alias in ["menucategory", "categorymenu", "mc", "category", "cat"] {
             let found =
-                oktz_plugin_api::find(alias).unwrap_or_else(|| panic!("alias {alias} hilang"));
+                akzz_plugin_api::find(alias).unwrap_or_else(|| panic!("alias {alias} hilang"));
             assert_eq!(found.meta.name, "menucat", "alias {alias} salah resolve");
         }
     }

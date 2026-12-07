@@ -1,7 +1,7 @@
 //! Cek seberapa femboy kamu.
 
-use oktz_plugin_api::{Ctx, MediaSource, Reply, plugin};
-use oktz_scraper::lufemboy::cek_femboy;
+use akzz_plugin_api::{Ctx, MediaSource, Reply, plugin};
+use akzz_scraper::lufemboy::cek_femboy;
 
 /// `convertGifToMp4` dengan keluaran dialihkan ke pipa.
 pub(crate) const ARGUMEN_GIF_KE_MP4: [&str; 21] = [
@@ -53,7 +53,7 @@ fn video_dari_gif(ctx: &Ctx, url: &str) -> Option<Vec<u8>> {
         // hasil akhirnya sama: tidak ada video.
         return None;
     }
-    oktz_plugin_api::ffmpeg::jalankan_dengan_masukan(&ARGUMEN_GIF_KE_MP4, gif).ok()
+    akzz_plugin_api::ffmpeg::jalankan_dengan_masukan(&ARGUMEN_GIF_KE_MP4, gif).ok()
 }
 
 #[plugin(
@@ -126,7 +126,7 @@ pub fn cekfemboy(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse, find};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse, find};
     use std::sync::Arc;
 
     const ME: &str = "628111@s.whatsapp.net";

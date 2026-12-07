@@ -1,6 +1,6 @@
 //! Satu hewan per lemparan.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 use serde_json::Value;
 
 use crate::rpg::heal::{apply_exp, inventory_map, or_default, roll_percent, rpg_int, rpg_map};
@@ -95,7 +95,7 @@ mod tests {
             user_data: user,
             ..Default::default()
         };
-        (oktz_plugin_api::find("hunt").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("hunt").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -115,7 +115,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("hunt").unwrap();
+        let p = akzz_plugin_api::find("hunt").unwrap();
         assert_eq!(p.meta.name, "hunt");
         assert_eq!(p.meta.alias, ["berburu", "hunting"]);
         assert_eq!(p.meta.category, "rpg");
@@ -132,10 +132,10 @@ mod tests {
 
     #[test]
     fn the_hunting_alias_resolves_and_the_collision_is_inherited_from_js() {
-        assert_eq!(oktz_plugin_api::find("hunting").unwrap().meta.name, "hunt");
+        assert_eq!(akzz_plugin_api::find("hunting").unwrap().meta.name, "hunt");
         // `berburu` juga alias plugin — pertikaian yang sama ada
         // di versi awal, jadi `find` mengembalikan siapa saja yang terdaftar dulu.
-        let owner = oktz_plugin_api::find("berburu").unwrap().meta.name.clone();
+        let owner = akzz_plugin_api::find("berburu").unwrap().meta.name.clone();
         assert!(owner == "hunt" || owner == "berburu", "pemilik {owner}");
     }
 

@@ -3,7 +3,7 @@
 Tanggal: 2026-11-17
 Status: disetujui 2026-11-17
 Cakupan: `plugin/src/ai/ai.rs`, `plugin/src/search/ytplay.rs`,
-`plugin/src/search/play2.rs`, `lib/oktz-plugin-api/`, `lib/oktz-wa/`
+`plugin/src/search/play2.rs`, `lib/akzz-plugin-api/`, `lib/akzz-wa/`
 
 ## Niat
 
@@ -66,7 +66,7 @@ Dua opsi disodorkan:
   spekulatif. **Dipilih.**
 - B. Seluruh API AIRich 4.6/4.7. Ditolak: 2–3x kerja, tidak ada pemakai.
 
-Cara membangun: satu modul builder di `oktz-plugin-api` yang meniru
+Cara membangun: satu modul builder di `akzz-plugin-api` yang meniru
 metode `AIRich.addText/addCode/addTable` (submessage + section sekaligus),
 supaya plugin tidak lagi menyusun JSON section sendiri.
 
@@ -77,7 +77,7 @@ memakai kontrak yang paint di klien.
 
 ## Bagian yang dibangun
 
-### 1. `oktz_plugin_api::airich` (baru)
+### 1. `akzz_plugin_api::airich` (baru)
 
 `extract_ie` — port `builder.js:40-212`:
 
@@ -131,7 +131,7 @@ pub fn section(&mut self, section: Value);             // addSection mentah
     GenATableUXPrimitive}` dengan `markdown_cells` hanya bila ada sel
     ber-entity.
 
-### 2. Model (`oktz-plugin-api::rich`)
+### 2. Model (`akzz-plugin-api::rich`)
 
 `AiSubMessage` menjadi enum:
 
@@ -164,7 +164,7 @@ pub struct RichAi {
 - `kirim_edit` memisahkan AIRich (`true`) dari kartu play2 hand-rolled
   (`false`). Bukan opsi bebas: nilainya ditentukan jalur JS masing-masing.
 
-### 3. Wire (`oktz-wa::rich`)
+### 3. Wire (`akzz-wa::rich`)
 
 - `ai_submessages` mencocokkan enum:
   - `Teks` → `messageType 2`, `messageText`.
@@ -250,7 +250,7 @@ Perbaikan (mengikuti upstream #1366):
 - Lottie di dalam wrapper tetap `sticker` (kalau tidak: `media` tanpa
   `mediatype`).
 - Test di `vendor/wacore/src/send/tests.rs` + regression test
-  `ai_rich_classified_as_text_bukan_media` di `lib/oktz-wa/rich.rs`.
+  `ai_rich_classified_as_text_bukan_media` di `lib/akzz-wa/rich.rs`.
 
 Klaim lama di dokumen ini bahwa kartu baru tergambar setelah stanza
 `protocolMessage type=14` **salah**. Tipe 14 = `MESSAGE_EDIT`; ruby-baileys
@@ -293,7 +293,7 @@ dari JS. `.ai` tidak terpengaruh (primitif teks/markdown/tabel tidak
 butuh pengikatan respons).
 
 Test: `kartu_ai_dikirim_dengan_id_sama_dengan_bot_response_id`
-(`lib/oktz-wa/pipeline.rs`).
+(`lib/akzz-wa/pipeline.rs`).
 
 Sisa risiko: `.ytplay` di JS memakai `messageId` acak
 (`AIRich.send`), jadi belum pernah terbukti render di klien mana pun;
@@ -416,7 +416,7 @@ Jawaban owner (v0.2.66, klien **Android**):
   (HTML minimal ASCII, submessage teks ada, skor 1). Jadi isi payload,
   ukuran, doctype, non-ASCII, bungkus section, dan submessage kosong
   BUKAN penyebab `.play2`.
-- `.play2` bot JS oktz-md (onigis 10.1.0-rc.12) **render di HP dan akun
+- `.play2` bot JS akzz-md (onigis 10.1.0-rc.12) **render di HP dan akun
   yang sama**. Klien owner punya renderer HTML dan flag penerimaannya
   menyala. Hipotesis "klien tidak mendukung primitif HTML" mati.
 
@@ -455,7 +455,7 @@ render dengan secret).
 
 Perbaikan (satu variabel):
 
-- `ai_outer` (`lib/oktz-wa/rich.rs`): `message_secret` DIHAPUS. Ini
+- `ai_outer` (`lib/akzz-wa/rich.rs`): `message_secret` DIHAPUS. Ini
   mengembalikan `.ai` ke keadaan terbukti render pra-adendum-4 dan
   membuat amplop `.play2` identik byte dengan `sendMusicPlayer` JS.
   V2 (`.ping2`) TETAP mengirim secret sendiri — jangan disamakan.
@@ -476,7 +476,7 @@ byte stanza, bukan tebakan field lagi.
 
 Hasil v0.2.67 di owner: **tidak ada perubahan** — `.cekkartu` A–I dan
 `.play2` tetap fallback. Versi WhatsApp owner: **Android 2.26.45.99**.
-Fakta penting: bot JS oktz-md **sudah lama tidak jalan** — bukti "JS
+Fakta penting: bot JS akzz-md **sudah lama tidak jalan** — bukti "JS
 render" berasal dari versi WhatsApp LAMA, bukan .45.99. Perbandingan
 apple-to-apple JS-vs-Rust di klien sekarang tidak pernah ada.
 
@@ -571,7 +571,7 @@ Fix produksi (diff minimal, dua plugin):
   999 hanya bukti versi WA lama. Disclaimer "" play2 tetap.
 - `.ai`/`.ping2` TIDAK disentuh (teks/tabel render dengan amplop lama).
 - Test kontrak diperbarui: `play2_kartu_html_pakai_amplop_proven_adendum_8`
-  (oktz-wa), assert envelope di test `.play2`/`.ytplay`.
+  (akzz-wa), assert envelope di test `.play2`/`.ytplay`.
 
 Retest owner: `.play2` dan `.ytplay` harus menampilkan kartu. Kalau
 masih gagal, satu-satunya variabel tersisa adalah isi payload asli
@@ -622,7 +622,7 @@ tertutup: kartu HTML butuh botJid `0@bot` dan/atau edit-relai identik;
 amplop JS lama (`867051314767696@bot`, score 999, tanpa edit) mati di
 2.26.45.99.
 
-Sisa keluhan owner: tampilan beda dengan oktz-md. JS
+Sisa keluhan owner: tampilan beda dengan akzz-md. JS
 `createMusicPlayer` (`play2.js:506-887`) = player Spotify-style penuh:
 bg poster blur + veil, header "YT Music Audio", heart, progress bar,
 controls ±10s + play/pause, lirik sinkron, **audio full ditanam**
@@ -675,7 +675,7 @@ Implementasi (`.play2` saja; `.ytplay` video tidak menanam media):
   heart/bar/controls, audio tertanam, lirik base64 round-trip, urutan
   lirik polos, ladder poster); 2 cekkartu + 8 ytplay hijau.
 
-Retest owner: `.play2` harus tampil persis oktz-md — tombol play
+Retest owner: `.play2` harus tampil persis akzz-md — tombol play
 memutar lagu di dalam kartu, bar bisa di-seek, lirik menyorot mengikuti
 audio. Kalau WebView menolak autoplay/data-URI audio di build ini
 (belum teruji — probe audio berikutnya), fallback ladder sudah ada.
@@ -683,7 +683,7 @@ audio. Kalau WebView menolak autoplay/data-URI audio di build ini
 ## Adendum 2026-11-20 (12) — visual OK, AUDIO bisu di WebView WhatsApp
 
 Owner (v0.2.72): kartu player tampil, tapi pencet play **tidak ada
-suara** (diminta memastikan juga terhadap oktz-md).
+suara** (diminta memastikan juga terhadap akzz-md).
 
 Verifikasi lokal (bukan tebakan): template `PLAYER_TEMPLATE` Rust
 diekstrak apa adanya, diisi audio sine 6 dtk opus 16k/24kHz/mono (hasil
@@ -691,7 +691,7 @@ diekstrak apa adanya, diisi audio sine 6 dtk opus 16k/24kHz/mono (hasil
 di Chromium (puppeteer) — **bunyi normal**: `readyState=4`,
 `duration=6.0065`, setelah klik play `paused=false currentTime=2.44`,
 ikon pause tampil, fill 38%, satu baris lirik aktif, nol error. Artinya
-kode player + data URI opus TIDAK salah; oktz-md juga memakai bentuk
+kode player + data URI opus TIDAK salah; akzz-md juga memakai bentuk
 yang sama. Selisihnya di lingkungan WebView WhatsApp Android
 2.26.45.99 (kemungkinan: media data-URI diblokir/kebijakan media,
 `play()` ditolak, atau kartu di-reload oleh edit susulan sehingga

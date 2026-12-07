@@ -52,41 +52,41 @@ function fetchPalsu(respons) {
 
 test("tagDariUrl ambil tag dari redirect releases/latest", () => {
   assert.equal(
-    tagDariUrl("https://github.com/OktzO/oktz-rs/releases/tag/v0.1.8"),
+    tagDariUrl("https://github.com/ka01nq/akzz-bot/releases/tag/v0.1.8"),
     "v0.1.8"
   );
 });
 
 test("tagDariUrl ambil tag dari URL download aset", () => {
   assert.equal(
-    tagDariUrl("https://github.com/OktzO/oktz-rs/releases/download/v0.1.8/oktz-linux-x64"),
+    tagDariUrl("https://github.com/ka01nq/akzz-bot/releases/download/v0.1.8/akzz-bot-linux-x64"),
     "v0.1.8"
   );
 });
 
 test("tagDariUrl null kalau URL tanpa tag", () => {
-  assert.equal(tagDariUrl("https://github.com/OktzO/oktz-rs/releases/latest"), null);
+  assert.equal(tagDariUrl("https://github.com/ka01nq/akzz-bot/releases/latest"), null);
   assert.equal(tagDariUrl(""), null);
 });
 
 test("urlAset pakai URL per-tag", () => {
   assert.equal(
-    urlAset("v0.1.8", "oktz-linux-x64"),
-    "https://github.com/OktzO/oktz-rs/releases/download/v0.1.8/oktz-linux-x64"
+    urlAset("v0.1.8", "akzz-bot-linux-x64"),
+    "https://github.com/ka01nq/akzz-bot/releases/download/v0.1.8/akzz-bot-linux-x64"
   );
 });
 
 test("urlAset tanpa tag pakai URL rilis terbaru", () => {
   assert.equal(
-    urlAset(null, "oktz-linux-x64"),
-    "https://github.com/OktzO/oktz-rs/releases/latest/download/oktz-linux-x64"
+    urlAset(null, "akzz-bot-linux-x64"),
+    "https://github.com/ka01nq/akzz-bot/releases/latest/download/akzz-bot-linux-x64"
   );
 });
 
 test("ambilVersiTerbaru baca tag dari redirect", async () => {
-  const f = fetchPalsu({ url: "https://github.com/OktzO/oktz-rs/releases/tag/v0.1.8" });
+  const f = fetchPalsu({ url: "https://github.com/ka01nq/akzz-bot/releases/tag/v0.1.8" });
   assert.equal(await ambilVersiTerbaru(f), "v0.1.8");
-  assert.equal(f.panggil[0], "https://github.com/OktzO/oktz-rs/releases/latest");
+  assert.equal(f.panggil[0], "https://github.com/ka01nq/akzz-bot/releases/latest");
 });
 
 test("ambilVersiTerbaru null kalau jaringan gagal", async () => {
@@ -103,19 +103,19 @@ test("ambilVersiTerbaru null kalau repo belum punya rilis", async () => {
 
 test("ambilAset unduh aset per-tag dan laporkan tag", async () => {
   const f = fetchPalsu({ data: new Uint8Array([7, 8, 9]).buffer });
-  const r = await ambilAset("oktz-linux-x64-static", "v0.1.8", f);
+  const r = await ambilAset("akzz-bot-linux-x64-static", "v0.1.8", f);
   assert.equal(r.ok, true);
   assert.equal(r.tag, "v0.1.8");
   assert.deepEqual([...r.data], [7, 8, 9]);
   assert.equal(
     f.panggil[0],
-    "https://github.com/OktzO/oktz-rs/releases/download/v0.1.8/oktz-linux-x64-static"
+    "https://github.com/ka01nq/akzz-bot/releases/download/v0.1.8/akzz-bot-linux-x64-static"
   );
 });
 
 test("ambilAset laporkan gagal tanpa exception saat 404", async () => {
   const f = fetchPalsu({ ok: false, status: 404 });
-  const r = await ambilAset("oktz-linux-x64-static", "v0.1.8", f);
+  const r = await ambilAset("akzz-bot-linux-x64-static", "v0.1.8", f);
   assert.equal(r.ok, false);
   assert.equal(r.data, null);
 });
@@ -126,12 +126,12 @@ test("ambilAset fallback ke aset glibc kalau aset statis hilang", async () => {
       ? { ok: false, status: 404 }
       : { data: new Uint8Array([1]).buffer }
   );
-  const r = await ambilAset("oktz-linux-x64-static", "v0.1.8", f);
+  const r = await ambilAset("akzz-bot-linux-x64-static", "v0.1.8", f);
   assert.equal(r.ok, true);
-  assert.equal(r.nama, "oktz-linux-x64");
+  assert.equal(r.nama, "akzz-bot-linux-x64");
   assert.equal(
     f.panggil[1],
-    "https://github.com/OktzO/oktz-rs/releases/download/v0.1.8/oktz-linux-x64"
+    "https://github.com/ka01nq/akzz-bot/releases/download/v0.1.8/akzz-bot-linux-x64"
   );
 });
 
@@ -162,7 +162,7 @@ test("import launcher tanpa entry point tidak menjalankan bot", () => {
 });
 
 test("pasangFfmpeg unduh aset rilis, gunzip, tulis biner +x", async () => {
-  const dir = mkdtempSync(path.join(os.tmpdir(), "oktz-ff-"));
+  const dir = mkdtempSync(path.join(os.tmpdir(), "akzz-ff-"));
   try {
     const isi = Buffer.from("biner uji");
     const hex = createHash("sha256").update(isi).digest("hex");
@@ -176,7 +176,7 @@ test("pasangFfmpeg unduh aset rilis, gunzip, tulis biner +x", async () => {
     assert.notEqual(statSync(path.join(dir, "ffmpeg")).mode & 0o111, 0, "harus +x");
     assert.equal(
       f.panggil[0],
-      "https://github.com/OktzO/oktz-rs/releases/download/v9.9.9/ffmpeg-linux-x64-static.gz"
+      "https://github.com/ka01nq/akzz-bot/releases/download/v9.9.9/ffmpeg-linux-x64-static.gz"
     );
     assert.match(f.panggil[1], /ffmpeg-linux-x64-static\.sha256$/);
   } finally {
@@ -185,7 +185,7 @@ test("pasangFfmpeg unduh aset rilis, gunzip, tulis biner +x", async () => {
 });
 
 test("pasangFfmpeg skip bila biner sudah ada", async () => {
-  const dir = mkdtempSync(path.join(os.tmpdir(), "oktz-ff-"));
+  const dir = mkdtempSync(path.join(os.tmpdir(), "akzz-ff-"));
   try {
     // Biner wajar = besar; berkas kecil dianggap sisa unduhan terpotong.
     writeFileSync(path.join(dir, "ffmpeg"), Buffer.alloc(2 << 20));
@@ -198,7 +198,7 @@ test("pasangFfmpeg skip bila biner sudah ada", async () => {
 });
 
 test("pasangFfmpeg pasang ulang biner terpotong dan buang yang rusak", async () => {
-  const dir = mkdtempSync(path.join(os.tmpdir(), "oktz-ff-"));
+  const dir = mkdtempSync(path.join(os.tmpdir(), "akzz-ff-"));
   try {
     // Sisa unduhan yang terpotong.
     writeFileSync(path.join(dir, "ffmpeg"), "a");
@@ -213,7 +213,7 @@ test("pasangFfmpeg pasang ulang biner terpotong dan buang yang rusak", async () 
     assert.equal(readFileSync(path.join(dir, "ffmpeg")).length, isi.length, "harus dipasang ulang");
 
     // Gagal unduh + berkas rusak → berkas dibuang supaya bot jatuh ke PATH.
-    const dir2 = mkdtempSync(path.join(os.tmpdir(), "oktz-ff-"));
+    const dir2 = mkdtempSync(path.join(os.tmpdir(), "akzz-ff-"));
     try {
       writeFileSync(path.join(dir2, "ffmpeg"), "a");
       await pasangFfmpeg("v9.9.9", async () => {
@@ -229,7 +229,7 @@ test("pasangFfmpeg pasang ulang biner terpotong dan buang yang rusak", async () 
 });
 
 test("pasangFfmpeg membuang ffprobe lama walaupun ffmpeg sudah terpasang", async () => {
-  const dir = mkdtempSync(path.join(os.tmpdir(), "oktz-ff-"));
+  const dir = mkdtempSync(path.join(os.tmpdir(), "akzz-ff-"));
   try {
     writeFileSync(path.join(dir, "ffmpeg"), Buffer.alloc(2 << 20, 7));
     writeFileSync(path.join(dir, "ffprobe"), Buffer.alloc(80 << 20, 9));
@@ -244,7 +244,7 @@ test("pasangFfmpeg membuang ffprobe lama walaupun ffmpeg sudah terpasang", async
 });
 
 test("pasangFfmpeg lanjut tanpa crash walau unduh gagal", async () => {
-  const dir = mkdtempSync(path.join(os.tmpdir(), "oktz-ff-"));
+  const dir = mkdtempSync(path.join(os.tmpdir(), "akzz-ff-"));
   try {
     const f = async () => {
       throw new Error("offline");
@@ -257,10 +257,10 @@ test("pasangFfmpeg lanjut tanpa crash walau unduh gagal", async () => {
 });
 
 test("restore gagal di creds tidak menghapus db lokal yang dilewati", () => {
-  const dir = mkdtempSync(path.join(os.tmpdir(), "oktz-restore-skip-"));
+  const dir = mkdtempSync(path.join(os.tmpdir(), "akzz-restore-skip-"));
   try {
     const creds = path.join(dir, "creds.json");
-    const dbPath = path.join(dir, "oktz-run.db");
+    const dbPath = path.join(dir, "akzz-bot-run.db");
     const marker = `${dbPath}.ident`;
     writeFileSync(creds, "creds-lama");
     writeFileSync(dbPath, "db-lokal");
@@ -287,9 +287,9 @@ test("restore gagal di creds tidak menghapus db lokal yang dilewati", () => {
     assert.equal(readFileSync(marker, "utf8"), "ident-lama");
     assert.equal(readFileSync(creds, "utf8"), "creds-lama");
     assert.deepEqual(readdirSync(dir).sort(), [
+      "akzz-bot-run.db",
+      "akzz-bot-run.db.ident",
       "creds.json",
-      "oktz-run.db",
-      "oktz-run.db.ident",
     ]);
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -297,10 +297,10 @@ test("restore gagal di creds tidak menghapus db lokal yang dilewati", () => {
 });
 
 test("restore gagal di tengah memulihkan artefak yang sudah ditimpa", () => {
-  const dir = mkdtempSync(path.join(os.tmpdir(), "oktz-restore-rollback-"));
+  const dir = mkdtempSync(path.join(os.tmpdir(), "akzz-restore-rollback-"));
   try {
     const creds = path.join(dir, "creds.json");
-    const dbPath = path.join(dir, "oktz-run.db");
+    const dbPath = path.join(dir, "akzz-bot-run.db");
     const marker = `${dbPath}.ident`;
     writeFileSync(creds, "creds-lama");
     writeFileSync(dbPath, "db-lokal");
@@ -327,9 +327,9 @@ test("restore gagal di tengah memulihkan artefak yang sudah ditimpa", () => {
     assert.equal(readFileSync(marker, "utf8"), "ident-lama");
     assert.equal(readFileSync(creds, "utf8"), "creds-lama");
     assert.deepEqual(readdirSync(dir).sort(), [
+      "akzz-bot-run.db",
+      "akzz-bot-run.db.ident",
       "creds.json",
-      "oktz-run.db",
-      "oktz-run.db.ident",
     ]);
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -337,10 +337,10 @@ test("restore gagal di tengah memulihkan artefak yang sudah ditimpa", () => {
 });
 
 test("restore berhasil menimpa hanya artefak yang ditentukan", () => {
-  const dir = mkdtempSync(path.join(os.tmpdir(), "oktz-restore-ok-"));
+  const dir = mkdtempSync(path.join(os.tmpdir(), "akzz-restore-ok-"));
   try {
     const creds = path.join(dir, "creds.json");
-    const dbPath = path.join(dir, "oktz-run.db");
+    const dbPath = path.join(dir, "akzz-bot-run.db");
     const marker = `${dbPath}.ident`;
     writeFileSync(dbPath, "db-lokal");
     launcher.tulisArtefakPulihkan({
@@ -371,7 +371,7 @@ test("patutTimpaDb menolak snapshot remote yang lebih tua dari db lokal", () => 
 });
 
 test("tulisAtomik mengganti berkas tanpa menyisakan berkas sementara", () => {
-  const dir = mkdtempSync(path.join(os.tmpdir(), "oktz-atomik-"));
+  const dir = mkdtempSync(path.join(os.tmpdir(), "akzz-atomik-"));
   try {
     const target = path.join(dir, "creds.json");
     writeFileSync(target, "lama");
@@ -388,7 +388,7 @@ test("tulisAtomik mengganti berkas tanpa menyisakan berkas sementara", () => {
 });
 
 test("pasangYtDlp unduh aset mentah, verifikasi sha256, tulis +x", async () => {
-  const dir = mkdtempSync(path.join(os.tmpdir(), "oktz-ytdlp-"));
+  const dir = mkdtempSync(path.join(os.tmpdir(), "akzz-ytdlp-"));
   try {
     const isi = Buffer.from("#!/bin/sh\necho 2026.11.23\n");
     const hex = createHash("sha256").update(isi).digest("hex");
@@ -400,7 +400,7 @@ test("pasangYtDlp unduh aset mentah, verifikasi sha256, tulis +x", async () => {
     assert.notEqual(statSync(path.join(dir, "yt-dlp")).mode & 0o111, 0, "harus +x");
     assert.equal(
       f.panggil[0],
-      "https://github.com/OktzO/oktz-rs/releases/download/v9.9.9/yt-dlp-linux-x64"
+      "https://github.com/ka01nq/akzz-bot/releases/download/v9.9.9/yt-dlp-linux-x64"
     );
     assert.match(f.panggil[1], /yt-dlp-linux-x64\.sha256$/);
   } finally {
@@ -409,7 +409,7 @@ test("pasangYtDlp unduh aset mentah, verifikasi sha256, tulis +x", async () => {
 });
 
 test("pasangYtDlp tolak checksum yang tidak cocok", async () => {
-  const dir = mkdtempSync(path.join(os.tmpdir(), "oktz-ytdlp-"));
+  const dir = mkdtempSync(path.join(os.tmpdir(), "akzz-ytdlp-"));
   try {
     const isi = Buffer.from("#!/bin/sh\necho palsu\n");
     const hex = createHash("sha256").update("byte-lain").digest("hex");
@@ -424,7 +424,7 @@ test("pasangYtDlp tolak checksum yang tidak cocok", async () => {
 });
 
 test("pasangYtDlp lewati biner yang sudah ada dan lebih dari 1 MB", async () => {
-  const dir = mkdtempSync(path.join(os.tmpdir(), "oktz-ytdlp-"));
+  const dir = mkdtempSync(path.join(os.tmpdir(), "akzz-ytdlp-"));
   try {
     const isi = Buffer.concat([
       Buffer.from("#!/bin/sh\necho 2026.11.23\n"),
@@ -440,7 +440,7 @@ test("pasangYtDlp lewati biner yang sudah ada dan lebih dari 1 MB", async () => 
 });
 
 test("pasangYtDlp pasang ulang biner yang tidak bisa dijalankan", async () => {
-  const dir = mkdtempSync(path.join(os.tmpdir(), "oktz-ytdlp-"));
+  const dir = mkdtempSync(path.join(os.tmpdir(), "akzz-ytdlp-"));
   try {
     writeFileSync(path.join(dir, "yt-dlp"), Buffer.alloc(2 << 20), { mode: 0o644 });
     const isi = Buffer.from("#!/bin/sh\necho 2026.11.23\n");
@@ -461,8 +461,8 @@ test("jedaMundurMs menahan restart loop tanpa menunda exit normal", () => {
   assert.equal(jedaMundurMs(1, "SIGTERM"), 0, "signal dari panel tidak ditunda");
   assert.equal(jedaMundurMs(1, null), 10000, "default 10 detik");
   assert.equal(
-    jedaMundurMs(1, null, { OKTZ_RESTART_DELAY_MS: "2500" }),
+    jedaMundurMs(1, null, { AKZZ_RESTART_DELAY_MS: "2500" }),
     2500
   );
-  assert.equal(jedaMundurMs(1, null, { OKTZ_RESTART_DELAY_MS: "abc" }), 0);
+  assert.equal(jedaMundurMs(1, null, { AKZZ_RESTART_DELAY_MS: "abc" }), 0);
 });

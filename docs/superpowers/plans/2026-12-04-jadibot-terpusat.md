@@ -4,9 +4,9 @@
 
 **Goal:** Mengganti enam plugin jadibot stub dengan koneksi WhatsApp tambahan di dalam satu proses, memakai satu registry plugin dan satu `settings.json`, dengan sesi yang terpisah dan cleanup penuh saat premium habis.
 
-**Architecture:** `oktz-wa` mendapat `JadibotManager` yang menyimpan `BotHandle`/`Arc<Client>` per nomor plus reservation dan kunci nomor tujuan. Asumsi single-connection di `oktz-wa` (env creds/settings, `LAST_STORE`, `bot_id`, scope `"main"`) dijadikan `ConnectionParams` per koneksi; jalur bot utama tetap memakai env sebagai wrapper. Pairing dijadikan API in-process; plugin memanggil manager lewat kontrak `JadibotControl` sinkron di `oktz-plugin-api`.
+**Architecture:** `akzz-wa` mendapat `JadibotManager` yang menyimpan `BotHandle`/`Arc<Client>` per nomor plus reservation dan kunci nomor tujuan. Asumsi single-connection di `akzz-wa` (env creds/settings, `LAST_STORE`, `bot_id`, scope `"main"`) dijadikan `ConnectionParams` per koneksi; jalur bot utama tetap memakai env sebagai wrapper. Pairing dijadikan API in-process; plugin memanggil manager lewat kontrak `JadibotControl` sinkron di `akzz-plugin-api`.
 
-**Tech Stack:** Rust, Tokio (current-thread pada 1 core), whatsapp-rust/wacore, libsql/Turso, jemalloc, `oktz_plugin_api` macro.
+**Tech Stack:** Rust, Tokio (current-thread pada 1 core), whatsapp-rust/wacore, libsql/Turso, jemalloc, `akzz_plugin_api` macro.
 
 **Spec:** `docs/superpowers/specs/2026-12-04-jadibot-terpusat-design.md`
 
@@ -21,7 +21,7 @@
 - Entri `jadibotSessions` ditulis hanya saat `PairSuccess`; reservation 300 detik sebelum itu.
 - Satu jalur hapus penuh dipakai bersama: `logout()` → stop → hapus lokal → `delete_session_state(scope)` → hapus entri.
 - Tanpa dependency baru; `cargo fmt`, `cargo clippy --release --all-targets`, `cargo check`.
-- Identitas commit `OktzO <oktznih@outlook.com>` (author & committer); hooks `.githooks`.
+- Identitas commit `ka01nq <ka01nq@users.noreply.github.com>` (author & committer); hooks `.githooks`.
 
 ## Review Focus
 
@@ -36,13 +36,13 @@
 ### Task 1: `ConnectionParams` — lepas asumsi single-connection
 
 **Files:**
-- Modify: `lib/oktz-wa/bot.rs` (`connect_device`, `snapshot_session_to_turso`)
-- Modify: `lib/oktz-wa/pairing_run.rs` (`PurgePlan` call site)
-- Test: `lib/oktz-wa/bot.rs` modul test yang sudah ada
+- Modify: `lib/akzz-wa/bot.rs` (`connect_device`, `snapshot_session_to_turso`)
+- Modify: `lib/akzz-wa/pairing_run.rs` (`PurgePlan` call site)
+- Test: `lib/akzz-wa/bot.rs` modul test yang sudah ada
 
 **Interfaces:**
-- Produces: `oktz_wa::ConnectionParams { creds_path: PathBuf, settings_path: PathBuf, store_path: PathBuf, bot_id: String, session_scope: String }`, `impl ConnectionParams { pub fn from_env() -> anyhow::Result<Self> }`, `pub async fn connect_device_with_params<F, Fut>(params: &ConnectionParams, store: SqliteStore, on_ready: F) -> anyhow::Result<BotHandle>` (bound `F` sama seperti `connect_device`), `pub async fn snapshot_session_to_turso_with(store: &TursoStore, conn: &libsql::Connection, db_path: &Path, creds_path: &Path, scope: &str) -> anyhow::Result<bool>`.
-- Consumes: `wiring_from_with_config` (`bot.rs:326`), `PurgePlan::new` (`pairing_run.rs:316`), `oktz_store::turso::{put_session_state, gzip_b64}`.
+- Produces: `akzz_wa::ConnectionParams { creds_path: PathBuf, settings_path: PathBuf, store_path: PathBuf, bot_id: String, session_scope: String }`, `impl ConnectionParams { pub fn from_env() -> anyhow::Result<Self> }`, `pub async fn connect_device_with_params<F, Fut>(params: &ConnectionParams, store: SqliteStore, on_ready: F) -> anyhow::Result<BotHandle>` (bound `F` sama seperti `connect_device`), `pub async fn snapshot_session_to_turso_with(store: &TursoStore, conn: &libsql::Connection, db_path: &Path, creds_path: &Path, scope: &str) -> anyhow::Result<bool>`.
+- Consumes: `wiring_from_with_config` (`bot.rs:326`), `PurgePlan::new` (`pairing_run.rs:316`), `akzz_store::turso::{put_session_state, gzip_b64}`.
 
 - [ ] **Step 1: Tulis test gagal** di `bot.rs`:
 
@@ -62,11 +62,11 @@ fn snapshot_memakai_scope_dari_param() {
 ```
 
 - [ ] **Step 2: Jalankan test, pastikan FAIL** (`snapshot_session_to_turso_with` belum ada).
-  Run: `cargo test -p oktz-wa snapshot_memakai_scope_dari_param`
+  Run: `cargo test -p akzz-wa snapshot_memakai_scope_dari_param`
 
 - [ ] **Step 3: Implementasi.** Pindahkan isi `snapshot_session_to_turso` ke `snapshot_session_to_turso_with`; wrapper lama memanggilnya dengan `resolve_creds_path(None, Env::get(CREDS_ENV))` dan `"main"`. Tambah `ConnectionParams::from_env()` (memanggil `Config::load()` — wajib dipanggil sebelum task/thread dibuat). Pindahkan isi `connect_device` ke `connect_device_with_params`, ganti: `load_guard_creds(Some(creds_path))`, `settings_path` dari `params.settings_path`, `bot_id_from(&params.creds_path)`, `PurgePlan::new(Some(store_path), Some(creds_path))`, dan `snapshot_session_to_turso_with(..., &params.session_scope)` di wiring. `connect_device` tetap membangun params dari env lalu delegate.
 
-- [ ] **Step 4: Jalankan test, pastikan PASS** + regresi `cargo test -p oktz-wa bot::tests`.
+- [ ] **Step 4: Jalankan test, pastikan PASS** + regresi `cargo test -p akzz-wa bot::tests`.
 
 - [ ] **Step 5: Commit** `refactor(wa): parameterize koneksi per jadibot`.
 
@@ -75,11 +75,11 @@ fn snapshot_memakai_scope_dari_param() {
 ### Task 2: `Ctx.bot_number` dan `Sock.kirim_ke`
 
 **Files:**
-- Modify: `lib/oktz-plugin-api/registry.rs` (`Ctx`, `PluginCtxSource` tidak di sini — ada di `pipeline.rs`)
-- Modify: `lib/oktz-plugin-api/sock.rs` (`trait Sock`, `SockMati`)
-- Modify: `lib/oktz-wa/pipeline.rs` (`PluginCtxSource`, `fill`, `Pipeline::new`)
-- Modify: `lib/oktz-wa/sock_client.rs` (`SockKlien`)
-- Test: `lib/oktz-wa/pipeline.rs`, `lib/oktz-plugin-api/sock.rs`
+- Modify: `lib/akzz-plugin-api/registry.rs` (`Ctx`, `PluginCtxSource` tidak di sini — ada di `pipeline.rs`)
+- Modify: `lib/akzz-plugin-api/sock.rs` (`trait Sock`, `SockMati`)
+- Modify: `lib/akzz-wa/pipeline.rs` (`PluginCtxSource`, `fill`, `Pipeline::new`)
+- Modify: `lib/akzz-wa/sock_client.rs` (`SockKlien`)
+- Test: `lib/akzz-wa/pipeline.rs`, `lib/akzz-plugin-api/sock.rs`
 
 **Interfaces:**
 - Produces: `Ctx::bot_number: String`; `Sock::kirim_ke(&self, jid: &str, teks: &str) -> Result<(), SockError>` dengan implementasi **default** yang mengembalikan error (supaya `SockMati` dan implementor lain tidak pecah); `SockKlien` mengirim `Message::text(teks)` ke JID itu lewat `client.send(SendRequest::new(...))`.
@@ -109,7 +109,7 @@ fn sock_mati_kirim_ke_selalu_error() {
 
 - [ ] **Step 3: Implementasi.** Tambah field ke `Ctx` (default `String::new()`), field `bot_number` ke `PluginCtxSource`, isi dari `bot_id` di `Pipeline::new`, dan `ctx.bot_number = self.bot_number.clone()` di `fill`. Tambah method default `kirim_ke` di `Sock`; override di `SockKlien` memakai jembatan bridge yang sama dengan method kirim lain di file itu.
 
-- [ ] **Step 4: Jalankan, pastikan PASS** + `cargo check -p oktz-plugin-api`.
+- [ ] **Step 4: Jalankan, pastikan PASS** + `cargo check -p akzz-plugin-api`.
 
 - [ ] **Step 5: Commit** `feat(api): bot_number dan kirim_ke untuk jadibot`.
 
@@ -118,8 +118,8 @@ fn sock_mati_kirim_ke_selalu_error() {
 ### Task 3: Pairing in-process
 
 **Files:**
-- Modify: `lib/oktz-wa/pairing_run.rs`
-- Test: `lib/oktz-wa/pairing_run.rs`
+- Modify: `lib/akzz-wa/pairing_run.rs`
+- Test: `lib/akzz-wa/pairing_run.rs`
 
 **Interfaces:**
 - Produces: `pub enum PairEvent { Code { code: String, timeout_secs: u64 }, Paired { jid: String, lid: String }, Failed(String) }`; `pub(crate) fn event_ke_pair_event(event: &Event, phone: &str) -> Option<PairEvent>`; `pub async fn pair_code_session(params: &ConnectionParams, phone: &str, code: &str) -> anyhow::Result<(std::sync::mpsc::Receiver<PairEvent>, BotHandle)>`; `pub async fn ekspor_creds_ke(params: &ConnectionParams, store: &SqliteStore)`.
@@ -130,9 +130,9 @@ fn sock_mati_kirim_ke_selalu_error() {
 ```rust
 #[test]
 fn event_pairing_code_jadi_pair_event() {
-    let e = Event::PairingCode(/* dibangun dengan code "OKTZZLAH", timeout 300s */);
+    let e = Event::PairingCode(/* dibangun dengan code "FAZZPROJ", timeout 300s */);
     assert_eq!(event_ke_pair_event(&e, "6281"), Some(PairEvent::Code {
-        code: "OKTZZLAH".into(), timeout_secs: 300,
+        code: "FAZZPROJ".into(), timeout_secs: 300,
     }));
 }
 #[test]
@@ -141,9 +141,9 @@ fn event_pair_error_jadi_pair_event_failed() { /* ... */ }
 
 - [ ] **Step 2: Jalankan, pastikan FAIL.**
 
-- [ ] **Step 3: Implementasi.** Ekstrak mapping event dari closure `pair_code_flow` ke `event_ke_pair_event`. `pair_code_session` membuat `fresh_store(&params.store_path)`, memasang event handler yang mengirim `PairEvent` ke channel, `bot.spawn()`, `wait_for_socket_ready`, lalu `client.pair_with_code` dengan `custom_code` dari argumen (bukan env). `pair_code_flow` tetap ada untuk CLI: memanggil session dengan kode `OKTZ_PAIRING_CODE` atau `OKTZZLAH`, menunggu receiver, ekspor creds ke `params.creds_path` saat `Paired`, abort handle, dan mencetak JSON yang sama seperti sekarang (termasuk pesan 429). `ekspor_creds_ke` menggantikan `ekspor_creds_setelah_paired` yang membaca env.
+- [ ] **Step 3: Implementasi.** Ekstrak mapping event dari closure `pair_code_flow` ke `event_ke_pair_event`. `pair_code_session` membuat `fresh_store(&params.store_path)`, memasang event handler yang mengirim `PairEvent` ke channel, `bot.spawn()`, `wait_for_socket_ready`, lalu `client.pair_with_code` dengan `custom_code` dari argumen (bukan env). `pair_code_flow` tetap ada untuk CLI: memanggil session dengan kode `AKZZ_PAIRING_CODE` atau `FAZZPROJ`, menunggu receiver, ekspor creds ke `params.creds_path` saat `Paired`, abort handle, dan mencetak JSON yang sama seperti sekarang (termasuk pesan 429). `ekspor_creds_ke` menggantikan `ekspor_creds_setelah_paired` yang membaca env.
 
-- [ ] **Step 4: PASS** + `cargo test -p oktz-wa pairing_run::tests`.
+- [ ] **Step 4: PASS** + `cargo test -p akzz-wa pairing_run::tests`.
 
 - [ ] **Step 5: Commit** `feat(wa): pairing jadibot tanpa stdout`.
 
@@ -152,9 +152,9 @@ fn event_pair_error_jadi_pair_event_failed() { /* ... */ }
 ### Task 4: `JadibotManager` — limit, reservation, kunci nomor
 
 **Files:**
-- Create: `lib/oktz-wa/jadibot.rs`
-- Modify: `lib/oktz-wa/lib.rs` (`pub mod jadibot`)
-- Test: `lib/oktz-wa/jadibot.rs`
+- Create: `lib/akzz-wa/jadibot.rs`
+- Modify: `lib/akzz-wa/lib.rs` (`pub mod jadibot`)
+- Test: `lib/akzz-wa/jadibot.rs`
 
 **Interfaces:**
 - Produces:
@@ -163,7 +163,7 @@ pub enum Penolakan { LimitGlobal, LimitPerUser, NomorBentrok, BukanPremium }
 pub struct InfoJadibot { pub owner: String, pub number: String, pub scope: String, pub online: bool, pub uptime_secs: u64 }
 pub struct JadibotManager { /* private */ }
 impl JadibotManager {
-    pub fn baru(ctx: Arc<crate::pipeline::StoreContext>, turso: Option<oktz_store::turso::TursoStore>) -> Self;
+    pub fn baru(ctx: Arc<crate::pipeline::StoreContext>, turso: Option<akzz_store::turso::TursoStore>) -> Self;
     pub fn set_limit_total(&self, n: usize);
     pub fn limit_total(&self) -> usize;
     pub fn reserve(&self, owner: &str, number: &str) -> Result<(), Penolakan>;
@@ -173,7 +173,7 @@ impl JadibotManager {
 pub fn pasang_manager(m: Arc<JadibotManager>);
 pub fn manager() -> Option<&'static Arc<JadibotManager>>;
 ```
-- Consumes: `oktz_store::turso::TursoStore`, `crate::pipeline::StoreContext`, env `JADIBOT_MAX_TOTAL` / `JADIBOT_MAX_PER_USER`, `settings.jadibotLimits.total`.
+- Consumes: `akzz_store::turso::TursoStore`, `crate::pipeline::StoreContext`, env `JADIBOT_MAX_TOTAL` / `JADIBOT_MAX_PER_USER`, `settings.jadibotLimits.total`.
 
 - [ ] **Step 1: Test gagal** — empat test:
 
@@ -188,7 +188,7 @@ pub fn manager() -> Option<&'static Arc<JadibotManager>>;
 
 - [ ] **Step 3: Implementasi.** `HashMap` reservation keyed `owner:number`, `HashSet` target lock keyed `number`, `Mutex`. Di `reserve`: cek dulu `target_locks` → cek 2/owner → cek global hanya kalau owner belum punya sesi/reservasi (pengecualian nomor ke-2) → masukkan keduanya dengan `Instant` kedaluwarsa 300 detik. `info` membaca entri runtime (Task 5) dan mengembalikan `online = handle.is_some()`, uptime dari `Instant::elapsed()`. `pasang_manager`/`manager` pakai `OnceLock`.
 
-- [ ] **Step 4: PASS** + `cargo test -p oktz-wa jadibot::tests`.
+- [ ] **Step 4: PASS** + `cargo test -p akzz-wa jadibot::tests`.
 
 - [ ] **Step 5: Commit** `feat(jadibot): manager limit dan reservation`.
 
@@ -197,8 +197,8 @@ pub fn manager() -> Option<&'static Arc<JadibotManager>>;
 ### Task 5: Jalur hapus penuh + start koneksi
 
 **Files:**
-- Modify: `lib/oktz-wa/jadibot.rs`
-- Test: `lib/oktz-wa/jadibot.rs`
+- Modify: `lib/akzz-wa/jadibot.rs`
+- Test: `lib/akzz-wa/jadibot.rs`
 
 **Interfaces:**
 - Produces: `impl JadibotManager { pub fn start(&self, owner: &str, number: &str, code: &str) -> Result<String, Penolakan>; pub async fn cleanup_session(&self, scope: &str) -> anyhow::Result<bool>; }` (`start` memanggil `reserve`, menunggu `PairEvent::Code`, dan mengembalikan kode itu) dan `pub fn scope_jadibot(owner: &str, number: &str) -> String`, `pub fn path_jadibot(owner: &str, number: &str) -> PathBuf`.
@@ -221,7 +221,7 @@ pub fn manager() -> Option<&'static Arc<JadibotManager>>;
 
 - [ ] **Step 3: Implementasi.** `start` memanggil `reserve`, `pair_code_session`, lalu spawn task yang: (a) meneruskan `PairEvent::Code` ke channel yang dibaca plugin, (b) saat `Paired` membangun `ConnectionParams` dari `path_jadibot`, `connect_device_with_params`, menyimpan entri ke `jadibotSessions` via `Mutation::SetSetting`, dan `online = true`, (c) saat `Failed` memanggil `lepas_reservation` + hapus artefak. `cleanup_session` urutannya persis: `client.logout()` best-effort → `handle.shutdown()`/abort → `remove_dir_all(path)` → `delete_session_state(scope)` → `SetSetting` hapus entri → lepas lock nomor. `scope_jadibot` = `format!("main:jadibot:{owner}:{number}")`; `path_jadibot` = `database/wa/jadibot/<owner>/<number>`.
 
-- [ ] **Step 4: PASS** + `cargo test -p oktz-wa jadibot::tests`.
+- [ ] **Step 4: PASS** + `cargo test -p akzz-wa jadibot::tests`.
 
 - [ ] **Step 5: Commit** `feat(jadibot): start dan cleanup penuh sesi`.
 
@@ -230,9 +230,9 @@ pub fn manager() -> Option<&'static Arc<JadibotManager>>;
 ### Task 6: Hook expiry + guard memori
 
 **Files:**
-- Modify: `lib/oktz-wa/pipeline.rs` (`sweep_expired_status`, `PipelineWiring`)
-- Modify: `lib/oktz-wa/jadibot.rs`
-- Test: `lib/oktz-wa/pipeline.rs`, `lib/oktz-wa/jadibot.rs`
+- Modify: `lib/akzz-wa/pipeline.rs` (`sweep_expired_status`, `PipelineWiring`)
+- Modify: `lib/akzz-wa/jadibot.rs`
+- Test: `lib/akzz-wa/pipeline.rs`, `lib/akzz-wa/jadibot.rs`
 
 **Interfaces:**
 - Produces: `Pipeline::with_jadibot_manager(self, Option<Arc<JadibotManager>>)`, `impl JadibotManager { pub async fn cleanup_expired(&self, ids: &[String]) -> anyhow::Result<usize>; pub async fn jaga_memori(&self) }`.
@@ -255,7 +255,7 @@ pub fn manager() -> Option<&'static Arc<JadibotManager>>;
 
 - [ ] **Step 3: Implementasi.** Di akhir `sweep_expired_status`, hitung `untuk_dihapus = premium_expired + partner_expired - inherited` dan panggil `manager.cleanup_expired(&untuk_dihapus)` (spawn task, bukan blocking). `PipelineWiring` menyimpan `Option<Arc<JadibotManager>>`, diisi hanya untuk koneksi utama lewat `Pipeline::with_jadibot_manager`. `jaga_memori` di-spawn sekali oleh manager: tiap 60 detik baca `rss::current_kb()`, kalau `> JADIBOT_MEM_GUARD_MB` (0 = mati), `cleanup_session` pada sesi dengan `last_activity` tertua, satu per tick.
 
-- [ ] **Step 4: PASS** + regresi `cargo test -p oktz-wa sweep_expired`.
+- [ ] **Step 4: PASS** + regresi `cargo test -p akzz-wa sweep_expired`.
 
 - [ ] **Step 5: Commit** `feat(jadibot): cleanup expiry dan guard RAM`.
 
@@ -264,12 +264,12 @@ pub fn manager() -> Option<&'static Arc<JadibotManager>>;
 ### Task 7: Kontrak `JadibotControl` di plugin API
 
 **Files:**
-- Create: `lib/oktz-plugin-api/jadibot.rs`
-- Modify: `lib/oktz-plugin-api/lib.rs`, `lib/oktz-plugin-api/registry.rs` (`Ctx::jadibot`), `lib/oktz-wa/pipeline.rs` (`PluginCtxSource::fill`)
-- Test: `lib/oktz-plugin-api/jadibot.rs`, `lib/oktz-wa/pipeline.rs`
+- Create: `lib/akzz-plugin-api/jadibot.rs`
+- Modify: `lib/akzz-plugin-api/lib.rs`, `lib/akzz-plugin-api/registry.rs` (`Ctx::jadibot`), `lib/akzz-wa/pipeline.rs` (`PluginCtxSource::fill`)
+- Test: `lib/akzz-plugin-api/jadibot.rs`, `lib/akzz-wa/pipeline.rs`
 
 **Interfaces:**
-- Produces: `pub struct InfoJadibot { pub owner: String, pub number: String, pub scope: String, pub online: bool, pub uptime_secs: u64 }` (field identik dengan `oktz_wa::jadibot::InfoJadibot` dari Task 4, dikonversi di implementor); `pub trait JadibotControl: Send + Sync + Debug { fn jadibot_start(&self, owner:&str, number:&str, code:&str) -> Result<String, String>; fn jadibot_info(&self, owner:Option<&str>) -> Vec<InfoJadibot>; fn jadibot_set_limit(&self, n:usize); fn jadibot_stop(&self, scope:&str) -> Result<(), String>; fn jadibot_scopes(&self, owner:&str) -> Vec<String>; }`; `pub struct JadibotMati`; `Ctx::jadibot() -> &dyn JadibotControl`.
+- Produces: `pub struct InfoJadibot { pub owner: String, pub number: String, pub scope: String, pub online: bool, pub uptime_secs: u64 }` (field identik dengan `akzz_wa::jadibot::InfoJadibot` dari Task 4, dikonversi di implementor); `pub trait JadibotControl: Send + Sync + Debug { fn jadibot_start(&self, owner:&str, number:&str, code:&str) -> Result<String, String>; fn jadibot_info(&self, owner:Option<&str>) -> Vec<InfoJadibot>; fn jadibot_set_limit(&self, n:usize); fn jadibot_stop(&self, scope:&str) -> Result<(), String>; fn jadibot_scopes(&self, owner:&str) -> Vec<String>; }`; `pub struct JadibotMati`; `Ctx::jadibot() -> &dyn JadibotControl`.
 - Consumes: `JadibotManager` (Task 4/5/6), pola `SockMati` (`sock.rs:174`).
 
 - [ ] **Step 1: Test gagal:**
@@ -277,7 +277,7 @@ pub fn manager() -> Option<&'static Arc<JadibotManager>>;
 ```rust
 #[test] fn jadibot_mati_selalu_error() {
     let api = JadibotMati;
-    assert!(api.jadibot_start("6281","6282","OKTZZLAH").is_err());
+    assert!(api.jadibot_start("6281","6282","FAZZPROJ").is_err());
     assert!(api.jadibot_stop("main:jadibot:6281:6282").is_err());
 }
 #[test] fn fill_meneruskan_jadibot_control() { /* Ctx::default().jadibot() adalah JadibotMati; setelah fill dari pipeline utama bukan lagi JadibotMati */ }
@@ -285,9 +285,9 @@ pub fn manager() -> Option<&'static Arc<JadibotManager>>;
 
 - [ ] **Step 2: Jalankan, pastikan FAIL.**
 
-- [ ] **Step 3: Implementasi.** Definisikan trait + `JadibotMati` (default error). Tambah field `jadibot: Arc<dyn JadibotControl>` ke `Ctx` dan `PluginCtxSource`, `ctx.jadibot()` accessor, dan implementasi nyata di `oktz-wa` yang memanggil `manager()` lewat `bridge` (sinkron, sama seperti `SockKlien`). `jadibot_start` mengembalikan kode pairing yang diterima dari channel `PairEvent::Code`.
+- [ ] **Step 3: Implementasi.** Definisikan trait + `JadibotMati` (default error). Tambah field `jadibot: Arc<dyn JadibotControl>` ke `Ctx` dan `PluginCtxSource`, `ctx.jadibot()` accessor, dan implementasi nyata di `akzz-wa` yang memanggil `manager()` lewat `bridge` (sinkron, sama seperti `SockKlien`). `jadibot_start` mengembalikan kode pairing yang diterima dari channel `PairEvent::Code`.
 
-- [ ] **Step 4: PASS** + `cargo check -p oktz-plugin-api -p oktz-wa`.
+- [ ] **Step 4: PASS** + `cargo check -p akzz-plugin-api -p akzz-wa`.
 
 - [ ] **Step 5: Commit** `feat(api): JadibotControl untuk plugin`.
 
@@ -320,7 +320,7 @@ assert!(p.meta.is_premium); assert_eq!(p.meta.cooldown, 600);
 
 - [ ] **Step 3: Implementasi.** Daftarkan modul di `main/mod.rs` dan `owner/mod.rs`; hapus semua teks "Keterbatasan" dari stub jadibot; `.stopalljadibot` dan `.stopdandeletejadibot` memakai `jadibot_stop` dengan resolusi target `ekstrak_target` (`addprem.rs:25`); tambah command ke `common.rs` bila perlu; update `menu.rs`.
 
-- [ ] **Step 4: PASS** + `cargo test -p oktz-plugins`.
+- [ ] **Step 4: PASS** + `cargo test -p akzz-plugins`.
 
 - [ ] **Step 5: Commit** `feat(jadibot): command jadibot, info, limit, stop`.
 

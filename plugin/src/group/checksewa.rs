@@ -7,7 +7,7 @@
 //! `rpg/guild.rs` untuk `db.db.data.guilds`. Bentuk isinya sama dengan versi awal, hanya
 //! lokasinya yang berbeda.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 
 use serde_json::Value;
 
@@ -211,7 +211,7 @@ pub fn checksewa(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::find;
+    use akzz_plugin_api::find;
 
     const CHAT: &str = "120363@g.us";
 

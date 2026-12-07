@@ -1,11 +1,11 @@
 //! Baca `users[sender].koin`.
 //!
 //! `Keterbatasan:` `Ctx::user_data` hanya diisi untuk `sender` (lihat
-//! `oktz-wa/src/pipeline.rs`), sedangkan versi awal membaca `db.getUser(targetJid)` setelah
+//! `akzz-wa/src/pipeline.rs`), sedangkan versi awal membaca `db.getUser(targetJid)` setelah
 //! mention. Untuk target selain sender angka yang tampil adalah milik pengirim. Tambahkan
 //! `user_data_for(target)` ke `Ctx` kalau router mau membaca state target.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 use serde_json::Value;
 
 use crate::common::{int_field, user_target};
@@ -89,7 +89,7 @@ mod tests {
             user_data: user,
             ..Default::default()
         };
-        (oktz_plugin_api::find("koin").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("koin").unwrap().handler)(ctx)
             .text_body()
             .expect("harus ada teks")
             .to_string()
@@ -97,7 +97,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("koin").unwrap();
+        let p = akzz_plugin_api::find("koin").unwrap();
         assert_eq!(p.meta.name, "koin");
         assert_eq!(p.meta.alias, ["saldo", "money", "cash", "coin", "coins"]);
         assert_eq!(p.meta.category, "user");
@@ -112,7 +112,7 @@ mod tests {
     #[test]
     fn aliases_resolve() {
         for a in ["saldo", "money", "cash", "coin", "coins"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "koin");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "koin");
         }
     }
 

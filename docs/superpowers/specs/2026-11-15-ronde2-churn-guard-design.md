@@ -55,7 +55,7 @@ biaya per-pesan yang masih ada:
 
 ## Desain
 
-### C. Store churn (`lib/oktz-store/json_store.rs` + `lib/oktz-wa/pipeline.rs`)
+### C. Store churn (`lib/akzz-store/json_store.rs` + `lib/akzz-wa/pipeline.rs`)
 
 - `JsonStore::write_bytes(&self, body: &[u8]) -> Result<()>` — path atomic yang sama
   dgn `write()` (tmp per-pid+seq, fs::write, rename). `write()` di-refactor jadi
@@ -67,7 +67,7 @@ biaya per-pesan yang masih ada:
   kedua. REVISI: draft awal "tulis byte backup ke disk" salah — byte backup = kondisi
   pramutasi, membuat disk stale; ditangkap test pipeline saat implementasi.
 
-### D. Guard decode media (`lib/oktz-plugin-api`)
+### D. Guard decode media (`lib/akzz-plugin-api`)
 
 - `gambar.rs`: `pub(crate) const BATAS_PX: u64 = 268_402_689;` + `pub(crate) fn
   lewat_batas_px(w: u32, h: u32) -> bool` (`w*h > BATAS_PX`, saturating) + `pub(crate)
@@ -87,5 +87,5 @@ Diff kecil: 2 file lib (`json_store.rs`, `pipeline.rs`) + 2 file plugin-api
 ## Ukuran keberhasilan
 
 - `cargo test --release` + `cargo clippy --release --all-targets` hijau penuh.
-- `oktz plugins` 788, exit 0.
+- `akzz-bot plugins` 788, exit 0.
 - Tidak ada perubahan pada teks balasan (diff hanya infrastruktur).

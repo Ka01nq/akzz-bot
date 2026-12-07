@@ -15,7 +15,7 @@
 //! `sqlite-wasm-rs` 0.6.3. Builds using system SQLite must also satisfy this
 //! minimum; the storage integration test checks the library actually linked.
 //!
-//! VENDORED (oktz): feature `default = []` — TANPA `bundled-sqlite`, dan
+//! VENDORED (akzz-bot): feature `default = []` — TANPA `bundled-sqlite`, dan
 //! `libsqlite3-sys` menunjuk vendor 0.37 lewat [patch.crates-io] workspace.
 //! sqlite3.c dikompilasi sekali oleh `libsql-ffi`; diesel men-resolve simbol
 //! dari sana. Dua copy = duplicate symbol saat link statis (CI +crt-static).

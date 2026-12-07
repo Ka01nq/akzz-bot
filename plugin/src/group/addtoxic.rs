@@ -1,6 +1,6 @@
 //! `groups[chat].toxicWords` tambah satu.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 
 /// `m.args.join(' ').trim().toLowerCase()` — digabung, dipangkas, lowercase.
 pub(crate) fn word(ctx: &Ctx) -> String {
@@ -100,7 +100,7 @@ mod tests {
             group_data: group,
             ..Default::default()
         };
-        (oktz_plugin_api::find("addtoxic").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("addtoxic").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -120,7 +120,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("addtoxic").unwrap();
+        let p = akzz_plugin_api::find("addtoxic").unwrap();
         assert_eq!(p.meta.name, "addtoxic");
         assert_eq!(p.meta.alias, ["tambahtoxic", "addkata"]);
         assert_eq!(p.meta.category, "group");
@@ -136,7 +136,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["tambahtoxic", "addkata"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "addtoxic");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "addtoxic");
         }
     }
 

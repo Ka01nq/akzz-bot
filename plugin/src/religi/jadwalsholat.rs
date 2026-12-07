@@ -5,7 +5,7 @@
 //! (audio dulu, teks sesudahnya, mirip `await` berurutan di versi awal). Satu reaksi akhir
 //! (`✅`/`❌`/`☢`).
 
-use oktz_plugin_api::{Ctx, HttpError, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, HttpError, MediaSource, Reply, plugin};
 use serde_json::Value;
 
 use crate::common::{MONTHS_ID, days_from_civil, jakarta_parts, js_truthy, js_truthy_value};
@@ -196,7 +196,7 @@ fn jakarta_parts_to_ms(y: i64, m: u32, d: u32, h: u32, mi: u32, s: u32) -> i64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
     use std::sync::{Arc, Mutex};
 
     const ME: &str = "628111@s.whatsapp.net";

@@ -1,4 +1,4 @@
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 #[plugin(
     name = "listjadibotaktif",
@@ -64,7 +64,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("listjadibotaktif").unwrap();
+        let p = akzz_plugin_api::find("listjadibotaktif").unwrap();
         assert_eq!(p.meta.name, "listjadibotaktif");
         assert_eq!(p.meta.alias, ["jadibotaktif", "activejadibots"]);
         assert_eq!(p.meta.category, "owner");

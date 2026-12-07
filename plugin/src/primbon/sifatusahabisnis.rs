@@ -1,6 +1,6 @@
 //! Sifat usaha dari tanggal lahir.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 use serde_json::Value;
 
 use crate::primbon::artinama::{display, error_reply, payload};
@@ -60,7 +60,7 @@ pub fn sifatusahabisnis(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse, NoHttp};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse, NoHttp};
     use std::sync::Arc;
 
     #[derive(Debug)]
@@ -103,7 +103,7 @@ mod tests {
             http,
             ..Default::default()
         };
-        (oktz_plugin_api::find("sifatusahabisnis").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("sifatusahabisnis").unwrap().handler)(ctx)
     }
 
     fn reply_text(r: &Reply) -> &str {
@@ -112,7 +112,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("sifatusahabisnis").unwrap();
+        let p = akzz_plugin_api::find("sifatusahabisnis").unwrap();
         assert_eq!(p.meta.name, "sifatusahabisnis");
         assert_eq!(p.meta.alias, ["usahabisnis", "sifatbisnis"]);
         assert_eq!(p.meta.category, "primbon");

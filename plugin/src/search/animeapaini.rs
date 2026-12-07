@@ -8,7 +8,7 @@
 //! lalu `full_matches[0].anilist` melempar TypeError dan masuk `catch` — hasilnya template
 //! error, bukan "tidak ditemukan".
 
-use oktz_plugin_api::{
+use akzz_plugin_api::{
     Ctx, HttpCall, IncomingKind, MediaSource, MultipartPart, QuotedKind, QuotedMessage, Reply,
     plugin,
 };
@@ -265,7 +265,7 @@ pub fn animeapaini(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{
+    use akzz_plugin_api::{
         HttpBody, HttpError, HttpGet, HttpResponse, IncomingMedia, MediaError, MediaFetch,
         MediaOrigin, NoMediaFetch,
     };
@@ -314,7 +314,7 @@ mod tests {
             let body = self
                 .body
                 .clone()
-                .ok_or_else(|| oktz_plugin_api::HttpError {
+                .ok_or_else(|| akzz_plugin_api::HttpError {
                     message: "offline".into(),
                 })?;
             Ok(HttpResponse {
@@ -372,7 +372,7 @@ mod tests {
     }
 
     fn run(api: Arc<Api>, media: bool, quoted: Option<QuotedMessage>) -> Reply {
-        (oktz_plugin_api::find("animeapaini").unwrap().handler)(ctx_with(api, media, quoted))
+        (akzz_plugin_api::find("animeapaini").unwrap().handler)(ctx_with(api, media, quoted))
     }
 
     fn body_of(r: &Reply) -> String {
@@ -414,7 +414,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("animeapaini").unwrap();
+        let p = akzz_plugin_api::find("animeapaini").unwrap();
         assert_eq!(p.meta.name, "animeapaini");
         assert_eq!(
             p.meta.alias,
@@ -452,7 +452,7 @@ mod tests {
             "animechecker",
         ] {
             assert_eq!(
-                oktz_plugin_api::find(a).unwrap().meta.name,
+                akzz_plugin_api::find(a).unwrap().meta.name,
                 "animeapaini",
                 "alias {a}"
             );
@@ -489,7 +489,7 @@ mod tests {
     fn a_failed_download_reports_the_retry_message() {
         let mut ctx = ctx_with(Api::new(COCOK), true, None);
         ctx.media_fetch = Arc::new(NoMediaFetch);
-        let r = (oktz_plugin_api::find("animeapaini").unwrap().handler)(ctx);
+        let r = (akzz_plugin_api::find("animeapaini").unwrap().handler)(ctx);
         assert_eq!(body_of(&r), DOWNLOAD_FAILED);
         assert_eq!(reaction_of(&r), Some("❌"));
     }

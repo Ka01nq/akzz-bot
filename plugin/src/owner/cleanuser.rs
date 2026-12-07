@@ -1,6 +1,6 @@
 //! Hapus entri `users`/`groups` yang tidak mungkin dipakai bot.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 
 fn angka(t: &str) -> bool {
     !t.is_empty() && t.bytes().all(|b| b.is_ascii_digit())
@@ -112,7 +112,7 @@ pub fn cleanuser(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::find;
+    use akzz_plugin_api::find;
 
     #[test]
     fn kunci_user_valid_hanya_nomor_dan_lid() {

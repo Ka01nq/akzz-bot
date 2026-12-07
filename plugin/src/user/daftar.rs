@@ -6,7 +6,7 @@
 //! bawah jatuh ke error template — penyimpangan disengaja yang perlu diimplementasikan
 //! ulang saat API database/sock tersedia.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 #[plugin(
     name = "daftar",

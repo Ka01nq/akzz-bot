@@ -1,31 +1,31 @@
-# Port "tampilan sama persis" dari bot JS (oktz-md) ke bot Rust (oktz-rs)
+# Port "tampilan sama persis" dari bot JS (akzz-md) ke bot Rust (akzz-bot)
 
-Referensi: `/workspaces/oktz-rs/oktz-md` (JS, onigis/Baileys fork)
-Target: `/workspaces/oktz-rs` (Rust, whatsapp-rust 0.7 / wacore)
+Referensi: `/workspaces/akzz-bot/akzz-md` (JS, onigis/Baileys fork)
+Target: `/workspaces/akzz-bot` (Rust, whatsapp-rust 0.7 / wacore)
 
 Status: **selesai** — build ✅ · clippy ✅ · 6787 test ✅
 
 ## A. Pustaka
 
-- [A1] `oktz-plugin-api/registry.rs` — model kartu: `CardHeader`, `CardMedia`,
+- [A1] `akzz-plugin-api/registry.rs` — model kartu: `CardHeader`, `CardMedia`,
       `CardLocation`, `CardContext`, `CardQuote`, `CardList`/`CardSection`/`CardRow`,
       `NewsletterInfo`; `Reply::Interactive` dikasih `header`, `message_params`,
       `context`; `Reply::Table`; `Reply::PairedVideo`; builder
       `with_header/with_message_params/with_context/with_buttons/with_header_text`;
       `InteractiveButton::{quick_reply,url,url_merchant,select,empty}`;
       `Reply::is_text_like()`.
-- [A2] `oktz-wa/cards.rs` — `HeaderMedia` (image/video/location), `Header.media`,
+- [A2] `akzz-wa/cards.rs` — `HeaderMedia` (image/video/location), `Header.media`,
       `List.icon`, encoder `to_message()` mengisi oneof `media` header,
       `ButtonAction::InAppSignup`.
-- [A3] `oktz-wa/pipeline.rs` — `PendingCard`, `build_card_proto`,
+- [A3] `akzz-wa/pipeline.rs` — `PendingCard`, `build_card_proto`,
       `build_card_context`, `card_quote_message`, `build_quote_message`,
       `build_location_message`, `MessageSender::send_card` +
       `ClientSender::send_card` (upload header media & stiker fake-quote),
       `Rendered.card` + `Rendered.message_id`, `SendOptions` pada trait
       `send`/`send_media`/`send_card`, `messageAssociation` (`PairedVideo`).
-- [A4] `oktz-wa/reply_variant.rs` — 11 varian `replyVariant` (JS
+- [A4] `akzz-wa/reply_variant.rs` — 11 varian `replyVariant` (JS
       `serialize.js:958-1357`).
-- [A5] `oktz-wa/tables.rs` — sistem tabel: `Message.botForwardedMessage` →
+- [A5] `akzz-wa/tables.rs` — sistem tabel: `Message.botForwardedMessage` →
       `richResponseMessage` (`AIRichResponseMessage`).
 
 ## B. Plugin

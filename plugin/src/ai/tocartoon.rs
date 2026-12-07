@@ -2,11 +2,11 @@
 //!
 //! `Keterbatasan:` reaksi ganda versi awal (`🕕` lalu `✅`) disatukan jadi satu reaksi akhir
 //! (`✅`) karena `Reply::with_reaction` hanya satu emoji. `live3d` berasal dari
-//! `oktz_scraper::seaart` (bukan disalin ke sini).
+//! `akzz_scraper::seaart` (bukan disalin ke sini).
 
-use oktz_plugin_api::{Ctx, IncomingKind, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, IncomingKind, MediaSource, Reply, plugin};
 
-use oktz_scraper::seaart::live3d;
+use akzz_scraper::seaart::live3d;
 
 /// Prompt kartun.
 const PROMPT: &str = "Transform this image into a vibrant cartoon style like Disney or Pixar animation. \
@@ -73,7 +73,7 @@ pub fn tocartoon(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{QuotedKind, QuotedMessage};
+    use akzz_plugin_api::{QuotedKind, QuotedMessage};
     use std::sync::{Arc, Mutex};
 
     /// Stub `HttpGet` berurutan `(status, body)`; `call` ditimpa karena
@@ -103,11 +103,11 @@ mod tests {
             StubHttp::default()
         }
 
-        fn jawaban(&self) -> Result<oktz_plugin_api::HttpResponse, oktz_plugin_api::HttpError> {
+        fn jawaban(&self) -> Result<akzz_plugin_api::HttpResponse, akzz_plugin_api::HttpError> {
             let mut h = self.hitung.lock().unwrap();
             let b = self.balasan.lock().unwrap();
             if b.is_empty() {
-                return Err(oktz_plugin_api::HttpError {
+                return Err(akzz_plugin_api::HttpError {
                     message: "offline".into(),
                 });
             }
@@ -116,9 +116,9 @@ mod tests {
             let (status, teks) = b[i].clone();
             drop(b);
             drop(h);
-            Ok(oktz_plugin_api::HttpResponse {
+            Ok(akzz_plugin_api::HttpResponse {
                 status,
-                body: oktz_plugin_api::HttpBody::Bytes {
+                body: akzz_plugin_api::HttpBody::Bytes {
                     data: Arc::from(teks.into_bytes()),
                     mimetype: None,
                 },
@@ -127,38 +127,38 @@ mod tests {
         }
     }
 
-    impl oktz_plugin_api::HttpGet for StubHttp {
+    impl akzz_plugin_api::HttpGet for StubHttp {
         fn get(
             &self,
             _: &str,
-        ) -> Result<oktz_plugin_api::HttpResponse, oktz_plugin_api::HttpError> {
+        ) -> Result<akzz_plugin_api::HttpResponse, akzz_plugin_api::HttpError> {
             self.jawaban()
         }
         fn call(
             &self,
-            _: &oktz_plugin_api::HttpCall,
-        ) -> Result<oktz_plugin_api::HttpResponse, oktz_plugin_api::HttpError> {
+            _: &akzz_plugin_api::HttpCall,
+        ) -> Result<akzz_plugin_api::HttpResponse, akzz_plugin_api::HttpError> {
             self.jawaban()
         }
         fn post_json(
             &self,
             _: &str,
             _: &serde_json::Value,
-        ) -> Result<oktz_plugin_api::HttpResponse, oktz_plugin_api::HttpError> {
+        ) -> Result<akzz_plugin_api::HttpResponse, akzz_plugin_api::HttpError> {
             unimplemented!()
         }
         fn post_form(
             &self,
             _: &str,
             _: &str,
-        ) -> Result<oktz_plugin_api::HttpResponse, oktz_plugin_api::HttpError> {
+        ) -> Result<akzz_plugin_api::HttpResponse, akzz_plugin_api::HttpError> {
             unimplemented!()
         }
         fn post_multipart(
             &self,
             _: &str,
-            _: &[(&str, oktz_plugin_api::HttpBody)],
-        ) -> Result<oktz_plugin_api::HttpResponse, oktz_plugin_api::HttpError> {
+            _: &[(&str, akzz_plugin_api::HttpBody)],
+        ) -> Result<akzz_plugin_api::HttpResponse, akzz_plugin_api::HttpError> {
             unimplemented!()
         }
     }
@@ -169,15 +169,15 @@ mod tests {
         bytes: Vec<u8>,
     }
 
-    impl oktz_plugin_api::MediaFetch for StubFetch {
+    impl akzz_plugin_api::MediaFetch for StubFetch {
         fn download(
             &self,
-            _: oktz_plugin_api::MediaOrigin,
-        ) -> Result<Vec<u8>, oktz_plugin_api::MediaError> {
+            _: akzz_plugin_api::MediaOrigin,
+        ) -> Result<Vec<u8>, akzz_plugin_api::MediaError> {
             if self.ok {
                 Ok(self.bytes.clone())
             } else {
-                Err(oktz_plugin_api::MediaError {
+                Err(akzz_plugin_api::MediaError {
                     message: "gagal".into(),
                 })
             }
@@ -186,7 +186,7 @@ mod tests {
 
     fn run(image: bool, quoted_image: bool, download_ok: bool, live3d_fail: bool) -> Reply {
         let media = if image {
-            Some(oktz_plugin_api::IncomingMedia {
+            Some(akzz_plugin_api::IncomingMedia {
                 kind: IncomingKind::Image,
                 mimetype: Some("image/jpeg".into()),
                 file_name: None,
@@ -256,7 +256,7 @@ mod tests {
 
     #[test]
     fn meta_dan_alias() {
-        let p = oktz_plugin_api::find("tocartoon").unwrap();
+        let p = akzz_plugin_api::find("tocartoon").unwrap();
         assert_eq!(p.meta.name, "tocartoon");
         assert_eq!(p.meta.alias, ["cartoon", "cartoonify", "tooncartoon"]);
         assert_eq!(p.meta.category, "ai");

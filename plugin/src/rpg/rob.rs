@@ -1,6 +1,6 @@
 //! Rampok koin member grup lain.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 use serde_json::Value;
 
 use crate::common::int_field;
@@ -138,7 +138,7 @@ pub fn rob(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{Participant, QuotedMessage};
+    use akzz_plugin_api::{Participant, QuotedMessage};
 
     const SENDER: &str = "628111@s.whatsapp.net";
     const TARGET: &str = "628999@s.whatsapp.net";
@@ -164,13 +164,13 @@ mod tests {
             mentioned,
             is_group: true,
             user_data: robber,
-            roster: oktz_plugin_api::registry::GroupRoster {
+            roster: akzz_plugin_api::registry::GroupRoster {
                 participants: target_row.into_iter().collect(),
                 ..Default::default()
             },
             ..Default::default()
         };
-        (oktz_plugin_api::find("rob").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("rob").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -189,7 +189,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("rob").unwrap();
+        let p = akzz_plugin_api::find("rob").unwrap();
         assert_eq!(p.meta.name, "rob");
         assert_eq!(p.meta.alias, ["rampok", "mug"]);
         assert_eq!(p.meta.category, "rpg");
@@ -204,7 +204,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["rampok", "mug"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "rob");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "rob");
         }
     }
 
@@ -232,7 +232,7 @@ mod tests {
                 sender: TARGET.into(),
                 chat: "120363@g.userc.us".into(),
                 text: "h".into(),
-                kind: oktz_plugin_api::QuotedKind::Text,
+                kind: akzz_plugin_api::QuotedKind::Text,
                 mimetype: None,
                 file_name: None,
                 from_me: false,
@@ -240,7 +240,7 @@ mod tests {
             }),
             ..Default::default()
         };
-        let r = (oktz_plugin_api::find("rob").unwrap().handler)(ctx);
+        let r = (akzz_plugin_api::find("rob").unwrap().handler)(ctx);
         // Target ada tapi row-nya tidak → cabang "tidak ketemu", bukan help.
         assert!(
             text_of(&r).starts_with("Target buronanmu nggak ketemu di database!"),

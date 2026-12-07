@@ -4,9 +4,9 @@
 //! `Ctx` (`config` berupa `Arc`), sama seperti `ganti-namadev`. Yang ditulis hanya berkas.
 //!
 //! `Keterbatasan:` regex versi awal `/bot:\s*\{[\s\S]*?name:\s*['"]([^'"]*)['"]/`
-//! digantikan pemindai sederhana — crate `regex` tidak ada di `oktz-plugins`.
+//! digantikan pemindai sederhana — crate `regex` tidak ada di `akzz-plugins`.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 /// Jalur berkas konfigurasi.
 const CONFIG_PATH: &str = "config.js";
@@ -108,9 +108,9 @@ pub fn ganti_namabot(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::berkas::{Berkas, BerkasPalsu};
-    use oktz_plugin_api::config::{BotInfo, Runtime};
-    use oktz_plugin_api::find;
+    use akzz_plugin_api::berkas::{Berkas, BerkasPalsu};
+    use akzz_plugin_api::config::{BotInfo, Runtime};
+    use akzz_plugin_api::find;
     use std::sync::Arc;
 
     const ME: &str = "628111@s.whatsapp.net";
@@ -176,12 +176,12 @@ mod tests {
 
     #[test]
     fn nama_kosong_tampil_bantuan() {
-        let b = berkas_dengan("bot: { name: 'Oktz' }");
-        let r = run(b, &[], "Oktz");
+        let b = berkas_dengan("bot: { name: 'FazzProject' }");
+        let r = run(b, &[], "FazzProject");
         assert_eq!(
             text_of(&r),
             "🤖 *ɢᴀɴᴛɪ ɴᴀᴍᴀ ʙᴏᴛ*\n\n\
-             > Nama saat ini: *Oktz*\n\n\
+             > Nama saat ini: *FazzProject*\n\n\
              *Penggunaan:*\n\
              `.ganti-namabot <nama baru>`"
         );
@@ -189,7 +189,7 @@ mod tests {
 
     #[test]
     fn nama_bot_kosong_pakai_tanda_hubung() {
-        let b = berkas_dengan("bot: { name: 'Oktz' }");
+        let b = berkas_dengan("bot: { name: 'FazzProject' }");
         let r = run(b, &[], "");
         assert!(
             text_of(&r).contains("> Nama saat ini: *-*"),
@@ -200,8 +200,8 @@ mod tests {
 
     #[test]
     fn nama_baru_ditulis_ke_config_js() {
-        let b = berkas_dengan("bot: {\n  name: 'Oktz',\n  version: '1.0'\n}");
-        let r = run(b.clone(), &["Bot", "Baru"], "Oktz");
+        let b = berkas_dengan("bot: {\n  name: 'FazzProject',\n  version: '1.0'\n}");
+        let r = run(b.clone(), &["Bot", "Baru"], "FazzProject");
         assert_eq!(
             text_of(&r),
             "✅ *ʙᴇʀʜᴀsɪʟ*\n\n> Nama bot diganti ke: *Bot Baru*"
@@ -214,8 +214,8 @@ mod tests {
 
     #[test]
     fn nama_ganda_dipakai_tanda_kutip() {
-        let b = berkas_dengan("bot: { name: \"Oktz\" }");
-        let r = run(b.clone(), &["Baru"], "Oktz");
+        let b = berkas_dengan("bot: { name: \"FazzProject\" }");
+        let r = run(b.clone(), &["Baru"], "FazzProject");
         assert_eq!(text_of(&r), sukses("Baru"));
         assert_eq!(b.baca_teks(CONFIG_PATH).unwrap(), "bot: { name: 'Baru' }");
     }
@@ -223,7 +223,7 @@ mod tests {
     #[test]
     fn berkas_tidak_ada_menggunakan_error_template() {
         let b = Arc::new(BerkasPalsu::baru());
-        let r = run(b, &["Baru"], "Oktz");
+        let r = run(b, &["Baru"], "FazzProject");
         assert_eq!(
             text_of(&r),
             crate::common::error_template_bawaan(".", "ganti-namabot")

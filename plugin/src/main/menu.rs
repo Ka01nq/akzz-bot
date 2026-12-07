@@ -15,11 +15,11 @@
 
 use std::collections::BTreeMap;
 
-use oktz_plugin_api::registry::{
+use akzz_plugin_api::registry::{
     CardContext, CardHeader, CardList, CardLocation, CardQuote, CardRow, CardSection,
     InteractiveButton, MediaSource,
 };
-use oktz_plugin_api::{Ctx, Reply, all_plugins, plugin};
+use akzz_plugin_api::{Ctx, Reply, all_plugins, plugin};
 use serde_json::json;
 
 use crate::common::{jakarta_parts, now_ms, pad2};
@@ -129,7 +129,7 @@ fn mono_upper_bold(text: &str) -> String {
 fn stiker_fake(ctx: &Ctx) -> Option<MediaSource> {
     let aset = ctx.config().assets.get("foto2")?;
     let byte = ctx.berkas().baca(aset).ok()?;
-    let webp = oktz_plugin_api::gambar::sharp(&byte)
+    let webp = akzz_plugin_api::gambar::sharp(&byte)
         .ok()?
         .ubah_ukuran(512, 512)
         .ke_webp(80)
@@ -355,7 +355,7 @@ fn kutipan_kontak(ctx: &Ctx) -> CardQuote {
 fn thumbnail(ctx: &Ctx, nama: &str) -> Option<Vec<u8>> {
     let aset = ctx.config().assets.get(nama)?;
     let byte = ctx.berkas().baca(aset).ok()?;
-    oktz_plugin_api::gambar::sharp(&byte)
+    akzz_plugin_api::gambar::sharp(&byte)
         .ok()?
         .ubah_ukuran(300, 300)
         .ke_jpeg(80)
@@ -1140,7 +1140,7 @@ fn varian_rubby(ctx: &Ctx) -> Reply {
     // permission (perilaku Rubby). Uniq + sort per `formatSection` versi awal.
     let registry = |c: &Ctx| -> Vec<(String, Vec<String>)> {
         let mut hitung: BTreeMap<String, Vec<String>> = BTreeMap::new();
-        for p in oktz_plugin_api::all_plugins() {
+        for p in akzz_plugin_api::all_plugins() {
             if !p.meta.is_enabled {
                 continue;
             }
@@ -1301,14 +1301,14 @@ fn varian_rubby(ctx: &Ctx) -> Reply {
         ))
         .with_params(json!({
             "limited_time_offer": {
-                "text": oktz_core::env::Env::get_or("OKTZ_LTO_TEXT", "Oktz Bots"),
-                "url": oktz_core::env::Env::get_or(
-                    "OKTZ_LTO_URL",
-                    "https://oktz.qzz.io",
+                "text": akzz_core::env::Env::get_or("AKZZ_LTO_TEXT", "FazzProject Bots"),
+                "url": akzz_core::env::Env::get_or(
+                    "AKZZ_LTO_URL",
+                    "https://github.com/ka01nq/akzz-bot",
                 ),
                 "copy_code": format!(
                     "Kode {} | {nama_bot}",
-                    oktz_core::env::Env::get_or("OKTZ_LTO_CODE", "Oktz")
+                    akzz_core::env::Env::get_or("AKZZ_LTO_CODE", "FazzProject")
                 ),
                 "expiration_time": now_ms() + 1_000_000,
             }
@@ -1365,23 +1365,23 @@ pub fn menu(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::config::Runtime;
+    use akzz_plugin_api::config::Runtime;
 
     fn ctx() -> Ctx {
         Ctx {
             prefix: ".".into(),
-            push_name: "Oktz".into(),
+            push_name: "FazzProject".into(),
             sender: "628111@s.whatsapp.net".into(),
             uptime_secs: 90_061,
             config: std::sync::Arc::new(Runtime {
-                bot: oktz_plugin_api::config::BotInfo {
-                    name: "Oktz Bot".into(),
+                bot: akzz_plugin_api::config::BotInfo {
+                    name: "FazzProject Bot".into(),
                     version: "3.3.1".into(),
                     developer: "Zann".into(),
                     website: String::new(),
                 },
-                info: oktz_plugin_api::config::Info {
-                    website: "https://oktzz.xyz".into(),
+                info: akzz_plugin_api::config::Info {
+                    website: "https://github.com/ka01nq/akzz-bot".into(),
                     grupwa: String::new(),
                 },
                 ..Runtime::default()
@@ -1394,7 +1394,7 @@ mod tests {
         r.text_body().unwrap_or_default().to_string()
     }
 
-    fn kartu_pertama(r: &Reply) -> oktz_plugin_api::kartu::Kartu {
+    fn kartu_pertama(r: &Reply) -> akzz_plugin_api::kartu::Kartu {
         match r {
             Reply::Interactive { kartu } => (**kartu).clone(),
             Reply::Sequence(list) => match list.first() {
@@ -1408,9 +1408,9 @@ mod tests {
     #[test]
     fn memuat_info_user_bot_dan_daftar_kategori() {
         let t = build_menu_text(&ctx());
-        assert!(t.contains("Oktz Bot"), "{t}");
+        assert!(t.contains("FazzProject Bot"), "{t}");
         assert!(t.contains("Zann"), "{t}");
-        assert!(t.contains("Nama : Oktz"), "{t}");
+        assert!(t.contains("Nama : FazzProject"), "{t}");
         assert!(t.contains("Nomor : 628111"), "{t}");
         assert!(t.contains("Uptime : 1d 1h 1m 1s"), "{t}");
         assert!(t.contains(".menucat main 🏠"), "{t}");
@@ -1505,7 +1505,7 @@ mod tests {
         c.settings = json!({ "menuVariant": 8 });
         let t = teks(menu(c));
         assert!(t.contains("YOUR STATUS"), "{t}");
-        assert!(t.contains("https://oktzz.xyz"), "{t}");
+        assert!(t.contains("https://github.com/ka01nq/akzz-bot"), "{t}");
     }
 
     #[test]
@@ -1516,10 +1516,10 @@ mod tests {
         let r = menu(c);
         let kartu = kartu_pertama(r.without_mutations());
         // Body = "{bot} in here" (Rubby `setBody`), isi menu di footer.
-        assert_eq!(kartu.body, "Oktz Bot in here");
+        assert_eq!(kartu.body, "FazzProject Bot in here");
         let footer = kartu.footer.as_deref().unwrap_or_default();
         assert!(footer.contains("ꜱᴇʟᴀᴍᴀᴛ"), "{footer}"); // smallcaps greeting
-        assert!(footer.contains("ᴏᴋᴛᴢ"), "{footer}"); // smallcaps "Oktz"
+        assert!(footer.contains("ᴏᴋᴛᴢ"), "{footer}"); // smallcaps "FazzProject"
         assert!(footer.contains(".menu"), "{footer}");
         // Tombol: single_select kategori + quick Owner.
         assert_eq!(kartu.buttons.len(), 2);
@@ -1532,11 +1532,11 @@ mod tests {
         );
         assert!(!kartu.quote, "tidak mengutip pesan pemicu");
         let params = kartu.params.as_ref().expect("params").nilai();
-        assert_eq!(params["limited_time_offer"]["text"], "Oktz Bots");
-        assert_eq!(params["limited_time_offer"]["url"], "https://oktz.qzz.io");
+        assert_eq!(params["limited_time_offer"]["text"], "FazzProject Bots");
+        assert_eq!(params["limited_time_offer"]["url"], "https://github.com/ka01nq/akzz-bot");
         assert_eq!(
             params["limited_time_offer"]["copy_code"],
-            "Kode Oktz | Oktz Bot"
+            "Kode FazzProject | FazzProject Bot"
         );
         assert!(
             params["limited_time_offer"]["expiration_time"]
@@ -1550,13 +1550,13 @@ mod tests {
             .unwrap();
         assert_eq!(rows[0]["id"], ".menu all");
         assert!(rows.iter().any(|r| r["id"] == ".menu main"));
-        // Header memuat subtitle website, tanpa judul "Oktz Bot" berdiri sendiri.
+        // Header memuat subtitle website, tanpa judul "FazzProject Bot" berdiri sendiri.
         let header = kartu
             .header
             .as_ref()
             .expect("varian rubby harus punya header");
         assert!(header.title.is_none());
-        assert_eq!(header.subtitle.as_deref(), Some("https://oktzz.xyz"));
+        assert_eq!(header.subtitle.as_deref(), Some("https://github.com/ka01nq/akzz-bot"));
     }
 
     #[test]
@@ -1568,7 +1568,7 @@ mod tests {
         let kartu = kartu_pertama(r.without_mutations());
         let footer = kartu.footer.as_deref().unwrap_or_default();
         assert!(footer.contains("ꜱᴇʟᴀᴍᴀᴛ"), "{footer}");
-        // Tanggal Rubby memakai emoji sendiri, bukan map oktz.
+        // Tanggal Rubby memakai emoji sendiri, bukan map akzz-bot.
         assert!(footer.contains("🔧"), "{footer}");
     }
 

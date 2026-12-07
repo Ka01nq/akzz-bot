@@ -3,7 +3,7 @@
 //! `Keterbatasan:` `m.react('🔍')` terjadi sebelum permintaan, jadi pada cabang gagal reaksi
 //! terakhir yang ikut adalah `☢`. `Reply::Reaction` hanya bisa membawa satu emoji.
 
-use oktz_plugin_api::{Ctx, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, MediaSource, Reply, plugin};
 use serde_json::Value;
 
 use crate::tools::phisingataubukan::encode_uri_component;
@@ -261,7 +261,7 @@ pub fn npmstalk(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
     use std::sync::{Arc, Mutex};
 
     const ME: &str = "628111@s.whatsapp.net";
@@ -293,7 +293,7 @@ mod tests {
             self.seen.lock().unwrap().push(url.to_string());
             let mut b = self.balasan.lock().unwrap();
             if b.is_empty() {
-                return Err(oktz_plugin_api::HttpError {
+                return Err(akzz_plugin_api::HttpError {
                     message: "offline".into(),
                 });
             }
@@ -336,12 +336,12 @@ mod tests {
             prefix: ".".into(),
             command: "npmstalk".into(),
             http,
-            config: Arc::new(oktz_plugin_api::config::Runtime {
-                api_keys: oktz_plugin_api::config::ApiKeys {
+            config: Arc::new(akzz_plugin_api::config::Runtime {
+                api_keys: akzz_plugin_api::config::ApiKeys {
                     firefly: "KUNCI".into(),
-                    ..oktz_plugin_api::config::ApiKeys::default()
+                    ..akzz_plugin_api::config::ApiKeys::default()
                 },
-                ..oktz_plugin_api::config::Runtime::default()
+                ..akzz_plugin_api::config::Runtime::default()
             }),
             ..Ctx::default()
         }
@@ -349,7 +349,7 @@ mod tests {
 
     fn tanpa_kunci(http: Arc<Stub>, text: &str) -> Ctx {
         Ctx {
-            config: Arc::new(oktz_plugin_api::config::Runtime::default()),
+            config: Arc::new(akzz_plugin_api::config::Runtime::default()),
             ..ctx(http, text)
         }
     }

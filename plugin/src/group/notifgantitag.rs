@@ -5,7 +5,7 @@
 //! balasan "tidak diimplementasikan" — penting: tanpa cabang ini `on all` akan jatuh ke
 //! `on` lokal dan diam-diam hanya mengubah satu grup.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 
 const OWNER_ONLY: &str = "❌ Hanya owner yang bisa menggunakan fitur ini!";
 
@@ -133,7 +133,7 @@ pub fn notifgantitag(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::find;
+    use akzz_plugin_api::find;
     use serde_json::Value;
 
     fn run(group: Value, args: &[&str], is_owner: bool) -> Reply {

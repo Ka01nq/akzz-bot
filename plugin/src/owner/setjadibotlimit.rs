@@ -1,4 +1,4 @@
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 
 #[plugin(
     name = "setjadibotlimit",
@@ -42,12 +42,12 @@ pub fn setjadibotlimit(ctx: Ctx) -> Reply {
 mod tests {
     use super::*;
     use crate::test_jadibot::StubJadibot;
-    use oktz_plugin_api::Mutation;
+    use akzz_plugin_api::Mutation;
     use std::sync::Arc;
 
     const ME: &str = "628111@s.whatsapp.net";
 
-    fn ctx(arg: &str, jadibot: Arc<dyn oktz_plugin_api::JadibotControl>) -> Ctx {
+    fn ctx(arg: &str, jadibot: Arc<dyn akzz_plugin_api::JadibotControl>) -> Ctx {
         Ctx {
             text: arg.into(),
             args: if arg.is_empty() {
@@ -74,7 +74,7 @@ mod tests {
 
     #[test]
     fn meta_owner_only() {
-        let p = oktz_plugin_api::find("setjadibotlimit").unwrap();
+        let p = akzz_plugin_api::find("setjadibotlimit").unwrap();
         assert_eq!(p.meta.name, "setjadibotlimit");
         assert_eq!(p.meta.category, "owner");
         assert_eq!(p.meta.cooldown, 5);
@@ -97,7 +97,7 @@ mod tests {
 
     #[test]
     fn error_dari_api_tidak_disimpan() {
-        let r = setjadibotlimit(ctx("12", Arc::new(oktz_plugin_api::JadibotMati)));
+        let r = setjadibotlimit(ctx("12", Arc::new(akzz_plugin_api::JadibotMati)));
         assert!(r.mutations().is_empty());
         assert!(teks(&r).contains("tidak tersedia"));
     }

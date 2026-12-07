@@ -3,7 +3,7 @@
 //! `Keterbatasan:` kalau `scheduler` diekspose lewat `Ctx` nanti, tambahkan seluruh logika
 //! `add`/`edit`/`list`/`kategori`/`preset`/`detail`/`del`/`status`.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 #[plugin(
     name = "schedule",

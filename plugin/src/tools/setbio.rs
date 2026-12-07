@@ -1,6 +1,6 @@
 //! Mengubah bio/status bot.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 /// `bioToSet.length > 139`.
 const MAX: usize = 139;
@@ -77,7 +77,7 @@ pub fn setbio(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{AdaWhatsapp, AksiPeserta, Ctx, Sock, SockError};
+    use akzz_plugin_api::{AdaWhatsapp, AksiPeserta, Ctx, Sock, SockError};
     use serde_json::Value;
     use std::sync::{Arc, Mutex};
 
@@ -166,7 +166,7 @@ mod tests {
             sock,
             ..Default::default()
         };
-        (oktz_plugin_api::find("setbio").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("setbio").unwrap().handler)(ctx)
             .text_body()
             .expect("harus ada teks")
             .to_string()
@@ -178,7 +178,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("setbio").unwrap();
+        let p = akzz_plugin_api::find("setbio").unwrap();
         assert_eq!(p.meta.name, "setbio");
         assert_eq!(p.meta.alias, ["setbiobot", "setstatus", "setabout"]);
         assert_eq!(p.meta.category, "tools");

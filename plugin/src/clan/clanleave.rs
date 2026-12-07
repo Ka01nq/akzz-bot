@@ -1,6 +1,6 @@
 //! Keluar dari clan; leader terakhir membubarkan clan.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 use serde_json::Value;
 
 use crate::clan::clancreate::{clans, emblem, field_str, members, members_value, save_clans};
@@ -102,7 +102,7 @@ mod tests {
             settings: serde_json::json!({ crate::clan::clancreate::CLANS_KEY: clans }),
             ..Default::default()
         };
-        (oktz_plugin_api::find("clanleave").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("clanleave").unwrap().handler)(ctx)
     }
 
     fn clan(leader: &str, members: Value) -> Value {
@@ -148,7 +148,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("clanleave").unwrap();
+        let p = akzz_plugin_api::find("clanleave").unwrap();
         assert_eq!(p.meta.name, "clanleave");
         assert_eq!(p.meta.alias, ["leaveclan", "guildleave"]);
         assert_eq!(p.meta.category, "clan");

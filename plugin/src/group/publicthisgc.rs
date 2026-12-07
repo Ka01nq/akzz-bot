@@ -1,6 +1,6 @@
 //! Toggle `publicGroups`/`selfGroups`.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 
 use crate::group::selfthisgc::{public_groups, self_groups};
 
@@ -96,7 +96,7 @@ mod tests {
             settings,
             ..Default::default()
         };
-        (oktz_plugin_api::find("publicthisgc").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("publicthisgc").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -124,7 +124,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("publicthisgc").unwrap();
+        let p = akzz_plugin_api::find("publicthisgc").unwrap();
         assert_eq!(p.meta.name, "publicthisgc");
         assert_eq!(p.meta.alias, ["publicgc", "publicgroup", "publicthisgroup"]);
         assert_eq!(p.meta.category, "group");
@@ -140,7 +140,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["publicgc", "publicgroup", "publicthisgroup"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "publicthisgc");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "publicthisgc");
         }
     }
 

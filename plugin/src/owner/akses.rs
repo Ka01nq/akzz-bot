@@ -7,7 +7,7 @@
 //! command spesifik menampilkan teks daftar akses aktif. Reaksi versi awal (`m.reply` tanpa
 //! reaksi eksplisit di akses) tidak dibawa.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 use serde_json::Value;
 
 const PERMANENT_KEYS: [&str; 2] = ["permanent", "perm"];
@@ -359,12 +359,12 @@ mod tests {
             text: format!("{} {}", command, args.join(" ")),
             mentioned: mentioned.into_iter().map(|s| s.to_string()).collect(),
             quoted: if quoted {
-                Some(oktz_plugin_api::QuotedMessage {
+                Some(akzz_plugin_api::QuotedMessage {
                     id: "q1".into(),
                     sender: "628999@s.whatsapp.net".into(),
                     chat: "628111@s.whatsapp.net".into(),
                     text: String::new(),
-                    kind: oktz_plugin_api::QuotedKind::Text,
+                    kind: akzz_plugin_api::QuotedKind::Text,
                     mimetype: None,
                     file_name: None,
                     from_me: false,
@@ -396,7 +396,7 @@ mod tests {
 
     #[test]
     fn registers_with_js_plugin_config() {
-        let p = oktz_plugin_api::find("akses").unwrap();
+        let p = akzz_plugin_api::find("akses").unwrap();
         assert_eq!(p.meta.name, "akses");
         assert_eq!(
             p.meta.alias,

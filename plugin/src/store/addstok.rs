@@ -5,7 +5,7 @@
 //! di `QuotedMessage`. Input `.addstok <nomor>` dengan reply file karena itu jatuh ke kartu
 //! bantuan, sama seperti file yang bukan `.txt`.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 
 use crate::common::parse_int;
 use crate::store::liststok::is_fisik;
@@ -271,7 +271,7 @@ mod tests {
             is_group,
             ..Default::default()
         };
-        (oktz_plugin_api::find("addstok").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("addstok").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> String {
@@ -303,7 +303,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("addstok").unwrap();
+        let p = akzz_plugin_api::find("addstok").unwrap();
         assert_eq!(p.meta.name, "addstok");
         assert_eq!(p.meta.alias, ["addstock", "importstok", "importstock"]);
         assert_eq!(p.meta.category, "store");
@@ -329,7 +329,7 @@ mod tests {
     fn all_three_aliases_resolve_back_to_this_plugin() {
         for a in ["addstock", "importstok", "importstock"] {
             assert_eq!(
-                oktz_plugin_api::find(a).map(|p| p.meta.name.as_str()),
+                akzz_plugin_api::find(a).map(|p| p.meta.name.as_str()),
                 Some("addstok")
             );
         }

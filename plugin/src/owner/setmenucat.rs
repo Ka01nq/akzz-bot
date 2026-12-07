@@ -5,7 +5,7 @@
 //! yang tersedia. Cabang tulis (dengan argumen) dan kirim tombol interaktif (tanpa argumen)
 //! jatuh ke error / placeholder.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 #[derive(Clone, Debug)]
 struct Variant {

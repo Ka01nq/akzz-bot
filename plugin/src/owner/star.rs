@@ -5,7 +5,7 @@
 //! hanya satu emoji. Yang dipindah: deteksi quoted, penanganan argumen `hapus`/`unstar`,
 //! dan teks balasan. Perubahan state bintang tidak dapat dilakukan di sini.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 #[plugin(
     name = "star",
@@ -54,12 +54,12 @@ mod tests {
             command: "star".into(),
             args: args.iter().map(|s| (*s).to_string()).collect(),
             quoted: if quoted {
-                Some(oktz_plugin_api::QuotedMessage {
+                Some(akzz_plugin_api::QuotedMessage {
                     id: "q1".into(),
                     sender: "628999@s.whatsapp.net".into(),
                     chat: "628111@s.whatsapp.net".into(),
                     text: String::new(),
-                    kind: oktz_plugin_api::QuotedKind::Text,
+                    kind: akzz_plugin_api::QuotedKind::Text,
                     mimetype: None,
                     file_name: None,
                     from_me: false,
@@ -79,7 +79,7 @@ mod tests {
 
     #[test]
     fn registers_with_js_plugin_config() {
-        let p = oktz_plugin_api::find("star").unwrap();
+        let p = akzz_plugin_api::find("star").unwrap();
         assert_eq!(p.meta.name, "star");
         assert_eq!(p.meta.alias, ["bintang"]);
         assert_eq!(p.meta.category, "owner");

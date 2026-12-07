@@ -6,7 +6,7 @@
 //! bawah hanya mem-port parsing argumen, validasi durasi, dan pemformatan, lalu jatuh ke
 //! error saat operasi DB/grup harus dieksekusi.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 const LIFETIME_KATA: &[&str] = &["lifetime", "permanent", "forever", "unlimited"];
 

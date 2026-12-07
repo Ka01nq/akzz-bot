@@ -3,8 +3,8 @@
 //! Butuh kredensial dari https://rule34.xxx/index.php?page=account&s=options:
 //! env `RULE34_USER_ID` + `RULE34_API_KEY`, atau config `apiKeys.rule34UserId/rule34ApiKey`.
 
-use oktz_plugin_api::registry::{CardList, CardRow, CardSection, InteractiveButton};
-use oktz_plugin_api::{Ctx, MediaSource, Reply, plugin};
+use akzz_plugin_api::registry::{CardList, CardRow, CardSection, InteractiveButton};
+use akzz_plugin_api::{Ctx, MediaSource, Reply, plugin};
 
 use super::safety::{aman, terlarang, url_media_diizinkan};
 
@@ -434,7 +434,7 @@ pub fn r34search(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
     use std::sync::{Arc, Mutex};
 
     #[derive(Debug)]
@@ -486,8 +486,8 @@ mod tests {
             sender: "6281@s.whatsapp.net".into(),
             chat: "6281@s.whatsapp.net".into(),
             http,
-            config: Arc::new(oktz_plugin_api::config::Runtime {
-                api_keys: oktz_plugin_api::config::ApiKeys {
+            config: Arc::new(akzz_plugin_api::config::Runtime {
+                api_keys: akzz_plugin_api::config::ApiKeys {
                     rule34_user_id: "123".into(),
                     rule34_api_key: "abc".into(),
                     ..Default::default()
@@ -577,7 +577,7 @@ mod tests {
           {"id":12,"file_url":"https://img.rule34.xxx/b.png","tags":"azur_lane enterprise","owner":"u2","score":7}
         ]"#;
         let http = Arc::new(Stub::new(200, body));
-        let r = (oktz_plugin_api::find("r34search").unwrap().handler)(ctx(
+        let r = (akzz_plugin_api::find("r34search").unwrap().handler)(ctx(
             http.clone(),
             "r34search",
             "tag:azur_lane",
@@ -604,7 +604,7 @@ mod tests {
     fn r34show_kirim_gambar() {
         let body = r#"[{"id":99,"file_url":"https://img.rule34.xxx/x.jpg","tags":"azur_lane","owner":"u","score":1}]"#;
         let http = Arc::new(Stub::new(200, body));
-        let r = (oktz_plugin_api::find("r34search").unwrap().handler)(ctx(http, "r34show", "99"));
+        let r = (akzz_plugin_api::find("r34search").unwrap().handler)(ctx(http, "r34show", "99"));
         let mut cur = r.without_mutations();
         while let Reply::Reaction { reply, .. } = cur {
             cur = reply;
@@ -619,8 +619,8 @@ mod tests {
     fn auth_kosong_memberi_petunjuk() {
         let http = Arc::new(Stub::new(200, "[]"));
         let mut c = ctx(http, "r34search", "azur_lane");
-        c.config = Arc::new(oktz_plugin_api::config::Runtime::default());
-        let r = (oktz_plugin_api::find("r34search").unwrap().handler)(c);
+        c.config = Arc::new(akzz_plugin_api::config::Runtime::default());
+        let r = (akzz_plugin_api::find("r34search").unwrap().handler)(c);
         let t = r
             .without_mutations()
             .text_body()

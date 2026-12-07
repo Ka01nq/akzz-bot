@@ -4,7 +4,7 @@
 //! diimplementasikan, jadi daftar grup tidak bisa diambil dan `db.setGroup(.., { welcome
 //! })` tidak punya target. Lihat catatan di `goodbyeall.rs`.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 pub(crate) fn usage(prefix: &str) -> String {
     format!(
@@ -61,7 +61,7 @@ pub fn welcomeall(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::find;
+    use akzz_plugin_api::find;
 
     fn run(args: &[&str]) -> Reply {
         run_with(".", args)

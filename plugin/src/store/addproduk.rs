@@ -5,7 +5,7 @@
 //! langsung. Teks peringatan gagal unggah memakai pesan generik "semua host upload gagal"
 //! karena `HttpGet` tidak membawa pesan error versi awal.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 
 /// `storeProducts` — array produk.
 const PRODUK: &str = "storeProducts";
@@ -120,8 +120,8 @@ pub fn addproduk(ctx: Ctx) -> Reply {
     // --- thumbnail: media reply / media langsung ----
     let has_quoted_media = ctx.quoted().is_some_and(|q| q.is_media());
     let is_direct_media = ctx.media.is_some()
-        && (ctx.is_media_kind(oktz_plugin_api::registry::IncomingKind::Image)
-            || ctx.is_media_kind(oktz_plugin_api::registry::IncomingKind::Video));
+        && (ctx.is_media_kind(akzz_plugin_api::registry::IncomingKind::Image)
+            || ctx.is_media_kind(akzz_plugin_api::registry::IncomingKind::Video));
 
     let mut image_url: Option<String> = None;
     let mut video_url: Option<String> = None;
@@ -129,7 +129,7 @@ pub fn addproduk(ctx: Ctx) -> Reply {
 
     if has_quoted_media || is_direct_media {
         let is_video = ctx.quoted().is_some_and(|q| q.kind.is_video())
-            || ctx.is_media_kind(oktz_plugin_api::registry::IncomingKind::Video);
+            || ctx.is_media_kind(akzz_plugin_api::registry::IncomingKind::Video);
         let unduhan = if has_quoted_media {
             ctx.download_quoted_media().ok()
         } else {
@@ -284,7 +284,7 @@ mod tests {
 
     #[test]
     fn meta_sama_dengan_js() {
-        let p = oktz_plugin_api::find("addproduk").unwrap();
+        let p = akzz_plugin_api::find("addproduk").unwrap();
         assert_eq!(p.meta.name, "addproduk");
         assert_eq!(p.meta.alias, ["addproduct"]);
         assert_eq!(p.meta.category, "store");
@@ -443,8 +443,8 @@ mod tests {
     fn thumbnail_gagal_unggah_saat_http_mati_dan_media_direply() {
         let mut c = ctx_of("Spotify|25000|digital|10|desc");
         // media langsung tanpa http (Ctx::default() → NoHttp).
-        c.media = Some(oktz_plugin_api::registry::IncomingMedia {
-            kind: oktz_plugin_api::registry::IncomingKind::Image,
+        c.media = Some(akzz_plugin_api::registry::IncomingMedia {
+            kind: akzz_plugin_api::registry::IncomingKind::Image,
             mimetype: Some("image/jpeg".into()),
             file_name: None,
             caption: String::new(),

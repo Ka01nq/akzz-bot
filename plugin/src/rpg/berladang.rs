@@ -1,6 +1,6 @@
 //! Panen hasil kebun. Semua tanaman punya
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 use serde_json::{Map, Value};
 
 use crate::rpg::heal::{
@@ -115,7 +115,7 @@ mod tests {
             user_data: user,
             ..Default::default()
         };
-        (oktz_plugin_api::find("berladang").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("berladang").unwrap().handler)(ctx)
     }
 
     /// Teks balasan TERAKHIR — pesan hasil. mengirim satu
@@ -138,7 +138,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("berladang").unwrap();
+        let p = akzz_plugin_api::find("berladang").unwrap();
         assert_eq!(p.meta.name, "berladang");
         assert_eq!(p.meta.alias, ["berkebun"]);
         assert_eq!(p.meta.category, "rpg");
@@ -153,7 +153,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         assert_eq!(
-            oktz_plugin_api::find("berkebun").unwrap().meta.name,
+            akzz_plugin_api::find("berkebun").unwrap().meta.name,
             "berladang"
         );
     }

@@ -1,6 +1,6 @@
 //! Cek detail VPS DigitalOcean.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 use serde_json::Value;
 
 use crate::common::error_template;
@@ -140,7 +140,7 @@ pub fn cekvps(ctx: Ctx) -> Reply {
 
     let url = format!("https://api.digitalocean.com/v2/droplets/{droplet_id}");
     let call =
-        oktz_plugin_api::HttpCall::get(url).header("Authorization", format!("Bearer {token}"));
+        akzz_plugin_api::HttpCall::get(url).header("Authorization", format!("Bearer {token}"));
     let response = match ctx.http.call(&call) {
         Ok(r) => r,
         Err(_) => return Reply::text(error_template(&ctx)),
@@ -160,7 +160,7 @@ pub fn cekvps(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
     use std::sync::Arc;
 
     #[derive(Debug)]
@@ -188,7 +188,7 @@ mod tests {
         fn get(&self, url: &str) -> Result<HttpResponse, HttpError> {
             self.seen.lock().unwrap().push(url.to_string());
             let Some(text) = &self.body else {
-                return Err(oktz_plugin_api::HttpError {
+                return Err(akzz_plugin_api::HttpError {
                     message: "offline".into(),
                 });
             };
@@ -233,7 +233,7 @@ mod tests {
             is_owner: true,
             ..Default::default()
         };
-        (oktz_plugin_api::find("cekvps").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("cekvps").unwrap().handler)(ctx)
     }
 
     fn run_token(http: Arc<Stub>, text: &str) -> Reply {
@@ -245,8 +245,8 @@ mod tests {
             text: text.into(),
             http,
             is_owner: true,
-            config: std::sync::Arc::new(oktz_plugin_api::config::Runtime {
-                digitalocean: oktz_plugin_api::config::DigitalOcean {
+            config: std::sync::Arc::new(akzz_plugin_api::config::Runtime {
+                digitalocean: akzz_plugin_api::config::DigitalOcean {
                     token: "test".into(),
                     ..Default::default()
                 },
@@ -254,7 +254,7 @@ mod tests {
             }),
             ..Default::default()
         };
-        (oktz_plugin_api::find("cekvps").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("cekvps").unwrap().handler)(ctx)
     }
 
     fn teks(r: &Reply) -> String {
@@ -266,7 +266,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("cekvps").unwrap();
+        let p = akzz_plugin_api::find("cekvps").unwrap();
         assert_eq!(p.meta.name, "cekvps");
         assert_eq!(p.meta.commands, ["cekdroplet", "vpsstatus", "infovps"]);
         assert!(p.meta.alias.is_empty(), "alias JS: []");

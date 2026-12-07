@@ -3,7 +3,7 @@
 //! `Keterbatasan:` kalau API canvas penuh tersedia di `Ctx` nanti, tambahkan
 //! `renderTahun`/`renderBulan` (3 kolom, skala kartu 1.6/2.1, statistik 17/8/25).
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 #[cfg(test)]
 use crate::common::days_from_civil;
@@ -219,7 +219,7 @@ mod tests {
 
     #[test]
     fn meta_dan_alias() {
-        let p = oktz_plugin_api::find("kalender").unwrap();
+        let p = akzz_plugin_api::find("kalender").unwrap();
         assert_eq!(p.meta.name, "kalender");
         assert_eq!(p.meta.alias, ["calendar", "tanggalan"]);
         assert_eq!(p.meta.category, "canvas");
@@ -232,7 +232,7 @@ mod tests {
         assert_eq!(p.meta.cooldown, 5);
         assert_eq!(p.meta.energi, 2);
         for a in ["calendar", "tanggalan"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "kalender");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "kalender");
         }
     }
 

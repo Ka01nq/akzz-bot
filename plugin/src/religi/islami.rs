@@ -1,6 +1,6 @@
 //! Satu handler untuk 5 fitur: Asmaul Husna,
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 use serde_json::Value;
 
 use crate::primbon::artinama::{display, truthy};
@@ -230,7 +230,7 @@ pub fn islami(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpGet, NoHttp};
+    use akzz_plugin_api::{HttpGet, NoHttp};
     use std::sync::Arc;
 
     fn run_with(http: Arc<dyn HttpGet>, command: &str, text: &str) -> Reply {
@@ -244,7 +244,7 @@ mod tests {
             http,
             ..Default::default()
         };
-        (oktz_plugin_api::find("islami").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("islami").unwrap().handler)(ctx)
     }
 
     fn reply_text(r: &Reply) -> String {
@@ -253,7 +253,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("islami").unwrap();
+        let p = akzz_plugin_api::find("islami").unwrap();
         assert_eq!(p.meta.name, "islami");
         assert_eq!(
             p.meta.alias,
@@ -289,7 +289,7 @@ mod tests {
             "berdoa",
             "gislam",
         ] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "islami", "{a}");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "islami", "{a}");
         }
     }
 

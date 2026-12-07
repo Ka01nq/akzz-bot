@@ -11,12 +11,12 @@
 //! — tidak ada padanannya di `Ctx`, jadi role user non-owner selalu tampil "Tidak ada".
 //! Lihat laporan batch.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 pub(crate) const VALID_SERVERS: [&str; 5] = ["v1", "v2", "v3", "v4", "v5"];
 
 /// `config.info.website`.
-pub(crate) const WEBSITE: &str = "https://oktzz.xyz";
+pub(crate) const WEBSITE: &str = "https://github.com/ka01nq/akzz-bot";
 
 /// `config.pterodactyl.server1..5` — semua `domain` dan `apikey` kosong
 /// , jadi `getStatus` mengembalikan `❌` untuk kelimanya.
@@ -180,7 +180,7 @@ pub fn cpanel(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::find;
+    use akzz_plugin_api::find;
 
     fn run(prefix: &str, is_owner: bool) -> Reply {
         let ctx = Ctx {

@@ -1,6 +1,6 @@
 //! Ngemis di jalanan, ada peluang dapat nasi bungkus.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 use serde_json::Value;
 
 use crate::common::int_field;
@@ -102,8 +102,8 @@ mod tests {
     /// `find` mengembalikan siapa pun yang terdaftar lebih dulu
     /// `distributed_slice`. Cari lewat `meta.name` supaya test ini selalu
     /// menguji plugin yang namanya `ngemis`.
-    fn plugin() -> &'static oktz_plugin_api::registry::PluginEntry {
-        oktz_plugin_api::all_plugins()
+    fn plugin() -> &'static akzz_plugin_api::registry::PluginEntry {
+        akzz_plugin_api::all_plugins()
             .iter()
             .copied()
             .find(|e| e.meta.name == "ngemis")
@@ -158,7 +158,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["minta", "gembel"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "ngemis");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "ngemis");
         }
     }
 

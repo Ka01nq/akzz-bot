@@ -1,6 +1,6 @@
 //! Bandingkan spesifikasi dua smartphone
 
-use oktz_plugin_api::{Ctx, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, MediaSource, Reply, plugin};
 
 /// Node HTML hasil parser mini.
 #[derive(Debug, Clone)]
@@ -671,7 +671,7 @@ pub fn bandingkan_hp(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{Ctx, Reply as R};
+    use akzz_plugin_api::{Ctx, Reply as R};
 
     const ME: &str = "628111@s.whatsapp.net";
 

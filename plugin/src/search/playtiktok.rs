@@ -1,6 +1,6 @@
 //! Cari dan kirim satu video TikTok terbaik.
 
-use oktz_plugin_api::{Ctx, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, MediaSource, Reply, plugin};
 use serde_json::Value;
 
 /// Teks balasan saat query kosong.
@@ -51,7 +51,7 @@ pub fn playtiktok(ctx: Ctx) -> Reply {
         return Reply::text(help(&ctx.prefix));
     }
 
-    let hasil = match oktz_scraper::tiktoksearch::tiktok_search_video(&*ctx.http, &query) {
+    let hasil = match akzz_scraper::tiktoksearch::tiktok_search_video(&*ctx.http, &query) {
         Ok(v) => v,
         Err(_) => {
             return Reply::text(format!("❌ Tidak ditemukan video untuk: {query}"))
@@ -115,7 +115,7 @@ pub fn playtiktok(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
     use std::sync::{Arc, Mutex};
 
     const ME: &str = "628111@s.whatsapp.net";
@@ -153,7 +153,7 @@ mod tests {
                     },
                     headers: Vec::new(),
                 }),
-                None => Err(oktz_plugin_api::HttpError {
+                None => Err(akzz_plugin_api::HttpError {
                     message: "offline".into(),
                 }),
             }
@@ -167,7 +167,7 @@ mod tests {
         fn post_multipart(
             &self,
             _: &str,
-            _: &[(&str, oktz_plugin_api::HttpBody)],
+            _: &[(&str, akzz_plugin_api::HttpBody)],
         ) -> Result<HttpResponse, HttpError> {
             unimplemented!("cuma GET")
         }

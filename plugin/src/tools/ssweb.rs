@@ -4,7 +4,7 @@
 //! adanya. Reaksi ganda versi awal (`🕕` lalu `✅`) disatukan jadi satu reaksi akhir `✅`,
 //! karena `Reply::with_reaction` hanya membawa satu emoji.
 
-use oktz_plugin_api::{Ctx, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, MediaSource, Reply, plugin};
 
 const THUM: &str = "https://image.thum.io/get";
 
@@ -95,7 +95,7 @@ fn adalah_gambar(b: &[u8]) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
     use std::sync::{Arc, Mutex};
 
     #[derive(Debug, Default)]
@@ -130,7 +130,7 @@ mod tests {
                     },
                     headers: vec![],
                 }),
-                None => Err(oktz_plugin_api::HttpError {
+                None => Err(akzz_plugin_api::HttpError {
                     message: "offline".into(),
                 }),
             }
@@ -181,7 +181,7 @@ mod tests {
 
     #[test]
     fn meta_dan_alias() {
-        let p = oktz_plugin_api::find("ssweb").unwrap();
+        let p = akzz_plugin_api::find("ssweb").unwrap();
         assert_eq!(p.meta.name, "ssweb");
         assert_eq!(p.meta.alias, ["screenshot", "ss", "webss"]);
         assert_eq!(p.meta.category, "tools");

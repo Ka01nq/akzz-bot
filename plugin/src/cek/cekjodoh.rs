@@ -1,5 +1,5 @@
 use crate::common::percent_101;
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 /// Tiga nilai yang dirender `cekjodoh` — dipisah dari `cek_reply` karena
 /// input-nya bukan mention: `cekjodoh` menolak kalau teks tidak punya 2 nama.

@@ -1,15 +1,15 @@
 //! Ubah gambar menjadi prompt AI.
 //!
-//! `Keterbatasan:` scraping sebenarnya ada di crate `oktz_scraper` (modul `img2prompt`),
+//! `Keterbatasan:` scraping sebenarnya ada di crate `akzz_scraper` (modul `img2prompt`),
 //! jadi plugin ini cuma panggil fungsi itu — tidak menyalin logika scraper ke sini. Unduh
 //! media: `m.download()`/`m.quoted.download()` → `ctx.download_media()` /
 //! `download_quoted_media()`. `Buffer.isBuffer` / validasi kosong → cek `bytes.len() > 0`.
 //! `result.status === 'eror' || !result.prompt` → teks gagal. `te(...)` →
 //! `crate::common::error_template(&ctx)`.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
-use oktz_scraper::img2prompt::imgtoprompt as img2prompt;
+use akzz_scraper::img2prompt::imgtoprompt as img2prompt;
 
 /// Balasan saat bukan gambar.
 pub(crate) const BUKAN_GAMBAR: &str =
@@ -69,7 +69,7 @@ pub fn imgtoprompt(ctx: Ctx) -> Reply {
     let is_image = ctx
         .media
         .as_ref()
-        .is_some_and(|m| m.kind == oktz_plugin_api::IncomingKind::Image)
+        .is_some_and(|m| m.kind == akzz_plugin_api::IncomingKind::Image)
         || ctx.quoted.as_ref().is_some_and(|q| q.kind.is_image());
 
     if !is_image {
@@ -115,7 +115,7 @@ fn gambar_bytes(ctx: &Ctx) -> Option<Vec<u8>> {
     if ctx
         .media
         .as_ref()
-        .is_some_and(|m| m.kind == oktz_plugin_api::IncomingKind::Image)
+        .is_some_and(|m| m.kind == akzz_plugin_api::IncomingKind::Image)
     {
         return ctx.download_media().ok();
     }
@@ -134,7 +134,7 @@ fn gambar_bytes(ctx: &Ctx) -> Option<Vec<u8>> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{
+    use akzz_plugin_api::{
         HttpBody, HttpError, HttpGet, HttpResponse, MediaError, MediaFetch, MediaOrigin,
     };
     use serde_json::Value;
@@ -181,9 +181,9 @@ mod tests {
         ) -> Result<HttpResponse, HttpError> {
             unreachable!("scraper kirim JSON")
         }
-        fn call(&self, _req: &oktz_plugin_api::HttpCall) -> Result<HttpResponse, HttpError> {
+        fn call(&self, _req: &akzz_plugin_api::HttpCall) -> Result<HttpResponse, HttpError> {
             if self.gagal {
-                return Err(oktz_plugin_api::HttpError {
+                return Err(akzz_plugin_api::HttpError {
                     message: "offline".into(),
                 });
             }
@@ -223,8 +223,8 @@ mod tests {
             http,
             media_fetch: Arc::new(MediaStub(unduh)),
             media: if is_trigger {
-                Some(oktz_plugin_api::IncomingMedia {
-                    kind: oktz_plugin_api::IncomingKind::Image,
+                Some(akzz_plugin_api::IncomingMedia {
+                    kind: akzz_plugin_api::IncomingKind::Image,
                     mimetype: Some("image/webp".into()),
                     file_name: None,
                     caption: String::new(),
@@ -235,12 +235,12 @@ mod tests {
             quoted: if is_trigger {
                 None
             } else {
-                Some(oktz_plugin_api::QuotedMessage {
+                Some(akzz_plugin_api::QuotedMessage {
                     id: "q1".into(),
                     sender: ME.into(),
                     chat: ME.into(),
                     text: String::new(),
-                    kind: oktz_plugin_api::QuotedKind::Image,
+                    kind: akzz_plugin_api::QuotedKind::Image,
                     mimetype: None,
                     file_name: None,
                     from_me: false,

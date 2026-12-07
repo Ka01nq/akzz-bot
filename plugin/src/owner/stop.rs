@@ -5,7 +5,7 @@
 //! tidak boleh mematikan host. Yang dipindah adalah gate owner dan teks balasan. Kalau
 //! shutdown dari command memang dibutuhkan, itu keputusan router/pipeline, bukan plugin.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 pub(crate) const NOT_OWNER: &str = "❌ *Owner Only!*";
 pub(crate) const STOPPING: &str =
@@ -39,7 +39,7 @@ pub fn stop(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::find;
+    use akzz_plugin_api::find;
 
     fn run(is_owner: bool) -> Reply {
         let ctx = Ctx {

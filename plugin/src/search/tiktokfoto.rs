@@ -3,7 +3,7 @@
 //
 //! Pemanggilan API lewat `ctx.http.get`. Hasil gambar dikirim sebagai
 //! `Reply::Sequence` agar terkirim berurutan, mirip `albumMessage` di JS.
-use oktz_plugin_api::{Ctx, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, MediaSource, Reply, plugin};
 use serde_json::Value;
 
 fn format_number(n: &str) -> String {

@@ -460,7 +460,7 @@ mod build_linked {
         }
 
         // See if pkg-config can do everything for us.
-        // vendored (oktz-rs): `.statik(false)` — `libsql-ffi` sudah compile
+        // vendored (akzz-bot): `.statik(false)` — `libsql-ffi` sudah compile
         // sqlite3.c sendiri; link statik pkg-config bikin duplicate symbol.
         // .print_system_libs(false) tetap; flag link dari pkg-config dilepas.
         if let Ok(mut lib) = pkg_config::Config::new()
@@ -481,11 +481,11 @@ mod build_linked {
             // output /usr/lib explicitly, but that can introduce other linking problems;
             // see https://github.com/rusqlite/rusqlite/issues/207.
             //
-            // vendored (oktz-rs): JANGAN emit link-lib. `libsql-ffi` (mirror
+            // vendored (akzz-bot): JANGAN emit link-lib. `libsql-ffi` (mirror
             // Turso) sudah compile sqlite3.c sendiri; dua copy = duplicate
             // symbol saat link. Diesel resolve simbolnya dari libsql-ffi.
             #[cfg(not(feature = "loadable_extension"))]
-            if std::env::var_os("OKTZ_SQLITE3_LINK").is_some_and(|v| v == "1") {
+            if std::env::var_os("AKZZ_SQLITE3_LINK").is_some_and(|v| v == "1") {
                 println!("cargo:rustc-link-lib={}={link_lib}", find_link_mode());
             }
             HeaderLocation::Wrapper

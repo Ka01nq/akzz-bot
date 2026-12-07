@@ -1,7 +1,7 @@
 //! Audio murottal Al-Quran dari islamipedia.id.
 //!
 //! `Keterbatasan:` versi awal memakai `cheerio` untuk parse `.surah-item` dan atribut
-//! `data-title`/`data-audio`. `oktz-plugins` tidak punya parser HTML, jadi markup —
+//! `data-title`/`data-audio`. `akzz-plugins` tidak punya parser HTML, jadi markup —
 //! `.surah-item`, `h5`, `p`, atribut — dipakai manual di bawah.
 //!
 //! `Keterbatasan:` `sock.sendMedia(..., { type: 'audio' })` menjadi
@@ -11,7 +11,7 @@
 //! `Keterbatasan:` `m.react` dua kali (`🔍` lalu `✅`/`❌`) — `Reply::with_reaction` hanya
 //! membawa satu emoji, jadi reaksi akhir saja yang terkirim.
 
-use oktz_plugin_api::{Ctx, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, MediaSource, Reply, plugin};
 
 /// Satu entri surah dari halaman murottal.
 #[derive(Clone, Debug)]
@@ -25,7 +25,7 @@ struct SurahItem {
 }
 
 /// Ambil HTML dan parse semua `.surah-item`.
-fn fetch_surah_list(http: &dyn oktz_plugin_api::HttpGet) -> Result<Vec<SurahItem>, String> {
+fn fetch_surah_list(http: &dyn akzz_plugin_api::HttpGet) -> Result<Vec<SurahItem>, String> {
     let res = http
         .get("https://islamipedia.id/murottal/")
         .map_err(|e| format!("Gagal mengambil halaman: {}", e.message))?;
@@ -172,7 +172,7 @@ pub fn murrotal(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
     use serde_json::Value;
     use std::sync::{Arc, Mutex};
 
@@ -211,7 +211,7 @@ mod tests {
                     },
                     headers: Vec::new(),
                 }),
-                None => Err(oktz_plugin_api::HttpError {
+                None => Err(akzz_plugin_api::HttpError {
                     message: "offline".into(),
                 }),
             }

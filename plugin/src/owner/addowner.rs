@@ -4,7 +4,7 @@
 //! implementasikan ulang dan tambahkan `pub mod addowner;` di `src/owner/mod.rs` secara
 //! manual (mod.rs milik plugin lain — dilarang menyentuh per brief).
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 #[plugin(
     name = "addowner",

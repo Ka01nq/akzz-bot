@@ -1,7 +1,7 @@
 //! Convert pesan yang di-reply jadi kode relayMessage.
 
-use oktz_plugin_api::registry::MediaSource;
-use oktz_plugin_api::{Ctx, QuotedKind, QuotedMessage, Reply, plugin};
+use akzz_plugin_api::registry::MediaSource;
+use akzz_plugin_api::{Ctx, QuotedKind, QuotedMessage, Reply, plugin};
 use serde_json::{Map, Value, json};
 
 fn tanpa_quote(ctx: &Ctx) -> String {
@@ -164,7 +164,7 @@ pub fn crm(ctx: Ctx) -> Reply {
 
     if is_snippet {
         return Reply::Tabel {
-            tabel: oktz_plugin_api::Tabel::baru("Convert relay message 🔥🔥.")
+            tabel: akzz_plugin_api::Tabel::baru("Convert relay message 🔥🔥.")
                 .header(Vec::<String>::new())
                 .baris(vec![kode]),
         };
@@ -186,7 +186,7 @@ pub fn crm(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{Ctx, Reply as R};
+    use akzz_plugin_api::{Ctx, Reply as R};
 
     const ME: &str = "628111@s.whatsapp.net";
 

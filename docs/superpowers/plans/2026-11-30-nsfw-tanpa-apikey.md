@@ -2,11 +2,11 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Tambah 14 command NSFW (10 gambar, 4 video) ke `oktz-plugins` tanpa API key: NekoBot + waifu.best untuk gambar, `yt-dlp` untuk unduhan, resolver `flashvars` untuk `r34vid`.
+**Goal:** Tambah 14 command NSFW (10 gambar, 4 video) ke `akzz-plugins` tanpa API key: NekoBot + waifu.best untuk gambar, `yt-dlp` untuk unduhan, resolver `flashvars` untuk `r34vid`.
 
 **Architecture:** Dua plugin entri bergrup di `online.rs` (NekoBot 7 command, waifu.best 3 command), satu plugin unduh di `ytdlp.rs` (pornhub/xnxx/eporner), satu plugin di `rule34.rs` (r34vid, kirim URL tanpa unduh). Filter kata terlarang bersama di `safety.rs`. Aset `yt-dlp-linux-x64` ditambah ke `release.yml` dan dipasang `launcher.js`.
 
-**Tech Stack:** Rust (crate `oktz-plugins`), `oktz-plugin-api` (`Ctx`, `Reply`, `MediaSource`, `HttpGet`), `std::process::Command`, `serde_json`, `rand` (sudah ada). Node.js launcher + `node:test`.
+**Tech Stack:** Rust (crate `akzz-plugins`), `akzz-plugin-api` (`Ctx`, `Reply`, `MediaSource`, `HttpGet`), `std::process::Command`, `serde_json`, `rand` (sudah ada). Node.js launcher + `node:test`.
 
 **Spec:** `docs/superpowers/specs/2026-11-30-nsfw-tanpa-apikey-design.md`
 
@@ -16,18 +16,18 @@
 - Tidak ada `loli`/`shota`/anak-anak: command, endpoint, tag, atau alias jenis itu dilarang. Filter kata best-effort di `safety.rs` dipakai pada metadata video.
 - `context.rs`: caption gambar `"huuuu cabulllll"`; error pakai `crate::common::error_template(&ctx)` + reaksi ❌; sukses reaksi ✅.
 - Cooldown/energi: gambar `cooldown = 5, energi = 2`; video `cooldown = 15, energi = 3`.
-- Tanpa dependency Rust baru. Tidak ada crate `regex` di `oktz-plugins`; pakai `str::find`/`split`/`strip_prefix`.
+- Tanpa dependency Rust baru. Tidak ada crate `regex` di `akzz-plugins`; pakai `str::find`/`split`/`strip_prefix`.
 - Unduhan video: maks `25M`, durasi < 1200 dtk, timeout 240 dtk, satu proses yt-dlp sekaligus (mutex global), file temp unik lalu dihapus.
 - Argumen `Command` selalu array + `--` sebelum URL; tidak pernah lewat shell.
 - `bin/yt-dlp` opsional. Kalau biner tidak ada, hanya plugin video yang gagal; gambar dan `r34vid` tetap jalan.
 - Verifikasi lokal wajib: `cargo fmt`, `cargo clippy --release --all-targets`, `cargo check`, test unit. Build penuh/release hanya di GitHub Actions.
-- Commit identity `OktzO <oktznih@outlook.com>`; hook `core.hooksPath .githooks` aktif.
+- Commit identity `ka01nq <ka01nq@users.noreply.github.com>`; hook `core.hooksPath .githooks` aktif.
 
 ## Review Focus
 
 - Input kosong / argumen salah (`.pornhub` tanpa argumen, URL tanpa skema) → balas pesan usage, jangan unduh apa pun.
 - Injeksi argumen/shell (`.xnxx https://evil;rm -rf`, URL `https://pornhub.com@evil.com/x`) → host di luar allowlist ditolak, tidak ada shell.
-- Biner yt-dlp menggantung / OTKZ_YTDLP_PATH menunjuk skrip lambat → `kill` setelah timeout, berkas temp dihapus.
+- Biner yt-dlp menggantung / AKZZ_YTDLP_PATH menunjuk skrip lambat → `kill` setelah timeout, berkas temp dihapus.
 - Kegagalan di tengah (yt-dlp non-zero, JSON metadata rusak, body HTML tanpa `video_url`) → balas error, tidak ada file sisa di disk.
 - Dua request video bersamaan → file temp berbeda nama, unduhan dijalankan satu per satu.
 - Halaman `r34vid` menyisipkan URL luar di `video_url` → validasi prefix `https://rule34video.com/get_file/` menolaknya.
@@ -84,7 +84,7 @@ mod tests {
 
 - [ ] **Step 2: Jalankan, pastikan gagal**
 
-Run: `cargo test -p oktz-plugins --lib safety`
+Run: `cargo test -p akzz-plugins --lib safety`
 Expected: gagal compile (`terlarang`/`host_diizinkan` belum ada).
 
 - [ ] **Step 3: Implementasi**
@@ -97,7 +97,7 @@ Expected: gagal compile (`terlarang`/`host_diizinkan` belum ada).
 
 - [ ] **Step 4: Jalankan, pastikan lulus**
 
-Run: `cargo test -p oktz-plugins --lib safety`
+Run: `cargo test -p akzz-plugins --lib safety`
 Expected: PASS.
 
 - [ ] **Step 5: Commit**
@@ -148,7 +148,7 @@ fn neko_command_memilih_tipe_yang_benar() {
                             ("neko", "hneko"), ("gifs", "pgif"), ("hentai", "hentai"),
                             ("pussy", "pussy")] {
         let http = Arc::new(Stub::new(200, r#"{"success":true,"message":"https://cdn.nekobot.xyz/a.jpg"}"#));
-        let r = (oktz_plugin_api::find(command).unwrap().handler)(ctx(http.clone(), command));
+        let r = (akzz_plugin_api::find(command).unwrap().handler)(ctx(http.clone(), command));
         assert_eq!(media_url(&r), "https://cdn.nekobot.xyz/a.jpg");
         assert_eq!(http.seen.lock().unwrap()[0],
                    format!("https://nekobot.xyz/api/image?type={tipe}"));
@@ -158,14 +158,14 @@ fn neko_command_memilih_tipe_yang_benar() {
 #[test]
 fn gif_dikenali_dari_ekstensi() {
     let http = Arc::new(Stub::new(200, r#"{"success":true,"message":"https://cdn.nekobot.xyz/a.gif"}"#));
-    let r = (oktz_plugin_api::find("pussy").unwrap().handler)(ctx(http, "pussy"));
+    let r = (akzz_plugin_api::find("pussy").unwrap().handler)(ctx(http, "pussy"));
     assert!(matches!(r.without_mutations().tanpa_reaksi(), Reply::Video { gif_playback: true, .. }));
 }
 
 #[test]
 fn neko_gagal_balas_error_template() {
     let http = Arc::new(Stub::new(500, "{}"));
-    let r = (oktz_plugin_api::find("ass").unwrap().handler)(ctx(http, "ass"));
+    let r = (akzz_plugin_api::find("ass").unwrap().handler)(ctx(http, "ass"));
     assert!(!r.without_mutations().text_body().unwrap_or_default().is_empty());
 }
 
@@ -178,7 +178,7 @@ fn waifu_pilih_anggota_acak_dari_items() {
     let mut terlihat = std::collections::BTreeSet::new();
     for _ in 0..40 {
         let http = Arc::new(Stub::new(200, body));
-        let r = (oktz_plugin_api::find("ero").unwrap().handler)(ctx(http, "ero"));
+        let r = (akzz_plugin_api::find("ero").unwrap().handler)(ctx(http, "ero"));
         terlihat.insert(media_url(&r));
     }
     assert!(terlihat.iter().all(|u| u != "https://cdn.waifu.best/3.jpeg"), "item non-NSFW harus dibuang");
@@ -189,14 +189,14 @@ fn waifu_pilih_anggota_acak_dari_items() {
 fn waifu_animated_dikirim_sebagai_gif() {
     let body = r#"{"items":[{"url":"https://cdn.waifu.best/2.png","isNsfw":true,"isAnimated":true}]}"#;
     let http = Arc::new(Stub::new(200, body));
-    let r = (oktz_plugin_api::find("blowjob").unwrap().handler)(ctx(http, "blowjob"));
+    let r = (akzz_plugin_api::find("blowjob").unwrap().handler)(ctx(http, "blowjob"));
     assert!(matches!(r.without_mutations().tanpa_reaksi(), Reply::Video { gif_playback: true, .. }));
 }
 
 #[test]
 fn semua_command_gambar_premium_dan_aktif() {
     for c in ["ass","hentai","pussy","tentacles","thighs","neko","gifs","ero","milf","blowjob"] {
-        let p = oktz_plugin_api::find(c).unwrap();
+        let p = akzz_plugin_api::find(c).unwrap();
         assert!(p.meta.is_premium, "{c} harus premium");
         assert!(p.meta.is_enabled, "{c} harus aktif");
     }
@@ -205,7 +205,7 @@ fn semua_command_gambar_premium_dan_aktif() {
 
 - [ ] **Step 2: Jalankan, pastikan gagal**
 
-Run: `cargo test -p oktz-plugins --lib online`
+Run: `cargo test -p akzz-plugins --lib online`
 Expected: gagal (modul/plugin belum ada).
 
 - [ ] **Step 3: Implementasi**
@@ -220,7 +220,7 @@ Expected: gagal (modul/plugin belum ada).
 
 - [ ] **Step 4: Jalankan, pastikan lulus**
 
-Run: `cargo test -p oktz-plugins --lib online`
+Run: `cargo test -p akzz-plugins --lib online`
 Expected: PASS.
 
 - [ ] **Step 5: Commit**
@@ -294,7 +294,7 @@ fn url_halaman_dan_video_divalidasi() {
 fn tag_terlarang_ditolak_sebelum_kirim() {
     let html = HTML.replace("ahegao", "loli");
     let http = Arc::new(Stub::teks(200, html));
-    let r = (oktz_plugin_api::find("r34vid").unwrap().handler)(ctx(http, "https://rule34video.com/video/3065157/x/"));
+    let r = (akzz_plugin_api::find("r34vid").unwrap().handler)(ctx(http, "https://rule34video.com/video/3065157/x/"));
     assert!(r.without_mutations().media_source().is_none(), "tidak boleh kirim media");
     assert!(!r.without_mutations().text_body().unwrap_or_default().is_empty());
 }
@@ -302,7 +302,7 @@ fn tag_terlarang_ditolak_sebelum_kirim() {
 #[test]
 fn sukses_kirim_media_url_tanpa_unduh() {
     let http = Arc::new(Stub::teks(200, HTML));
-    let r = (oktz_plugin_api::find("r34vid").unwrap().handler)(ctx(http, "https://rule34video.com/video/3065157/shot-it/"));
+    let r = (akzz_plugin_api::find("r34vid").unwrap().handler)(ctx(http, "https://rule34video.com/video/3065157/shot-it/"));
     let mut cur = r.without_mutations();
     while let Reply::Reaction { reply, .. } = cur { cur = reply; }
     match cur.media_source().unwrap() {
@@ -317,7 +317,7 @@ fn sukses_kirim_media_url_tanpa_unduh() {
 
 - [ ] **Step 2: Jalankan, pastikan gagal**
 
-Run: `cargo test -p oktz-plugins --lib rule34`
+Run: `cargo test -p akzz-plugins --lib rule34`
 Expected: gagal compile.
 
 - [ ] **Step 3: Implementasi**
@@ -331,7 +331,7 @@ Expected: gagal compile.
 
 - [ ] **Step 4: Jalankan, pastikan lulus**
 
-Run: `cargo test -p oktz-plugins --lib rule34`
+Run: `cargo test -p akzz-plugins --lib rule34`
 Expected: PASS.
 
 - [ ] **Step 5: Commit**
@@ -355,7 +355,7 @@ git commit -m "feat(nsfw): r34vid lewat resolver flashvars tanpa yt-dlp"
   - `pub(crate) fn argumen_metadata(url: &str) -> Vec<String>`
   - `pub(crate) fn argumen_unduh(url: &str, tujuan: &Path) -> Vec<String>`
   - `pub(crate) fn argumen_cari(url: &str) -> Vec<String>`
-  - `pub(crate) fn jalankan(biner: &Path, arg: &[String], batas: Duration) -> Result<String, String>` → stdout (stderr digabung ke pesan `Err`); temp internal berprefix `oktz-yt-run-`
+  - `pub(crate) fn jalankan(biner: &Path, arg: &[String], batas: Duration) -> Result<String, String>` → stdout (stderr digabung ke pesan `Err`); temp internal berprefix `akzz-yt-run-`
   - `pub(crate) fn cek_metadata(json: &str) -> Result<(), String>`
   - `pub(crate) fn persen(teks: &str) -> String`
   - `pub(crate) fn url_cari_pornhub(q: &str) -> String`
@@ -369,14 +369,14 @@ mod tests {
     use super::*;
 
     // Mutasi env global; test env harus mengunci ini (pola
-    // `lib/oktz-plugin-api/ffmpeg.rs`).
+    // `lib/akzz-plugin-api/ffmpeg.rs`).
     static ENV_KUNCI: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
     #[test]
     fn argumen_unduh_memuat_batas_dan_pemisah() {
-        let a = argumen_unduh("https://www.xnxx.com/video-1/", Path::new("/tmp/oktz-x.mp4"));
+        let a = argumen_unduh("https://www.xnxx.com/video-1/", Path::new("/tmp/akzz-x.mp4"));
         assert!(a.contains(&"25M".to_string()));
-        assert!(a.contains(&"/tmp/oktz-x.mp4".to_string()));
+        assert!(a.contains(&"/tmp/akzz-x.mp4".to_string()));
         assert_eq!(a[a.len() - 2], "--", "URL harus setelah --");
         assert_eq!(a[a.len() - 1], "https://www.xnxx.com/video-1/");
     }
@@ -419,7 +419,7 @@ mod tests {
         assert!(mulai.elapsed() < std::time::Duration::from_secs(5));
         let sisa = std::fs::read_dir(std::env::temp_dir()).unwrap()
             .filter_map(|d| d.ok())
-            .filter(|d| d.file_name().to_string_lossy().starts_with("oktz-yt-run-"))
+            .filter(|d| d.file_name().to_string_lossy().starts_with("akzz-yt-run-"))
             .count();
         assert_eq!(sisa, 0, "berkas temp harus dihapus");
     }
@@ -427,13 +427,13 @@ mod tests {
     #[test]
     fn jalur_ytdlp_hormati_env() {
         let _kunci = ENV_KUNCI.lock().unwrap_or_else(|e| e.into_inner());
-        let dir = std::env::temp_dir().join(format!("oktz-yt-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("akzz-yt-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let b = dir.join("yt-dlp");
         std::fs::write(&b, b"x").unwrap();
-        unsafe { std::env::set_var("OTKZ_YTDLP_PATH", &b) };
+        unsafe { std::env::set_var("AKZZ_YTDLP_PATH", &b) };
         assert_eq!(jalur_ytdlp().as_deref(), Some(b.as_path()));
-        unsafe { std::env::remove_var("OTKZ_YTDLP_PATH") };
+        unsafe { std::env::remove_var("AKZZ_YTDLP_PATH") };
         let _ = std::fs::remove_dir_all(dir);
     }
 }
@@ -441,12 +441,12 @@ mod tests {
 
 - [ ] **Step 2: Jalankan, pastikan gagal**
 
-Run: `cargo test -p oktz-plugins --lib ytdlp`
+Run: `cargo test -p akzz-plugins --lib ytdlp`
 Expected: gagal compile.
 
 - [ ] **Step 3: Implementasi**
 
-- `jalur_ytdlp`: env `OTKZ_YTDLP_PATH`/`YTDLP_PATH` (berkas ada) → `bin/yt-dlp` (relatif cwd, `is_file`) → PATH.
+- `jalur_ytdlp`: env `AKZZ_YTDLP_PATH`/`YTDLP_PATH` (berkas ada) → `bin/yt-dlp` (relatif cwd, `is_file`) → PATH.
 - `argumen_metadata`: `["-j","--ignore-config","--no-playlist","--no-warnings","--socket-timeout","20","--retries","1","--",url]`.
 - `argumen_unduh`: `["-f","best[height<=360][ext=mp4]/best[height<=360]/worst","--max-filesize","25M","--no-part","--no-mtime","--no-cache-dir","--no-progress","--socket-timeout","20","--retries","1","--ignore-config","--no-playlist","--no-warnings","-o",tujuan,"--",url]`.
 - `argumen_cari`: `["--flat-playlist","-j","--playlist-end","5","--ignore-config","--no-warnings","--socket-timeout","20","--retries","1","--",url]`.
@@ -454,12 +454,12 @@ Expected: gagal compile.
 - `cek_metadata`: `serde_json::from_str::<Value>`; `title` non-kosong; `duration` (kalau ada) `<= 1200`; gabung `title`+`description`+`uploader`+`tags[]`+`categories[]` (join spasi) → `safety::terlarang` harus `None`.
 - `persen`: byte di luar `A-Za-z0-9-._~` → `%XX` huruf besar; UTF-8 per byte.
 - `url_cari_pornhub`: `format!("https://www.pornhub.com/video/search?search={}", persen(q))`.
-- `unduh`: mutex global `static SEM: OnceLock<Mutex<()>>` (lock, `unwrap_or_else(|e| e.into_inner())`, tahan sampai selesai); resolusi biner; metadata dulu (`jalankan`, 45 dtk) → `cek_metadata`; tujuan `temp/oktz-nsfw-<pid>-<nanos>.mp4` (nanos dari `SystemTime`); `jalankan` (240 dtk); cek `status` sukses; `std::fs::metadata(tujuan)`: ada, `> 0`, `<= 25<<20`, else `Err`; baca bytes; hapus file di semua cabang; ambil judul dari metadata untuk caption opsional.
+- `unduh`: mutex global `static SEM: OnceLock<Mutex<()>>` (lock, `unwrap_or_else(|e| e.into_inner())`, tahan sampai selesai); resolusi biner; metadata dulu (`jalankan`, 45 dtk) → `cek_metadata`; tujuan `temp/akzz-nsfw-<pid>-<nanos>.mp4` (nanos dari `SystemTime`); `jalankan` (240 dtk); cek `status` sukses; `std::fs::metadata(tujuan)`: ada, `> 0`, `<= 25<<20`, else `Err`; baca bytes; hapus file di semua cabang; ambil judul dari metadata untuk caption opsional.
 - Belum ada handler di task ini.
 
 - [ ] **Step 4: Jalankan, pastikan lulus**
 
-Run: `cargo test -p oktz-plugins --lib ytdlp`
+Run: `cargo test -p akzz-plugins --lib ytdlp`
 Expected: PASS.
 
 - [ ] **Step 5: Commit**
@@ -501,7 +501,7 @@ fn domain_ditolak_sebelum_jalankan() {
     for (c, u) in [("xnxx", "https://evil.com/video-1/x/"), ("eporner", "https://evil.com/video-a/x/"),
                    ("pornhub", "https://evil.com/view_video.php?viewkey=1")] {
         let http = Arc::new(Stub::teks(200, ""));
-        let r = (oktz_plugin_api::find(c).unwrap().handler)(ctx_args(http, c, u));
+        let r = (akzz_plugin_api::find(c).unwrap().handler)(ctx_args(http, c, u));
         assert!(r.without_mutations().media_source().is_none());
         assert!(!r.without_mutations().text_body().unwrap_or_default().is_empty());
     }
@@ -510,7 +510,7 @@ fn domain_ditolak_sebelum_jalankan() {
 #[test]
 fn tanpa_argumen_balas_usage() {
     let http = Arc::new(Stub::teks(200, ""));
-    let r = (oktz_plugin_api::find("pornhub").unwrap().handler)(ctx_args(http, "pornhub", ""));
+    let r = (akzz_plugin_api::find("pornhub").unwrap().handler)(ctx_args(http, "pornhub", ""));
     assert!(r.without_mutations().media_source().is_none());
     assert!(r.without_mutations().text_body().unwrap_or_default().contains("pornhub"));
 }
@@ -518,7 +518,7 @@ fn tanpa_argumen_balas_usage() {
 #[test]
 fn semua_command_video_premium_dan_aktif() {
     for c in ["pornhub", "xnxx", "eporner"] {
-        let p = oktz_plugin_api::find(c).unwrap();
+        let p = akzz_plugin_api::find(c).unwrap();
         assert!(p.meta.is_premium && p.meta.is_enabled, "{c}");
     }
 }
@@ -538,7 +538,7 @@ fn ctx_args(http: Arc<dyn HttpGet>, command: &str, arg: &str) -> Ctx {
 
 - [ ] **Step 2: Jalankan, pastikan gagal**
 
-Run: `cargo test -p oktz-plugins --lib ytdlp`
+Run: `cargo test -p akzz-plugins --lib ytdlp`
 Expected: gagal (handler/plugin belum ada).
 
 - [ ] **Step 3: Implementasi**
@@ -559,7 +559,7 @@ Expected: gagal (handler/plugin belum ada).
 mod tests {
     #[test]
     fn semua_plugin_nsfw_premium() {
-        for p in oktz_plugin_api::all_plugins() {
+        for p in akzz_plugin_api::all_plugins() {
             if p.meta.category != "nsfw" || p.meta.name == "paptt" {
                 continue;
             }
@@ -571,7 +571,7 @@ mod tests {
 
 - [ ] **Step 4: Jalankan, pastikan lulus**
 
-Run: `cargo test -p oktz-plugins --lib nsfw`
+Run: `cargo test -p akzz-plugins --lib nsfw`
 Expected: PASS.
 
 - [ ] **Step 5: Commit**
@@ -600,7 +600,7 @@ git commit -m "feat(nsfw): command pornhub, xnxx, eporner"
 
 ```js
 test("pasangYtDlp unduh aset mentah, verifikasi sha256, tulis +x", async () => {
-  const dir = mkdtempSync(path.join(os.tmpdir(), "oktz-ytdlp-"));
+  const dir = mkdtempSync(path.join(os.tmpdir(), "akzz-ytdlp-"));
   try {
     const isi = Buffer.from("#!/bin/sh\necho 2026.11.23\n");
     const hex = createHash("sha256").update(isi).digest("hex");
@@ -612,7 +612,7 @@ test("pasangYtDlp unduh aset mentah, verifikasi sha256, tulis +x", async () => {
     assert.notEqual(statSync(path.join(dir, "yt-dlp")).mode & 0o111, 0, "harus +x");
     assert.equal(
       f.panggil[0],
-      "https://github.com/OktzO/oktz-rs/releases/download/v9.9.9/yt-dlp-linux-x64"
+      "https://github.com/ka01nq/akzz-bot/releases/download/v9.9.9/yt-dlp-linux-x64"
     );
     assert.match(f.panggil[1], /yt-dlp-linux-x64\.sha256$/);
   } finally {
@@ -621,7 +621,7 @@ test("pasangYtDlp unduh aset mentah, verifikasi sha256, tulis +x", async () => {
 });
 
 test("pasangYtDlp lewati biner yang sudah ada dan lebih dari 1 MB", async () => {
-  const dir = mkdtempSync(path.join(os.tmpdir(), "oktz-ytdlp-"));
+  const dir = mkdtempSync(path.join(os.tmpdir(), "akzz-ytdlp-"));
   try {
     writeFileSync(path.join(dir, "yt-dlp"), Buffer.alloc(2 << 20));
     const f = fetchPalsu({ data: Buffer.from("x") });
@@ -678,8 +678,8 @@ Kalau `grep` gagal karena format `SHA2-256SUMS` berubah, ganti verifikasi dengan
 
 - [ ] **Step 6: Dokumentasi**
 
-- `native/README.md`: bagian yt-dlp — aset `yt-dlp-linux-x64` (tag `2026.11.23`), dipasang launcher ke `bin/`, butuh `ffmpeg`, override `OTKZ_YTDLP_PATH`, lisensi Unlicense + tautan `THIRD_PARTY_LICENSES.txt` yt-dlp.
-- `.env.example`: `OTKZ_YTDLP_PATH=` dengan komentar override opsional.
+- `native/README.md`: bagian yt-dlp — aset `yt-dlp-linux-x64` (tag `2026.11.23`), dipasang launcher ke `bin/`, butuh `ffmpeg`, override `AKZZ_YTDLP_PATH`, lisensi Unlicense + tautan `THIRD_PARTY_LICENSES.txt` yt-dlp.
+- `.env.example`: `AKZZ_YTDLP_PATH=` dengan komentar override opsional.
 
 - [ ] **Step 7: Commit**
 
@@ -701,7 +701,7 @@ Expected: tidak ada diff fmt, tanpa warning clippy, `cargo check` sukses.
 
 - [ ] **Step 2: Test unit plugin nsfw + launcher**
 
-Run: `cargo test -p oktz-plugins --lib nsfw && node --test launcher.test.js`
+Run: `cargo test -p akzz-plugins --lib nsfw && node --test launcher.test.js`
 Expected: PASS semua.
 
 - [ ] **Step 3: Push**
@@ -728,6 +728,6 @@ Rilis `v0.2.135` memuat semua aset, jadi launcher memakai aset dari tag ini (`t 
 
 - [ ] **Step 5: Verifikasi rilis**
 
-Di halaman Release tag itu, pastikan aset ada: `oktz-linux-x64`, `oktz-linux-x64-static`, `ffmpeg-linux-x64-static.gz` + `.sha256`, `yt-dlp-linux-x64` + `.sha256`. Kalau workflow gagal, baca log, perbaiki, tag ulang.
+Di halaman Release tag itu, pastikan aset ada: `akzz-bot-linux-x64`, `akzz-bot-linux-x64-static`, `ffmpeg-linux-x64-static.gz` + `.sha256`, `yt-dlp-linux-x64` + `.sha256`. Kalau workflow gagal, baca log, perbaiki, tag ulang.
 
 - [ ] **Step 6: Lapor user** — command yang aktif, cara pakai `.pornhub <query|url>`, dan bahwa semua plugin premium.

@@ -1,6 +1,6 @@
 //! Ranking clan berdasarkan skor
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 use serde_json::Value;
 
 use crate::clan::clancreate::{clans, emblem, field_num, field_str, members};
@@ -146,7 +146,7 @@ mod tests {
             settings: serde_json::json!({ crate::clan::clancreate::CLANS_KEY: clans }),
             ..Default::default()
         };
-        (oktz_plugin_api::find("clanleaderboard").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("clanleaderboard").unwrap().handler)(ctx)
     }
 
     fn clan(name: &str, wins: i64, losses: i64, exp: i64, level: i64, count: usize) -> Value {
@@ -168,7 +168,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("clanleaderboard").unwrap();
+        let p = akzz_plugin_api::find("clanleaderboard").unwrap();
         assert_eq!(p.meta.name, "clanleaderboard");
         assert_eq!(p.meta.alias, ["clanlb", "topclan", "guildrank"]);
         assert_eq!(p.meta.category, "clan");
@@ -184,7 +184,7 @@ mod tests {
     fn every_alias_resolves_to_this_plugin() {
         for a in ["clanlb", "topclan", "guildrank"] {
             assert_eq!(
-                oktz_plugin_api::find(a).unwrap().meta.name,
+                akzz_plugin_api::find(a).unwrap().meta.name,
                 "clanleaderboard"
             );
         }

@@ -1,6 +1,6 @@
 //! Mengubah sticker animasi menjadi video MP4.
 
-use oktz_plugin_api::{Ctx, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, MediaSource, Reply, plugin};
 
 const TMP_IN: &str = "tmp/tovideo_in.webp";
 const TMP_OUT: &str = "tmp/tovideo_out.mp4";
@@ -31,9 +31,9 @@ pub fn tovideo(ctx: Ctx) -> Reply {
     let quoted_is_sticker = ctx.quoted().is_some_and(|q| q.kind.is_sticker());
 
     let origin = if self_is_sticker {
-        oktz_plugin_api::MediaOrigin::Trigger
+        akzz_plugin_api::MediaOrigin::Trigger
     } else if quoted_is_sticker {
-        oktz_plugin_api::MediaOrigin::Quoted
+        akzz_plugin_api::MediaOrigin::Quoted
     } else {
         return Reply::text(
             "❌ *ɢᴀɢᴀʟ*\n\n\
@@ -45,9 +45,9 @@ pub fn tovideo(ctx: Ctx) -> Reply {
     };
 
     let Ok(buffer) = (match origin {
-        oktz_plugin_api::MediaOrigin::Trigger => ctx.download_media(),
-        oktz_plugin_api::MediaOrigin::Quoted => ctx.download_quoted_media(),
-        oktz_plugin_api::MediaOrigin::Indexed(_) => Err(oktz_plugin_api::MediaError {
+        akzz_plugin_api::MediaOrigin::Trigger => ctx.download_media(),
+        akzz_plugin_api::MediaOrigin::Quoted => ctx.download_quoted_media(),
+        akzz_plugin_api::MediaOrigin::Indexed(_) => Err(akzz_plugin_api::MediaError {
             message: "tidak ada media di pesan yang di-reply".to_string(),
         }),
     }) else {
@@ -59,7 +59,7 @@ pub fn tovideo(ctx: Ctx) -> Reply {
     }
 
     if !is_animated_webp(&buffer) {
-        match oktz_plugin_api::gambar::sharp(&buffer).and_then(|g| g.ke_png()) {
+        match akzz_plugin_api::gambar::sharp(&buffer).and_then(|g| g.ke_png()) {
             Ok(png) => {
                 return Reply::image(
                     MediaSource::bytes(png),
@@ -77,7 +77,7 @@ pub fn tovideo(ctx: Ctx) -> Reply {
         return Reply::text(format!("❌ *ɢᴀɢᴀʟ*\n\n> {e}"));
     }
 
-    let hasil = oktz_plugin_api::ffmpeg::jalankan_ke_berkas(&[
+    let hasil = akzz_plugin_api::ffmpeg::jalankan_ke_berkas(&[
         "-y",
         "-i",
         TMP_IN,
@@ -115,14 +115,14 @@ pub fn tovideo(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{QuotedMessage, berkas::BerkasPalsu};
+    use akzz_plugin_api::{QuotedMessage, berkas::BerkasPalsu};
     use std::sync::Arc;
 
     const ME: &str = "628111@s.whatsapp.net";
 
     fn run(
         berkas: BerkasPalsu,
-        media: Option<oktz_plugin_api::IncomingMedia>,
+        media: Option<akzz_plugin_api::IncomingMedia>,
         quoted: Option<QuotedMessage>,
     ) -> Reply {
         let ctx = Ctx {
@@ -153,8 +153,8 @@ mod tests {
         let berkas = BerkasPalsu::baru();
         let r = run(
             berkas,
-            Some(oktz_plugin_api::IncomingMedia {
-                kind: oktz_plugin_api::IncomingKind::Sticker,
+            Some(akzz_plugin_api::IncomingMedia {
+                kind: akzz_plugin_api::IncomingKind::Sticker,
                 mimetype: Some("image/webp".into()),
                 file_name: None,
                 caption: String::new(),
@@ -197,8 +197,8 @@ mod tests {
         let berkas = BerkasPalsu::baru();
         let r = run(
             berkas,
-            Some(oktz_plugin_api::IncomingMedia {
-                kind: oktz_plugin_api::IncomingKind::Sticker,
+            Some(akzz_plugin_api::IncomingMedia {
+                kind: akzz_plugin_api::IncomingKind::Sticker,
                 mimetype: None,
                 file_name: None,
                 caption: String::new(),
@@ -217,8 +217,8 @@ mod tests {
         // `NoMediaFetch` default bikin `download_media()` gagal.
         let r = run(
             BerkasPalsu::baru(),
-            Some(oktz_plugin_api::IncomingMedia {
-                kind: oktz_plugin_api::IncomingKind::Sticker,
+            Some(akzz_plugin_api::IncomingMedia {
+                kind: akzz_plugin_api::IncomingKind::Sticker,
                 mimetype: None,
                 file_name: None,
                 caption: String::new(),

@@ -1,6 +1,6 @@
 //! Sakelar pesan perpisahan per grup.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 
 const OWNER_ONLY: &str = "❌ Hanya owner yang bisa menggunakan fitur ini!";
 
@@ -121,7 +121,7 @@ pub fn goodbye(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::find;
+    use akzz_plugin_api::find;
     use serde_json::Value;
 
     const CHAT: &str = "120363@g.us";

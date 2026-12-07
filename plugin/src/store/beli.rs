@@ -6,7 +6,7 @@
 //! `sock.sendMessage(ownerJid...)`. Reply hanya boleh satu, jadi blok instruksi pembayaran
 //! digabung ke balasan pesanan — nomor transaksi, yang justru bagian penting, tetap utuh.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 
 /// `String(n).padStart(3, '0')`.
 ///
@@ -232,8 +232,8 @@ mod tests {
 
     /// `beli` juga alias di versi awal, jadi `find("beli")`
     /// mengembalikan shop lebih dulu. Lookup by name, bukan by key.
-    fn plugin() -> &'static oktz_plugin_api::PluginEntry {
-        oktz_plugin_api::all_plugins()
+    fn plugin() -> &'static akzz_plugin_api::PluginEntry {
+        akzz_plugin_api::all_plugins()
             .iter()
             .copied()
             .find(|p| p.meta.name == "beli")
@@ -300,7 +300,7 @@ mod tests {
     fn all_three_aliases_resolve_back_to_this_plugin() {
         for a in ["order", "pesan", "buy"] {
             assert_eq!(
-                oktz_plugin_api::find(a).map(|p| p.meta.name.as_str()),
+                akzz_plugin_api::find(a).map(|p| p.meta.name.as_str()),
                 Some("beli")
             );
         }

@@ -1,7 +1,7 @@
 //! Atur variant tampilan allmenu.
 
-use oktz_plugin_api::registry::{CardHeader, CardList, CardRow, CardSection, InteractiveButton};
-use oktz_plugin_api::{Ctx, MediaSource, Mutation, Reply, plugin};
+use akzz_plugin_api::registry::{CardHeader, CardList, CardRow, CardSection, InteractiveButton};
+use akzz_plugin_api::{Ctx, MediaSource, Mutation, Reply, plugin};
 
 /// Satu variant allmenu.
 pub(crate) struct Variant {
@@ -188,7 +188,7 @@ mod tests {
 
     #[test]
     fn meta_dan_alias_sama_dengan_js() {
-        let p = oktz_plugin_api::find("setallmenu").unwrap();
+        let p = akzz_plugin_api::find("setallmenu").unwrap();
         assert_eq!(p.meta.name, "setallmenu");
         assert_eq!(p.meta.alias, ["allmenuvariant", "allmenustyle"]);
         assert_eq!(p.meta.category, "owner");

@@ -7,7 +7,7 @@
 //! timer, ruang yang sudah lewat `TIMEOUT` diabaikan saat handler dipanggil berikutnya —
 //! efek yang sama, tanpa pengusir yang berjalan sendiri.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 use serde_json::Value;
 
 /// `TIMEOUT` — 90 detik.
@@ -140,7 +140,7 @@ pub fn suitpvp(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::QuotedMessage;
+    use akzz_plugin_api::QuotedMessage;
 
     const CHAT: &str = "120363@g.us";
     const SENDER: &str = "628111@s.whatsapp.net";
@@ -160,7 +160,7 @@ mod tests {
     }
 
     fn run(ctx: Ctx) -> Reply {
-        (oktz_plugin_api::find("suitpvp").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("suitpvp").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -182,7 +182,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("suitpvp").unwrap();
+        let p = akzz_plugin_api::find("suitpvp").unwrap();
         assert_eq!(p.meta.name, "suitpvp");
         assert_eq!(p.meta.alias, ["suit", "rps", "janken"]);
         assert_eq!(p.meta.category, "game");
@@ -201,7 +201,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["suit", "rps", "janken"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "suitpvp");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "suitpvp");
         }
     }
 
@@ -307,7 +307,7 @@ mod tests {
             sender: OTHER.into(),
             chat: CHAT.into(),
             text: String::new(),
-            kind: oktz_plugin_api::QuotedKind::Text,
+            kind: akzz_plugin_api::QuotedKind::Text,
             mimetype: None,
             file_name: None,
             from_me: false,

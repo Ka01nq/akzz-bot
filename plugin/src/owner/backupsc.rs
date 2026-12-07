@@ -1,6 +1,6 @@
 //! Backup script bot dalam bentuk zip.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 /// Pesan proses.
 pub(crate) const MEMPROSES: &str =
@@ -68,7 +68,7 @@ mod tests {
 
     #[test]
     fn meta_dan_alias_sama_dengan_js() {
-        let p = oktz_plugin_api::find("backupsc").unwrap();
+        let p = akzz_plugin_api::find("backupsc").unwrap();
         assert_eq!(p.meta.name, "backupsc");
         assert_eq!(p.meta.alias, ["backup", "backupscript", "backupsource"]);
         assert_eq!(p.meta.category, "owner");

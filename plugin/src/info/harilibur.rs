@@ -4,7 +4,7 @@
 //! atau `☢`; `Reply::Reaction` hanya bisa membawa satu emoji, jadi hanya reaksi terakhir
 //! yang ikut.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 use serde_json::Value;
 
 use crate::common::js_falsy;
@@ -113,7 +113,7 @@ mod tests {
             chat: "628111@s.whatsapp.net".into(),
             ..Default::default()
         };
-        (oktz_plugin_api::find("harilibur").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("harilibur").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -129,7 +129,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("harilibur").unwrap();
+        let p = akzz_plugin_api::find("harilibur").unwrap();
         assert_eq!(p.meta.name, "harilibur");
         assert_eq!(p.meta.alias, ["libur", "harinasional"]);
         assert_eq!(p.meta.category, "info");
@@ -147,7 +147,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_here() {
         for a in ["libur", "harinasional"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "harilibur");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "harilibur");
         }
     }
 

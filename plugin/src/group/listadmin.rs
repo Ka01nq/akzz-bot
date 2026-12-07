@@ -1,7 +1,7 @@
 //! Roster admin/superadmin.
 
-use oktz_plugin_api::registry::Participant;
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::registry::Participant;
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 use crate::common::tampil_peserta;
 
@@ -75,7 +75,7 @@ pub fn listadmin(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::registry::GroupRoster;
+    use akzz_plugin_api::registry::GroupRoster;
 
     fn p(jid: &str, admin: bool, owner: bool) -> Participant {
         Participant {
@@ -99,7 +99,7 @@ mod tests {
             },
             ..Default::default()
         };
-        (oktz_plugin_api::find("listadmin").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("listadmin").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -117,7 +117,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("listadmin").unwrap();
+        let p = akzz_plugin_api::find("listadmin").unwrap();
         assert_eq!(p.meta.name, "listadmin");
         assert_eq!(p.meta.alias, ["admins", "adminlist"]);
         assert_eq!(p.meta.category, "group");
@@ -136,7 +136,7 @@ mod tests {
     #[test]
     fn aliases_resolve_to_listadmin() {
         for a in ["admins", "adminlist"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "listadmin");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "listadmin");
         }
     }
 

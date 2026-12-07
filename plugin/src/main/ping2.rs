@@ -13,7 +13,7 @@ use std::fs;
 use std::process::Command;
 use std::time::Instant;
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 /// Platform dan arsitektur dari Rust.
 fn platform() -> String {
@@ -339,7 +339,7 @@ mod tests {
     }
 
     /// Ambil tabel di dalam sequence.
-    fn tabel_dari(reply: &Reply) -> &oktz_plugin_api::RichV2 {
+    fn tabel_dari(reply: &Reply) -> &akzz_plugin_api::RichV2 {
         let [_, tabel, _] = isi_sequence(reply) else {
             panic!("harus tiga elemen: reaksi, tabel, reaksi");
         };

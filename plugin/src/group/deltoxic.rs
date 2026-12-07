@@ -1,6 +1,6 @@
 //! `groups[chat].toxicWords` hapus satu.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 
 /// `m.args.join(' ').trim().toLowerCase()` — sama seperti `addtoxic`.
 pub(crate) fn word(ctx: &Ctx) -> String {
@@ -83,7 +83,7 @@ mod tests {
             group_data: group,
             ..Default::default()
         };
-        (oktz_plugin_api::find("deltoxic").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("deltoxic").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -103,7 +103,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("deltoxic").unwrap();
+        let p = akzz_plugin_api::find("deltoxic").unwrap();
         assert_eq!(p.meta.name, "deltoxic");
         assert_eq!(p.meta.alias, ["hapustoxic", "remtoxic", "removetoxic"]);
         assert_eq!(p.meta.category, "group");
@@ -119,7 +119,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["hapustoxic", "remtoxic", "removetoxic"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "deltoxic");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "deltoxic");
         }
     }
 
@@ -209,7 +209,7 @@ mod tests {
             ),
         ] {
             for k in keys {
-                let owners: Vec<&str> = oktz_plugin_api::all_plugins()
+                let owners: Vec<&str> = akzz_plugin_api::all_plugins()
                     .iter()
                     .filter(|e| e.meta.matches(k))
                     .map(|e| e.meta.name.as_str())

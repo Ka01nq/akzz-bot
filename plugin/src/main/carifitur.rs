@@ -5,8 +5,8 @@
 //! (idiom `main/menu.rs`). Reaksi `🕕`/`✅`/`❌` dibuang: membungkus kartu dengan
 //! `with_reaction` membuat header media tidak pernah di-upload.
 
-use oktz_plugin_api::registry::{CardHeader, CardList, CardRow, CardSection, InteractiveButton};
-use oktz_plugin_api::{Ctx, MediaSource, Reply, all_plugins, plugin};
+use akzz_plugin_api::registry::{CardHeader, CardList, CardRow, CardSection, InteractiveButton};
+use akzz_plugin_api::{Ctx, MediaSource, Reply, all_plugins, plugin};
 
 /// Aset `foto` — `getAssetBuffer("foto")` (idiom `main/menu.rs`).
 fn aset_foto(ctx: &Ctx) -> MediaSource {
@@ -269,7 +269,7 @@ mod tests {
 
     #[test]
     fn meta_sama_dengan_js() {
-        let p = oktz_plugin_api::find("carifitur").unwrap();
+        let p = akzz_plugin_api::find("carifitur").unwrap();
         assert_eq!(p.meta.name, "carifitur");
         assert_eq!(p.meta.alias, ["searchcmd", "findcmd", "cari", "search"]);
         assert_eq!(p.meta.category, "main");

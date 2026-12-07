@@ -4,7 +4,7 @@
 //! dari `meta.subject`. Kalau store belum pernah menyimpan nama, teksnya jatuh ke nilai
 //! cadangan.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 
 use crate::common::{jid_number, js_truthy};
 
@@ -70,7 +70,7 @@ mod tests {
             group_data: group,
             ..Default::default()
         };
-        (oktz_plugin_api::find("muteanggota").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("muteanggota").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -90,7 +90,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("muteanggota").unwrap();
+        let p = akzz_plugin_api::find("muteanggota").unwrap();
         assert_eq!(p.meta.name, "muteanggota");
         assert_eq!(p.meta.alias, ["bisukan"]);
         assert_eq!(p.meta.category, "group");
@@ -109,7 +109,7 @@ mod tests {
     #[test]
     fn alias_resolves() {
         assert_eq!(
-            oktz_plugin_api::find("bisukan").unwrap().meta.name,
+            akzz_plugin_api::find("bisukan").unwrap().meta.name,
             "muteanggota"
         );
     }

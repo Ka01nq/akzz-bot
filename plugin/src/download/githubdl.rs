@@ -1,7 +1,7 @@
 //! Unduh repository GitHub sebagai ZIP.
 //!
 //! `Keterbatasan:` pemeriksaan kedua di versi awal memakai `fetch(..., { method: 'HEAD'
-//! })`, tapi `HttpGet` (`oktz-plugin-api`) tidak punya HEAD — hanya GET. Konsekuensinya ZIP
+//! })`, tapi `HttpGet` (`akzz-plugin-api`) tidak punya HEAD — hanya GET. Konsekuensinya ZIP
 //! yang dicek ikut terunduh utuh, dan `maxContentLength` yang di versi awal membatasi
 //! sisanya tidak ada di sini. Tambahkan metode HEAD ke trait `HttpGet` kalau repo besar
 //! mulai jadi masalah.
@@ -9,7 +9,7 @@
 //! `Keterbatasan:` `Reply` tidak punya variant document, jadi hasil `sendMedia` hanya
 //! terkirim sebagai nama file teks.
 
-use oktz_plugin_api::{Ctx, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, MediaSource, Reply, plugin};
 use serde_json::Value;
 
 /// Kartu pakai, delimiter markdown-nya backtick.
@@ -190,8 +190,8 @@ fn nullable_branch(value: &Value) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::HttpGet;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpResponse};
+    use akzz_plugin_api::HttpGet;
+    use akzz_plugin_api::{HttpBody, HttpError, HttpResponse};
     use std::sync::{Arc, Mutex};
 
     #[derive(Debug)]
@@ -242,12 +242,12 @@ mod tests {
         fn get(&self, url: &str) -> Result<HttpResponse, HttpError> {
             self.seen.lock().unwrap().push(url.to_string());
             let (status, text) = if url.starts_with("https://api.github.com/repos/") {
-                self.repo.clone().map_err(|()| oktz_plugin_api::HttpError {
+                self.repo.clone().map_err(|()| akzz_plugin_api::HttpError {
                     message: "offline".into(),
                 })?
             } else {
                 (
-                    self.zip.map_err(|()| oktz_plugin_api::HttpError {
+                    self.zip.map_err(|()| akzz_plugin_api::HttpError {
                         message: "offline".into(),
                     })?,
                     String::new(),
@@ -288,7 +288,7 @@ mod tests {
             http,
             ..Default::default()
         };
-        (oktz_plugin_api::find("githubdl").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("githubdl").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -297,7 +297,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("githubdl").unwrap();
+        let p = akzz_plugin_api::find("githubdl").unwrap();
         assert_eq!(p.meta.name, "githubdl");
         assert_eq!(p.meta.alias, ["gitdl", "gitclone", "repodownload"]);
         assert_eq!(p.meta.category, "download");
@@ -314,7 +314,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["gitdl", "gitclone", "repodownload"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "githubdl");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "githubdl");
         }
     }
 
@@ -467,20 +467,20 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "uji jaringan GitHub; set OKTZ_TEST_GITHUB_REPO, opsional OKTZ_TEST_GITHUB_BRANCH"]
+    #[ignore = "uji jaringan GitHub; set AKZZ_TEST_GITHUB_REPO, opsional AKZZ_TEST_GITHUB_BRANCH"]
     fn live_githubdl_mengambil_dokumen() {
         // Uji live padanan.
         use crate::download::live_test::{assert_media, env_required, live_ctx};
 
-        let repo = env_required("OKTZ_TEST_GITHUB_REPO");
+        let repo = env_required("AKZZ_TEST_GITHUB_REPO");
         let mut args = vec![repo.clone()];
-        if let Ok(branch) = std::env::var("OKTZ_TEST_GITHUB_BRANCH")
+        if let Ok(branch) = std::env::var("AKZZ_TEST_GITHUB_BRANCH")
             && !branch.trim().is_empty()
         {
             args.push(branch);
         }
         let (http, ctx) = live_ctx("githubdl", &repo, args);
-        let reply = (oktz_plugin_api::find("githubdl").unwrap().handler)(ctx);
+        let reply = (akzz_plugin_api::find("githubdl").unwrap().handler)(ctx);
         assert_media(&reply, &["document"], &http);
     }
 }

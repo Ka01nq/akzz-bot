@@ -1,6 +1,6 @@
 //! Hapus entri dari `storeLists`.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 use serde_json::Value;
 
 use crate::store::listproduk::index_arg;
@@ -85,7 +85,7 @@ mod tests {
             settings,
             ..Default::default()
         };
-        (oktz_plugin_api::find("hapuslist").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("hapuslist").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -112,7 +112,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("hapuslist").unwrap();
+        let p = akzz_plugin_api::find("hapuslist").unwrap();
         assert_eq!(p.meta.name, "hapuslist");
         assert_eq!(p.meta.alias, ["dellist", "deletelist"]);
         assert_eq!(p.meta.category, "store");
@@ -127,7 +127,7 @@ mod tests {
     #[test]
     fn aliases_resolve() {
         for a in ["dellist", "deletelist"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "hapuslist");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "hapuslist");
         }
     }
 

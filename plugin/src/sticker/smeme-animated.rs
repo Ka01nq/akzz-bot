@@ -9,8 +9,8 @@
 //! Metadata `packname`/`author` (`config.sticker`) tidak punya kanal
 //! `Reply::Sticker`, sama seperti plugin sticker lain di repo ini.
 
-use oktz_plugin_api::registry::{IncomingKind, MultipartPart};
-use oktz_plugin_api::{Ctx, HttpCall, MediaSource, Reply, plugin};
+use akzz_plugin_api::registry::{IncomingKind, MultipartPart};
+use akzz_plugin_api::{Ctx, HttpCall, MediaSource, Reply, plugin};
 use serde_json::Value;
 
 use crate::tools::phisingataubukan::encode_uri_component;
@@ -40,7 +40,7 @@ pub(crate) fn url_memegenvid(image: &str, top: &str, bottom: &str, apikey: &str)
 /// Unggah ke Litterbox (host pertama
 /// di daftar `PROVIDERS`).
 pub(crate) fn unggah_litterbox(
-    http: &dyn oktz_plugin_api::HttpGet,
+    http: &dyn akzz_plugin_api::HttpGet,
     buffer: &[u8],
 ) -> Result<String, String> {
     let req =
@@ -143,7 +143,7 @@ pub fn smeme_animated(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse, IncomingMedia};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse, IncomingMedia};
     use std::sync::{Arc, Mutex};
 
     const ME: &str = "628111@s.whatsapp.net";
@@ -272,7 +272,7 @@ mod tests {
 
     #[test]
     fn meta_sama_dengan_js() {
-        let p = oktz_plugin_api::find("smeme-animated").unwrap();
+        let p = akzz_plugin_api::find("smeme-animated").unwrap();
         assert_eq!(p.meta.name, "smeme-animated");
         assert_eq!(p.meta.alias, ["smeme-animated", "smemevid"]);
         assert_eq!(p.meta.category, "sticker");

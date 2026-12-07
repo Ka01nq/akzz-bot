@@ -12,7 +12,7 @@
 //! sendiri yang tidak ada di `Ctx`; jadi `terima_undangan` selalu dicoba dan hasilnya
 //! dilaporkan apa adanya.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 use serde_json::{Map, Value};
 
 /// Key global tempat `db.db.data.sewa` dipetakan.
@@ -319,7 +319,7 @@ type _MapAlias = Map<String, Value>;
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::find;
+    use akzz_plugin_api::find;
 
     const ME: &str = "628111@s.whatsapp.net";
 

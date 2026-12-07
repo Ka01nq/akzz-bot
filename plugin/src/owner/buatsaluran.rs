@@ -1,11 +1,11 @@
 //! Buat saluran/newsletter baru.
 //!
 //! `Keterbatasan:` `sock.newsletterCreate(name, description)` tidak ada di
-//! `oktz_plugin_api::sock::Sock` — API itu hanya punya operasi grup dan kontak. Jadi
+//! `akzz_plugin_api::sock::Sock` — API itu hanya punya operasi grup dan kontak. Jadi
 //! pembuatan saluran selalu jatuh ke cabang `catch` versi awal, dan pesannya menjelaskan
 //! alasannya.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 /// Nama minimal (`:27`).
 const MIN_NAMA: usize = 2;
@@ -73,7 +73,7 @@ pub fn buatsaluran(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::find;
+    use akzz_plugin_api::find;
 
     const ME: &str = "628111@s.whatsapp.net";
 

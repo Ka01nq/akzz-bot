@@ -1,6 +1,6 @@
 //! Cabut link invite grup.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 /// Teks sukses.
 fn sukses(prefix: &str) -> String {
@@ -39,7 +39,7 @@ pub fn resetlinkgc(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::find;
+    use akzz_plugin_api::find;
 
     fn run(prefix: &str) -> Reply {
         let ctx = Ctx {

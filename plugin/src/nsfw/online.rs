@@ -5,7 +5,7 @@
 //! acak dari respons, lalu mengirim `MediaSource::url` — byte gambar tidak
 //! pernah masuk RAM bot.
 
-use oktz_plugin_api::{Ctx, HttpGet, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, HttpGet, MediaSource, Reply, plugin};
 
 use super::safety::url_media_diizinkan;
 
@@ -202,7 +202,7 @@ plugin_gambar!(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpResponse};
     use std::sync::{Arc, Mutex};
 
     #[derive(Debug)]
@@ -286,7 +286,7 @@ mod tests {
                 200,
                 r#"{"success":true,"message":"https://cdn.nekobot.xyz/a.jpg"}"#,
             ));
-            let r = (oktz_plugin_api::find(command).unwrap().handler)(ctx(http.clone(), command));
+            let r = (akzz_plugin_api::find(command).unwrap().handler)(ctx(http.clone(), command));
             assert_eq!(media_url(&r), "https://cdn.nekobot.xyz/a.jpg");
             assert_eq!(
                 http.seen.lock().unwrap()[0],
@@ -319,7 +319,7 @@ mod tests {
             200,
             r#"{"success":true,"message":"https://cdn.nekobot.xyz/a.gif"}"#,
         ));
-        let r = (oktz_plugin_api::find("pussy").unwrap().handler)(ctx(http, "pussy"));
+        let r = (akzz_plugin_api::find("pussy").unwrap().handler)(ctx(http, "pussy"));
         assert!(matches!(
             r.without_mutations().tanpa_reaksi(),
             Reply::Video {
@@ -332,7 +332,7 @@ mod tests {
     #[test]
     fn gagal_balas_error_template() {
         let http = Arc::new(Stub::new(500, "{}"));
-        let r = (oktz_plugin_api::find("ass").unwrap().handler)(ctx(http, "ass"));
+        let r = (akzz_plugin_api::find("ass").unwrap().handler)(ctx(http, "ass"));
         assert!(
             !r.without_mutations()
                 .text_body()
@@ -350,7 +350,7 @@ mod tests {
         let mut terlihat = std::collections::BTreeSet::new();
         for _ in 0..40 {
             let http = Arc::new(Stub::new(200, body));
-            let r = (oktz_plugin_api::find("ero").unwrap().handler)(ctx(http, "ero"));
+            let r = (akzz_plugin_api::find("ero").unwrap().handler)(ctx(http, "ero"));
             terlihat.insert(media_url(&r));
         }
         assert!(
@@ -370,7 +370,7 @@ mod tests {
         let body =
             r#"{"items":[{"url":"https://cdn.waifu.best/2.png","isNsfw":true,"isAnimated":true}]}"#;
         let http = Arc::new(Stub::new(200, body));
-        let r = (oktz_plugin_api::find("blowjob").unwrap().handler)(ctx(http, "blowjob"));
+        let r = (akzz_plugin_api::find("blowjob").unwrap().handler)(ctx(http, "blowjob"));
         assert!(matches!(
             r.without_mutations().tanpa_reaksi(),
             Reply::Video {
@@ -394,7 +394,7 @@ mod tests {
             "milf",
             "blowjob",
         ] {
-            let p = oktz_plugin_api::find(c).unwrap();
+            let p = akzz_plugin_api::find(c).unwrap();
             assert!(p.meta.is_premium, "{c} harus premium");
             assert!(p.meta.is_enabled, "{c} harus aktif");
         }

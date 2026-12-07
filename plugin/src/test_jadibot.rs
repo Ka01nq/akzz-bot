@@ -1,6 +1,6 @@
 //! Stub `JadibotControl` dan `Sock` untuk test plugin jadibot.
 
-use oktz_plugin_api::{AdaWhatsapp, AksiPeserta, InfoJadibot, JadibotControl, Sock, SockError};
+use akzz_plugin_api::{AdaWhatsapp, AksiPeserta, InfoJadibot, JadibotControl, Sock, SockError};
 use serde_json::Value;
 use std::collections::HashMap;
 use std::sync::Mutex;
@@ -25,7 +25,7 @@ impl Default for StubJadibot {
             limit: Mutex::new(0),
             info: Mutex::new(Vec::new()),
             scopes: Mutex::new(HashMap::new()),
-            hasil_start: Mutex::new(Ok("OKTZZLAH".into())),
+            hasil_start: Mutex::new(Ok("FAZZPROJ".into())),
             dibatalkan: Mutex::new(Vec::new()),
             hasil_cancel: Mutex::new(Ok(true)),
         }

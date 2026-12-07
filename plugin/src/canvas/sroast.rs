@@ -6,7 +6,7 @@
 //! input dan jatuh ke balasan error saat bagian canvas harus dieksekusi — ini penyimpangan
 //! disengaja yang perlu diimplementasikan ulang saat API canvas tersedia.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 /// Kartu pakai saat input kosong.
 pub(crate) fn help(prefix: &str, command: &str) -> String {

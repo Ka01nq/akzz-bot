@@ -101,9 +101,9 @@ signature trait tetap berubah).
 
 ## File yang disentuh
 
-- `lib/oktz-plugin-api/jadibot.rs` — signature `jadibot_start`, method
+- `lib/akzz-plugin-api/jadibot.rs` — signature `jadibot_start`, method
   `jadibot_cancel`, update `JadibotMati`.
-- `lib/oktz-wa/jadibot.rs` — `KODE_TTL`, `RESERVATION_TTL`, `Notif` di
+- `lib/akzz-wa/jadibot.rs` — `KODE_TTL`, `RESERVATION_TTL`, `Notif` di
   `Pairing`, `on_ready` + timeout, notif, `jadibot_cancel` di `JadibotApi`.
 - `plugin/src/main/jadibot.rs` — kirim `ctx.chat` + `ctx.sock`, balasan
   interaktif dengan tombol batal.

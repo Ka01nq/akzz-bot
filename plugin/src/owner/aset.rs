@@ -1,6 +1,6 @@
 //! Helper bersama untuk plugin `ganti-*` (keluarga `owner`).
 
-use oktz_plugin_api::Ctx;
+use akzz_plugin_api::Ctx;
 
 /// Path aset lokal seperti yang dikembalikan versi awal.
 ///
@@ -45,7 +45,7 @@ pub(crate) fn tulis_aset(
     let bytes = if lower.ends_with(".jpeg") || lower.ends_with(".jpg") {
         // `sharp(buffer).resize(1280, 720, { fit: "inside",
         // withoutEnlargement: false }).jpeg({ quality: 80 })`.
-        match oktz_plugin_api::gambar::sharp(buffer) {
+        match akzz_plugin_api::gambar::sharp(buffer) {
             Ok(g) => g
                 .ubah_ukuran(1280, 720)
                 .pas_di_dalam()
@@ -75,13 +75,13 @@ pub(crate) fn pakai_media(judul: &str, path: &str, jenis: &str) -> String {
 
 /// `m.isImage || (m.quoted && m.quoted.type === 'imageMessage')`.
 pub(crate) fn adalah_gambar(ctx: &Ctx) -> bool {
-    ctx.is_media_kind(oktz_plugin_api::IncomingKind::Image)
+    ctx.is_media_kind(akzz_plugin_api::IncomingKind::Image)
         || ctx.quoted().is_some_and(|q| q.kind.is_image())
 }
 
 /// `m.type === 'audioMessage' || (m.quoted && m.quoted.type === 'audioMessage')`.
 pub(crate) fn adalah_audio(ctx: &Ctx) -> bool {
-    ctx.is_media_kind(oktz_plugin_api::IncomingKind::Audio)
+    ctx.is_media_kind(akzz_plugin_api::IncomingKind::Audio)
         || ctx.quoted().is_some_and(|q| q.kind.is_audio())
 }
 

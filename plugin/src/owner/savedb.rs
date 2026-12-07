@@ -1,6 +1,6 @@
 //! Kirim `database/db.json` sebagai dokumen.
 
-use oktz_plugin_api::{Ctx, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, MediaSource, Reply, plugin};
 
 use crate::common::{jakarta_parts, now_ms, pad2};
 
@@ -84,7 +84,7 @@ pub fn savedb(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::berkas::{Berkas, BerkasPalsu};
+    use akzz_plugin_api::berkas::{Berkas, BerkasPalsu};
     use std::sync::Arc;
 
     fn ctx_of(berkas: BerkasPalsu, owner: bool) -> Ctx {
@@ -107,7 +107,7 @@ mod tests {
 
     #[test]
     fn meta_sama_dengan_js() {
-        let p = oktz_plugin_api::find("savedb").unwrap();
+        let p = akzz_plugin_api::find("savedb").unwrap();
         assert_eq!(p.meta.name, "savedb");
         assert_eq!(p.meta.alias, ["backupdb", "downloaddb", "getdb"]);
         assert_eq!(p.meta.category, "owner");
@@ -162,11 +162,11 @@ mod tests {
         // `savedb` memakai alias `backupdb`; mendahulukan
         // nama, jadi `.backupdb` tetap milik.
         assert_eq!(
-            oktz_plugin_api::find("backupdb").unwrap().meta.name,
+            akzz_plugin_api::find("backupdb").unwrap().meta.name,
             "backupdb"
         );
         assert_eq!(
-            oktz_plugin_api::find("downloaddb").unwrap().meta.name,
+            akzz_plugin_api::find("downloaddb").unwrap().meta.name,
             "savedb"
         );
     }

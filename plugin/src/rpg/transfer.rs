@@ -4,7 +4,7 @@
 //! `crate::rpg::jualan::roster_inventory` — lihat catatan `Keterbatasan:` di sana: di luar
 //! grup bar itu tidak terbaca dan dianggap kosong.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 use serde_json::Value;
 
 use crate::common::int_field;
@@ -148,8 +148,8 @@ pub fn transfer(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::registry::GroupRoster;
-    use oktz_plugin_api::{Participant, QuotedKind, QuotedMessage};
+    use akzz_plugin_api::registry::GroupRoster;
+    use akzz_plugin_api::{Participant, QuotedKind, QuotedMessage};
 
     const SENDER: &str = "628111@s.whatsapp.net";
     const TARGET: &str = "628999@s.whatsapp.net";
@@ -175,7 +175,7 @@ mod tests {
             },
             ..Default::default()
         };
-        (oktz_plugin_api::find("transfer").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("transfer").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -194,7 +194,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("transfer").unwrap();
+        let p = akzz_plugin_api::find("transfer").unwrap();
         assert_eq!(p.meta.name, "transfer");
         assert_eq!(p.meta.alias, ["tf", "pay"]);
         assert_eq!(p.meta.category, "rpg");
@@ -210,7 +210,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["tf", "pay"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "transfer");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "transfer");
         }
     }
 
@@ -238,7 +238,7 @@ mod tests {
             user_data: serde_json::json!({"koin": 999_999}),
             ..Default::default()
         };
-        let r = (oktz_plugin_api::find("transfer").unwrap().handler)(ctx);
+        let r = (akzz_plugin_api::find("transfer").unwrap().handler)(ctx);
         assert!(text_of(&r).contains("Alamat paket nggak jelas bos!"));
         assert!(r.mutations().is_empty());
     }
@@ -275,7 +275,7 @@ mod tests {
             },
             ..Default::default()
         };
-        let r = (oktz_plugin_api::find("transfer").unwrap().handler)(ctx);
+        let r = (akzz_plugin_api::find("transfer").unwrap().handler)(ctx);
         assert!(text_of(&r).contains("TRANSFER BERHASIL!"));
         let w = writes(&r);
         assert_eq!(w[1].1["koin"], serde_json::json!(1007));
@@ -294,7 +294,7 @@ mod tests {
             user_data: serde_json::json!({"koin": 999_999}),
             ..Default::default()
         };
-        let r = (oktz_plugin_api::find("transfer").unwrap().handler)(ctx);
+        let r = (akzz_plugin_api::find("transfer").unwrap().handler)(ctx);
         assert!(text_of(&r).contains("Ngapain transfer ke kantong sendiri?"));
         assert!(r.mutations().is_empty());
     }

@@ -340,7 +340,7 @@ impl PairCodeUtils {
     ///
     /// Divergence from upstream (0.8.0): upstream membatasi ke alfabet
     /// Crockford Base32 (tanpa `I`, `O`, `U`; `L` tetap ada). Kode pairing
-    /// `OKTZZLAH` milik bot JS (`oktz-md/src/connection.js:785`) memuat `O`,
+    /// `FAZZPROJ` milik bot JS (`akzz-md/src/connection.js:785`) memuat `O`,
     /// dan server WA menerima apa adanya — batasan Crockford hanya
     /// konservatif di sisi klien, bukan aturan protokol. Baileys/onigis juga
     /// menerima `A-Z0-9` penuh.

@@ -4,7 +4,7 @@
 //! `generateIgimg` (bg igimg.png 898x1600, foto zona (38,136)-(860,912) radius 20, PP
 //! bundar 80px, nama auto-fit 25→16px, username 17px).
 
-use oktz_plugin_api::{Ctx, IncomingKind, Reply, plugin};
+use akzz_plugin_api::{Ctx, IncomingKind, Reply, plugin};
 
 /// `IGIMG_BG_URL` + dua font Inter.
 #[cfg(test)]
@@ -89,8 +89,8 @@ mod tests {
         igstoryimg(ctx)
     }
 
-    fn jika(ada: bool) -> Option<oktz_plugin_api::IncomingMedia> {
-        ada.then(|| oktz_plugin_api::IncomingMedia {
+    fn jika(ada: bool) -> Option<akzz_plugin_api::IncomingMedia> {
+        ada.then(|| akzz_plugin_api::IncomingMedia {
             kind: IncomingKind::Image,
             mimetype: None,
             file_name: None,
@@ -100,7 +100,7 @@ mod tests {
 
     #[test]
     fn meta_dan_alias() {
-        let p = oktz_plugin_api::find("igstoryimg").unwrap();
+        let p = akzz_plugin_api::find("igstoryimg").unwrap();
         assert_eq!(p.meta.name, "igstoryimg");
         assert_eq!(p.meta.alias, ["igstoryimage"]);
         assert_eq!(p.meta.category, "canvas");
@@ -112,7 +112,7 @@ mod tests {
         assert_eq!(p.meta.cooldown, 5);
         assert_eq!(p.meta.energi, 2);
         assert_eq!(
-            oktz_plugin_api::find("igstoryimage").unwrap().meta.name,
+            akzz_plugin_api::find("igstoryimage").unwrap().meta.name,
             "igstoryimg"
         );
     }

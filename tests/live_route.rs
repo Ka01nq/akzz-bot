@@ -1,13 +1,13 @@
 //! Bukti bahwa router tersambung ke registry plugin sungguhan.
 //!
-//! Unit test `oktz-wa` memakai `TestPlugin` buatan sendiri, jadi ia membuktikan
+//! Unit test `akzz-wa` memakai `TestPlugin` buatan sendiri, jadi ia membuktikan
 //! rantai (event → antrean → run → route → kirim) tapi TIDAK membuktikan plugin
-//! yang benar yang dipanggil. `oktz-bin` satu-satunya crate yang melihat
-//! `oktz-plugins` dan `oktz-wa` sekaligus, jadi ia bisa menjalankan `Pipeline`
+//! yang benar yang dipanggil. `akzz-bin` satu-satunya crate yang melihat
+//! `akzz-plugins` dan `akzz-wa` sekaligus, jadi ia bisa menjalankan `Pipeline`
 //! asli dengan registry asli.
 //!
 //! Yang dibuktikan: `.benefitpartner` memanggil
-//! `oktz-plugins/src/info/benefitpartner.rs`. Balasannya memuat `BOT_NAME`
+//! `akzz-plugins/src/info/benefitpartner.rs`. Balasannya memuat `BOT_NAME`
 //! yang di-hardcode di file itu, dan teks itu tidak ada di crate lain.
 //!
 //! Batasnya jelas: `MessageSender` masih tiruan, jadi soket WA belum
@@ -16,19 +16,19 @@
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
-use oktz_router::command::ParseOptions;
-use oktz_store::json_store::JsonStore;
-use oktz_wa::{
+use akzz_router::command::ParseOptions;
+use akzz_store::json_store::JsonStore;
+use akzz_wa::{
     InboundMessage, Jid, Message, MessageInfo, MessageSender, MessageSource, Node, Outcome,
     Pipeline, RosterSource, SendBox, SendBoxRoster, StoreContext,
 };
 
-/// Tanpa rujukan ini `oktz_plugins` tidak ter-link ke binari test dan
+/// Tanpa rujukan ini `akzz_plugins` tidak ter-link ke binari test dan
 /// `find()` mengembalikan `None` untuk semua command — bukan karena pluginnya
 /// hilang, tapi karena tidak ada yang mendaftarkannya. Sama seperti jebakan yang
-/// dijaga `plugin_link.rs` untuk binari `oktz`.
+/// dijaga `plugin_link.rs` untuk binari `akzz-bot`.
 const _: fn() = || {
-    let _ = oktz_plugins::info::benefitpartner::benefitpartner;
+    let _ = akzz_plugins::info::benefitpartner::benefitpartner;
 };
 
 const GROUP: &str = "120363@g.us";
@@ -43,14 +43,14 @@ struct Roster;
 impl RosterSource for Roster {
     fn roster(&self, _chat: &str) -> SendBoxRoster<'_> {
         Box::pin(async {
-            Ok(oktz_plugin_api::registry::GroupRoster {
+            Ok(akzz_plugin_api::registry::GroupRoster {
                 participants: vec![
-                    oktz_plugin_api::registry::Participant {
+                    akzz_plugin_api::registry::Participant {
                         jid: BOT.to_string(),
                         is_admin: true,
                         ..Default::default()
                     },
-                    oktz_plugin_api::registry::Participant {
+                    akzz_plugin_api::registry::Participant {
                         jid: MEMBER.to_string(),
                         ..Default::default()
                     },
@@ -107,7 +107,7 @@ impl MessageSender for Recorder {
 
 fn store_with(body: &str) -> Arc<JsonStore> {
     let n = SEQ.fetch_add(1, Ordering::Relaxed);
-    let p = std::env::temp_dir().join(format!("oktz-live-route-{n}.json"));
+    let p = std::env::temp_dir().join(format!("akzz-live-route-{n}.json"));
     std::fs::write(&p, body).unwrap();
     Arc::new(JsonStore::open(&p).unwrap())
 }
@@ -157,7 +157,7 @@ async fn a_real_inbound_command_reaches_the_real_plugin_registry() {
         texts[0]
     );
     assert!(
-        texts[0].contains("Oktz Bot"),
+        texts[0].contains("FazzProject Bot"),
         "`BOT_NAME` di-hardcode di info/benefitpartner.rs tidak muncul: {:?}",
         texts[0]
     );
@@ -215,7 +215,7 @@ async fn group_protection_stops_the_message_before_any_plugin_runs() {
         texts[0]
     );
     assert!(
-        !texts[0].contains("Oktz Bot"),
+        !texts[0].contains("FazzProject Bot"),
         "plugin harus TIDAK jalan: {:?}",
         texts[0]
     );

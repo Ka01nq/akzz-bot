@@ -11,7 +11,7 @@
 //! `Keterbatasan:` `jedaBcpc` dibaca dari `db.setting("jedaBcpc") || 5000` (`:42`) —
 //! dipetakan ke key setting `jedaBcpc`.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 /// `global.statusBcpc` — key yang sama dipakai `owner/stopbcpc.rs`.
 const STATUS_KEY: &str = "statusBcpc";
@@ -92,14 +92,14 @@ pub fn bcpc(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::find;
+    use akzz_plugin_api::find;
 
     const ME: &str = "628111@s.whatsapp.net";
 
     fn run(
         teks: &str,
         settings: serde_json::Value,
-        sessions: &oktz_plugin_api::SessionStore,
+        sessions: &akzz_plugin_api::SessionStore,
     ) -> Reply {
         bcpc(Ctx {
             text: teks.into(),
@@ -154,7 +154,7 @@ mod tests {
 
     #[test]
     fn tanpa_pesan_tampil_panduan_dengan_jeda_bawaan() {
-        let s = oktz_plugin_api::new_session_store();
+        let s = akzz_plugin_api::new_session_store();
         let r = run("", serde_json::Value::Null, &s);
         let t = teks(&r);
         assert!(t.starts_with("📱 *BROADCAST PRIVATE CHAT*"), "{t}");
@@ -171,14 +171,14 @@ mod tests {
 
     #[test]
     fn jeda_dari_setting_dipakai() {
-        let s = oktz_plugin_api::new_session_store();
+        let s = akzz_plugin_api::new_session_store();
         let r = run("", serde_json::json!({ "jedaBcpc": 2500 }), &s);
         assert!(teks(&r).contains("Jeda: 2500ms (2.5s)"), "{}", teks(&r));
     }
 
     #[test]
     fn broadcast_sedang_berjalan_ditegah() {
-        let s = oktz_plugin_api::new_session_store();
+        let s = akzz_plugin_api::new_session_store();
         s.lock()
             .unwrap()
             .insert("statusBcpc".to_string(), serde_json::json!(true));
@@ -192,7 +192,7 @@ mod tests {
 
     #[test]
     fn tanpa_kontak_balasan_gagal_dan_reaksi_telepon() {
-        let s = oktz_plugin_api::new_session_store();
+        let s = akzz_plugin_api::new_session_store();
         let r = run("halo dunia", serde_json::Value::Null, &s);
         assert_eq!(
             teks(&r),

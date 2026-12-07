@@ -4,7 +4,7 @@
 //! image }`, karena `serde_json::Value` tidak bisa membawa buffer. Satu reaksi akhir
 //! (`✅`/`❌`/`☢`) dipasang.
 
-use oktz_plugin_api::{Ctx, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, MediaSource, Reply, plugin};
 
 const PROMPT: &str = "Using the model, create a 1/7 scale commercialized figurine of the characters in the picture, \
 in a realistic style, in a real environment. The figurine is placed on a computer desk. \
@@ -38,7 +38,7 @@ fn help(prefix: &str) -> String {
     is_bot_admin = false
 )]
 pub fn tofigurine(ctx: Ctx) -> Reply {
-    let is_image = ctx.is_media_kind(oktz_plugin_api::IncomingKind::Image)
+    let is_image = ctx.is_media_kind(akzz_plugin_api::IncomingKind::Image)
         || ctx.quoted().is_some_and(|q| q.kind.is_image());
 
     if !is_image {
@@ -46,9 +46,9 @@ pub fn tofigurine(ctx: Ctx) -> Reply {
     }
 
     let origin = if ctx.quoted().is_some_and(|q| q.kind.is_image()) {
-        oktz_plugin_api::MediaOrigin::Quoted
+        akzz_plugin_api::MediaOrigin::Quoted
     } else {
-        oktz_plugin_api::MediaOrigin::Trigger
+        akzz_plugin_api::MediaOrigin::Trigger
     };
     let buffer = match ctx.media_fetch.download(origin) {
         Ok(b) => b,
@@ -60,7 +60,7 @@ pub fn tofigurine(ctx: Ctx) -> Reply {
         return Reply::text("❌ Gagal mendownload gambar").with_reaction("❌");
     }
 
-    let result = match oktz_scraper::seaart::live3d(&*ctx.http, &buffer, PROMPT) {
+    let result = match akzz_scraper::seaart::live3d(&*ctx.http, &buffer, PROMPT) {
         Ok(b) => b,
         Err(_) => {
             return Reply::text(crate::common::error_template(&ctx)).with_reaction("☢");
@@ -77,7 +77,7 @@ pub fn tofigurine(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{
+    use akzz_plugin_api::{
         HttpBody, HttpError, HttpResponse, IncomingKind, MediaError, MediaFetch, QuotedKind,
     };
     use serde_json::Value;
@@ -111,8 +111,8 @@ mod tests {
         }
     }
 
-    impl oktz_plugin_api::HttpGet for StubHttp {
-        fn call(&self, req: &oktz_plugin_api::HttpCall) -> Result<HttpResponse, HttpError> {
+    impl akzz_plugin_api::HttpGet for StubHttp {
+        fn call(&self, req: &akzz_plugin_api::HttpCall) -> Result<HttpResponse, HttpError> {
             self.seen.lock().unwrap().push(req.url.clone());
             let mut h = self.hitung.lock().unwrap();
             let b = self.balasan.lock().unwrap();
@@ -171,13 +171,13 @@ mod tests {
     }
 
     impl MediaFetch for StubMedia {
-        fn download(&self, _: oktz_plugin_api::MediaOrigin) -> Result<Vec<u8>, MediaError> {
+        fn download(&self, _: akzz_plugin_api::MediaOrigin) -> Result<Vec<u8>, MediaError> {
             self.hasil.clone()
         }
     }
 
     fn ctx_gambar(buffer: Vec<u8>, quoted: bool) -> Ctx {
-        let kind = oktz_plugin_api::IncomingMedia {
+        let kind = akzz_plugin_api::IncomingMedia {
             kind: IncomingKind::Image,
             mimetype: Some("image/jpeg".into()),
             file_name: None,
@@ -189,7 +189,7 @@ mod tests {
             prefix: ".".into(),
             command: "tofigure3".into(),
             quoted: if quoted {
-                Some(oktz_plugin_api::QuotedMessage {
+                Some(akzz_plugin_api::QuotedMessage {
                     id: "q1".into(),
                     sender: ME.into(),
                     chat: ME.into(),
@@ -230,7 +230,7 @@ mod tests {
             chat: ME.into(),
             prefix: ".".into(),
             command: "tofigure3".into(),
-            media: Some(oktz_plugin_api::IncomingMedia {
+            media: Some(akzz_plugin_api::IncomingMedia {
                 kind: IncomingKind::Video,
                 mimetype: None,
                 file_name: None,
@@ -252,7 +252,7 @@ mod tests {
             chat: ME.into(),
             prefix: ".".into(),
             command: "tofigure3".into(),
-            quoted: Some(oktz_plugin_api::QuotedMessage {
+            quoted: Some(akzz_plugin_api::QuotedMessage {
                 id: "q1".into(),
                 sender: ME.into(),
                 chat: ME.into(),
@@ -327,7 +327,7 @@ mod tests {
         };
         match isi.as_ref() {
             Reply::Image { media, .. } => match media {
-                Some(oktz_plugin_api::MediaSource::Bytes { data, .. }) => {
+                Some(akzz_plugin_api::MediaSource::Bytes { data, .. }) => {
                     assert_eq!(data.as_ref(), &[7, 8, 9]);
                 }
                 lain => panic!("harus bytes, dapat {lain:?}"),
@@ -352,13 +352,13 @@ mod tests {
         ]);
         let ctx = Ctx {
             http,
-            media: Some(oktz_plugin_api::IncomingMedia {
+            media: Some(akzz_plugin_api::IncomingMedia {
                 kind: IncomingKind::Video, // trigger adalah video, harus diabaikan
                 mimetype: None,
                 file_name: None,
                 caption: String::new(),
             }),
-            quoted: Some(oktz_plugin_api::QuotedMessage {
+            quoted: Some(akzz_plugin_api::QuotedMessage {
                 id: "q1".into(),
                 sender: ME.into(),
                 chat: ME.into(),

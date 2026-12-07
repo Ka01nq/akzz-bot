@@ -1,11 +1,11 @@
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 // `Keterbatasan:` `config.bot.name` / `config.owner.name` di-hardcode
 // karena `Ctx` tidak membawa config. Ganti dengan config runtime
 // kalau router someday menyediakannya.
-pub(crate) const BOT_NAME: &str = "Oktz Bot";
+pub(crate) const BOT_NAME: &str = "FazzProject Bot";
 
-pub(crate) const OWNER_NAME: &str = "Oktz";
+pub(crate) const OWNER_NAME: &str = "FazzProject";
 
 #[plugin(
     name = "benefitpartner",

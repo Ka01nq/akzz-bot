@@ -3,7 +3,7 @@
 //! `Keterbatasan:` inti plugin versi awal adalah render pixel `@napi-rs/canvas` (background
 //! catbox 906x1736, font Inter yang diunduh, emoji Apple dari JSON GitHub, bubble
 //! rounded-rect + shadow, wrapping dengan `measureText`). `Kanvas`
-//! (`oktz_plugin_api::kanvas`) tidak punya compositing gambar, font ganda, shadow, maupun
+//! (`akzz_plugin_api::kanvas`) tidak punya compositing gambar, font ganda, shadow, maupun
 //! `measureText`, dan `Gambar` tidak membuka akses piksel mentah — render 1:1 mustahil
 //! tanpa dependensi baru (`Cargo.toml` di luar jangkauan port ini). Yang diport: cabang
 //! validasi persis versi awal; langkah render jatuh ke cabang `catch` versi awal.
@@ -12,7 +12,7 @@
 //! dipegang reaksi penutup (`❌` pada cabang catch; `✅` tidak terjangkau selama render belum
 //! ada).
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 /// Kartu saat teks kosong DAN tidak ada gambar.
 pub(crate) fn help(prefix: &str) -> String {
@@ -83,7 +83,7 @@ pub fn iqcpink(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{IncomingKind, MediaError, QuotedKind, QuotedMessage};
+    use akzz_plugin_api::{IncomingKind, MediaError, QuotedKind, QuotedMessage};
 
     const ME: &str = "628111@s.whatsapp.net";
 
@@ -113,7 +113,7 @@ mod tests {
     }
 
     fn run(ctx: Ctx) -> Reply {
-        (oktz_plugin_api::find("iqcpink").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("iqcpink").unwrap().handler)(ctx)
     }
 
     fn teks(r: &Reply) -> String {
@@ -132,7 +132,7 @@ mod tests {
 
     #[test]
     fn meta_sesuai_config_js() {
-        let p = oktz_plugin_api::find("iqcpink").unwrap();
+        let p = akzz_plugin_api::find("iqcpink").unwrap();
         assert_eq!(p.meta.name, "iqcpink");
         assert!(p.meta.alias.is_empty());
         assert_eq!(p.meta.category, "canvas");
@@ -213,15 +213,15 @@ mod tests {
     fn unduhan_gagal_tetap_sama_dengan_tanpa_gambar() {
         #[derive(Debug)]
         struct Gagal;
-        impl oktz_plugin_api::MediaFetch for Gagal {
-            fn download(&self, _: oktz_plugin_api::MediaOrigin) -> Result<Vec<u8>, MediaError> {
+        impl akzz_plugin_api::MediaFetch for Gagal {
+            fn download(&self, _: akzz_plugin_api::MediaOrigin) -> Result<Vec<u8>, MediaError> {
                 Err(MediaError {
                     message: "gagal".into(),
                 })
             }
         }
         let mut ctx = ctx_of("", None);
-        ctx.media = Some(oktz_plugin_api::IncomingMedia {
+        ctx.media = Some(akzz_plugin_api::IncomingMedia {
             kind: IncomingKind::Image,
             mimetype: Some("image/jpeg".into()),
             file_name: None,

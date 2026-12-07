@@ -3,7 +3,7 @@
 //! `Keterbatasan:` `trimText` memakai satuan UTF-16 V8 (`length`/`slice`); di sini
 //! `.chars()`. Sama seperti `search::mangatoon`.
 
-use oktz_plugin_api::{Ctx, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, MediaSource, Reply, plugin};
 use serde_json::Value;
 
 use crate::common::js_truthy;
@@ -147,7 +147,7 @@ pub fn mcpedl(ctx: Ctx) -> Reply {
     // `axios.get` melempar untuk status >= 400 dan error transport; keduanya
     // masuk `catch` yang sama.
     let Ok(res) = ctx.http.call(
-        &oktz_plugin_api::HttpCall::get(api_url(query, &ctx.config().api_keys.cuki))
+        &akzz_plugin_api::HttpCall::get(api_url(query, &ctx.config().api_keys.cuki))
             .header("x-api-key", &ctx.config().api_keys.cuki)
             .header("user-agent", "Mozilla/5.0"),
     ) else {
@@ -185,7 +185,7 @@ pub fn mcpedl(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
     use std::sync::{Arc, Mutex};
 
     const ME: &str = "628111@s.whatsapp.net";
@@ -206,7 +206,7 @@ mod tests {
     impl HttpGet for Stub {
         fn get(&self, url: &str) -> Result<HttpResponse, HttpError> {
             self.seen.lock().unwrap().push(url.to_string());
-            Err(oktz_plugin_api::HttpError {
+            Err(akzz_plugin_api::HttpError {
                 message: "offline".into(),
             })
         }
@@ -236,7 +236,7 @@ mod tests {
             http,
             ..Default::default()
         };
-        (oktz_plugin_api::find("mcpedl").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("mcpedl").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> String {
@@ -259,7 +259,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("mcpedl").unwrap();
+        let p = akzz_plugin_api::find("mcpedl").unwrap();
         assert_eq!(p.meta.name, "mcpedl");
         assert_eq!(p.meta.alias, ["mcpe", "mcpesearch", "searchmcpe"]);
         assert_eq!(p.meta.category, "search");
@@ -279,7 +279,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["mcpe", "mcpesearch", "searchmcpe"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "mcpedl");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "mcpedl");
         }
     }
 

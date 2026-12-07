@@ -18,12 +18,12 @@ Dua keluhan produksi:
 
 ## Akar masalah (hasil analisis)
 
-- `Router::route` (`lib/oktz-router/lib.rs:146`) memanggil handler plugin **sinkron di
+- `Router::route` (`lib/akzz-router/lib.rs:146`) memanggil handler plugin **sinkron di
   thread tokio worker**, di dalam `Pipeline::process` yang async. Handler berisi kerja
-  berat: HTTP `ureq` timeout 20s (`oktz-plugin-api/ureq_http.rs:24`, tanpa
-  `block_in_place`), ffmpeg subprocess (`oktz-plugin-api/ffmpeg.rs:154-212`), decode/encode
+  berat: HTTP `ureq` timeout 20s (`akzz-plugin-api/ureq_http.rs:24`, tanpa
+  `block_in_place`), ffmpeg subprocess (`akzz-plugin-api/ffmpeg.rs:154-212`), decode/encode
   gambar `image`. Worker tokio = jumlah CPU, semaphore pipeline 8
-  (`lib/oktz-wa/pipeline.rs:4751`) — 3-4 command berat = semua worker macet.
+  (`lib/akzz-wa/pipeline.rs:4751`) — 3-4 command berat = semua worker macet.
 - RSS tak turun = **glibc malloc tidak mengembalikan memori bebas ke OS**. Alokasi burst
   besar-besar (body HTTP ≤25MB `ureq_http.rs:25`, buffer RGBA penuh, snapshot store JSON
   diserialisasi 2× per mutasi `pipeline.rs:408-429`) memfragmentasi arena glibc. Semua
@@ -64,7 +64,7 @@ Dua keluhan produksi:
 
 ## Desain
 
-### A. Isolasi worker (`oktz-router` + `oktz-wa`)
+### A. Isolasi worker (`akzz-router` + `akzz-wa`)
 
 - `Router::route` jadi `async fn`. Pada titik dispatch, pemanggilan handler dibungkus:
   ```rust
@@ -82,7 +82,7 @@ Dua keluhan produksi:
   pool blocking default tokio (max 512) tidak bisa meledak.
 - Test router yang memanggil `route`/`answer` langsung (7 di `lib.rs`) → `#[tokio::test]`.
 
-### B. Alokator jemalloc (bin `oktz`)
+### B. Alokator jemalloc (bin `akzz-bot`)
 
 - Dep: `tikv-jemallocator` (feature `unprefixed_malloc_on_supported_platforms`) +
   `tikv-jemalloc-ctl`.
@@ -98,7 +98,7 @@ Dua keluhan produksi:
 
 ### Ukuran kerja
 
-Diff kecil: 2 lib file (`oktz-router/lib.rs`, `oktz-wa/pipeline.rs`) + `src/main.rs` +
+Diff kecil: 2 lib file (`akzz-router/lib.rs`, `akzz-wa/pipeline.rs`) + `src/main.rs` +
 `Cargo.toml` bin + test router. Tanpa perubahan perilaku teks/balasan.
 
 ## Yang diserahkan ke builder
@@ -114,6 +114,6 @@ Diff kecil: 2 lib file (`oktz-router/lib.rs`, `oktz-wa/pipeline.rs`) + `src/main
   hijau.
 - Build statis CI-style lokal (`RUSTFLAGS=-C target-feature=+crt-static cargo build
   --release --target x86_64-unknown-linux-gnu`) sukses.
-- Test `oktz plugins`, satu test integrasi `live_route` jalan.
+- Test `akzz-bot plugins`, satu test integrasi `live_route` jalan.
 - Verifikasi manual RSS: burst command berat → RSS naik → turun kembali dalam ~10 dtk
   (bisa lewat `rss_kb` yang sudah ada di log CONNECTED/done).

@@ -6,7 +6,7 @@
 //! parsing sub-perintah, penghitungan durasi (termasuk batas atasnya), nama profil, dan
 //! teks help — semuanya murni aritmetika dan string.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 /// `CPU_MAX_DURATION_MS = 10 * 60 * 1000` → 10 menit.
 pub(crate) const MAX_DURATION_MS: i64 = 10 * 60 * 1000;
@@ -130,7 +130,7 @@ pub fn cpuprofile(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::find;
+    use akzz_plugin_api::find;
 
     fn run(args: &[&str]) -> String {
         (find("cpuprofile").unwrap().handler)(Ctx {

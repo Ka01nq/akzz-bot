@@ -3,7 +3,7 @@
 //! `Keterbatasan:` kalau `download_media` dan variant video PTV tersedia di `Ctx`/`Reply`
 //! nanti, tambahkan (reaksi `🕕` lalu `✅`, pesan konfirmasi ke pemilik).
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 #[plugin(
     name = "ptvch",
@@ -29,7 +29,7 @@ pub fn ptvch(_ctx: Ctx) -> Reply {
 mod tests {
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("ptvch").unwrap();
+        let p = akzz_plugin_api::find("ptvch").unwrap();
         assert_eq!(p.meta.name, "ptvch");
         assert_eq!(p.meta.alias, ["ptvchanel", "ptvstory"]);
         assert_eq!(p.meta.category, "owner");

@@ -1,6 +1,6 @@
 //! Stalk profil WhatsApp.
 
-use oktz_plugin_api::{Ctx, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, MediaSource, Reply, plugin};
 use serde_json::{Value, Value as Json};
 
 use crate::common::{days_from_civil, jakarta_parts};
@@ -333,7 +333,7 @@ pub fn wastalk(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{AdaWhatsapp, Sock, SockError};
+    use akzz_plugin_api::{AdaWhatsapp, Sock, SockError};
     use serde_json::json;
     use std::sync::Arc;
 
@@ -370,7 +370,7 @@ mod tests {
             &self,
             _: &str,
             _: &[String],
-            _: oktz_plugin_api::AksiPeserta,
+            _: akzz_plugin_api::AksiPeserta,
         ) -> Result<(), SockError> {
             Err(SockError::baru("x"))
         }
@@ -456,7 +456,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("wastalk").unwrap();
+        let p = akzz_plugin_api::find("wastalk").unwrap();
         assert_eq!(p.meta.name, "wastalk");
         assert_eq!(p.meta.alias, ["whatsappstalk", "stalkwa"]);
         assert_eq!(p.meta.category, "stalker");
@@ -467,7 +467,7 @@ mod tests {
         assert_eq!(p.meta.energi, 2);
         assert!(!p.meta.is_group && !p.meta.is_admin && !p.meta.is_bot_admin);
         for a in ["whatsappstalk", "stalkwa"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "wastalk");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "wastalk");
         }
     }
 
@@ -631,12 +631,12 @@ mod tests {
             chat: ME.into(),
             text: "abc".into(),
             mentioned: vec!["628444@s.whatsapp.net".into()],
-            quoted: Some(oktz_plugin_api::QuotedMessage {
+            quoted: Some(akzz_plugin_api::QuotedMessage {
                 id: "Q".into(),
                 sender: TARGET.into(),
                 chat: ME.into(),
                 text: String::new(),
-                kind: oktz_plugin_api::QuotedKind::Text,
+                kind: akzz_plugin_api::QuotedKind::Text,
                 mimetype: None,
                 file_name: None,
                 from_me: false,

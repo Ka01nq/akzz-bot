@@ -1,6 +1,6 @@
 //! Tambah energi ke semua member grup.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 
 use crate::common::parse_int;
 
@@ -91,7 +91,7 @@ pub fn addlimitall(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{Participant, registry::GroupRoster};
+    use akzz_plugin_api::{Participant, registry::GroupRoster};
     use serde_json::Value;
 
     const CHAT: &str = "120363@g.us";
@@ -117,7 +117,7 @@ mod tests {
             roster,
             ..Default::default()
         };
-        (oktz_plugin_api::find("addenergiall").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("addenergiall").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -138,7 +138,7 @@ mod tests {
 
     #[test]
     fn registers_under_the_js_plugin_name_not_the_file_name() {
-        let p = oktz_plugin_api::find("addenergiall").unwrap();
+        let p = akzz_plugin_api::find("addenergiall").unwrap();
         assert_eq!(p.meta.name, "addenergiall");
         assert_eq!(p.meta.alias, ["addenergianall", "bonusenergiall"]);
         assert_eq!(p.meta.category, "owner");
@@ -158,7 +158,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["addenergianall", "bonusenergiall"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "addenergiall");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "addenergiall");
         }
     }
 

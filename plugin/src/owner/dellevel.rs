@@ -5,7 +5,7 @@
 //! (`ctx.roster.participants[].data`) — entry yang tidak ada di sana dianggap user baru
 //! (`exp = 0`), sama seperti `db.getUser(x) || db.setUser(x)`.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 
 use crate::common::jid_number;
 use crate::tools::kalkulatormbg::thousands_id;
@@ -137,7 +137,7 @@ pub fn dellevel(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{Participant, QuotedKind, QuotedMessage};
+    use akzz_plugin_api::{Participant, QuotedKind, QuotedMessage};
     use serde_json::Value;
 
     fn quoted(sender: &str) -> Option<QuotedMessage> {
@@ -176,13 +176,13 @@ mod tests {
             mentioned: mentioned.iter().map(|s| s.to_string()).collect(),
             quoted: quoted_from.and_then(quoted),
             user_data: serde_json::json!({ "exp": exp }),
-            roster: oktz_plugin_api::registry::GroupRoster {
+            roster: akzz_plugin_api::registry::GroupRoster {
                 participants: vec![member("628999@s.whatsapp.net", 250_000)],
                 is_bot_admin: false,
             },
             ..Default::default()
         };
-        (oktz_plugin_api::find("dellevel").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("dellevel").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -199,7 +199,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("dellevel").unwrap();
+        let p = akzz_plugin_api::find("dellevel").unwrap();
         assert_eq!(p.meta.name, "dellevel");
         assert_eq!(p.meta.alias, ["kuranglevel", "removelevel", "dellvl"]);
         assert_eq!(p.meta.category, "owner");

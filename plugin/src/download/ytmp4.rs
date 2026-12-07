@@ -1,6 +1,6 @@
 //! Unduh video YouTube.
 
-use oktz_plugin_api::{Ctx, MediaSource as Ms, Reply, plugin};
+use akzz_plugin_api::{Ctx, MediaSource as Ms, Reply, plugin};
 use serde_json::Value;
 
 use super::douyindl::query_encode;
@@ -111,7 +111,7 @@ fn unduh_izuka(ctx: &Ctx, kanonik: &str) -> Result<String, ()> {
 pub(crate) fn unduh_video(ctx: &Ctx, url: &str) -> Result<String, ()> {
     let kanonik = kanonik(url)?;
     // 1. `youtube-fallback` — hanya untuk mp4.
-    if let Ok(v) = oktz_scraper::youtube::get_youtube_direct_url(&*ctx.http, &kanonik, Some("360"))
+    if let Ok(v) = akzz_scraper::youtube::get_youtube_direct_url(&*ctx.http, &kanonik, Some("360"))
         && let Ok(url) = normalize(&v)
     {
         return Ok(url);
@@ -155,7 +155,7 @@ pub fn ytmp4(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
     use std::sync::{Arc, Mutex};
 
     #[derive(Debug)]
@@ -189,12 +189,12 @@ mod tests {
                 .per_backend
                 .iter()
                 .find(|(penanda, _)| url.contains(penanda))
-                .ok_or(oktz_plugin_api::HttpError {
+                .ok_or(akzz_plugin_api::HttpError {
                     message: format!("URL tak dikenal stub: {url}"),
                 })?;
             let text = nilai
                 .clone()
-                .ok_or(oktz_plugin_api::HttpError {
+                .ok_or(akzz_plugin_api::HttpError {
                     message: "offline".into(),
                 })?
                 .to_string();
@@ -210,7 +210,7 @@ mod tests {
         fn post_json(&self, _: &str, _: &Value) -> Result<HttpResponse, HttpError> {
             // SaveTube mem-POST /v2/info di percobaannya; di stub, POST selalu
             // gagal supaya rantai jatuh ke backend berikutnya.
-            Err(oktz_plugin_api::HttpError {
+            Err(akzz_plugin_api::HttpError {
                 message: "stub tidak melayani POST".into(),
             })
         }
@@ -237,7 +237,7 @@ mod tests {
             http,
             ..Default::default()
         };
-        (oktz_plugin_api::find("ytmp4").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("ytmp4").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -267,7 +267,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("ytmp4").unwrap();
+        let p = akzz_plugin_api::find("ytmp4").unwrap();
         assert_eq!(p.meta.name, "ytmp4");
         assert_eq!(p.meta.alias, ["youtubemp4", "ytvideo"]);
         assert_eq!(p.meta.category, "download");
@@ -286,7 +286,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["youtubemp4", "ytvideo"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "ytmp4");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "ytmp4");
         }
     }
 
@@ -474,14 +474,14 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "uji jaringan YouTube MP4; set OKTZ_TEST_YTMP4_URL"]
+    #[ignore = "uji jaringan YouTube MP4; set AKZZ_TEST_YTMP4_URL"]
     fn live_ytmp4_mengambil_video() {
         // Uji live padanan.
         use crate::download::live_test::{assert_media, env_required, live_ctx};
 
-        let url = env_required("OKTZ_TEST_YTMP4_URL");
+        let url = env_required("AKZZ_TEST_YTMP4_URL");
         let (http, ctx) = live_ctx("ytmp4", &url, vec![url.clone()]);
-        let reply = (oktz_plugin_api::find("ytmp4").unwrap().handler)(ctx);
+        let reply = (akzz_plugin_api::find("ytmp4").unwrap().handler)(ctx);
         assert_media(&reply, &["video"], &http);
     }
 }

@@ -9,7 +9,7 @@
 //! rate-limit dan `delay()`. `Ctx` sinkron tanpa I/O, jadi retry itu hilang; isi pesannya
 //! tidak berubah.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, answer_handler, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, answer_handler, plugin};
 use serde_json::{Map, Value, json};
 
 use crate::common::{jid_number, now_ms};
@@ -468,7 +468,7 @@ pub fn tictactoe_answer(ctx: &Ctx) -> Option<Reply> {
 mod tests {
     use super::*;
 
-    use oktz_plugin_api::{SessionStore, new_session_store};
+    use akzz_plugin_api::{SessionStore, new_session_store};
 
     const CHAT: &str = "120363@g.us";
     const SENDER: &str = "628111@s.whatsapp.net";
@@ -491,7 +491,7 @@ mod tests {
 
     fn run(sender: &str, args: &str, sessions: &SessionStore) -> Reply {
         let c = ctx(sender, args, sessions);
-        (oktz_plugin_api::find("tictactoe").unwrap().handler)(c)
+        (akzz_plugin_api::find("tictactoe").unwrap().handler)(c)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -541,7 +541,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("tictactoe").unwrap();
+        let p = akzz_plugin_api::find("tictactoe").unwrap();
         assert_eq!(p.meta.name, "tictactoe");
         assert_eq!(p.meta.alias, ["ttt", "xo"]);
         assert_eq!(p.meta.category, "game");
@@ -558,7 +558,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["tictactoe", "ttt", "xo"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "tictactoe");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "tictactoe");
         }
     }
 

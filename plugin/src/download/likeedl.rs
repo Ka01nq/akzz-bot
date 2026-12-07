@@ -1,6 +1,6 @@
 //! Unduh video Likee.
 
-use oktz_plugin_api::{Ctx, MediaSource, Reply, plugin};
+use akzz_plugin_api::{Ctx, MediaSource, Reply, plugin};
 use serde_json::Value;
 
 /// `/likee\.(video|com)/i`, tidak dikunci ke host.
@@ -91,7 +91,7 @@ pub fn likeedl(ctx: Ctx) -> Reply {
     // melempar `Fetch failed` kalau `template`
     // kosong, dan `catch` di plugin ikut membawa `te(...)` dengan reaksi jam
     // yang sudah menyala sejak baris 35.
-    let Ok(value) = oktz_scraper::likee::likee(ctx.http.as_ref(), url) else {
+    let Ok(value) = akzz_scraper::likee::likee(ctx.http.as_ref(), url) else {
         return Reply::text(crate::common::error_template(&ctx)).with_reaction("🕕");
     };
 
@@ -115,7 +115,7 @@ pub fn likeedl(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{HttpBody, HttpCall, HttpError, HttpGet, HttpResponse};
+    use akzz_plugin_api::{HttpBody, HttpCall, HttpError, HttpGet, HttpResponse};
     use std::sync::{Arc, Mutex};
 
     const SENDER: &str = "628111@s.whatsapp.net";
@@ -172,7 +172,7 @@ mod tests {
             let text = self
                 .balasan
                 .clone()
-                .map_err(|message| oktz_plugin_api::HttpError { message })?;
+                .map_err(|message| akzz_plugin_api::HttpError { message })?;
             Ok(HttpResponse {
                 status: 200,
                 body: HttpBody::Bytes {
@@ -195,7 +195,7 @@ mod tests {
             http,
             ..Default::default()
         };
-        (oktz_plugin_api::find("likeedl").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("likeedl").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -213,7 +213,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("likeedl").unwrap();
+        let p = akzz_plugin_api::find("likeedl").unwrap();
         assert_eq!(p.meta.name, "likeedl");
         assert_eq!(p.meta.alias, ["lkdl", "likee", "lk"]);
         assert_eq!(p.meta.category, "download");
@@ -230,7 +230,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["lkdl", "likee", "lk"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "likeedl");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "likeedl");
         }
     }
 
@@ -329,7 +329,7 @@ mod tests {
                 assert!(!gif_playback);
                 assert_eq!(
                     media,
-                    &Some(oktz_plugin_api::MediaSource::Url {
+                    &Some(akzz_plugin_api::MediaSource::Url {
                         url: "https://cdn/n.mp4".to_string(),
                         mimetype: None,
                     })

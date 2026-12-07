@@ -7,9 +7,9 @@
 //! 2. `fakeQuoted` (remoteJid `status@broadcast`, participant `0@s.whatsapp.net`,
 //! conversation = `config.bot.name`) tidak punya padanan di `Reply`; teks
 //! dikirim polos. Upgrade path: tambah varian quoted-message
-//! `oktz-plugin-api` kalau `fakeQuoted` benar-benar dipakai klien.
+//! `akzz-plugin-api` kalau `fakeQuoted` benar-benar dipakai klien.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 
 use crate::common::roster_jids;
 
@@ -64,8 +64,8 @@ pub fn hidetag2(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::registry::GroupRoster;
-    use oktz_plugin_api::{Participant, QuotedKind, QuotedMessage};
+    use akzz_plugin_api::registry::GroupRoster;
+    use akzz_plugin_api::{Participant, QuotedKind, QuotedMessage};
 
     fn quoted(kind: QuotedKind, text: &str) -> QuotedMessage {
         QuotedMessage {
@@ -113,7 +113,7 @@ mod tests {
     }
 
     fn run(text: &str, q: Option<QuotedMessage>) -> Reply {
-        (oktz_plugin_api::find("hidetag2").unwrap().handler)(ctx_of(text, q))
+        (akzz_plugin_api::find("hidetag2").unwrap().handler)(ctx_of(text, q))
     }
 
     fn body(r: &Reply) -> &str {
@@ -139,7 +139,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("hidetag2").unwrap();
+        let p = akzz_plugin_api::find("hidetag2").unwrap();
         assert_eq!(p.meta.name, "hidetag2");
         assert_eq!(p.meta.alias, ["h2", "ht2"]);
         assert_eq!(p.meta.category, "group");
@@ -154,8 +154,8 @@ mod tests {
 
     #[test]
     fn both_aliases_resolve_to_the_same_plugin() {
-        assert_eq!(oktz_plugin_api::find("h2").unwrap().meta.name, "hidetag2");
-        assert_eq!(oktz_plugin_api::find("ht2").unwrap().meta.name, "hidetag2");
+        assert_eq!(akzz_plugin_api::find("h2").unwrap().meta.name, "hidetag2");
+        assert_eq!(akzz_plugin_api::find("ht2").unwrap().meta.name, "hidetag2");
     }
 
     #[test]

@@ -1,6 +1,6 @@
 //! Pasang/pantau proteksi AntiCustom per grup.
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 
 use serde_json::Value;
 
@@ -278,7 +278,7 @@ fn set_group(ctx: &Ctx, data: Value, text: impl Into<String>) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::find;
+    use akzz_plugin_api::find;
 
     const CHAT: &str = "120363@g.us";
     const ME: &str = "628111@s.whatsapp.net";
@@ -287,7 +287,7 @@ mod tests {
         serde_json::json!({ "name": name, "groupName": name, "pattern": pattern, "type": "contains", "action": "remove" })
     }
 
-    fn run(args: &[&str], group: Value, sessions: Option<oktz_plugin_api::SessionStore>) -> Reply {
+    fn run(args: &[&str], group: Value, sessions: Option<akzz_plugin_api::SessionStore>) -> Reply {
         let ctx = Ctx {
             prefix: ".".into(),
             command: "anticustom".into(),
@@ -296,7 +296,7 @@ mod tests {
             is_group: true,
             args: args.iter().map(|s| (*s).to_string()).collect(),
             group_data: group,
-            sessions: sessions.unwrap_or_else(oktz_plugin_api::new_session_store),
+            sessions: sessions.unwrap_or_else(akzz_plugin_api::new_session_store),
             ..Default::default()
         };
         (find("anticustom").unwrap().handler)(ctx)
@@ -355,7 +355,7 @@ mod tests {
 
     #[test]
     fn without_rule_it_starts_the_first_setup_wizard_and_stores_a_session() {
-        let sessions = oktz_plugin_api::new_session_store();
+        let sessions = akzz_plugin_api::new_session_store();
         let r = run(&[], serde_json::json!({}), Some(sessions.clone()));
         let t = text_of(&r);
         assert!(
@@ -380,7 +380,7 @@ mod tests {
 
     #[test]
     fn an_existing_session_blocks_a_new_wizard() {
-        let sessions = oktz_plugin_api::new_session_store();
+        let sessions = akzz_plugin_api::new_session_store();
         sessions.lock().unwrap().insert(
             format!("{SESSION_PREFIX}:{CHAT}:{ME}"),
             serde_json::json!({ "step": "title" }),
@@ -609,7 +609,7 @@ mod tests {
 
     #[test]
     fn cancel_clears_the_session_and_refuses_when_there_is_none() {
-        let sessions = oktz_plugin_api::new_session_store();
+        let sessions = akzz_plugin_api::new_session_store();
         let r = run(&["cancel"], serde_json::json!({}), Some(sessions.clone()));
         assert_eq!(
             text_of(&r),
@@ -634,7 +634,7 @@ mod tests {
 
     #[test]
     fn a_session_of_another_user_does_not_block_the_wizard() {
-        let sessions = oktz_plugin_api::new_session_store();
+        let sessions = akzz_plugin_api::new_session_store();
         sessions.lock().unwrap().insert(
             format!("{SESSION_PREFIX}:{CHAT}:628999@s.whatsapp.net"),
             serde_json::json!({}),

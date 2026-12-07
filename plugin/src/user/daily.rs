@@ -1,6 +1,6 @@
 //! Klaim hadiah harian (exp, koin, potion).
 
-use oktz_plugin_api::{Ctx, Mutation, Reply, plugin};
+use akzz_plugin_api::{Ctx, Mutation, Reply, plugin};
 
 use crate::common::{now_ms, time_hm};
 use crate::tools::kalkulatormbg::thousands_id;
@@ -150,7 +150,7 @@ mod tests {
             user_data: user,
             ..Default::default()
         };
-        (oktz_plugin_api::find("daily").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("daily").unwrap().handler)(ctx)
     }
 
     fn text_of(r: &Reply) -> &str {
@@ -177,7 +177,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("daily").unwrap();
+        let p = akzz_plugin_api::find("daily").unwrap();
         assert_eq!(p.meta.name, "daily");
         assert_eq!(p.meta.alias, ["claim", "harian", "bonus"]);
         assert_eq!(p.meta.category, "user");
@@ -195,7 +195,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["claim", "harian", "bonus"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "daily");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "daily");
         }
     }
 

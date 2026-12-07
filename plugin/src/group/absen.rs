@@ -1,6 +1,6 @@
 //! Tandai kehadiran di sesi absen grup.
 
-use oktz_plugin_api::{Ctx, Reply, plugin};
+use akzz_plugin_api::{Ctx, Reply, plugin};
 use serde_json::Value;
 
 use crate::common::{date_long, days_from_civil, jid_number, now_ms};
@@ -189,7 +189,7 @@ mod tests {
         if let Some(v) = session {
             ctx.session_set(ABSENSI_KEY, v);
         }
-        (oktz_plugin_api::find("absen").unwrap().handler)(ctx)
+        (akzz_plugin_api::find("absen").unwrap().handler)(ctx)
     }
 
     fn open_session(peserta: Vec<&str>) -> Value {
@@ -216,7 +216,7 @@ mod tests {
 
     #[test]
     fn registers_with_the_js_plugin_config() {
-        let p = oktz_plugin_api::find("absen").unwrap();
+        let p = akzz_plugin_api::find("absen").unwrap();
         assert_eq!(p.meta.name, "absen");
         assert_eq!(p.meta.alias, ["hadir", "present"]);
         assert_eq!(p.meta.category, "group");
@@ -233,7 +233,7 @@ mod tests {
     #[test]
     fn every_alias_resolves_to_this_plugin() {
         for a in ["hadir", "present"] {
-            assert_eq!(oktz_plugin_api::find(a).unwrap().meta.name, "absen");
+            assert_eq!(akzz_plugin_api::find(a).unwrap().meta.name, "absen");
         }
     }
 
@@ -268,7 +268,7 @@ mod tests {
             ..Default::default()
         };
         ctx.session_set(ABSENSI_KEY, open_session(vec![OTHER]));
-        let r = (oktz_plugin_api::find("absen").unwrap().handler)(ctx);
+        let r = (akzz_plugin_api::find("absen").unwrap().handler)(ctx);
 
         assert_eq!(mentions_of(&r), vec![OTHER.to_string(), SENDER.to_string()]);
         assert!(text_of(&r).contains("┃ 1. @628222"), "{}", text_of(&r));
@@ -289,7 +289,7 @@ mod tests {
             ..Default::default()
         };
         ctx.session_set(ABSENSI_KEY, open_session(vec![]));
-        (oktz_plugin_api::find("absen").unwrap().handler)(ctx.clone());
+        (akzz_plugin_api::find("absen").unwrap().handler)(ctx.clone());
 
         let after = ctx.session_get(ABSENSI_KEY).unwrap();
         assert_eq!(
@@ -311,7 +311,7 @@ mod tests {
             ..Default::default()
         };
         ctx.session_set(ABSENSI_KEY, open_session(vec![]));
-        let handler = oktz_plugin_api::find("absen").unwrap().handler.clone();
+        let handler = akzz_plugin_api::find("absen").unwrap().handler.clone();
         handler(ctx.clone());
         let second = handler(ctx.clone());
         assert_eq!(text_of(&second), ALREADY);
