@@ -346,32 +346,54 @@ fn sloppy() -> rquickjs::context::EvalOptions {
     o
 }
 
+struct ChallengeRuntime {
+    rt: rquickjs::Runtime,
+}
+
+impl ChallengeRuntime {
+    fn baru() -> Option<Self> {
+        let rt = rquickjs::Runtime::new().ok()?;
+        Some(Self { rt })
+    }
+
+    fn jalankan(&self, js: &str) -> Option<Value> {
+        let isi = js
+            .trim_start_matches("(async function(){")
+            .trim_end_matches("})()");
+        let ctx = rquickjs::Context::full(&self.rt).ok()?;
+        ctx.with(|c| {
+            let siap = c
+                .eval_with_options::<(), _>(SHIM.replace("__UA__", UA), sloppy())
+                .and_then(|()| {
+                    c.eval_with_options::<(), _>(
+                        format!(
+                            "(async function(){{{isi}}})().then(function(r){{ globalThis.__out = JSON.stringify(r); }}, function(e){{ globalThis.__out = 'ERR ' + (e && e.message ? e.message : e); }});"
+                        ),
+                        sloppy(),
+                    )
+                });
+            while c.execute_pending_job() {}
+            let teks: String = siap
+                .ok()
+                .and_then(|()| c.eval("typeof __out === 'undefined' ? '' : __out").ok())
+                .unwrap_or_default();
+            serde_json::from_str(&teks).ok()
+        })
+    }
+}
+
+thread_local! {
+    static RUNTIME: std::cell::RefCell<Option<ChallengeRuntime>> = const { std::cell::RefCell::new(None) };
+}
+
 fn jalankan_challenge(js: &str) -> Option<Value> {
-    use rquickjs::{Context, Runtime};
-    let isi = js
-        .trim_start_matches("(async function(){")
-        .trim_end_matches("})()");
-    let rt = Runtime::new().ok()?;
-    let ctx = Context::full(&rt).ok()?;
-    let siap: Option<()> = ctx.with(|c| -> Option<()> {
-        c.eval_with_options::<(), _>(SHIM.replace("__UA__", UA), sloppy())
-            .ok()?;
-        c.eval_with_options::<(), _>(
-            format!(
-                "(async function(){{{isi}}})().then(function(r){{ globalThis.__out = JSON.stringify(r); }}, function(e){{ globalThis.__out = 'ERR ' + (e && e.message ? e.message : e); }});"
-            ),
-            sloppy(),
-        )
-        .ok()?;
-        Some(())
-    });
-    siap?;
-    while rt.execute_pending_job().unwrap_or(false) {}
-    let teks: String = ctx.with(|c| {
-        c.eval("typeof __out === 'undefined' ? '' : __out")
-            .unwrap_or_default()
-    });
-    serde_json::from_str(&teks).ok()
+    RUNTIME.with(|slot| {
+        let mut penampung = slot.borrow_mut();
+        if penampung.is_none() {
+            *penampung = ChallengeRuntime::baru();
+        }
+        penampung.as_ref()?.jalankan(js)
+    })
 }
 
 fn ambil_blob(http: &dyn HttpGet) -> Option<String> {
@@ -723,6 +745,66 @@ mod tests {
 
     fn teks(r: &Reply) -> &str {
         r.text_body().expect("harus ada teks")
+    }
+
+    #[test]
+    fn challenge_runtime_dipakai_ulang_tanpa_kontaminasi() {
+        let runtime = ChallengeRuntime::baru().expect("runtime harus terbentuk");
+        let js = include_str!("fixtures/duckai-vqd.js");
+        let awal = runtime.jalankan(js).expect("challenge pertama");
+        let _ = runtime.jalankan("(async function(){ throw new Error('sengaja gagal'); })()");
+        let akhir = runtime.jalankan(js).expect("challenge setelah error");
+        assert_eq!(awal, akhir, "state challenge tidak boleh menumpuk");
+    }
+
+    #[test]
+    fn job_yang_melempar_tidak_menghentikan_job_berikutnya() {
+        let runtime = ChallengeRuntime::baru().expect("runtime harus terbentuk");
+        let hasil = runtime
+            .jalankan(
+                "Promise.resolve().then(function(){throw 1;});Promise.resolve().then(function(){globalThis.__hasil='aman';});return new Promise(function(resolve){Promise.resolve().then(function(){resolve({client_hashes:[globalThis.__hasil]});});});",
+            )
+            .expect("challenge harus selesai");
+        assert_eq!(hasil["client_hashes"][0].as_str(), Some("aman"));
+    }
+
+    #[test]
+    fn shim_tidak_menjadi_rekursif_setelah_beberapa_panggilan() {
+        let runtime = ChallengeRuntime::baru().expect("runtime harus terbentuk");
+        let js = include_str!("fixtures/duckai-vqd.js");
+        for _ in 0..3 {
+            let _ = runtime.jalankan(js).expect("challenge harus tetap bisa");
+        }
+        let hasil = runtime
+            .jalankan("(async function(){return Object.prototype.toString.call([]);})()")
+            .expect("toString harus bisa dipanggil");
+        assert_eq!(hasil.as_str(), Some("[object Array]"));
+    }
+
+    #[test]
+    fn mutasi_prototype_tidak_menyentuh_challenge_berikutnya() {
+        let runtime = ChallengeRuntime::baru().expect("runtime harus terbentuk");
+        let _ = runtime.jalankan(
+            "(async function(){Object.prototype.toString=function(){return 'bocor';};return {};})()",
+        );
+        let hasil = runtime
+            .jalankan("(async function(){return Object.prototype.toString.call([]);})()")
+            .expect("toString harus bersih");
+        assert_eq!(hasil.as_str(), Some("[object Array]"));
+    }
+
+    #[test]
+    fn kegagalan_eval_tidak_mengganggu_challenge_berikutnya() {
+        let runtime = ChallengeRuntime::baru().expect("runtime harus terbentuk");
+        assert!(
+            runtime
+                .jalankan("globalThis.__bocor = 1; throw new Error('sengaja');")
+                .is_none()
+        );
+        let hasil = runtime
+            .jalankan(include_str!("fixtures/duckai-vqd.js"))
+            .expect("challenge setelah kegagalan harus tetap jalan");
+        assert_eq!(hasil["client_hashes"][0].as_str(), Some(UA));
     }
 
     #[test]

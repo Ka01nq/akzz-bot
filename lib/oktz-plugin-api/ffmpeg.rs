@@ -110,13 +110,53 @@ fn cari_di_bin(nama: &str) -> Option<PathBuf> {
 /// `None` kalau ffmpeg tidak tersedia atau header tak memuat durasi — sama
 /// seperti cabang `catch {}` JS yang melanjutkan tanpa menolak video.
 pub fn durasi_dari_masukan(masukan: &[u8]) -> Option<f64> {
-    // Tanpa berkas keluaran, ffmpeg membaca header lalu gagal — stderr-nya
-    // justru memuat durasi.
+    if let Some(detik) = durasi_demux(masukan) {
+        return Some(detik);
+    }
+    // Container yang tidak dikenal symphonia masih lewat ffmpeg: tanpa
+    // berkas keluaran ia membaca header lalu gagal, dan stderr-nya memuat
+    // baris `Duration:`.
     let teks = match jalankan_dengan_masukan(&["-hide_banner", "-i", "pipe:0"], masukan) {
         Ok(stdout) => String::from_utf8_lossy(&stdout).into_owned(),
         Err(stderr) => stderr,
     };
     parse_durasi_ffmpeg(&teks)
+}
+
+fn adalah_mp3(data: &[u8]) -> bool {
+    data.starts_with(b"ID3")
+        || [0xfb, 0xf3, 0xf2]
+            .iter()
+            .any(|b| data.starts_with(&[0xff, *b]))
+}
+
+fn durasi_demux(masukan: &[u8]) -> Option<f64> {
+    // MP3 tanpa tag Xing butuh seluruh stream untuk menghitung durasi; potongan
+    // 1 MiB akan memberi angka yang salah, jadi serahkan ke ffmpeg.
+    if adalah_mp3(masukan) {
+        return None;
+    }
+    use std::io::Cursor;
+    use symphonia::core::io::MediaSourceStream;
+    use symphonia::core::probe::Hint;
+
+    let awal = std::sync::Arc::from(&masukan[..masukan.len().min(1 << 20)]);
+    let sumber = Box::new(Cursor::new(awal));
+    let stream = MediaSourceStream::new(sumber, Default::default());
+    let mut hint = Hint::new();
+    if masukan.starts_with(b"OggS") {
+        hint.with_extension("ogg");
+    } else if masukan.starts_with(b"RIFF") && masukan.get(8..12) == Some(b"WAVE") {
+        hint.with_extension("wav");
+    }
+    let probe = symphonia::default::get_probe();
+    let probed = probe
+        .format(&hint, stream, &Default::default(), &Default::default())
+        .ok()?;
+    let track = probed.format.default_track()?;
+    let params = &track.codec_params;
+    let waktu = params.time_base?.calc_time(params.n_frames?).seconds as f64;
+    (waktu > 0.0).then_some(waktu)
 }
 
 /// Tarik `HH:MM:SS.ss` dari baris `Duration:` ffmpeg. `None` kalau tak ada.
@@ -365,6 +405,42 @@ mod tests {
         // Tidak ada pola argumen ffmpeg yang berulang di seluruh plugin
         // (toaudio mp3, tovn opus/ogg, sticker -vf, ttmp3 fluent-ffmpeg),
         // jadi helper argumen_audio_ke_mp3 sengaja tidak dibuat.
+    }
+
+    fn wav_satu_detik() -> Vec<u8> {
+        let laju = 8000u32;
+        let panjang = laju * 2;
+        let mut wav = Vec::with_capacity(44 + panjang as usize);
+        wav.extend_from_slice(b"RIFF");
+        wav.extend_from_slice(&(36 + panjang).to_le_bytes());
+        wav.extend_from_slice(b"WAVEfmt ");
+        wav.extend_from_slice(&16u32.to_le_bytes());
+        wav.extend_from_slice(&1u16.to_le_bytes());
+        wav.extend_from_slice(&1u16.to_le_bytes());
+        wav.extend_from_slice(&laju.to_le_bytes());
+        wav.extend_from_slice(&(laju * 2).to_le_bytes());
+        wav.extend_from_slice(&2u16.to_le_bytes());
+        wav.extend_from_slice(&16u16.to_le_bytes());
+        wav.extend_from_slice(b"data");
+        wav.extend_from_slice(&panjang.to_le_bytes());
+        wav.resize(44 + panjang as usize, 0);
+        wav
+    }
+
+    #[test]
+    fn mp3_tidak_ditebak_dari_potongan_stream() {
+        assert!(adalah_mp3(b"ID3\x03\0\0"));
+        assert!(adalah_mp3(&[0xff, 0xfb, 0x90, 0x00]));
+        assert!(!adalah_mp3(&[0x4f, 0x67, 0x67, 0x53]));
+    }
+
+    #[test]
+    fn durasi_dari_masukan_membaca_wav() {
+        let hasil = durasi_dari_masukan(&wav_satu_detik());
+        assert!(
+            hasil.is_some_and(|d| (d - 1.0).abs() < 0.02),
+            "durasi WAV 1 detik harus terbaca, dapat {hasil:?}"
+        );
     }
 
     #[test]

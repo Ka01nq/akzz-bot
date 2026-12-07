@@ -36,10 +36,46 @@ fn rate_limit() -> &'static str {
     "❌ Rate limit Groq tercapai. Coba lagi nanti."
 }
 
+/// Groq menerima Ogg/Opus, WAV, MP3, M4A, WebM — audio asli bisa dikirim
+/// langsung, tanpa konversi WAV lewat ffmpeg.
+fn berkas_audio(data: &[u8], mimetype: Option<&str>) -> (&'static str, &'static str) {
+    if data.starts_with(b"OggS") {
+        ("audio.ogg", "audio/ogg")
+    } else if data.starts_with(b"RIFF") && data.get(8..12) == Some(b"WAVE") {
+        ("audio.wav", "audio/wav")
+    } else if data.get(4..8) == Some(b"ftyp") {
+        ("audio.m4a", "audio/mp4")
+    } else if data.starts_with(&[0x1a, 0x45, 0xdf, 0xa3]) {
+        ("audio.webm", "audio/webm")
+    } else if data.starts_with(b"fLaC") {
+        ("audio.flac", "audio/flac")
+    } else if data.starts_with(b"ID3")
+        || [0xfb, 0xf3, 0xf2]
+            .iter()
+            .any(|b| data.starts_with(&[0xff, *b]))
+    {
+        ("audio.mp3", "audio/mpeg")
+    } else {
+        match mimetype.unwrap_or_default() {
+            m if m.contains("mpeg") || m.contains("mp3") => ("audio.mp3", "audio/mpeg"),
+            m if m.contains("mp4") || m.contains("m4a") => ("audio.m4a", "audio/mp4"),
+            m if m.contains("webm") => ("audio.webm", "audio/webm"),
+            m if m.contains("flac") => ("audio.flac", "audio/flac"),
+            _ => ("audio.ogg", "audio/ogg"),
+        }
+    }
+}
+
 /// `transcribeWithGroq`.
-fn transcribe(ctx: &Ctx, wav: &[u8], api_key: &str) -> Result<String, u16> {
+fn transcribe(
+    ctx: &Ctx,
+    audio: &[u8],
+    nama: &str,
+    mimetype: &str,
+    api_key: &str,
+) -> Result<String, u16> {
     let parts = vec![
-        MultipartPart::file("file", "audio.wav", wav.to_vec()).with_mimetype("audio/wav"),
+        MultipartPart::file("file", nama, audio.to_vec()).with_mimetype(mimetype),
         MultipartPart::field("model", "whisper-large-v3"),
         MultipartPart::field("language", "id"),
         MultipartPart::field("response_format", "json"),
@@ -76,20 +112,17 @@ fn transcribe(ctx: &Ctx, wav: &[u8], api_key: &str) -> Result<String, u16> {
 )]
 pub fn transkrip(ctx: Ctx) -> Reply {
     // `const quoted = m.quoted || m`.
-    let (is_audio, dari_pemicu) = match ctx.quoted() {
+    let (is_audio, dari_pemicu, mimetype) = match ctx.quoted() {
         Some(q) => {
             let audio = matches!(q.kind, oktz_plugin_api::QuotedKind::Audio)
                 || q.mimetype.as_deref().is_some_and(|m| m.contains("audio"));
-            (audio, false)
+            (audio, false, q.mimetype.as_deref())
         }
         None => {
+            let mimetype = ctx.media.as_ref().and_then(|m| m.mimetype.as_deref());
             let audio = matches!(ctx.media_type(), Some("audioMessage"))
-                || ctx
-                    .media
-                    .as_ref()
-                    .and_then(|m| m.mimetype.as_deref())
-                    .is_some_and(|m| m.contains("audio"));
-            (audio, true)
+                || mimetype.is_some_and(|m| m.contains("audio"));
+            (audio, true, mimetype)
         }
     };
 
@@ -115,40 +148,8 @@ pub fn transkrip(ctx: Ctx) -> Reply {
         return Reply::text(terlalu_kecil()).with_reaction("❌");
     }
 
-    // Konversi ke WAV 16 kHz mono — `convertToWav`.
-    let temp_dir = "tmp";
-    let _ = ctx.berkas().buat_folder(temp_dir);
-    let ts = crate::common::now_ms();
-    let input_file = format!("{temp_dir}/stt_{ts}.ogg");
-    let wav_file = format!("{temp_dir}/stt_{ts}.wav");
-    if ctx.berkas().tulis(&input_file, &buffer).is_err() {
-        return Reply::text(crate::common::error_template(&ctx)).with_reaction("❌");
-    }
-    let ffmpeg_args = [
-        "ffmpeg",
-        "-y",
-        "-i",
-        &input_file,
-        "-ar",
-        "16000",
-        "-ac",
-        "1",
-        "-f",
-        "wav",
-        &wav_file,
-    ];
-    let hasil_ffmpeg = oktz_plugin_api::ffmpeg::jalankan_ke_berkas(&ffmpeg_args);
-    let _ = ctx.berkas().hapus(&input_file);
-    let wav = match hasil_ffmpeg {
-        Ok(()) => ctx.berkas().baca(&wav_file).ok(),
-        Err(_) => None,
-    };
-    let _ = ctx.berkas().hapus(&wav_file);
-    let Some(wav) = wav else {
-        return Reply::text(crate::common::error_template(&ctx)).with_reaction("❌");
-    };
-
-    let teks = match transcribe(&ctx, &wav, &groq_key) {
+    let (nama, mimetype_groq) = berkas_audio(&buffer, mimetype);
+    let teks = match transcribe(&ctx, &buffer, nama, mimetype_groq, &groq_key) {
         Ok(t) => t,
         Err(401) => return Reply::text(kunci_invalid()).with_reaction("❌"),
         Err(429) => return Reply::text(rate_limit()).with_reaction("❌"),
@@ -179,15 +180,25 @@ pub fn transkrip(ctx: Ctx) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oktz_plugin_api::{Ctx, QuotedKind, QuotedMessage, Reply as R};
+    use oktz_plugin_api::{
+        Ctx, MediaError, MediaFetch, MediaOrigin, QuotedKind, QuotedMessage, Reply as R,
+    };
     use std::sync::{Arc, Mutex};
 
     const ME: &str = "628111@s.whatsapp.net";
+
+    #[derive(Debug)]
+    struct PartTercatat {
+        nama: Option<String>,
+        mimetype: Option<String>,
+        isi: Vec<u8>,
+    }
 
     #[derive(Debug, Default)]
     struct Stub {
         balasan: Mutex<Option<(u16, String)>>,
         seen: Mutex<Vec<String>>,
+        parts: Mutex<Vec<PartTercatat>>,
     }
 
     impl Stub {
@@ -195,7 +206,25 @@ mod tests {
             Arc::new(Stub {
                 balasan: Mutex::new(None),
                 seen: Mutex::new(Vec::new()),
+                parts: Mutex::new(Vec::new()),
             })
+        }
+
+        fn dengan_jawaban(teks: &str) -> Arc<Stub> {
+            Arc::new(Stub {
+                balasan: Mutex::new(Some((200, serde_json::json!({ "text": teks }).to_string()))),
+                seen: Mutex::new(Vec::new()),
+                parts: Mutex::new(Vec::new()),
+            })
+        }
+    }
+
+    #[derive(Debug)]
+    struct MediaStub(Vec<u8>);
+
+    impl MediaFetch for MediaStub {
+        fn download(&self, _: MediaOrigin) -> Result<Vec<u8>, MediaError> {
+            Ok(self.0.clone())
         }
     }
 
@@ -244,6 +273,18 @@ mod tests {
             req: &oktz_plugin_api::HttpCall,
         ) -> Result<oktz_plugin_api::HttpResponse, oktz_plugin_api::HttpError> {
             self.seen.lock().unwrap().push(req.url.clone());
+            if req.url == ENDPOINT
+                && let Some(oktz_plugin_api::HttpBody::Multipart(parts)) = &req.body
+            {
+                self.parts
+                    .lock()
+                    .unwrap()
+                    .extend(parts.iter().map(|p| PartTercatat {
+                        nama: p.file_name.clone(),
+                        mimetype: p.mimetype.clone(),
+                        isi: p.body.bytes().to_vec(),
+                    }));
+            }
             let guard = self.balasan.lock().unwrap();
             match guard.as_ref() {
                 Some((kode, body)) => Ok(oktz_plugin_api::HttpResponse {
@@ -282,6 +323,54 @@ mod tests {
 
     fn body(r: &R) -> String {
         r.text_body().expect("harus ada teks").to_string()
+    }
+
+    fn ctx_dengan_media(http: Arc<Stub>, media: Vec<u8>, kunci: &str) -> Ctx {
+        let q = QuotedMessage {
+            id: "q1".into(),
+            sender: ME.into(),
+            chat: ME.into(),
+            text: String::new(),
+            kind: QuotedKind::Audio,
+            mimetype: Some("audio/ogg; codecs=opus".into()),
+            file_name: None,
+            from_me: false,
+            timestamp: 0,
+        };
+        Ctx {
+            media_fetch: Arc::new(MediaStub(media)),
+            ..ctx_dengan(http, Some(q), kunci)
+        }
+    }
+
+    #[test]
+    fn format_berkas_m4a_dan_webm_dikenali_dari_header() {
+        assert_eq!(berkas_audio(b"\0\0\0\x18ftypisom", None).0, "audio.m4a");
+        assert_eq!(
+            berkas_audio(&[0x1a, 0x45, 0xdf, 0xa3], None).0,
+            "audio.webm"
+        );
+    }
+
+    #[test]
+    fn format_berkas_memakai_mimetype_bila_header_tidak_dikenal() {
+        assert_eq!(berkas_audio(b"data", Some("audio/mpeg")).0, "audio.mp3");
+        assert_eq!(berkas_audio(b"data", Some("audio/mp4")).0, "audio.m4a");
+    }
+
+    #[test]
+    fn transkrip_mengirim_byte_asli_ke_groq() {
+        let mut audio = b"OggS".to_vec();
+        audio.extend(vec![0u8; 1200]);
+        let http = Stub::dengan_jawaban("halo dunia");
+        let r = transkrip(ctx_dengan_media(http.clone(), audio.clone(), "KUNCI"));
+        let parts = http.parts.lock().unwrap();
+        let berkas: Vec<_> = parts.iter().filter(|p| p.nama.is_some()).collect();
+        assert_eq!(berkas.len(), 1, "satu bagian berkas harus dikirim");
+        assert_eq!(berkas[0].nama.as_deref(), Some("audio.ogg"));
+        assert_eq!(berkas[0].mimetype.as_deref(), Some("audio/ogg"));
+        assert_eq!(berkas[0].isi, audio, "audio asli tidak boleh diubah");
+        assert!(body(&r).contains("halo dunia"));
     }
 
     #[test]

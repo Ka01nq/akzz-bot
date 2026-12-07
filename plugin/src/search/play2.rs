@@ -89,6 +89,8 @@ const MAX_ORIGINAL_AUDIO_SIZE: usize = MAX_ORIGINAL_AUDIO_MB * 1024 * 1024;
 
 const MAX_COMPRESSED_AUDIO_MB: usize = 6;
 const MAX_COMPRESSED_AUDIO_SIZE: usize = MAX_COMPRESSED_AUDIO_MB * 1024 * 1024;
+/// Audio yang sudah opus dilewati hanya kalau base64-nya masih muat di kartu.
+const ANGGARAN_AUDIO_KARTU: usize = (MAX_HTML_PAYLOAD_BYTES / 4 * 3).saturating_sub(64 * 1024);
 
 /* Lirik. */
 
@@ -528,7 +530,7 @@ fn unduh_buffer(ctx: &Ctx, url: &str) -> Result<Vec<u8>, String> {
 /// `pipe:1` WAJIB: ffmpeg menolak jalan tanpa berkas keluaran
 /// (`At least one output file must be specified`), dan versi awal selalu
 /// mengirimkannya.
-const ARGUMEN_FFMPEG: [&str; 19] = [
+const ARGUMEN_FFMPEG: [&str; 21] = [
     "-hide_banner",
     "-loglevel",
     "error",
@@ -539,6 +541,10 @@ const ARGUMEN_FFMPEG: [&str; 19] = [
     "libopus",
     "-b:a",
     "16k",
+    // Default libopus = 10 (paling lambat). 4 memangkas CPU encode tanpa
+    // perubahan format; pada 16 kbps selisih kualitasnya tidak terdengar.
+    "-compression_level",
+    "4",
     "-ar",
     "24000",
     "-ac",
@@ -584,6 +590,21 @@ fn kompres_dengan(input: &[u8], argumen: &[&str]) -> Result<Vec<u8>, String> {
 /// Tipe fungsi kompresi — parameternya dibuka supaya test bisa memalsukan
 /// ffmpeg tanpa menyentuh env global.
 type Kompresor = fn(&[u8]) -> Result<Vec<u8>, String>;
+
+fn sudah_opus(data: &[u8]) -> bool {
+    data.starts_with(b"OggS")
+        && data[..data.len().min(256)]
+            .windows(8)
+            .any(|w| w == b"OpusHead")
+}
+
+/// Ogg/Opus yang sudah muat di kartu tidak perlu di-transcode lagi.
+fn kompresi_audio(data: &[u8], kompres: Kompresor) -> Result<Vec<u8>, String> {
+    if sudah_opus(data) && data.len() <= ANGGARAN_AUDIO_KARTU {
+        return Ok(data.to_vec());
+    }
+    kompres(data)
+}
 
 /// Poster bawaan kalau thumbnail kosong/gagal — sama dengan `createMusicPlayer`
 ///
@@ -1222,7 +1243,7 @@ fn proses(ctx: &Ctx, text: &str, kompres: Kompresor) -> Result<Reply, String> {
             unduh_buffer(ctx, &audio.url)?
         }
     };
-    let kompresi = kompres(&asli)?;
+    let kompresi = kompresi_audio(&asli, kompres)?;
     if kompresi.len() > MAX_COMPRESSED_AUDIO_SIZE {
         return Err("Audio compress terlalu besar".to_string());
     }
@@ -1327,6 +1348,47 @@ mod tests {
     use oktz_plugin_api::{HttpBody, HttpError, HttpGet, HttpResponse};
     use serde_json::Value;
     use std::sync::{Arc, Mutex};
+
+    fn ogg_opus(ukuran: usize) -> Vec<u8> {
+        let mut audio = b"OggS".to_vec();
+        audio.resize(40, 0);
+        audio.extend_from_slice(b"OpusHead");
+        audio.resize(ukuran, 0);
+        audio
+    }
+
+    fn kompresi_palsu(_: &[u8]) -> Result<Vec<u8>, String> {
+        Ok(b"kompresi".to_vec())
+    }
+
+    #[test]
+    fn ogg_opus_yang_sudah_kecil_tidak_dikompres_ulang() {
+        let audio = ogg_opus(1024);
+        let hasil = kompresi_audio(&audio, kompresi_palsu).unwrap();
+        assert_eq!(hasil, audio);
+    }
+
+    #[test]
+    fn ogg_opus_di_atas_anggaran_kartu_tetap_dikompres() {
+        let audio = ogg_opus(ANGGARAN_AUDIO_KARTU + 1);
+        let hasil = kompresi_audio(&audio, kompresi_palsu).unwrap();
+        assert_eq!(hasil, b"kompresi");
+    }
+
+    #[test]
+    fn audio_mp3_tetap_dikompres() {
+        let hasil = kompresi_audio(b"ID3.mp3", kompresi_palsu).unwrap();
+        assert_eq!(hasil, b"kompresi");
+    }
+
+    #[test]
+    fn kompresi_opus_memakai_kompleksitas_rendah() {
+        assert!(
+            ARGUMEN_FFMPEG
+                .windows(2)
+                .any(|w| w == ["-compression_level", "4"])
+        );
+    }
 
     /// Stub HTTP multi-URL: pencarian YouTube (POST via `call`), LRCLIB,
     /// rantai backend ytmp3, dan host audio `cdn.example` — dicocokkan
