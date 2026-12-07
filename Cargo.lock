@@ -2101,6 +2101,7 @@ dependencies = [
 name = "oktz-scraper"
 version = "0.1.0"
 dependencies = [
+ "base64 0.22.1",
  "chrono",
  "md-5",
  "oktz-plugin-api",
