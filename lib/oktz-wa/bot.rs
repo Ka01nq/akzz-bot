@@ -829,6 +829,27 @@ fn jid(s: &str) -> Result<Jid> {
         .map_err(|e| anyhow::anyhow!("JID {s}: {e}"))
 }
 
+/// Identitas client yang dikirim ke server: WA Web Safari di macOS, dengan
+/// versi build yang sama seperti `WA_WEB_VERSION`. Default library menulis
+/// `os="rust"` + platform `UNKNOWN`, yang tidak cocok dengan client mana pun.
+///
+/// Konsisten, bukan dirotasi: fingerprint acak justru memicu `409 BadUserAgent`.
+pub fn device_props() -> whatsapp_rust::wacore::store::DevicePropsOverride {
+    use whatsapp_rust::wacore::store::DevicePropsOverride;
+    use whatsapp_rust::wacore::version::WA_WEB_VERSION;
+    use whatsapp_rust::waproto::whatsapp::device_props::{AppVersion, PlatformType};
+
+    let mut version = AppVersion::default();
+    version.primary = Some(WA_WEB_VERSION.0);
+    version.secondary = Some(WA_WEB_VERSION.1);
+    version.tertiary = Some(WA_WEB_VERSION.2);
+
+    DevicePropsOverride::new()
+        .with_os("Mac OS")
+        .with_platform_type(PlatformType::SAFARI)
+        .with_version(version)
+}
+
 pub async fn build_device(c: &creds::Creds) -> Result<whatsapp_rust::wacore::store::Device> {
     use wacore_libsignal::core::{KeyPair, PrivateKey, PublicKey};
     // onigis/Baileys menyimpan public key Curve25519 sebagai 32 byte POLOS.
@@ -885,6 +906,7 @@ pub async fn build_device(c: &creds::Creds) -> Result<whatsapp_rust::wacore::sto
         props_hash: c.last_prop_hash.clone(),
         ..Default::default()
     };
+    d.set_device_props(device_props());
     if let Some(ri) = c.routing_info.as_ref().and_then(|r| r.data.as_ref()) {
         d.edge_routing_info = Some(creds::b64(ri)?);
     }
@@ -1477,6 +1499,25 @@ mod tests {
 
     static SEQ_TEST: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     static ENV_CREDS_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+    #[test]
+    fn device_props_menyerupai_wa_web_safari_macos() {
+        use whatsapp_rust::wacore::version::WA_WEB_VERSION;
+        use whatsapp_rust::waproto::whatsapp::device_props::PlatformType;
+
+        let p = device_props();
+        assert_eq!(p.os.as_deref(), Some("Mac OS"));
+        assert_eq!(p.platform_type, Some(PlatformType::SAFARI));
+        let v = p.version.expect("versi harus diisi");
+        assert_eq!(
+            (v.primary, v.secondary, v.tertiary),
+            (
+                Some(WA_WEB_VERSION.0),
+                Some(WA_WEB_VERSION.1),
+                Some(WA_WEB_VERSION.2)
+            )
+        );
+    }
 
     fn tmpfile(name: &str) -> PathBuf {
         let p = std::env::temp_dir().join(format!("oktz-bot-test-{name}.json"));

@@ -4309,6 +4309,10 @@ pub struct Pipeline {
     last_sweep_ms: std::sync::atomic::AtomicI64,
     jadibot: Option<Arc<crate::jadibot::JadibotManager>>,
     last_send: Mutex<Option<std::time::Instant>>,
+    last_send_chat: Mutex<HashMap<String, std::time::Instant>>,
+    /// Status pembatasan akun dari server. Dibaca jalur kirim supaya retry saat
+    /// 402/463 berhenti sendiri.
+    ban: Arc<crate::ban::BanState>,
     /// Exp per-pesan tertunda: jid → (exp_baru, level_lama, level_baru).
     /// Ditulis ke store oleh [`Pipeline::flush_exp`], bukan per pesan.
     exp_pending: Mutex<HashMap<String, (i64, i64, i64)>>,
@@ -4397,6 +4401,8 @@ impl Pipeline {
             last_sweep_ms: std::sync::atomic::AtomicI64::new(0),
             jadibot: None,
             last_send: Mutex::new(None),
+            last_send_chat: Mutex::new(HashMap::new()),
+            ban: Arc::new(crate::ban::BanState::new()),
             exp_pending: Mutex::new(HashMap::new()),
         }
     }
@@ -4477,6 +4483,11 @@ impl Pipeline {
     pub fn with_anti_spam(mut self, enabled: bool) -> Self {
         self.anti_spam_enabled = enabled;
         self
+    }
+
+    /// Status pembatasan akun (402/463) — dipakai jalur kirim dan test.
+    pub fn ban_state(&self) -> Arc<crate::ban::BanState> {
+        Arc::clone(&self.ban)
     }
 
     /// Setelan gate energi (`config.energi`, `handler.js:1859-1862`).
@@ -5001,22 +5012,33 @@ impl Pipeline {
     /// terakhir ([`ReplyTarget::previous_sent`]). Jalur media dan kartu TIDAK
     /// tahu ID-nya — byte-nya dirakit di dalam pengirim — jadi keduanya
     /// membawa ID KOSONG, bukan karangan.
-    async fn throttle_send(&self) {
+    async fn throttle_send(&self, chat: &str) {
         let wait = {
+            let now = std::time::Instant::now();
             let mut g = self.last_send.lock().unwrap_or_else(|e| e.into_inner());
+            let mut wait = std::time::Duration::ZERO;
             if let Some(t) = *g {
-                let elapsed = t.elapsed();
+                let elapsed = now.duration_since(t);
                 if elapsed < std::time::Duration::from_millis(300) {
-                    *g = Some(std::time::Instant::now());
-                    std::time::Duration::from_millis(300) - elapsed
-                } else {
-                    *g = Some(std::time::Instant::now());
-                    std::time::Duration::ZERO
+                    wait = std::time::Duration::from_millis(300) - elapsed;
                 }
-            } else {
-                *g = Some(std::time::Instant::now());
-                std::time::Duration::ZERO
             }
+            *g = Some(now);
+
+            let mut per = self
+                .last_send_chat
+                .lock()
+                .unwrap_or_else(|e| e.into_inner());
+            if per.len() > 2048 {
+                per.retain(|_, t| now.duration_since(*t) < std::time::Duration::from_secs(60));
+            }
+            let seed = jitter_seed(chat, now);
+            if let Some(t) = per.get(chat) {
+                let elapsed = now.duration_since(*t);
+                wait = wait.max(jeda_kirim(elapsed, seed));
+            }
+            per.insert(chat.to_string(), now);
+            wait
         };
         if !wait.is_zero() {
             tokio::time::sleep(wait).await;
@@ -5024,7 +5046,12 @@ impl Pipeline {
     }
 
     async fn deliver(&self, chat: &str, rendered: Rendered) -> Result<SentMessage, PipelineError> {
-        self.throttle_send().await;
+        if !self.ban.may_send(chat, std::time::Instant::now()) {
+            return Err(PipelineError::Other(
+                "akun dibatasi WhatsApp (402/463); kirim ditahan".into(),
+            ));
+        }
+        self.throttle_send(chat).await;
         // `Rendered` untuk media sengaja punya `message` kosong, jadi TIDAK
         // mungkin terkirim apa adanya — harus lewat `send_media`.
         // Kartu ikut pola yang sama: proto-nya baru ada setelah media header
@@ -5154,7 +5181,9 @@ impl Pipeline {
                     emoji,
                     reply: inner,
                 } => {
-                    if let Err(e) = self.sender.react(chat, key, emoji).await {
+                    if !self.ban.may_send(chat, std::time::Instant::now()) {
+                        tracing::warn!(emoji = %emoji, "akun dibatasi; reaksi ditahan");
+                    } else if let Err(e) = self.sender.react(chat, key, emoji).await {
                         tracing::warn!(error = %e, emoji = %emoji, "gagal bereaksi");
                     }
                     self.deliver_reply(chat, inner, target, key).await
@@ -5775,15 +5804,11 @@ impl Pipeline {
                 .cooldown_remaining(&caller, cmd_key, meta.cooldown, now_ms)
                 .is_some()
             {
-                // `m.react("⏱️")` gagal tidak boleh menggagalkan pipeline —
-                // di JS juga `.catch(() => {})`.
-                if let Err(e) = self
-                    .sender
-                    .react(&caller.chat, &message_key_of(m), "⏱️")
-                    .await
-                {
-                    tracing::warn!(error = %e, "gagal bereaksi cooldown");
-                }
+                // Reaksi ⏱️ dihapus: jalur reaksi tidak lewat throttle kirim,
+                // jadi saat banyak plugin berjalan ia balapan dengan reaksi ✅
+                // plugin di pesan yang sama — di WhatsApp reaksi terakhir
+                // menimpa yang sebelumnya. Cooldown cukup ditandai lewat
+                // [`Outcome::CooldownBlocked`], tanpa kiriman tambahan.
                 return Ok(Outcome::CooldownBlocked);
             }
 
@@ -6127,9 +6152,18 @@ impl Pipeline {
     pub fn attach(self: &Arc<Self>, client: &Arc<Client>) {
         let (tx, rx) = whatsapp_rust::async_channel::bounded(Self::INGEST_CAPACITY);
         let (grup_tx, grup_rx) = whatsapp_rust::async_channel::bounded(Self::INGEST_CAPACITY);
-        let handler = Arc::new(PipelineHandler { tx, grup: grup_tx });
+        let handler = Arc::new(PipelineHandler {
+            tx,
+            grup: grup_tx,
+            ban: Arc::clone(&self.ban),
+        });
         let sub = client.subscribe(
-            EventInterest::of(&[EventKind::Messages, EventKind::GroupUpdate]),
+            EventInterest::of(&[
+                EventKind::Messages,
+                EventKind::GroupUpdate,
+                EventKind::TemporaryBan,
+                EventKind::ReachoutTimelockUpdate,
+            ]),
             handler,
         );
         let mut slot = self.subscription.lock().unwrap_or_else(|e| e.into_inner());
@@ -6962,6 +6996,28 @@ fn now_ms() -> i64 {
         .unwrap_or(0)
 }
 
+/// Jeda minimum antar-kiriman di chat yang sama. Jitter supaya polanya tidak
+/// seperti metronom; 2-3 detik cukup menahan burst tanpa terasa lambat.
+const JEDA_CHAT_MS: u64 = 2_000;
+const JEDA_JITTER_MS: u64 = 1_000;
+
+fn jitter_seed(chat: &str, now: std::time::Instant) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    chat.hash(&mut h);
+    now.hash(&mut h);
+    h.finish()
+}
+
+fn jeda_kirim(elapsed: std::time::Duration, seed: u64) -> std::time::Duration {
+    let jitter = if JEDA_JITTER_MS == 0 {
+        0
+    } else {
+        seed % (JEDA_JITTER_MS + 1)
+    };
+    std::time::Duration::from_millis(JEDA_CHAT_MS + jitter).saturating_sub(elapsed)
+}
+
 /// Batas pesan diproses bersamaan. Didominasi I/O, jadi 4× vCPU dengan lantai 8
 /// dan plafon 32; satu vCPU tetap dapat 8 supaya tidak thrash.
 fn paralel_maks() -> usize {
@@ -6979,10 +7035,32 @@ fn paralel_maks() -> usize {
 struct PipelineHandler {
     tx: IngestTx,
     grup: GrupTx,
+    ban: Arc<crate::ban::BanState>,
 }
 
 impl EventHandler for PipelineHandler {
     fn handle_event(&self, event: Arc<Event>) {
+        match &*event {
+            Event::TemporaryBan(ban) => {
+                tracing::warn!(
+                    code = %ban.code,
+                    detik = ban.expire.as_secs(),
+                    "WhatsApp membatasi akun; kirim dihentikan sampai expire"
+                );
+                self.ban
+                    .on_temporary_ban(ban.expire, std::time::Instant::now());
+                return;
+            }
+            Event::ReachoutTimelockUpdate(update) => {
+                tracing::info!(
+                    aktif = ?update.state.is_active,
+                    "reach-out timelock WhatsApp berubah"
+                );
+                self.ban.on_reachout(update.state.is_active);
+                return;
+            }
+            _ => {}
+        }
         // Satu langganan dua bentuk: update grup dicoba dulu (murah, cuma
         // cocokkan varian), sisanya jalur pesan seperti sebelumnya.
         if let Some(u) = grup_event::UpdateGrup::dari_event(&event) {
@@ -6999,6 +7077,7 @@ impl EventHandler for PipelineHandler {
             return;
         };
         for m in batch.iter() {
+            self.ban.note_inbound(&m.info.source.chat.to_string());
             // Penuh = bot tidak mampu mengikuti. Menunggu di sini akan menahan
             // bus, jadi yang tersisa adalah buang + catat: menelan perintah
             // tanpa jejak jauh lebih sulit dicari daripada satu baris warn.
@@ -7015,7 +7094,12 @@ impl EventHandler for PipelineHandler {
     }
 
     fn interest(&self) -> EventInterest {
-        EventInterest::of(&[EventKind::Messages, EventKind::GroupUpdate])
+        EventInterest::of(&[
+            EventKind::Messages,
+            EventKind::GroupUpdate,
+            EventKind::TemporaryBan,
+            EventKind::ReachoutTimelockUpdate,
+        ])
     }
 }
 
@@ -7132,7 +7216,11 @@ mod tests {
     /// `PipelineHandler` untuk pesan; antrean grup dibuat tapi tidak dipakai.
     fn handler_pesan(tx: IngestTx) -> PipelineHandler {
         let (grup, _grx) = whatsapp_rust::async_channel::unbounded();
-        PipelineHandler { tx, grup }
+        PipelineHandler {
+            tx,
+            grup,
+            ban: Arc::new(crate::ban::BanState::new()),
+        }
     }
 
     #[derive(Clone, Default)]
@@ -9828,12 +9916,17 @@ mod tests {
     }
 
     #[test]
-    fn handler_interest_is_messages_and_group_updates() {
+    fn handler_interest_is_messages_group_updates_and_ban_events() {
         let (tx, _rx) = whatsapp_rust::async_channel::unbounded();
         let h = handler_pesan(tx);
         assert_eq!(
             h.interest(),
-            EventInterest::of(&[EventKind::Messages, EventKind::GroupUpdate])
+            EventInterest::of(&[
+                EventKind::Messages,
+                EventKind::GroupUpdate,
+                EventKind::TemporaryBan,
+                EventKind::ReachoutTimelockUpdate,
+            ])
         );
     }
 
@@ -11080,6 +11173,61 @@ mod tests {
         assert_eq!(plug.calls(), 30, "owner tidak pernah kena limiter");
     }
 
+    // --- Pengaman ban / reach-out --------------------------------------
+
+    #[tokio::test]
+    async fn ban_sementara_menahan_balasan_dan_tidak_retry() {
+        let plug = TestPlugin::new(0, 0, false);
+        let (p, s) = dm(&plug, "{}", EnergiSettings::default());
+        p.ban_state().on_temporary_ban(
+            std::time::Duration::from_secs(60),
+            std::time::Instant::now(),
+        );
+
+        let m = inbound_n(".gatetest halo", MEMBER, MEMBER, false);
+        assert!(p.process(&m, 1_000).await.is_err(), "kirim harus ditahan");
+        assert!(
+            s.texts().is_empty(),
+            "tidak ada pesan yang lolos saat banned"
+        );
+        assert_eq!(
+            plug.calls(),
+            1,
+            "plugin tetap boleh jalan, hanya kirim ditahan"
+        );
+    }
+
+    #[tokio::test]
+    async fn reachout_timelock_hanya_menahan_chat_yang_belum_pernah_masuk() {
+        let plug = TestPlugin::new(0, 0, false);
+        let (p, s) = dm(&plug, "{}", EnergiSettings::default());
+        p.ban_state().on_reachout(Some(true));
+
+        let dingin = inbound_n(".gatetest halo", MEMBER, MEMBER, false);
+        assert!(
+            p.process(&dingin, 1_000).await.is_err(),
+            "kontak dingin ditahan"
+        );
+        assert!(s.texts().is_empty());
+
+        p.ban_state().note_inbound(MEMBER);
+        let hangat = inbound_n(".gatetest halo", MEMBER, MEMBER, false);
+        p.process(&hangat, 2_000).await.unwrap();
+        assert_eq!(s.texts().len(), 1, "chat lama tetap dilayani");
+    }
+
+    #[test]
+    fn jeda_kirim_per_chat_dua_sampai_tiga_detik() {
+        let nol = std::time::Duration::ZERO;
+        let wait = jeda_kirim(nol, 0);
+        assert_eq!(wait, std::time::Duration::from_millis(2_000));
+        let wait = jeda_kirim(nol, 1_000);
+        assert_eq!(wait, std::time::Duration::from_millis(3_000));
+        let wait = jeda_kirim(std::time::Duration::from_millis(2_500), 1_000);
+        assert_eq!(wait, std::time::Duration::from_millis(500));
+        assert!(jeda_kirim(std::time::Duration::from_millis(3_000), 1_000).is_zero());
+    }
+
     // --- Gate 4: cooldown ---------------------------------------------
 
     #[tokio::test]
@@ -11097,9 +11245,12 @@ mod tests {
         let out = p.process(&second, 2_000).await.unwrap();
         assert_eq!(out, Outcome::CooldownBlocked);
         assert_eq!(plug.calls(), 1, "plugin TIDAK boleh jalan dua kali");
-        // Reaksi cooldown ⏱️ — pipeline tidak lagi punya reaksi proses
-        // otomatis (JS juga tidak; `handler.js` hanya `⏱️` di sini).
-        assert_eq!(s.reacted(), vec![(MEMBER.to_string(), "⏱️".to_string())]);
+        // Cooldown tidak mengirim reaksi apa pun: reaksi ⏱️ dulu balapan
+        // dengan reaksi ✅ plugin dan saling menimpa.
+        assert!(
+            s.reacted().is_empty(),
+            "cooldown tidak boleh mengirim reaksi"
+        );
         assert_eq!(s.texts().len(), 1, "tidak boleh ada balasan kedua");
 
         // Setelah cooldown 3 detik habis, command boleh jalan lagi.

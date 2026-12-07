@@ -776,6 +776,7 @@ where
     );
     cache.signal_cache_max_entries = signal_cache_max_entries;
     let bot = with_logout_guard(Bot::builder(), Arc::clone(&guard))
+        .with_device_props(crate::bot::device_props())
         .with_backend(store)
         .on_connected(on_ready)
         // L1 recent_messages: tulis 8MB BLOB (kartu play2) jadi background
@@ -985,6 +986,7 @@ pub async fn pair_code_session(
     let (tx, rx) = std::sync::mpsc::channel::<PairEvent>();
 
     let bot = Bot::builder()
+        .with_device_props(crate::bot::device_props())
         .with_backend(store)
         .on_event_for(
             &[
@@ -1020,11 +1022,11 @@ pub async fn pair_code_session(
 
     let opts = whatsapp_rust::pair_code::PairCodeOptions {
         phone_number: phone,
-        // Browser `["Ubuntu", "Chrome", "22.0.0"]` → `companion_platform_id`
-        // = CHROME dan `companion_platform_display` = "Chrome (Ubuntu)". Default lib
-        // (device props os "rust") dikonversi paksa ke "Linux".
-        platform_id: Some(wacore::companion_reg::CompanionWebClientType::Chrome),
-        display_os: Some("Ubuntu".to_string()),
+        // Identitas sama dengan `device_props()`: Safari di macOS. Server
+        // pair-code menolak display OS yang bukan nama OS asli, jadi "Mac OS"
+        // (bukan "rust") yang dikirim.
+        platform_id: Some(wacore::companion_reg::CompanionWebClientType::Safari),
+        display_os: Some("Mac OS".to_string()),
         custom_code: Some(code.to_string()),
         ..Default::default()
     };
@@ -1130,6 +1132,7 @@ pub async fn pair_qr_flow(db_path: &str, hold_secs: u64) -> anyhow::Result<Value
     let (done_tx, done_rx) = std::sync::mpsc::channel::<Value>();
 
     let bot = Bot::builder()
+        .with_device_props(crate::bot::device_props())
         .with_backend(store)
         .on_event_for(
             &[

@@ -454,3 +454,15 @@ test("pasangYtDlp pasang ulang biner yang tidak bisa dijalankan", async () => {
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("jedaMundurMs menahan restart loop tanpa menunda exit normal", () => {
+  const { jedaMundurMs } = launcher;
+  assert.equal(jedaMundurMs(0, null), 0, "exit bersih tidak ditunda");
+  assert.equal(jedaMundurMs(1, "SIGTERM"), 0, "signal dari panel tidak ditunda");
+  assert.equal(jedaMundurMs(1, null), 10000, "default 10 detik");
+  assert.equal(
+    jedaMundurMs(1, null, { OKTZ_RESTART_DELAY_MS: "2500" }),
+    2500
+  );
+  assert.equal(jedaMundurMs(1, null, { OKTZ_RESTART_DELAY_MS: "abc" }), 0);
+});

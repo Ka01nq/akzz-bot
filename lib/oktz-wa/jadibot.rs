@@ -434,6 +434,7 @@ impl JadibotManager {
             || st.pairing.contains_key(&key)
             || st.reservasi.contains_key(&key)
             || st.kunci_nomor.contains_key(number)
+            || st.aktif.values().any(|s| s.number == number)
         {
             return None;
         }
@@ -1932,6 +1933,33 @@ mod tests {
         let m = JadibotManager::baru(Arc::new(StoreContext::new(store)), None);
         m.set_limit_total(limit);
         m
+    }
+
+    #[test]
+    fn restore_menolak_nomor_yang_sudah_aktif_di_owner_lain() {
+        let m = manager_dengan_limit(8);
+        let (owner, number) = nomor_unik();
+        let now = Instant::now();
+        {
+            let mut st = m.state.lock().unwrap_or_else(|e| e.into_inner());
+            st.aktif.insert(
+                scope_jadibot("629000", &number),
+                Sesi {
+                    owner: "629000".into(),
+                    number: number.clone(),
+                    started: now,
+                    last_activity: now,
+                    generation: 1,
+                    handle: None,
+                    client: None,
+                    ops: None,
+                },
+            );
+        }
+        assert!(
+            m.reserve_restore(&owner, &number).is_none(),
+            "nomor yang sudah aktif tidak boleh direstore dua kali"
+        );
     }
 
     #[test]

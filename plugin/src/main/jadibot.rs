@@ -19,9 +19,21 @@ fn kode_pairing() -> String {
 
 fn instruksi(kode: &str) -> String {
     format!(
-        "🤖 *JADIBOT*\n\nKode pairing: *{kode}*\n\n\
-         > Buka WhatsApp > Perangkat Tertaut > Tautkan perangkat\n\
-         > Pilih \"Tautkan dengan nomor telepon\", lalu masukkan kode di atas."
+        "╭┈┈⬡「 🤖 *ᴊᴀᴅɪʙᴏᴛ* 」\n\
+         ┃\n\
+         ┃  *Kode Pairing*\n\
+         ┃  ┏━━━━━━━━━━┓\n\
+         ┃  ┃ *{kode}* ┃\n\
+         ┃  ┗━━━━━━━━━━┛\n\
+         ┃\n\
+         ╰┈┈⬡\n\n\
+         ╭┈┈⬡「 📲 *ᴄᴀʀᴀ ᴛᴀᴜᴛᴋᴀɴ* 」\n\
+         ┃ 1. Buka WhatsApp di nomor tujuan\n\
+         ┃ 2. Perangkat Tertaut → Tautkan perangkat\n\
+         ┃ 3. Pilih \"Tautkan dengan nomor telepon\"\n\
+         ┃ 4. Masukkan kode di atas\n\
+         ╰┈┈⬡\n\n\
+         > Kode berlaku ±5 menit. Jangan bagikan ke siapa pun."
     )
 }
 
@@ -77,8 +89,12 @@ pub fn jadibot(ctx: Ctx) -> Reply {
             let jid = format!("{number}@s.whatsapp.net");
             match ctx.sock().kirim_ke(&jid, &instruksi(&kode)) {
                 Ok(()) => Reply::interactive(format!(
-                    "✅ Kode pairing sudah dikirim ke nomor *{number}*.\n\n\
-                     > Buka WhatsApp di nomor itu, lalu masukkan kode yang diterima."
+                    "╭┈┈⬡「 ✅ *ᴋᴏᴅᴇ ᴛᴇʀᴋɪʀɪᴍ* 」\n\
+                     ┃ Nomor : *{number}*\n\
+                     ┃ Status : *Terkirim*\n\
+                     ╰┈┈⬡\n\n\
+                     > Buka WhatsApp di nomor itu, lalu masukkan kode yang diterima.\n\
+                     > Kode berlaku ±5 menit."
                 ))
                 .with_button_card(InteractiveButton::quick_reply(
                     "Batalkan",

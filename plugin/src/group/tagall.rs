@@ -32,6 +32,8 @@ pub(crate) fn member_list(targets: &[&Participant]) -> String {
         .join("\n")
 }
 
+const MAX_MENTION: usize = 100;
+
 #[plugin(
     name = "tagall",
     alias = ["all", "everyone"],
@@ -39,7 +41,7 @@ pub(crate) fn member_list(targets: &[&Participant]) -> String {
     description = "Tag semua member grup",
     usage = ".tagall <pesan>",
     example = ".tagall Halo semua!",
-    cooldown = 30,
+    cooldown = 300,
     energi = 0,
     is_group = true,
     is_private = false,
@@ -57,10 +59,11 @@ pub fn tagall(ctx: Ctx) -> Reply {
         return Reply::text(NO_MEMBER);
     }
 
-    let targets = tag_targets(&ctx.roster.participants, &ctx.sender);
+    let mut targets = tag_targets(&ctx.roster.participants, &ctx.sender);
     if targets.is_empty() {
         return Reply::text(NO_OTHER);
     }
+    targets.truncate(MAX_MENTION);
 
     Reply::Text {
         text: format!(
@@ -117,6 +120,16 @@ mod tests {
         (oktz_plugin_api::find("tagall").unwrap().handler)(c)
     }
 
+    #[test]
+    fn mention_dibatasi_seratus_dan_cooldown_lima_menit() {
+        let peserta: Vec<Participant> = (0..150)
+            .map(|i| p(&format!("628{:08}@s.whatsapp.net", i), false, false))
+            .collect();
+        let r = run(ctx(peserta));
+        assert_eq!(mentions_of(&r).len(), MAX_MENTION);
+        assert_eq!(oktz_plugin_api::find("tagall").unwrap().meta.cooldown, 300);
+    }
+
     // - registrasi & meta ------------------------------------------------
 
     #[test]
@@ -128,7 +141,7 @@ mod tests {
         assert_eq!(p.meta.description, "Tag semua member grup");
         assert_eq!(p.meta.usage, ".tagall <pesan>");
         assert_eq!(p.meta.example, ".tagall Halo semua!");
-        assert_eq!(p.meta.cooldown, 30);
+        assert_eq!(p.meta.cooldown, 300);
         assert_eq!(p.meta.energi, 0);
         assert!(p.meta.is_enabled);
         assert!(p.meta.is_group);

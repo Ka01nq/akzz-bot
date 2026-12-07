@@ -29,23 +29,30 @@ pub fn infojadibot(ctx: Ctx) -> Reply {
         });
     }
 
-    let mut teks = String::from("🤖 *INFO JADIBOT*");
+    let mut teks = String::from("╭┈┈⬡「 🤖 *ɪɴꜰᴏ ᴊᴀᴅɪʙᴏᴛ* 」\n");
+    if ctx.is_owner {
+        teks.push_str(&format!(
+            "┃ Total  : *{}/{}*\n",
+            entri.len(),
+            ctx.jadibot().jadibot_limit()
+        ));
+    }
+    teks.push_str(&format!("┃ Sesi   : *{}*\n", entri.len()));
     for i in &entri {
         teks.push_str(&format!(
-            "\n\n• *{}* | {} | {} | `{}`",
+            "┃\n┃ ╭┈┈⬡「 📱 *{}* 」\n\
+             ┃ ┃ Status : {} *{}*\n\
+             ┃ ┃ Aktif  : *{}*\n\
+             ┃ ┃ Scope  : `{}`\n\
+             ┃ ╰┈┈⬡\n",
             i.number,
+            if i.online { "🟢" } else { "🔴" },
             if i.online { "online" } else { "offline" },
             crate::common::format_uptime_detik(i.uptime_secs),
             i.scope
         ));
     }
-    if ctx.is_owner {
-        teks.push_str(&format!(
-            "\n\nTotal: {}/{}",
-            entri.len(),
-            ctx.jadibot().jadibot_limit()
-        ));
-    }
+    teks.push_str("╰┈┈⬡");
     Reply::text(teks)
 }
 

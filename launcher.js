@@ -157,6 +157,13 @@ const ASET = process.env.OKTZ_ASET || ASET_STATIS;
 // v0.2.134 — `.nanobanana` hanya untuk premium/partner/owner.
 // v0.2.139 — 14 command NSFW premium (NekoBot/waifu.best/yt-dlp/r34vid), tanpa API key.
 export const VERSI_BIN = "v0.2.139";
+
+/** Jeda sebelum keluar dengan kode gagal, supaya panel tidak restart seeketap. */
+export function jedaMundurMs(code, signal, env = process.env) {
+  if (signal || !code) return 0;
+  const n = Number(env.OKTZ_RESTART_DELAY_MS ?? 10000);
+  return Number.isFinite(n) && n > 0 ? n : 0;
+}
 export function sha256(data) {
   return createHash("sha256").update(data).digest("hex");
 }
@@ -927,6 +934,15 @@ function jalankan(args, extraEnv = {}) {
     if (signal) {
       console.log(`[launcher] anak berhenti karena ${signal}`);
       process.exit(0);
+    }
+    const jeda = jedaMundurMs(code, signal);
+    if (jeda > 0) {
+      console.error(
+        `[launcher] anak keluar dengan kode ${code}; tunggu ${Math.round(jeda / 1000)}s ` +
+          "sebelum panel me-restart (hindari reconnect storm)"
+      );
+      setTimeout(() => process.exit(code ?? 1), jeda);
+      return;
     }
     process.exit(code ?? 1);
   });

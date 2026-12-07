@@ -3,6 +3,8 @@
 use oktz_plugin_api::{Ctx, Reply, plugin};
 use serde_json::Value;
 
+const MAX_JOIN: usize = 2;
+
 /// Prefix link invite yang dikenali.
 const PREFIX: [&str; 2] = ["chat.whatsapp.com/", "invite.whatsapp.com/"];
 
@@ -160,7 +162,7 @@ fn join_grup(ctx: &Ctx, kode: &str) -> HasilJoin {
     description = "Bot join ke grup via link invite, support reply pesan yang mengandung link",
     usage = ".join <link> / .join (reply pesan berisi link)",
     example = ".join https://chat.whatsapp.com/xxx",
-    cooldown = 10,
+    cooldown = 30,
     energi = 0,
     is_group = false,
     is_private = false,
@@ -186,6 +188,11 @@ pub fn join(ctx: Ctx) -> Reply {
     let kode_kode = kode_invite(&sumber);
     if kode_kode.is_empty() {
         return Reply::text(tanpa_link());
+    }
+    if kode_kode.len() > MAX_JOIN {
+        return Reply::text(format!(
+            "❌ *ᴛᴇʀʟᴀʟᴜ ʙᴀɴʏᴀᴋ*\n\n> Maksimal *{MAX_JOIN}* link per command.\n> Ulangi sisanya setelah cooldown."
+        ));
     }
 
     if kode_kode.len() == 1 {
@@ -288,9 +295,21 @@ mod tests {
             ".join <link> / .join (reply pesan berisi link)"
         );
         assert_eq!(p.meta.example, ".join https://chat.whatsapp.com/xxx");
-        assert_eq!(p.meta.cooldown, 10);
+        assert_eq!(p.meta.cooldown, 30);
         assert_eq!(p.meta.energi, 0);
         assert!(p.meta.is_owner);
+    }
+
+    #[test]
+    fn lebih_dari_dua_link_ditolak() {
+        let a = "AbCdEfGhIjKlMnOpQrStUv";
+        let b = "BcDeFgHiJkLmNoPqRsTuV";
+        let c = "CdEfGhIjKlMnOpQrStUvW";
+        let teks_input = format!(
+            "https://chat.whatsapp.com/{a} https://chat.whatsapp.com/{b} https://chat.whatsapp.com/{c}"
+        );
+        let r = run(&teks_input, None);
+        assert!(teks(&r).contains("Maksimal"));
     }
 
     #[test]

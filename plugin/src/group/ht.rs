@@ -11,6 +11,7 @@ use oktz_plugin_api::{Ctx, Reply, plugin};
 use crate::common::roster_jids;
 
 pub(crate) const EMPTY: &str = "❌ *Pesan kosong*";
+const MAX_MENTION: usize = 100;
 
 pub(crate) fn help(prefix: &str) -> String {
     format!(
@@ -28,7 +29,7 @@ pub(crate) fn help(prefix: &str) -> String {
     description = "Hidetag dengan support reply pesan (teks/media)",
     usage = ".ht [pesan] atau reply pesan",
     example = ".ht atau reply pesan lalu .ht",
-    cooldown = 30,
+    cooldown = 300,
     energi = 0,
     is_group = true,
     is_private = false,
@@ -36,7 +37,8 @@ pub(crate) fn help(prefix: &str) -> String {
 )]
 pub fn ht(ctx: Ctx) -> Reply {
     let text = ctx.text.trim().to_string();
-    let mentions = roster_jids(&ctx);
+    let mut mentions = roster_jids(&ctx);
+    mentions.truncate(MAX_MENTION);
 
     if let Some(quoted) = ctx.quoted() {
         // Cabang media tidak bisa diimplementasikan (lihat `Keterbatasan:` modul).
@@ -142,11 +144,32 @@ mod tests {
         );
         assert_eq!(p.meta.usage, ".ht [pesan] atau reply pesan");
         assert_eq!(p.meta.example, ".ht atau reply pesan lalu .ht");
-        assert_eq!(p.meta.cooldown, 30);
+        assert_eq!(p.meta.cooldown, 300);
         assert_eq!(p.meta.energi, 0);
         assert!(p.meta.is_group && p.meta.is_admin);
         assert!(!p.meta.is_bot_admin, "isBotAdmin: false di JS");
         assert!(!p.meta.is_private && !p.meta.is_owner && !p.meta.is_premium);
+    }
+
+    #[test]
+    fn mention_dibatasi_seratus() {
+        let c = Ctx {
+            text: "halo".into(),
+            roster: GroupRoster {
+                participants: (0..150)
+                    .map(|i| Participant {
+                        jid: format!("628{:08}@s.whatsapp.net", i),
+                        is_admin: false,
+                        is_owner: false,
+                        data: Default::default(),
+                    })
+                    .collect(),
+                is_bot_admin: true,
+            },
+            ..ctx_of("halo", None)
+        };
+        let r = (oktz_plugin_api::find("ht").unwrap().handler)(c);
+        assert_eq!(mentions(&r).len(), MAX_MENTION);
     }
 
     #[test]

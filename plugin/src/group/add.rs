@@ -28,6 +28,7 @@ fn help(prefix: &str) -> String {
 }
 
 const ERR_NO_NUMBER: &str = "❌ *ɢᴀɢᴀʟ*\n\n> Masukkan nomor yang valid!";
+const MAX_TAMBAH: usize = 3;
 const ERR_ALL_IN_GROUP: &str = "❌ *ɢᴀɢᴀʟ*\n\n> Semua nomor sudah ada di grup!";
 
 /// `arg.replace(/[^0-9]/g, '')` lalu awalan `0` diganti `62`; terima jika
@@ -63,7 +64,7 @@ fn kode_undangan(arg: &str) -> Option<String> {
     description = "Menambahkan member ke grup (support multiple)",
     usage = ".add <nomor1> [nomor2] [nomor3]... [link_grup]",
     example = ".add 6281234567890 6281234567890",
-    cooldown = 10,
+    cooldown = 20,
     energi = 0,
     is_group = false,
     is_private = false,
@@ -104,6 +105,12 @@ pub fn add(ctx: Ctx) -> Reply {
 
     if target_numbers.is_empty() {
         return Reply::text(ERR_NO_NUMBER);
+    }
+
+    if target_numbers.len() > MAX_TAMBAH {
+        return Reply::text(format!(
+            "❌ *ɢᴀɢᴀʟ*\n\n> Maksimal *{MAX_TAMBAH}* nomor per command.\n> Ulangi sisanya setelah cooldown."
+        ));
     }
 
     let Some(target_group) = target_group else {
@@ -338,6 +345,32 @@ mod tests {
             Reply::Reaction { emoji, .. } => Some(emoji.clone()),
             _ => None,
         }
+    }
+
+    #[test]
+    fn lebih_dari_tiga_nomor_ditolak_sebelum_kirim() {
+        let sock = Arc::new(StubSock::default());
+        let r = run(
+            sock.clone(),
+            vec![],
+            &[
+                "628111111111",
+                "628222222222",
+                "628333333333",
+                "628444444444",
+            ],
+            true,
+        );
+        assert!(text_of(&r).contains("Maksimal"));
+        assert!(
+            sock.seen_add.lock().unwrap().is_empty(),
+            "tidak boleh kirim"
+        );
+    }
+
+    #[test]
+    fn cooldown_naik_untuk_membatasi_burst() {
+        assert_eq!(oktz_plugin_api::find("add").unwrap().meta.cooldown, 20);
     }
 
     #[test]

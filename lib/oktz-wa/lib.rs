@@ -6,6 +6,7 @@
 // limit supaya compute layout-nya selesai.
 #![recursion_limit = "256"]
 
+pub mod ban;
 pub mod bot;
 pub(crate) mod bridge;
 pub mod cards;
